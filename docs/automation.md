@@ -29,9 +29,11 @@ It writes to the six Notion databases only. Every other source is read-only to i
 - **High is rare, Urgent rarer.** High: a deadline within two working days on your own to-do, someone blocked or
   asking twice, or an ask from a key person. Urgent: you must break off for it (a live incident, a same-day
   escalation, a deadline within four working hours).
+- **Impact by what changed for others.** Finished to-dos are rated `High`, `Medium` or `Low` by downstream effect (not
+  size or hours) and re-rated for 14 days as new evidence shows, unless `Impact` is locked.
 - **Idempotent writes.** To-dos match by `External key`, meetings by event ID, roll-ups by day, and every `Events` row
   carries a deterministic `Action ID`, so a retried run creates no duplicates.
-- **Private matters stay in their source.** Hiring, HR, health, performance and passwords go into no to-do or draft.
+- **Private matters stay in their source.** Hiring, HR, health, performance and passwords go into no to-do, draft or meeting prep.
 
 ## The seven steps
 
@@ -40,14 +42,15 @@ It writes to the six Notion databases only. Every other source is read-only to i
 2. **Gather signals** from every enabled source, each read finished to its last page before the next step.
 3. **Sync meetings and the daily roll-up:** upsert the calendar window into `Meetings` (marking focus blocks `Kind = Focus`), and finalise one roll-up row
    per past working day.
-4. **Reconcile existing to-dos:** wake snoozes, return replies, mark what now waits, close finished work (setting `Impact`), refresh
+4. **Reconcile existing to-dos:** wake snoozes, return replies, mark what now waits, close finished work, rate and re-rate `Impact`, refresh
    linked tickets and pull requests, re-check priority, move suggested slots off meetings, fill missing sizing, reopen
    what did not hold.
-5. **Triage new items:** deduplicate, create new to-dos with state, sizing, area and dates, create meeting preps, log
-   work you finished unasked, and sync the personal Sheet.
+5. **Triage new items:** deduplicate, create new to-dos with state, sizing, area and dates, link or create meeting prep
+   to-dos (only when you owe work), log work you finished unasked, and sync the personal Sheet.
 6. **Prepare drafts:** check live state to retire stale drafts and keep at most one ready draft per kind per to-do,
-   then write `Brief`, `Decision`, `Prep` (meetings, reviews, reading), `Reply`, `Nudge`, and `Email` drafts with facts
-   inline, each naming where it goes and a bare link to what it answers.
+   write `Brief`, `Decision`, `Prep` (meetings, reviews, reading, catch-up), `Reply`, `Nudge`, and `Email` drafts with
+   facts inline, each naming where it goes and a bare link to what it answers, and write context-only meeting prep (full
+   or one line, by what helps you walk in ready) directly to `Meetings.Prep`.
 7. **Log the heartbeat** and print a short report.
 
 ## Readers and models
@@ -109,18 +112,17 @@ hub page. `/fetch:setup update` changes both together.
 | `sources.other` | `[]` | Any other connected tool (Jira, Microsoft Teams, Outlook, Granola, etc.), each with `name`, `kind`, `scope` and read-only `read` instruction |
 | `areas` | four examples | Your areas of work, each with an emoji sticker |
 | `types` | eight defaults | The allowed `Type` options |
-| `impact.high`, `impact.low` | client-facing work, documents, decisions / chat replies, admin | Kinds of work marked `High` or `Low` in `To-dos.Impact` when closed; anything else is `Medium` |
 | `options.first_run_lookback_hours` | `48` | How far back a first run reads |
 | `options.prepare_drafts` | `true` | Step 6 on or off |
 | `options.draft_tone` | `""` | Optional tone guidance for `Prepared` drafts |
 | `options.nudge_after_working_days` | `2` | When a waiting to-do gets a nudge draft |
 | `options.log_own_work` | `true` | Record what you finished unasked as `Done` to-dos |
-| `options.prep_lookahead_working_days` | `2` | How far ahead a meeting gets its prep to-do |
+| `options.prep_lookahead_working_days` | `2` | How many working days ahead (in `working_hours`) a meeting gets prep |
 | `options.open_todo_target` | `0` | Above 0, the report names the open to-dos beyond this many, oldest first |
 | `options.team_pulse_people` | `[]` | Teammates whose work shared for review is listed in the week's first report |
 | `options.own_rules` | `[]` | Standing rules added on top of the template's rules, one sentence each (where one clashes, the template rule stands; to narrow or change triage, edit the source's `scope` or the task's rule directly) |
 | `setup.task_name`, `schedule`, `page_url`, `model` | `Fetch — Work Sync`, from the interview | Read by set-up and update; the run ignores this group |
-| `setup.template_version` | `7` | The template version this copy is on; `/fetch:update` raises it |
+| `setup.template_version` | `8` | The template version this copy is on; `/fetch:update` raises it |
 | `setup.skipped` | absent | Template changes you chose not to take |
 
 The interview offers optional customisation for `log_own_work`, `draft_tone` and `own_rules`; `prep_lookahead_working_days`, `open_todo_target` and `team_pulse_people` take their defaults unless asked ([OPEN.md](OPEN.md)).

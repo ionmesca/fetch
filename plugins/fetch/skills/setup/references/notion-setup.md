@@ -25,7 +25,7 @@ Everyone in a company searches the same Notion workspace, so several pages may b
 
    Leave every other match as it is. Reuse the accepted hub under the title it has and capture `hub_page_id` and `hub_page_url`. With no accepted page, go to Step 2.
 3. Take the databases only from the accepted hub's own `fetch`: the databases inside it, or, for a hub built with the root fallback in Step 2, the six databases linked on it (titled `Fetch — <name>`). The workspace-wide search is for the hub page alone. `fetch` each database found to collect its `<data-source url="collection://…">` ID; if the hub holds two databases with one title from an earlier attempt, pick the one with the earliest `createdTime`.
-4. **All six present:** skip creation. Add any `Area`, `Type` or `sources.other` tool option (`To-dos.Source`, `To-dos.Sources`, `Events.Tool`) the person confirmed that is missing: `fetch` the database first and list every existing option in the `ALTER COLUMN … SET SELECT(…)` / `SET MULTI_SELECT(…)` statement too, because options left out are deleted. Add `Sessions.Action ID` if it is missing (`ADD COLUMN "Action ID" RICH_TEXT` on the Sessions data source): the page finds a session it started by it. Add `To-dos.Impact` if it is missing (`ADD COLUMN "Impact" SELECT('High':green, 'Medium':yellow, 'Low':gray)` on the To-dos data source): the automation sets it on finished to-dos for Track progress. Add `Meetings.Kind` if it is missing (`ADD COLUMN "Kind" SELECT('Meeting':gray, 'Focus':green)` on the Meetings data source): the automation marks the person's focus blocks with it, and Calendar draws them apart.
+4. **All six present:** skip creation. Add any `Area`, `Type` or `sources.other` tool option (`To-dos.Source`, `To-dos.Sources`, `Events.Tool`) the person confirmed that is missing: `fetch` the database first and list every existing option in the `ALTER COLUMN … SET SELECT(…)` / `SET MULTI_SELECT(…)` statement too, because options left out are deleted. Add `Sessions.Action ID` if it is missing (`ADD COLUMN "Action ID" RICH_TEXT` on the Sessions data source): the page finds a session it started by it. Add `To-dos.Impact` if it is missing (`ADD COLUMN "Impact" SELECT('High':green, 'Medium':yellow, 'Low':gray)` on the To-dos data source) and include `Impact` in `Person-locked fields`: the automation sets `Impact` on finished to-dos for Track progress and preserves it when locked. Add `Meetings.Kind` if it is missing (`ADD COLUMN "Kind" SELECT('Meeting':gray, 'Focus':green)` on the Meetings data source): the automation marks the person's focus blocks with it, and Calendar draws them apart. Add `Meetings.Prep` if it is missing (`ADD COLUMN "Prep" RICH_TEXT` on the Meetings data source): the automation writes context-only meeting prep to it.
 5. **Some missing:** keep the ones present, apply point 4's missing-column and option additions to them, create only the missing databases in Step 2 (inside `hub_page_id`), and add only the missing relations in Step 3.
 
 **Done when:** you hold the person's own hub (`hub_page_id`, `hub_page_url`) and an ID for every database already inside it, or you know no hub of theirs exists.
@@ -84,7 +84,7 @@ CREATE TABLE (
   "Outcome" RICH_TEXT,
   "Links" RICH_TEXT,
   "Related work" RICH_TEXT,
-  "Person-locked fields" MULTI_SELECT('Status':default, 'Priority':default, 'Area':default, 'Area sticker':default, 'Type':default, 'Due':default, 'Do on':default, 'Plan':default, 'Estimate':default, 'Effort':default, 'Who can do it':default, 'Waiting on':default, 'Urgent':default),
+  "Person-locked fields" MULTI_SELECT('Status':default, 'Priority':default, 'Area':default, 'Area sticker':default, 'Type':default, 'Due':default, 'Do on':default, 'Plan':default, 'Estimate':default, 'Effort':default, 'Who can do it':default, 'Waiting on':default, 'Urgent':default, 'Impact':default),
   "Field reasons" RICH_TEXT,
   "Created at" DATE,
   "Done at" DATE,
@@ -164,7 +164,8 @@ CREATE TABLE (
   "RSVP" SELECT('Accepted':green, 'Tentative':yellow, 'Needs action':orange, 'Declined':gray),
   "Recurring" CHECKBOX,
   "Meeting URL" URL,
-  "Notes URL" URL
+  "Notes URL" URL,
+  "Prep" RICH_TEXT
 )
 ```
 

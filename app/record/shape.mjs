@@ -190,7 +190,7 @@ function todoOf(r) {
 const preparedOf = (r) => ({ id: pageId(r.url), url: r.url, headline: txt(r.Headline), todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), text: txt(r.Text) || '', to: txt(r.To), where: txt(r.Where), target: https(r['Target URL']), state: txt(r.State), made: date(r, 'Made at'), expires: date(r, 'Expires at') });
 const sessionOf = (r) => ({ id: pageId(r.url), url: r.url, label: txt(r.Label) || 'Agent session', todo: list(r['To-do']).map(pageId)[0] || null, tool: txt(r.Tool), link: https(r.Link), state: txt(r.State), by: txt(r['Started by']), updated: date(r, 'Updated at'), result: txt(r.Result) });
 const eventOf = (r) => ({ id: pageId(r.url), what: txt(r.What) || '', todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), who: txt(r.Who), where: txt(r.Where), tool: txt(r.Tool), url: https(r['userDefined:URL'] ?? r.URL), when: date(r, 'When'), wrote: valid(r.createdTime) || date(r, 'When') });
-const meetingOf = (r) => ({ id: pageId(r.url), title: txt(r.Title) || 'Busy', focus: /^focus$/i.test(txt(r.Kind) || ''), start: date(r, 'Start'), end: date(r, 'End'), allDay: yes(r['All day']), rsvp: txt(r.RSVP), attendees: list(r.Attendees), link: https(r['Meeting URL']) });
+const meetingOf = (r) => ({ id: pageId(r.url), title: txt(r.Title) || 'Busy', focus: /^focus$/i.test(txt(r.Kind) || ''), start: date(r, 'Start'), end: date(r, 'End'), allDay: yes(r['All day']), rsvp: txt(r.RSVP), attendees: list(r.Attendees), prep: txt(r.Prep), link: https(r['Meeting URL']) });
 
 /* ---------- the page's data from the record ---------- */
 /** The automation's newest run, from its heartbeat row (automation-work-template.md, Step 7): when it ran, when the
@@ -293,7 +293,8 @@ export function toPage(raw, opts = {}) {
   const prepared = (raw.prepared || []).map(preparedOf).filter((p) => p.todo && /^ready$/i.test(p.state || '') && !(p.expires && new Date(p.expires) < nowAt))
     .sort((a, b) => String(b.made || '').localeCompare(String(a.made || '')));
   const sessions = (raw.sessions || []).map(sessionOf).filter((s) => s.todo).sort((a, b) => String(a.updated || '').localeCompare(String(b.updated || '')));
-  const meetingsById = new Map((raw.meetings || []).map(meetingOf).filter((m) => m.id && m.start).map((m) => [m.id, m]));
+  const calendar = (raw.meetings || []).map(meetingOf).filter((m) => m.start);
+  const meetingsById = new Map(calendar.filter((m) => m.id).map((m) => [m.id, m]));
   /** Who said it, as the activity names them: the person as "You", the automation as Fetch, a runner as an agent, anyone
    * else by the name the record holds. `key`: the directory's key for their picture. */
   const speaker = (e) => (e.mine ? { who: 'You', key: null } : /^automation$/i.test(e.who || '') ? { who: 'Fetch', key: null, bot: true } : /^runner$/i.test(e.who || '') ? { who: 'Agent', key: null, bot: true } : { who: e.who || null, key: e.who ? who(e.who) : null });
@@ -376,9 +377,25 @@ export function toPage(raw, opts = {}) {
 
   // The calendar: fifteen working days; meetings by the minute (not declined, not all day), all-day ones by title, and
   // the person's focus blocks (Kind = Focus) on their own: they are time kept for work, never a meeting.
-  const cal = (raw.meetings || []).map(meetingOf).filter((m) => m.start && !/^declined$/i.test(m.rsvp || ''));
+  const cal = calendar.filter((m) => !/^declined$/i.test(m.rsvp || ''));
   const meetings = cal.filter((m) => !m.focus || m.allDay || !hasTime(m.start)), focus = cal.filter((m) => m.focus && !m.allDay && hasTime(m.start));
-  const block = (k) => (m) => { const s = minOfDay(m.start), e = m.end && keyOf(m.end) === k ? minOfDay(m.end) : m.end ? 24 * 60 : s + 30; return { s, e: Math.max(e, s + 15), at: tm(m.start), title: m.title }; };
+  // Read a meeting's own prep or the live draft on its linked to-do. A review of an unrelated
+  // document can also have Kind = Prep, so only use drafts addressed to the meeting.
+  const meetingDrafts = new Map();
+  for (const p of prepared) {
+    const t = byId.get(p.todo);
+    if (!t || CLOSED.has(t.state) || p.kind !== 'Prep' || !p.text || !/^Meeting /i.test(p.where || '')) continue;
+    for (const id of t.meeting) if (!meetingDrafts.has(id)) meetingDrafts.set(id, p);
+  }
+  const block = (k) => (m) => {
+    const s = minOfDay(m.start), e = m.end && keyOf(m.end) === k ? minOfDay(m.end) : m.end ? 24 * 60 : s + 30;
+    const b = { s, e: Math.max(e, s + 15), at: tm(m.start), title: m.title };
+    const draft = meetingDrafts.get(m.id), text = draft?.text || m.prep;
+    if (text && m.id && !m.focus && m.end && new Date(m.end) > nowAt) {
+      b.prep = { id: m.id, day: k, text, url: m.link, people: m.attendees.filter(notMe).map(who), draft: draft?.id, todo: draft?.todo };
+    }
+    return b;
+  };
   const everyDay = workdays(15).map((k) => ({
     key: k, label: dayName(k, t0), short: dayLabel(k),
     // an all-day meeting covers its first day up to, not including, its end day (as calendars write it)

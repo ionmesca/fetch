@@ -724,7 +724,7 @@ function keep() {
     if (!doc || !docRead) return;
     // what was opened is kept for the to-dos Notion holds now; the last visit's copy does not say which those are
     const ids = new Set(latest.map((t) => t.id)), seen = Object.fromEntries(Object.entries(priv.seen).filter(([id]) => ids.has(id) || !latest.length || last?.kept));
-    doc.set({ ...kept, theme: priv.theme ?? null, listW: priv.listW ?? null, shut: priv.shut ?? {}, range: priv.range ?? null, navShut: priv.navShut ?? null, seen, since: priv.since, looked: priv.looked ?? null, winSeen: priv.winSeen ?? null }).catch((e) => console.warn('Today: private state not kept', e?.code || e));
+    doc.set({ ...kept, theme: priv.theme ?? null, listW: priv.listW ?? null, shut: priv.shut ?? {}, range: priv.range ?? null, navShut: priv.navShut ?? null, seen, since: priv.since, looked: priv.looked ?? null, winSeen: priv.winSeen ?? null, prepRead: priv.prepRead ?? {} }).catch((e) => console.warn('Today: private state not kept', e?.code || e));
   }, 1500);
 }
 const dayBack = () => new Date(Date.now() - 864e5).toISOString(); // on the first open, a day back is new
@@ -732,7 +732,7 @@ const dayBack = () => new Date(Date.now() - 864e5).toISOString(); // on the firs
 function adoptPrivate(snap) {
   const v = (snap?.exists === false ? null : snap?.data?.()) || {};
   kept = v;
-  for (const k of ['theme', 'listW', 'shut', 'range', 'navShut', 'winSeen']) if (v[k] != null && !touched.has(k)) priv[k] = v[k];
+  for (const k of ['theme', 'listW', 'shut', 'range', 'navShut', 'winSeen', 'prepRead']) if (v[k] != null && !touched.has(k)) priv[k] = v[k];
   const mine = priv.seen; priv.seen = { ...(v.seen || {}) };
   for (const [id, at] of Object.entries(mine)) if (!priv.seen[id] || priv.seen[id] < at) priv.seen[id] = at;
   priv.since = v.since || priv.since || dayBack();

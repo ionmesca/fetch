@@ -1400,3 +1400,35 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .set-p{display:grid;grid-template-columns:repeat(12,var(--ls-space-xl));gap:var(--ls-space-s)}
 .set-p .doodle{inline-size:var(--ls-space-xl);block-size:var(--ls-space-xl)}
 @media not (--phone){.app .sheet.sets{overflow-y:auto;overscroll-behavior:contain}}
+
+/* Prep opens from the meeting. The count beside it still walks the open to-dos. */
+.prep-open{display:flex;gap:var(--ls-space-xs);min-inline-size:0;flex:1;align-self:stretch;align-items:flex-start;padding:0;border:0;background:none;color:inherit;text-align:start;font:inherit;cursor:pointer}
+.prep-open::after{content:"";position:absolute;inset:0}
+.prep-open .art{flex:none;font-size:var(--ls-text-m);rotate:-5deg;filter:var(--lift)}
+.prep-open+.with{position:relative}
+.cal>.col .prep-open[data-tall] .blk-n{display:block;overflow:hidden;text-overflow:ellipsis}
+.blk:has(.prep-open:focus-visible){outline:var(--ls-focus-ring);outline-offset:calc(-1 * var(--ls-border-m))}
+.blk[data-kind="meeting"][aria-current="true"]{box-shadow:inset 0 0 0 var(--ls-border-m) var(--ls-neutral-9);border:0;color:var(--ls-neutral-10)}
+@media (hover:hover) and (pointer:fine){.blk:has(.prep-open:hover){background:var(--ls-neutral-5);color:var(--ls-neutral-10)}}
+.cal-prep .draft{gap:var(--ls-space-m);font-size:var(--ls-text-m);line-height:var(--ls-leading-m)}
+.cal-prep .draft p{margin:0}
+.cal-prep .part-p b{margin-block-end:var(--ls-space-xxs);font-size:var(--ls-text-m);line-height:var(--ls-leading-m);font-weight:var(--ls-weight-heavy)}
+.cal-prep .meta-who{overflow-wrap:anywhere}
+.cal-prep .f-top{gap:var(--ls-space-s);flex:none}
+.cal-prep .f-title{max-block-size:calc(2 * var(--ls-leading-l));overflow-y:auto;overscroll-behavior:contain}
+.cal-prep .prep-h .art{font-size:var(--ls-text-l)}
+.prep-link{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-m)}
+.cal-prep .prep-link b{margin:0}
+.prep-link>.k-button{margin-inline-start:calc(-1 * var(--ls-space-s));max-inline-size:100%;white-space:normal;text-align:start}
+.cal-prep .poolrow{cursor:pointer}
+.cal-prep .poolrow>.ico{margin-inline-start:auto}
+.cal-prep .f-acts{border-block-start:var(--ls-border-s) solid var(--ls-border-color);padding-block-start:var(--ls-space-s)}
+@media (--phone){
+  .cal-prep{flex:none;min-block-size:0;max-block-size:88%;gap:var(--ls-space-xxs);padding:var(--ls-space-xs) var(--ls-space-m) var(--ls-space-s);border-block-end:var(--ls-border-s) solid var(--ls-border-color)}
+  .cal-prep .f-body{--k-gap:var(--ls-space-s);min-block-size:0;overflow-y:auto;overscroll-behavior:contain}
+  .cal-prep .draft{gap:var(--ls-space-s)}
+  .cal-prep .meta{margin-block-end:var(--ls-space-xs)}
+  .cal-prep .f-acts{padding-block-start:var(--ls-space-xs)}
+  .cal-prep .k-button{min-block-size:var(--tap)}
+  .cal-prep .poolrow{min-block-size:var(--tap);padding-inline:var(--ls-space-s);border-radius:var(--ls-radius-m);background:var(--ls-quiet)}
+}
