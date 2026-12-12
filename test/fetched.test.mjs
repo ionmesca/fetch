@@ -70,6 +70,17 @@ test('a run landing in the middle of a sitting: the count stays what the look fo
   assert.deepEqual(count(ask({ ...sitting, items: noon, took: false, fromKept })), [1, 0, 0, 1, true]);
 });
 
+test('news on a to-do still counted as new: the ball is back, and the count then starts again from the look', () => {
+  // the ball was taken at 09:00 over a count from the look before it: b0, which came at 08:01, is one of the new
+  const fromKept = '2026-12-01T18:00:00+01:00', looked = '2026-12-02T09:00:00+01:00', b0 = todo('b0', '2026-12-02T08:01:00+01:00');
+  const sitting = { run: { day: '2026-12-02', prev: RUN1 }, today: '2026-12-02', looked, since: '2026-11-30T17:30:00+01:00', took: true, fromKept };
+  assert.deepEqual(count(ask({ ...sitting, items: [...batch(), b0] })), [1, 0, 0, 1, false]);
+  // a run at 12:00 writes new activity on it: it came before the look, its news after
+  const again = { ...b0, fx: { ...b0.fx, news: '2026-12-02T12:02:00+01:00', tool: 'slack' } };
+  assert.deepEqual(count(ask({ ...sitting, items: [...batch(), again] })), [1, 0, 0, 1, true], 'still one of the new, and the ball is held again');
+  assert.deepEqual(count(ask({ ...sitting, items: [...batch(), again], took: false })), [0, 1, 0, 1, true], 'counted from the look again, it is a to-do with news');
+});
+
 test('a to-do closed elsewhere: done for you when the automation closed it since the look, never when the owner did', () => {
   const looked = '2026-12-02T09:00:00+01:00';
   const closed = [

@@ -5,16 +5,19 @@
 //                      name, else a stable pick from the name
 //   folder(i)          one of the 64 folders, as markup
 //   doodle(name)       a person's drawing, one of 24, picked from the name; nothing about a person is read from it
+//   hash(name, exact)  the stable number those picks are made from; with `exact`, of words as written
 // Pure: no DOM, nothing read. A name is a seed only, so two people may share a drawing.
 
 export const palette = [
   ['Iris', '#CDC4F6', '#55447F'], ['Apricot', '#FFC69D', '#90461F'], ['Sky', '#A9D6FA', '#255883'], ['Mint', '#A5E1C5', '#24634D'],
   ['Rose', '#F6B7C7', '#8F3857'], ['Lagoon', '#97DADB', '#175D65'], ['Honey', '#FFDA81', '#815518'], ['Heather', '#E4BDED', '#744381'],
 ];
-/** A stable number for a name (FNV-1a over its letters, case and spacing ignored). */
-export const hash = (name) => {
+/** A stable number for a name (FNV-1a over its letters, case and spacing ignored). With `exact`, case counts: for
+ * words whose every letter matters (a meeting's prep, whose read mark a reworded one must not keep). */
+export const hash = (name, exact = false) => {
   let n = 2166136261;
-  for (const c of String(name || '').normalize().trim().toLowerCase()) n = Math.imul(n ^ c.codePointAt(0), 16777619);
+  const text = String(name || '').normalize().trim();
+  for (const c of exact ? text : text.toLowerCase()) n = Math.imul(n ^ c.codePointAt(0), 16777619);
   return (n ^ (n >>> 16)) >>> 0;
 };
 

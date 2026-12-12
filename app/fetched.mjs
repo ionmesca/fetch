@@ -51,7 +51,9 @@ export function fetchedOf({ items, closed, run, today, start, looked, since, too
   for (const t of items) {
     if (!live(t) || !t.fx) continue;
     const k = later(t.fx.came, from) ? 'new' : later(t.fx.news, from) ? 'news' : '';
-    if (k) { out[k].push(t); out.ball ||= later(k === 'new' ? t.fx.came : t.fx.news, at); }
+    // the ball is held for what is newer than the look itself: a to-do still counted as new from the look before
+    // (`took`) may have had news since, so its arrival and its latest activity are both asked
+    if (k) { out[k].push(t); out.ball ||= later(t.fx.came, at) || later(t.fx.news, at); }
   }
   for (const [i, x] of closed.entries()) if (later(x.at, from)) { out.done.push({ key: x.id || `c${i}`, ...x }); out.ball ||= later(x.at, at); }
   out.n = out.new.length + out.news.length + out.done.length;

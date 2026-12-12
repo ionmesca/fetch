@@ -637,6 +637,12 @@ for (const sq of SEQ) {
   ok('tool names: with no listing and a connector whose tools start notion-, the page still reads its record and saves a change, after one refused call per tool', !!t && row.Status === 'Done' && h.named.filter((n) => n === 'query-data-sources').length === 1, `${h.current?.items.length ?? 'no'} to-dos, status ${row?.Status}; called ${tried.join(', ')}`);
 }
 
+{ // … and the spelling learnt from the refusal answers its first read with an error that may pass: tried once more, as any read is
+  let failed = 0;
+  const h = await harness({ prefixed: true, unlisted: true, intercept: (call, tool, input) => (tool === 'query-data-sources' && !failed++ ? Promise.reject(Object.assign(new Error('busy'), { code: 'upstream_error', retryable: true })) : call(tool, input)) });
+  ok('tool names: a read refused by its written name, then failing once by the other in a way that may pass, is tried again and the record is read', failed > 1 && (h.current?.items.length ?? 0) > 0 && !h.statuses.some((x) => x.kind === 'error'), `${failed} calls reached Notion, ${h.current?.items.length ?? 'no'} to-dos; ${h.statuses.map((x) => x.title).join(' / ')}`);
+}
+
 /* ---------- page preferences: what the owner changes before the stored ones arrive ---------- */
 {
   // the artifact's database takes 12 s to give the stored preferences; the owner marks a prep read, folds a group and

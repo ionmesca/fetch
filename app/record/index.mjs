@@ -145,20 +145,24 @@ async function nameOf(tool) {
   return !have.has(tool) && have.has(other) ? other : tool;
 }
 /** One call to a Notion tool. A read that failed in a way that may pass is tried once more, after a short wait. A call
- * refused as not declared is tried once by its other spelling (a refused call did nothing, so a write may be too). */
+ * refused as not declared is tried once by its other spelling (a refused call did nothing, so a write may be too),
+ * and a read by that spelling has the same second try. */
 async function call(tool, input, { write = false, cache = false } = {}) {
   let name = await nameOf(tool);
   const once = () => bounded(mcp.callTool(SERVER, name, input, { cache }), write ? LIMIT.write : LIMIT.read);
+  const again = async (e) => {
+    if (write || !e?.retryable) throw e;
+    await sleep(Math.min(e.retryAfterMs || 0, 10e3) + 400 + Math.random() * 600);
+    return once();
+  };
   try { return await once(); }
   catch (e) {
     if (REFUSED.has(e?.code) && !spelt.has(tool)) {
       name = otherOf(name);
-      try { const r = await once(); spelt.set(tool, name); return r; }
+      try { const r = await once().catch(again); spelt.set(tool, name); return r; }
       catch (e2) { throw REFUSED.has(e2?.code) ? e : e2; }
     }
-    if (write || !e?.retryable) throw e;
-    await sleep(Math.min(e.retryAfterMs || 0, 10e3) + 400 + Math.random() * 600);
-    return once();
+    return again(e);
   }
 }
 const payloadOf = (res) => { const p = res?.payload ?? res; if (typeof p === 'string') { try { return JSON.parse(p); } catch { return {}; } } return p || {}; };
