@@ -92,7 +92,7 @@ await page.locator('[data-snooze-words]').first().fill('friday 2pm'); await w();
 say('snooze says the exact time back', /Fri 11 Dec, 14:00/.test(await text('[data-snooze-says]')));
 /* touch: what makes it feel like a page on a phone (page.css, touch) */
 const touch = await page.evaluate(() => { const cs = (el) => getComputedStyle(el), b = document.querySelector('#card button'), t = document.querySelector('#card-title'); return { tap: cs(document.documentElement).webkitTapHighlightColor, over: cs(document.documentElement).overscrollBehaviorY, fields: [...document.querySelectorAll('input,textarea,select')].map((el) => parseFloat(cs(el).fontSize)), ta: cs(b).touchAction, sel: cs(b).userSelect, title: t.closest('button') ? 'a button' : cs(t).userSelect }; });
-say('a tap flashes no grey, is a tap at once, and a pull past the top stays in the page', /rgba\(0, 0, 0, 0\)|transparent/.test(touch.tap) && touch.ta === 'manipulation' && touch.over === 'contain');
+say('a tap flashes no grey, is a tap at once, and a pull past the top moves nothing behind the page', /rgba\(0, 0, 0, 0\)|transparent/.test(touch.tap) && touch.ta === 'manipulation' && touch.over === 'none');
 say('a long press does not select a control’s label; a to-do’s title can still be selected', touch.sel === 'none' && touch.title !== 'none' && touch.title !== 'a button');
 if (phone) say('on a phone no field’s text is under 16 px, so focusing one does not zoom the page', touch.fields.length >= 2 && touch.fields.every((f) => f >= 16));
 await shot('snooze');

@@ -1460,11 +1460,12 @@ document.addEventListener('scroll', (e) => {
   const i = Math.max(0, Math.min(el.children.length - 1, Math.round(Math.abs(el.scrollLeft) / el.clientWidth)));
   if (i !== S.calDay) { S.calDay = i; markCalDay(); }
 }, { capture: true, passive: true });
-/** A toast sits over whatever is pinned to the foot of a phone's screen (the tabs, the walk's button, a sheet's), never on it. */
+/** A toast sits over whatever is pinned to the foot of a phone's screen (the tabs, the walk's button, a sheet's), never on it.
+ *  Each of those pads itself for the home bar, so the height measured holds it once. */
 function liftToasts() {
   if (!S.phone) { document.documentElement.style.removeProperty('--lift'); return; }
   const foot = document.querySelector('.panel:not([inert]) .f-foot'), h = foot ? foot.offsetHeight : ($('nav').querySelector('.views:not([hidden])')?.offsetHeight || 0) + (document.querySelector('[data-bar]')?.offsetHeight || 0);
-  document.documentElement.style.setProperty('--lift', `${h}px`);
+  if (h) document.documentElement.style.setProperty('--lift', `${h}px`); else document.documentElement.style.removeProperty('--lift');
 }
 /* Tooltips: the kit's Tooltip on UI SDK, one for the whole page (body.html, #tip), opened by its controller against
    whatever is pointed at. Anything with a title, which is every control that is only an icon, every mark and every

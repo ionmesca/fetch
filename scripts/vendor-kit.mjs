@@ -9,7 +9,8 @@
 // why: they carry the brand seam (fonts, glyphs, colour values and tool marks enter through brand/index.mjs, never from
 // the kit's own private brand adapter) until the kit takes that seam itself. Every entry says it should go back to the kit.
 //   code   vendor/kit.patch (git apply): lib/kit.mjs, lib/theme.mjs, and Fetch's own lib/brand-source.mjs; and design
-//          fixes decided for Fetch that wait for the kit (the Chip, the menu's ring, the corners of one-line boxes)
+//          fixes decided for Fetch that wait for the kit (the Chip, the menu's ring, the corners of one-line boxes,
+//          hover for fine pointers only)
 //   data   done here, so that no patch file carries the values it removes: the theme's colour values become the open
 //          palette (brand/open/tokens.json), and kit/logos.json keeps only the marks in kit/logos/
 //   words  done here, before the patch: WORDS rewords the names the kit carries of its company, its private
@@ -37,12 +38,15 @@ export const LOCAL = {
   'lib/brand-source.mjs': 'Fetch-owned file at the path the kit imports its brand from. In the kit it is the kit\'s private brand adapter; here it hands over to Fetch\'s brand seam, brand/index.mjs.',
   'lib/kit.mjs': 'The font family in fontCss(), the theme\'s colour values and font (readTheme) and the marks outside kit/logos/ come from the brand adapter instead of being written here. The brand adapter\'s icon function is named glyph, and an icon takes the hairline stroke the adapter gives it (icon()).',
   'lib/theme.mjs': 'FONT_STACKS gains a "brand" stack, taken from the brand adapter, so the stack is not written in the kit.',
+  'lib/assign.mjs': 'Hover only where the pointer can hover and is fine (12 Dec 2026, the mobile-native pass): a touch screen that claims hover keeps a hover after a tap; a finger gets the press state instead. The rule the kit writes for every piece\'s hover state.',
   'kit/themes/app.json': 'Colour values replaced by the open palette (brand/open/tokens.json) and brand token names dropped, so the kit\'s licensed colour values are not carried. A build takes its colours from the adapter either way.',
   'kit/logos.json': 'The eight marks read from the kit\'s private brand checkout are left out; the brand adapter supplies the marks it has (brand/open: Simple Icons, CC0).',
-  'components/chip/structure.css': 'Chip, round 3 (11 Dec 2026): a bigger pill (1.5 times the text) with the label trimmed to its cap height and centred in it; the plain sticker one icon step up, centred on the cap height and concentric with the pill; the sticker form 1.75 times the text, hung on the pill\'s edge, with a light die-cut edge in dark; punctuation outside the pill; .k-sentence for a sentence of stickers.',
+  'components/chip/structure.css': 'Chip, round 3 (11 Dec 2026): a bigger pill (1.5 times the text) with the label trimmed to its cap height and centred in it; the plain sticker one icon step up, centred on the cap height and concentric with the pill; the sticker form 1.75 times the text, hung on the pill\'s edge, with a light die-cut edge in dark; punctuation outside the pill; .k-sentence for a sentence of stickers. The sticker\'s lift on hover only where the pointer can hover and is fine (12 Dec 2026, the mobile-native pass): a touch screen that claims hover keeps a hover after a tap; a finger gets the press state instead.',
+  'components/button/structure.css': 'Hover only where the pointer can hover and is fine (12 Dec 2026, the mobile-native pass): a touch screen that claims hover keeps a hover after a tap; a finger gets the press state instead.',
   'components/chip/demo.html': 'Chip, round 3: punctuation sits outside the pill, so the demo drops the .k-chip-after span.',
   'components/chip/spec.json': 'Chip, round 3: the icon part reaches an inline drawing (svg) in the sticker, and the layout and states say round 3.',
   'components/menu/structure.css': 'The menu\'s popup draws no focus ring of its own: the highlighted item is the focus it shows (a click on its trigger after Escape or Tab left a ring on the popup).',
+  'components/list/structure.css': 'Hover only where the pointer can hover and is fine (12 Dec 2026, the mobile-native pass): a touch screen that claims hover keeps a hover after a tap; a finger gets the press state instead.',
   'components/text-field/spec.json': 'Corners, fix A (decided 11 Dec 2026): a one-line box takes the control corner, as the button beside it does.',
   'components/select/spec.json': 'Corners, fix A (decided 11 Dec 2026): a one-line box takes the control corner, as the button beside it does.',
   'components/date-picker/spec.json': 'Corners, fix A (decided 11 Dec 2026): a one-line box takes the control corner, as the button beside it does.',

@@ -178,8 +178,11 @@ A Claude artifact page runs in a locked sandbox, and Fetch's page keeps its rule
 - **A strict CSP.** `pack()` writes the page's Content-Security-Policy for the whole page; the published fragment
   carries an empty `<meta property="csp-nonce">`, under which UI SDK uses constructed stylesheets.
 - **The whole screen on a phone.** `<meta name="claude:viewport-fit-sides" content="cover">` asks the host for the
-  whole screen. The host's frame pads the page for the notch and the home bar; what the page fixes over itself (the
-  sheet, search) pads for them on its own.
+  whole screen. The host's frame pads the page for the notch and the home bar; what the page pins to its foot (the
+  tabs, a walk's bar, the sheet, toasts) and fixes over itself (search) pads for them on its own, with
+  `env(safe-area-inset-*, 0px)`, which is nothing where the host has padded. The host owns the viewport, the status
+  bar and `theme-color`: the published page carries no `<meta name="viewport">` of its own, and nothing anywhere turns
+  zoom off (`pnpm test` checks it).
 - **Size.** A page may be 16 MB. Fetch's is about 0.8 MB, but an agent reads a page before publishing it, so the page
   itself is kept to about 10 KB and the four files go beside it (the page bundle, above).
 - **No browser dialogs.** No `alert`, `confirm`, `prompt`, print, real form submit or frame of another site; Undo and

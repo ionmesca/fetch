@@ -15,7 +15,7 @@
     "components/button/behaviour.js": "a0b377372184a15f28e16e793d76e8d62375fbd6a0a76d8e4faa94c95e5d5127",
     "components/button/demo.html": "4ae506cb42ff62d5178e7aef60ad5f13c0e7ee95d1321c50aa16c16dd79e3447",
     "components/button/spec.json": "82b15b98a13b88fb20d46ef2945e615170927999bba40e59e98c2b85e3e53eeb",
-    "components/button/structure.css": "7bb51788efeb1e475e1d3129ffd5eb0926da6c22b1e908464aea7816009868d1",
+    "components/button/structure.css": "c00ab92cd09ee78c60f71ea9786bd3d73f049c2a3d205aeb6e4f20af9249ac5b",
     "components/card/demo.html": "6ed3a4517969a957fbf4f611cb1fd12b34a17054e2512258729f45aed28a855a",
     "components/card/spec.json": "7c38d5415e6ea8172c634f7a4ad683d05dcd189a30ff04b56adacfd35fb67fdd",
     "components/card/structure.css": "3ec8acf93072ba431a9a1ca8c9cbe6fd0eb17524c7b4974dbd851ffb3fd26502",
@@ -26,7 +26,7 @@
     "components/chip/behaviour.js": "95eefdf9fb571ac5c8202ff6a6a3a2c15591e2b827b62dfbffa1f62128fb197d",
     "components/chip/demo.html": "5ab220a33c7d8d73ac4cf12d780383096f3e1593cc070b3e6e4c00e03961e692",
     "components/chip/spec.json": "ecc74d7da9626f84f0e9d882afd551e52dc9e4266239ebed14a7215ff3cb0746",
-    "components/chip/structure.css": "84c5158abf31bcb5b868ed0a713cdb24c676553bd132542a7b452f47650cbfea",
+    "components/chip/structure.css": "5985020bf70f5cf1e2c0cd3f1a24e614515cc6aed5856030507252032a18d9f5",
     "components/collapsible/behaviour.js": "caacc1b0bb8e3e9969634380c5c890f068a4ee68a16bd7141d05545af34b86b1",
     "components/collapsible/demo.html": "64754e94299c79017f27ef801cd0f46aa5b16b5641a4ad3075cd009be3df1e4d",
     "components/collapsible/spec.json": "08e1741a956c78217348e66bd6090a0dfcaeee67d3ed72e8036a0c44460db4f6",
@@ -56,7 +56,7 @@
     "components/empty/structure.css": "5b764a1a7de3fe8d84185df49afe2d187bf24dd559f56a41ce6ded39cf53bc8c",
     "components/list/demo.html": "ec9dba5376ac55f491481df0b4e4051289dfe3536b0f37946a0ee1b5948455b8",
     "components/list/spec.json": "8309cc9ff8316da935030593fc2896b97e4a68d43959b5a18496950460a56999",
-    "components/list/structure.css": "1a9299cd775b425a049ceff13a47e987a16581058436c85fba25edf4e367d0f3",
+    "components/list/structure.css": "b0dc46483f5975e3c9c5e55bd564d6a5906835902d6f87d325f53fec8fdf03f2",
     "components/menu/behaviour.js": "52f8817ee1b3df99f8058a028269757197dc77de4e8214a3ed840a72818de9c9",
     "components/menu/demo.html": "e89e135e5a88e99df3c390ab0c95371b99ce380e26a44ebb4d126ce0c8927b8e",
     "components/menu/spec.json": "2beb3e1a97d0eecc388900ef35fc068b0b5ab589683d53f20beddbfc1ff733ca",
@@ -124,7 +124,7 @@
     "kit/logos/loom.svg": "4abc9f446227f23229c9547a487ab6fe9909a76ced0a4ecd768c98ae37774a07",
     "kit/logos/zoom.svg": "4938870b4577188ad757feb6c6209ded3fc49a01ce3a3ecbcff6e0aecf255e4a",
     "kit/themes/app.json": "056764b5501be471b3477749dd9e0c8497260e9c94434bdb58ae55e11ebd622c",
-    "lib/assign.mjs": "11a9a4ab46c243ccfe4aadf2a9b6e70c29121a402bbd68dee79c5086553298c5",
+    "lib/assign.mjs": "9d2d37f1c8d2c0cc2938204aad7ef1872865d4063a1bf382c45a1c902eaf381b",
     "lib/brand-source.mjs": "b20b718fb7bf88420d09e60d0a953a9ae1f9a1227c00d17948d4402412e31932",
     "lib/colour.mjs": "285dc1c3cb908660cce91f3d319d25370ac565152228ac161b775114928b7a0a",
     "lib/gen.mjs": "824ccb592afefe4c1b53050703ff8cd7fd066d90397cacf17dade29704d0dda2",
@@ -137,6 +137,11 @@
     "lib/theme.mjs": "a59d20c91aa4a7486e59442206144a71d97615daa5a73c84b8c321522b998237"
   },
   "local": {
+    "components/button/structure.css": {
+      "kit": "7bb51788efeb1e475e1d3129ffd5eb0926da6c22b1e908464aea7816009868d1",
+      "why": "Hover only where the pointer can hover and is fine (12 Dec 2026, the mobile-native pass): a touch screen that claims hover keeps a hover after a tap; a finger gets the press state instead.",
+      "upstream": "Should go back to the kit; then drop the change here."
+    },
     "components/chip/demo.html": {
       "kit": "96b6afcfae948e72cb999ba33d882c1eb99638020a6d116a680072adbd49abbc",
       "why": "Chip, round 3: punctuation sits outside the pill, so the demo drops the .k-chip-after span. Names of the company the kit was made in, its private repositories, its maintainer and its licensed font and icon set, reworded or dropped (WORDS in scripts/vendor-kit.mjs).",
@@ -149,12 +154,17 @@
     },
     "components/chip/structure.css": {
       "kit": "f605877df84dd70a6f055c7a76b11b2dfa7df0d85142732c042f0d233c21db60",
-      "why": "Chip, round 3 (11 Dec 2026): a bigger pill (1.5 times the text) with the label trimmed to its cap height and centred in it; the plain sticker one icon step up, centred on the cap height and concentric with the pill; the sticker form 1.75 times the text, hung on the pill's edge, with a light die-cut edge in dark; punctuation outside the pill; .k-sentence for a sentence of stickers.",
+      "why": "Chip, round 3 (11 Dec 2026): a bigger pill (1.5 times the text) with the label trimmed to its cap height and centred in it; the plain sticker one icon step up, centred on the cap height and concentric with the pill; the sticker form 1.75 times the text, hung on the pill's edge, with a light die-cut edge in dark; punctuation outside the pill; .k-sentence for a sentence of stickers. The sticker's lift on hover only where the pointer can hover and is fine (12 Dec 2026, the mobile-native pass): a touch screen that claims hover keeps a hover after a tap; a finger gets the press state instead.",
       "upstream": "Should go back to the kit; then drop the change here."
     },
     "components/date-picker/spec.json": {
       "kit": "e5ac4fb391b9a112f69532d1ce2c77df0b6df8af1d004fe9e4462ba604a9591f",
       "why": "Corners, fix A (decided 11 Dec 2026): a one-line box takes the control corner, as the button beside it does.",
+      "upstream": "Should go back to the kit; then drop the change here."
+    },
+    "components/list/structure.css": {
+      "kit": "1a9299cd775b425a049ceff13a47e987a16581058436c85fba25edf4e367d0f3",
+      "why": "Hover only where the pointer can hover and is fine (12 Dec 2026, the mobile-native pass): a touch screen that claims hover keeps a hover after a tap; a finger gets the press state instead.",
       "upstream": "Should go back to the kit; then drop the change here."
     },
     "components/menu/structure.css": {
@@ -195,6 +205,11 @@
     "kit/themes/app.json": {
       "kit": "fabdab199d13561662ea7c9e3ee2b0bc2df0fa92247781487ae4970e19d862c2",
       "why": "Colour values replaced by the open palette (brand/open/tokens.json) and brand token names dropped, so the kit's licensed colour values are not carried. A build takes its colours from the adapter either way. Names of the company the kit was made in, its private repositories, its maintainer and its licensed font and icon set, reworded or dropped (WORDS in scripts/vendor-kit.mjs).",
+      "upstream": "Should go back to the kit as its brand seam; then drop the change here."
+    },
+    "lib/assign.mjs": {
+      "kit": "11a9a4ab46c243ccfe4aadf2a9b6e70c29121a402bbd68dee79c5086553298c5",
+      "why": "Hover only where the pointer can hover and is fine (12 Dec 2026, the mobile-native pass): a touch screen that claims hover keeps a hover after a tap; a finger gets the press state instead. The rule the kit writes for every piece's hover state.",
       "upstream": "Should go back to the kit as its brand seam; then drop the change here."
     },
     "lib/brand-source.mjs": {

@@ -131,7 +131,7 @@ index a2af72f..2a8e982 100644
    "completion": "Done: neutral and five tints; emoji, icon or picture, plain or sticker; span, link and pressable. Not yet: a remove button inside."
  }
 diff --git a/components/chip/structure.css b/components/chip/structure.css
-index 00df8d0..3ba52a1 100644
+index 00df8d0..f759450 100644
 --- a/components/chip/structure.css
 +++ b/components/chip/structure.css
 @@ -1,33 +1,99 @@
@@ -239,9 +239,9 @@ index 00df8d0..3ba52a1 100644
 +:root[data-theme="dark"] .k-chip[data-sticker] .k-chip-sticker{color:var(--k-stick-edge-dark)}
 +/* Hover lifts the sticker a little: a twentieth bigger and 3 degrees straighter, as if its corner came up under the
 +   finger. Pressing flattens it back onto the pill, a touch under its size, while the chip goes down. Only the sticker
-+   moves; the pill answers with its fill as before. Pointers that can hover only.
++   moves; the pill answers with its fill as before. Fine pointers that can hover only.
 +   Under reduced motion nothing turns or grows: hover and press are the pill's fill alone. */
-+@media (hover:hover) and (prefers-reduced-motion:no-preference){:is(a,button).k-chip[data-sticker]:hover:not(:disabled) .k-chip-sticker{rotate:-5deg;scale:1.05;transition-duration:var(--ls-hover-in)}}
++@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){:is(a,button).k-chip[data-sticker]:hover:not(:disabled) .k-chip-sticker{rotate:-5deg;scale:1.05;transition-duration:var(--ls-hover-in)}}
 +@media (prefers-reduced-motion:no-preference){:is(a,button).k-chip[data-sticker]:active:not(:disabled) .k-chip-sticker{rotate:-8deg;scale:.96;transition-duration:var(--ls-duration)}}
 +/* Disabled (a part with nothing in it, or nothing to filter): the words fade (the spec's disabled state) and the
 +   sticker goes grey and half strong, so a sticker in full colour never says a chip can be pressed when it cannot. */
@@ -319,3 +319,49 @@ index 15d7b38..6d58d3a 100644
  <p class="demo-line">You have <span class="k-chip" data-sticker><span class="k-chip-sticker" aria-hidden="true">📌</span>4 due today</span> and <span class="k-chip" data-sticker><span class="k-chip-sticker" aria-hidden="true">⏳</span>2 waiting</span> on others.</p>
 -<p class="demo-line"><span class="k-chip" data-sticker><span class="k-chip-sticker" aria-hidden="true">{{icon:calendar}}</span>2 meetings</span> start this line, and <span class="k-chip" data-sticker><span class="k-chip-sticker" aria-hidden="true">📅</span>2 meetings ahead</span><span class="k-chip-after">,</span> then a comma.</p>
 +<p class="demo-line"><span class="k-chip" data-sticker><span class="k-chip-sticker" aria-hidden="true">{{icon:calendar}}</span>2 meetings</span> start this line, and <span class="k-chip" data-sticker><span class="k-chip-sticker" aria-hidden="true">📅</span>2 meetings ahead</span>, then a comma.</p>
+diff --git a/lib/assign.mjs b/lib/assign.mjs
+index 6939a12..b8f02b9 100644
+--- a/lib/assign.mjs
++++ b/lib/assign.mjs
+@@ -10,7 +10,8 @@
+ import { CLEAR, SLOTS, STEPS } from './theme.mjs';
+ 
+ /** Where each state lives on an element, in the order rules are written: disabled last, so it wins over the others.
+- * Hover and pressed never match a disabled element; hover only applies where the pointer can hover. */
++ * Hover and pressed never match a disabled element; hover only applies where the pointer can hover and is fine (a
++ * touch screen that claims hover would keep it after a tap; press is what a finger gets). */
+ // The exclusion sits in :where(), so it adds no specificity: every state is one class-level step above rest.
+ const ENABLED = ':not(:where(:disabled,[data-disabled]))';
+ // Invalid comes before focus, so a focused invalid field shows the one focus treatment (the danger line returns on blur).
+@@ -189,7 +190,7 @@ function rule(selector, decls, state) {
+     return own.length ? `${selector}${pseudo}{${own.map(([k, v]) => `${k}:${v}`).join(';')}}` : '';
+   }).join('');
+   if (!body) return '';
+-  return state === 'hover' ? `@media (hover:hover){${body}}` : body;
++  return state === 'hover' ? `@media (hover:hover) and (pointer:fine){${body}}` : body;
+ }
+ /** What differs from `base`, plus every property in `also`. */
+ const changed = (decls, base, also = []) => {
+diff --git a/components/button/structure.css b/components/button/structure.css
+index 1121751..757a495 100644
+--- a/components/button/structure.css
++++ b/components/button/structure.css
+@@ -1,5 +1,5 @@
+ .k-button{position:relative;display:inline-flex;align-items:center;justify-content:center;border:0;cursor:pointer;white-space:nowrap;text-decoration:none;transition-property:background-color,color,box-shadow,translate;transition-duration:var(--ls-hover-out),var(--ls-hover-out),var(--ls-hover-out),var(--ls-duration);transition-timing-function:var(--ls-ease)}
+-@media (hover:hover){.k-button:hover:not(:where(:disabled,[data-disabled])){transition-duration:var(--ls-hover-in),var(--ls-hover-in),var(--ls-hover-in),var(--ls-duration)}}
++@media (hover:hover) and (pointer:fine){.k-button:hover:not(:where(:disabled,[data-disabled])){transition-duration:var(--ls-hover-in),var(--ls-hover-in),var(--ls-hover-in),var(--ls-duration)}}
+ .k-button:active:not(:where(:disabled,[data-disabled],[data-pending])){translate:0 var(--ls-press)}
+ .k-button:disabled{cursor:default}
+ /* Icon-only: the icon is one line of the text tall (20 in the 44 button, 24 in the 56 one), so the square matches its
+diff --git a/components/list/structure.css b/components/list/structure.css
+index 1389442..5d0bc25 100644
+--- a/components/list/structure.css
++++ b/components/list/structure.css
+@@ -34,6 +34,6 @@
+ .k-list-title:is(button,a){display:block;max-inline-size:100%;color:inherit;font:inherit;text-align:start}
+ button.k-list-title{appearance:none;background:none;border:0;padding:0;cursor:pointer}
+ a.k-list-title{text-decoration-line:underline;text-decoration-thickness:from-font;text-underline-position:from-font}
+-@media (hover:hover){button.k-list-title:hover:not(:where(:disabled,[data-disabled])){text-decoration-line:underline;text-decoration-thickness:from-font;text-underline-position:from-font}}
++@media (hover:hover) and (pointer:fine){button.k-list-title:hover:not(:where(:disabled,[data-disabled])){text-decoration-line:underline;text-decoration-thickness:from-font;text-underline-position:from-font}}
+ /* The selected row (its details are open): a quiet fill that reaches xs past the row's sides, its words where they were. */
+ .k-list-row:is([aria-current="true"],[data-selected]){margin-inline:calc(-1 * var(--ls-space-xs));padding-inline:var(--ls-space-xs)}

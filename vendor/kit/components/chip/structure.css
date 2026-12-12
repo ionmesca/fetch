@@ -78,9 +78,9 @@ span.k-chip{pointer-events:none;cursor:default}
 :root[data-theme="dark"] .k-chip[data-sticker] .k-chip-sticker{color:var(--k-stick-edge-dark)}
 /* Hover lifts the sticker a little: a twentieth bigger and 3 degrees straighter, as if its corner came up under the
    finger. Pressing flattens it back onto the pill, a touch under its size, while the chip goes down. Only the sticker
-   moves; the pill answers with its fill as before. Pointers that can hover only.
+   moves; the pill answers with its fill as before. Fine pointers that can hover only.
    Under reduced motion nothing turns or grows: hover and press are the pill's fill alone. */
-@media (hover:hover) and (prefers-reduced-motion:no-preference){:is(a,button).k-chip[data-sticker]:hover:not(:disabled) .k-chip-sticker{rotate:-5deg;scale:1.05;transition-duration:var(--ls-hover-in)}}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){:is(a,button).k-chip[data-sticker]:hover:not(:disabled) .k-chip-sticker{rotate:-5deg;scale:1.05;transition-duration:var(--ls-hover-in)}}
 @media (prefers-reduced-motion:no-preference){:is(a,button).k-chip[data-sticker]:active:not(:disabled) .k-chip-sticker{rotate:-8deg;scale:.96;transition-duration:var(--ls-duration)}}
 /* Disabled (a part with nothing in it, or nothing to filter): the words fade (the spec's disabled state) and the
    sticker goes grey and half strong, so a sticker in full colour never says a chip can be pressed when it cannot. */

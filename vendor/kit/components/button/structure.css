@@ -1,5 +1,5 @@
 .k-button{position:relative;display:inline-flex;align-items:center;justify-content:center;border:0;cursor:pointer;white-space:nowrap;text-decoration:none;transition-property:background-color,color,box-shadow,translate;transition-duration:var(--ls-hover-out),var(--ls-hover-out),var(--ls-hover-out),var(--ls-duration);transition-timing-function:var(--ls-ease)}
-@media (hover:hover){.k-button:hover:not(:where(:disabled,[data-disabled])){transition-duration:var(--ls-hover-in),var(--ls-hover-in),var(--ls-hover-in),var(--ls-duration)}}
+@media (hover:hover) and (pointer:fine){.k-button:hover:not(:where(:disabled,[data-disabled])){transition-duration:var(--ls-hover-in),var(--ls-hover-in),var(--ls-hover-in),var(--ls-duration)}}
 .k-button:active:not(:where(:disabled,[data-disabled],[data-pending])){translate:0 var(--ls-press)}
 .k-button:disabled{cursor:default}
 /* Icon-only: the icon is one line of the text tall (20 in the 44 button, 24 in the 56 one), so the square matches its

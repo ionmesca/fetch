@@ -81,7 +81,8 @@ known, and what would close it. Decisions already taken are in [adr/](adr/); how
     meetings tab, transcripts read from Google Drive, and wording.
 23. **An alert for a failed run.** None is sent today; a failed run shows only in `Events` and the page's footer.
 24. **The phone.** (a) Not yet felt on a real phone inside claude.ai: the home bar and notch, a pull at the top of a
-    list, the swipe and the sheet. (b) Lines of what was acted on in a walk show only once the walk is done. (c) Swiping
+    list, the swipe and the sheet, whether the Claude iOS app's top bar covers the pup and search, and whether a tap
+    leaves a hover lit anywhere (the 12 Dec mobile-native pass is checked from code and emulation only). (b) Lines of what was acted on in a walk show only once the walk is done. (c) Swiping
     a row to tick or snooze is not built. (d) The weakest drawings are the sniffing pup's front paws and the gallop's
     mid-stride. (e) Calendar's phone design (one day to swipe, planned by tap) is checked in emulation only: whether
     the sideways swipe inside the hours' up-and-down scroll feels right on iOS, and whether the day strip should also
@@ -100,8 +101,10 @@ known, and what would close it. Decisions already taken are in [adr/](adr/); how
     licensed font and icons), so Fetch can vendor the kit unchanged.
 27. **Kit gaps the phone added:** a phone shell with tabs (built in `app/page.css`), a sheet that pulls down, a row of
     cards to swipe, a day strip over a row of days that snaps (Calendar on a phone);
-    `lib/assign.mjs` writes hover rules without `(pointer:fine)`, the kit's base has no touch layer, and
-    `--ls-text-input` switches by width only. They belong to the kit.
+    the kit's base has no touch layer, `--ls-text-input` switches by width only, and several pieces (toggle group,
+    tabs, collapsible, checkbox, radio, the date picker's days) have a hover but no pressed state. They belong to the
+    kit. Hover for fine pointers only (`lib/assign.mjs`, Button, Chip, List) is carried in `vendor/kit.patch` until the
+    kit takes it.
 29. **Faces.** No colleague directory ships, so faces are initials. A per-person directory built at set-up, outside
     the hash list, is possible; nothing is built ([adr/0013-no-colleague-directory-ships.md](adr/0013-no-colleague-directory-ships.md)).
 30. **The landing page.** The public page that introduces Fetch stayed in the kit's repository: its markup, script,

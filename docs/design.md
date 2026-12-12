@@ -142,7 +142,7 @@ step aside while a walk is under way, since its own bar is under the thumb then 
 
 Only a list, a card, the day's hours or Track progress scrolls; the page itself never does, so nothing pulls or bounces behind it. A
 field's text is the size a phone does not zoom in on, and every pressable has its own pressed state, since a finger
-gets no hover. What is still open on a real phone is in [OPEN.md](OPEN.md).
+gets no hover (a hover answers only a pointer that can hover and is fine). What is still open on a real phone is in [OPEN.md](OPEN.md).
 
 Check the phone whenever a change touches All work, Calendar, Track progress or a walk: `node checks/phone-shots.mjs` (and
 `--dark`), then `node checks/phone-board.mjs` for a contact sheet in `shots/phone/`. `pnpm check` clicks through the

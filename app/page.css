@@ -10,16 +10,19 @@ body{background:var(--ls-neutral-3);color:var(--ls-neutral-10);font-family:var(-
 
 /* ---------- touch: what makes a page in a browser feel like a page, on a phone (kit gap: the kit's base has none of
    it). No grey flash on a tap (each pressable has its own pressed state, below); no text growing when the phone is
-   turned; a pull past the top stays in the page, so it neither reloads the browser's page nor drags the frame the
-   artifact sits in (the page keeps its own bounce); a tap is a tap at once, never the first half of a double tap;
-   a long press on a control does not select its label or open the callout (what is content stays selectable); and
+   turned; the page itself never scrolls (only its lists, cards and sheets do, each holding its own pull with
+   `contain`), so a pull past the top or the foot moves nothing behind them: it neither reloads the browser's page,
+   bounces the page, nor drags the frame the artifact sits in; a tap is a tap at once, never the first half of a
+   double tap, and pinching still zooms; a long press on a control (a button, a tab, a chip, a sticker, an option)
+   does not select its label or open the callout (what is content, a title or a draft, stays selectable); and
    wherever the pointer is a finger, at any width, a field's text is the size a phone does not zoom in on (the kit
-   does this by width only). `:where` keeps these under every later rule (the grip and the divider own every axis). */
+   does this by width only), the hidden field a copy falls back to included. `:where` keeps these under every later
+   rule (the grip, the divider and the sheet's handle own every axis). */
 html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%}
-html,body{overscroll-behavior:contain}
-:where(button,a,summary,label,[role="button"],[role="switch"],[role="tab"],[data-do]){touch-action:manipulation}
-:where(button,summary,[role="button"],[role="switch"],[role="tab"]){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-@media (pointer:coarse){:root{--ls-text-input:var(--ls-text-m);--ls-leading-input:var(--ls-leading-m)}}
+html,body{overscroll-behavior:none}
+:where(button,a,summary,label,[role="button"],[role="switch"],[role="tab"],[role="option"],[role="checkbox"],[role="radio"],[role^="menuitem"],[data-do]){touch-action:manipulation}
+:where(button,summary,[role="button"],[role="switch"],[role="tab"],[role="option"],[role="checkbox"],[role="radio"],[role^="menuitem"]){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@media (pointer:coarse){:root{--ls-text-input:var(--ls-text-m);--ls-leading-input:var(--ls-leading-m)}:where(input,textarea,select){font-size:var(--ls-text-input)}}
 
 /* ---------- shell (kit gap: an app shell, a side navigation beside one view) ---------- */
 .app{--side:calc(var(--ls-space-xxl) * 5);display:grid;grid-template-columns:var(--side) minmax(0,1fr);column-gap:var(--ls-space-xl);padding-left:max(var(--ls-space-l),env(safe-area-inset-left,0px));padding-right:max(var(--ls-space-l),env(safe-area-inset-right,0px))}
@@ -105,8 +108,7 @@ html,.side,.f-body,.ages,.cal,.ago,.bands,.stage,.pool,.index,.sheet,.keys{scrol
   button.st:hover .ico{opacity:1}
   button.st[data-state="maybe"]:hover .maybe-q{visibility:hidden}
   :is(.bh-fold,.back,button.agob):hover{color:var(--ls-neutral-10)}
-  .sky[aria-checked="false"]:hover .sun{rotate:-8deg}
-  .sky[aria-checked="true"]:hover .moon{rotate:-8deg}
+  @media (prefers-reduced-motion:no-preference){.sky[aria-checked="false"]:hover .sun,.sky[aria-checked="true"]:hover .moon{rotate:-8deg}}
   .split-h:hover::after{inset-inline-start:calc(50% - var(--ls-border-l) / 2);inline-size:var(--ls-border-l);background:var(--ls-neutral-7);transition-duration:var(--ls-hover-in)}
   :is(.kb,.poolrow):hover{background:var(--ls-quiet-strong)}
   .dot:hover{background:var(--ls-quiet-strong)}
@@ -114,12 +116,15 @@ html,.side,.f-body,.ages,.cal,.ago,.bands,.stage,.pool,.index,.sheet,.keys{scrol
 /* Pressed: the answer a finger gets the moment it lands, since touch has no hover (and a mouse gets one step more
    than its hover). A fill for what has one, the tick gives a little, a plain word darkens. A row is pressed through
    its title, which covers it, so pressing its tick or its snooze does not light the row. */
-:is(button.bar-row,.nav-i:not([aria-current="page"]),.ix:not([aria-current="true"]),.upnext,.snz-pick,.row-snz,.kb,.poolrow,.dot,.mix-r,.pc,.ic,.bdg:not([aria-pressed="true"]),button.shelf-day:not([aria-pressed="true"])):active{background:var(--ls-quiet-strong);transition-duration:var(--ls-hover-in)}
+:is(button.bar-row,.nav-i:not([aria-current="page"]),.ix:not([aria-current="true"]),.upnext,.snz-pick,.row-snz,.kb,.poolrow,.dot,.mix-r,.pc,.ic,.bdg:not([aria-pressed="true"]),button.shelf-day:not([aria-pressed="true"]),.place:not([aria-pressed="true"]),.urgent-l,.meta .k-select-trigger,a.rel):active{background:var(--ls-quiet-strong);transition-duration:var(--ls-hover-in)}
 .row:not([aria-current="true"]):has(button.row-t:active){--fill:var(--ls-quiet-strong)}
 :is(.bands,.bands-x) .bh:has(button.bh-fold:active){background:var(--ls-quiet-strong)}
 button.k-chip:active{background-color:var(--ls-neutral-5)}
 button.st:active{scale:96%}
-:is(.bh-fold,.back,button.agob):active{color:var(--ls-neutral-10)}
+:is(.bh-fold,.back,button.agob,a.ev-w,.k-toggle-group button):active{color:var(--ls-neutral-10)}
+:is(button.dl-t,.head-say a):active{text-decoration-color:currentColor}
+:is(.prep,.cue) .k-button[data-variant="ghost"]:active{background-color:var(--ls-neutral-5)}
+.blk:active:not(:has(>.grip:active)){translate:0 var(--ls-press)}
 
 /* A link in small print (kit gap): Show more, Walk through, Open. */
 .more{align-self:flex-start;padding:0;border:0;background:none;color:var(--ls-neutral-9);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-medium);text-decoration-line:underline;text-decoration-thickness:from-font;text-underline-position:from-font;cursor:pointer;white-space:nowrap}
@@ -214,7 +219,7 @@ span.st-pick{padding:var(--ls-space-xxs) var(--ls-space-s)}
 .meta.plan .due{margin-inline-start:var(--ls-space-m)}
 .due[data-over],.due[data-over] .ico{color:var(--ls-danger)}
 .meta .k-select-trigger{min-inline-size:0;gap:var(--ls-space-xxs);padding:var(--ls-space-xxs) var(--ls-space-xs);border-radius:var(--ls-radius-control,var(--ls-radius-s));background:none;box-shadow:none;font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-regular);color:var(--ls-neutral-10)}
-.meta .k-select-trigger:hover{background:var(--ls-quiet)}
+@media (hover:hover) and (pointer:fine){.meta .k-select-trigger:hover{background:var(--ls-quiet)}}
 .meta .k-select-trigger .ico{color:var(--ls-neutral-8)}
 /* A section under a small heading; a heading with an action keeps it at the line's end. */
 .sec{display:flex;flex-direction:column;gap:var(--ls-space-s);min-inline-size:0}
@@ -236,7 +241,7 @@ span.st-pick{padding:var(--ls-space-xxs) var(--ls-space-s)}
 .ev-w{flex:0 1 auto;max-inline-size:100%;display:inline-flex;align-items:center;gap:var(--ls-space-xxs);min-inline-size:0;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-9);text-decoration:none;white-space:nowrap}
 .ev-w>span{overflow:hidden;text-overflow:ellipsis}
 .ev-w>.ico:last-child{color:var(--ls-neutral-8)}
-a.ev-w:hover{color:var(--ls-neutral-10);text-decoration-line:underline;text-underline-offset:var(--ls-space-xxs)}
+@media (hover:hover) and (pointer:fine){a.ev-w:hover{color:var(--ls-neutral-10);text-decoration-line:underline;text-underline-offset:var(--ls-space-xxs)}}
 .ev-t{flex:none;margin-inline-start:auto;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8);white-space:nowrap}
 .ev-x{margin:var(--ls-space-xxs) 0 0;font-size:var(--ls-text-m);line-height:var(--ls-leading-m);color:var(--ls-neutral-10);max-inline-size:68ch;overflow-wrap:anywhere}
 /* Decided and still open: two short lines under their names. */
@@ -271,9 +276,9 @@ a.ev-w:hover{color:var(--ls-neutral-10);text-decoration-line:underline;text-unde
 .run-l{font-weight:var(--ls-weight-medium)}
 .f-acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-xs)}
 .prep>.k-button[data-variant="ghost"]{align-self:flex-start;margin-inline-start:calc(-1 * var(--ls-space-s))}
-.prep .k-button[data-variant="ghost"]:hover,.cue .k-button[data-variant="ghost"]:hover{background:var(--ls-quiet-strong)}
+@media (hover:hover) and (pointer:fine){.prep .k-button[data-variant="ghost"]:hover,.cue .k-button[data-variant="ghost"]:hover{background:var(--ls-quiet-strong)}}
 .k-button.lead-b[data-variant="ghost"]{background:var(--ls-neutral-1);color:var(--ls-neutral-10);box-shadow:var(--ls-shadow-s)}
-.k-button.lead-b[data-variant="ghost"]:hover{background:var(--ls-neutral-1);box-shadow:var(--ls-shadow-m)}
+@media (hover:hover) and (pointer:fine){.k-button.lead-b[data-variant="ghost"]:hover{background:var(--ls-neutral-1);box-shadow:var(--ls-shadow-m)}}
 /* Where it stands, said once: snoozed, waiting, back for a reason (blue). Waiting's fill is mixed from the waiting box's
    own colour, so it is one amber in both themes (kit gap: the theme's warning-soft is another hue on a dark page). */
 .cue{--k-font:var(--ls-text-s);display:flex;align-items:center;gap:var(--ls-space-s);padding:var(--ls-space-s) var(--ls-space-s) var(--ls-space-s) var(--ls-space-m);border-radius:var(--ls-radius-l);background:var(--ls-quiet);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9)}
@@ -285,7 +290,7 @@ a.ev-w:hover{color:var(--ls-neutral-10);text-decoration-line:underline;text-unde
 /* Related work and links: a row each, its mark, its words, its state, and the way there. */
 .rels{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .rel{--k-font:var(--ls-text-s);display:flex;align-items:center;gap:var(--ls-space-s);min-block-size:var(--ls-space-xl);margin-inline:calc(-1 * var(--ls-space-s));padding:var(--ls-space-xxs) var(--ls-space-s);border-radius:var(--ls-radius-m);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-10);text-decoration:none}
-a.rel:hover{background:var(--ls-quiet)}
+@media (hover:hover) and (pointer:fine){a.rel:hover{background:var(--ls-quiet)}}
 .rel-m{flex:none;display:inline-grid;place-items:center;inline-size:var(--ls-leading-s)}
 .rel-m .st{--b:var(--ls-leading-xs);--k-font:var(--ls-text-xxs)}
 .rel-t{flex:1 1 auto;min-inline-size:0;overflow-wrap:anywhere}
@@ -535,7 +540,7 @@ ui-hover-card.glance-hc,.glance-hc ui-hover-card-trigger{display:contents}
 :root[data-keyboard] :is(.k-menu,.k-popover,ui-select-content,.k-toggle-thumb,.k-toggle-group button,.sky svg,.k-button,.k-chip,.st){transition:none}
 :is(.k-menu,.k-popover,ui-select-content)[data-ending-style]{pointer-events:none}
 @media (prefers-reduced-motion:reduce){
-  :is(.sky:active svg,button.st:active,.sky:hover .sun,.sky:hover .moon){rotate:none;scale:none}
+  :is(.sky:active svg,button.st:active){rotate:none;scale:none}
   .sky[aria-checked] :is(.sun,.moon){scale:none;rotate:none}
   .play .cheer{animation:none}
 }
@@ -1087,13 +1092,15 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
 }
 /* ---------- a phone: an app in one screen (kit gap: a phone shell, a sheet that pulls down, cards to swipe).
    The pup and search on top, the view between, and under the thumb its three tabs. Only a list, a card or Track
-   progress scrolls; the page itself never does, so nothing pulls or bounces behind it. The host's frame pads the page for the
-   notch and the home bar, so what is in the flow adds nothing for them; what is fixed over the page (the sheet, the
-   search) does. ---------- */
+   progress scrolls; the page itself never does, so nothing pulls or bounces behind it. The shell is as tall as what is
+   in view (dvh: it follows a browser's bar as it shows and hides). The host's frame pads the page for the notch and
+   the home bar, where the insets below are nothing; what sits on the foot (the tabs, a walk's bar, the sheet, a
+   toast) and what is fixed over the page (the sheet, search) still keeps clear of the home bar itself, for a frame
+   that does not. ---------- */
 @media (--phone){
   :root{--bar:calc(var(--ls-space-xxl) + var(--ls-space-xs));--tap:calc(var(--ls-space-xxl) - var(--ls-space-xxs))}
   html{box-sizing:border-box}
-  html,body{block-size:100%;overflow:hidden}
+  html,body{block-size:100dvh;overflow:hidden}
   .app{display:grid;grid-template:"brand find" auto "main main" minmax(0,1fr) "tabs tabs" auto / minmax(0,1fr) auto;column-gap:0;block-size:100%;padding:0}
   .side{display:contents}
   .side .grow,.status,.keys,.glance,.side .nav-i .soft,.find :is(.nav-l,kbd){display:none}
@@ -1104,7 +1111,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .find .nav-i{justify-content:center;inline-size:var(--tap);block-size:var(--tap);padding:0;border-radius:calc(var(--tap) * var(--ls-pill-share) / 2);color:var(--ls-neutral-10)}
   .find .nav-i.search-f{background:none}
   /* under the thumb: the three views as tabs, each its icon over its name; put away while a walk is under way */
-  .side .nav-g.views{grid-area:tabs;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ls-space-xxs);padding:var(--ls-space-xxs) var(--ls-space-xs);background:var(--ls-neutral-1);box-shadow:0 calc(-1 * var(--ls-border-s)) 0 var(--ls-border-color)}
+  .side .nav-g.views{grid-area:tabs;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ls-space-xxs);padding:var(--ls-space-xxs) var(--ls-space-xs) calc(var(--ls-space-xxs) + env(safe-area-inset-bottom,0px));background:var(--ls-neutral-1);box-shadow:0 calc(-1 * var(--ls-border-s)) 0 var(--ls-border-color)}
   .side .nav-g.views[hidden]{display:none}
   .views .nav-i{flex-direction:column;justify-content:center;gap:0;min-block-size:var(--tap);padding:var(--ls-space-xxs);border-radius:var(--ls-radius-m);color:var(--ls-neutral-8);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);font-weight:var(--ls-weight-medium);text-align:center}
   .views .nav-i .ico{--k-icon:var(--ls-text-l)}
@@ -1121,7 +1128,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   /* All work's header: the title, what was fetched, and Walk through at its end, on one line where it fits */
   .main[data-view="work"]>.vh>.grow{display:none}
   .main[data-view="work"]>.vh>[data-do="today"]{margin-inline-start:auto}
-  .app .sheet.parts{padding:var(--ls-space-m);gap:var(--ls-space-xl);overflow-y:auto}
+  .app .sheet.parts{padding:var(--ls-space-m);gap:var(--ls-space-xl);overflow-y:auto;overscroll-behavior:contain}
   .part{grid-template-columns:minmax(0,1fr);gap:var(--ls-space-xs)}
 
   /* All work: one list from edge to edge. A group's heading stays at the top while its rows pass under it; a row is as
@@ -1149,7 +1156,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
      Its top line and its button stay; what is between them scrolls. Fixed over the page, so it keeps clear of the
      home bar itself. */
   .scrim{position:fixed;inset:0;z-index:40;background:var(--ls-scrim)}
-  .app :is(.listwrap,.calwrap) .panel{position:fixed;z-index:41;inset-inline:0;inset-block:auto 0;align-self:auto;display:flex;flex-direction:column;gap:0;min-block-size:60%;max-block-size:calc(100% - var(--ls-space-xxl) - env(safe-area-inset-top,0px));padding:0;overflow:visible;border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0;background:var(--ls-neutral-1);box-shadow:var(--ls-shadow-xl)}
+  .app :is(.listwrap,.calwrap) .panel{position:fixed;z-index:41;inset-inline:0;inset-block:auto 0;align-self:auto;display:flex;flex-direction:column;gap:0;min-block-size:60dvh;max-block-size:calc(100dvh - var(--ls-space-xxl) - env(safe-area-inset-top,0px));padding:0;overflow:visible;border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0;background:var(--ls-neutral-1);box-shadow:var(--ls-shadow-xl)}
   .panel .grab{flex:none;display:grid;place-items:center;block-size:var(--ls-space-l);touch-action:none;cursor:grab}
   .panel .grab i{inline-size:calc(var(--ls-space-xl) + var(--ls-space-xs));block-size:var(--ls-space-xxs);border-radius:var(--ls-radius-full);background:var(--ls-neutral-5)}
   .panel>.f-top{flex:none;padding-inline:var(--ls-space-m) var(--ls-space-xs);touch-action:none}
@@ -1166,7 +1173,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .track>.focus{flex:0 0 calc(100% - var(--ls-space-l));scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;overscroll-behavior-y:contain;--k-gap:var(--ls-space-m)}
   .track[data-n="1"]>.focus{flex-basis:100%}
   .track[data-n="1"]::after{display:none}
-  .stage>.bar{flex:none;display:flex;flex-direction:column;gap:var(--ls-space-xxs);padding:var(--ls-space-xs) var(--ls-space-m)}
+  .stage>.bar{flex:none;display:flex;flex-direction:column;gap:var(--ls-space-xxs);padding:var(--ls-space-xs) var(--ls-space-m) calc(var(--ls-space-xs) + env(safe-area-inset-bottom,0px))}
   .stage>.bar>.pager{display:flex;align-items:center;justify-content:center;gap:var(--ls-space-s)}
   .stage>.bar .count{min-inline-size:calc(var(--ls-space-xxl) + var(--ls-space-xs));text-align:center}
   .stage>.k-empty-big{flex:1 1 auto;justify-content:center;padding-inline:var(--ls-space-l)}
@@ -1196,7 +1203,8 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
 
   /* Calendar: one day at a time. The week's days as a strip on top (the one in view inked, a press brings another), the
      day's line under it, then the days: a row that swipes sideways and comes to rest on one, beside hours that stay
-     put; what scrolls up and down is the hours, never the page. No time yet takes the days' place behind its toggle.
+     put; what scrolls up and down is the hours, never the page (the row of days pans sideways itself and lets an
+     up-and-down pan through to the hours). No time yet takes the days' place behind its toggle.
      A to-do opens as All work's sheet. An earlier week is one list, a day's heading over what was done. */
   .main[data-view="calendar"]>.vh{justify-content:flex-end;row-gap:var(--ls-space-xs)}
   .main[data-view="calendar"]>.vh>h1{flex:1 0 auto}
@@ -1224,7 +1232,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .app .sheet.calwrap{display:flex;flex-direction:column;align-items:stretch;overflow:hidden;background:var(--ls-neutral-1);border-block-start:var(--ls-border-s) solid var(--ls-border-color)}
   .cal-y{flex:1 1 0;min-block-size:0;overflow-y:auto;overscroll-behavior:contain;padding-block:var(--ls-space-s) var(--ls-space-l)}
   .cal-p{--h:calc(var(--ls-space-xxl) + var(--ls-space-xs));display:grid;grid-template-columns:var(--ls-space-xxl) minmax(0,1fr)}
-  .cal-days{display:grid;grid-auto-flow:column;grid-auto-columns:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
+  .cal-days{display:grid;grid-auto-flow:column;grid-auto-columns:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y pinch-zoom}
   .cal-days::-webkit-scrollbar{display:none}
   .cal-days>.col{min-inline-size:0;margin-inline-end:var(--ls-space-s);scroll-snap-align:start;scroll-snap-stop:always}
   .cal-p .blk{font-size:var(--ls-text-xs)}
@@ -1292,8 +1300,9 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .pr[data-fold]>.qh>:not(h2){margin-inline-start:0}
   .sig[data-fold] h3{display:flex}
 
-  /* a toast sits over what is pinned to the foot (main.js, liftToasts), never on it */
-  ui-toast-region.k-toasts{inset-block-end:calc(var(--lift,var(--bar)) + var(--ls-space-s) + env(safe-area-inset-bottom,0px))}
+  /* a toast sits over what is pinned to the foot (main.js, liftToasts, which measures it with its home-bar inset),
+     never on it */
+  ui-toast-region.k-toasts{inset-block-end:calc(var(--lift,calc(var(--bar) + env(safe-area-inset-bottom,0px))) + var(--ls-space-s))}
 }
 @media (max-width:359px){
   .main[data-view="progress"] .vh-t .range{display:none}

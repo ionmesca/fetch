@@ -10,7 +10,8 @@
 import { CLEAR, SLOTS, STEPS } from './theme.mjs';
 
 /** Where each state lives on an element, in the order rules are written: disabled last, so it wins over the others.
- * Hover and pressed never match a disabled element; hover only applies where the pointer can hover. */
+ * Hover and pressed never match a disabled element; hover only applies where the pointer can hover and is fine (a
+ * touch screen that claims hover would keep it after a tap; press is what a finger gets). */
 // The exclusion sits in :where(), so it adds no specificity: every state is one class-level step above rest.
 const ENABLED = ':not(:where(:disabled,[data-disabled]))';
 // Invalid comes before focus, so a focused invalid field shows the one focus treatment (the danger line returns on blur).
@@ -189,7 +190,7 @@ function rule(selector, decls, state) {
     return own.length ? `${selector}${pseudo}{${own.map(([k, v]) => `${k}:${v}`).join(';')}}` : '';
   }).join('');
   if (!body) return '';
-  return state === 'hover' ? `@media (hover:hover){${body}}` : body;
+  return state === 'hover' ? `@media (hover:hover) and (pointer:fine){${body}}` : body;
 }
 /** What differs from `base`, plus every property in `also`. */
 const changed = (decls, base, also = []) => {

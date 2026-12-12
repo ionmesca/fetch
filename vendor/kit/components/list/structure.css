@@ -34,6 +34,6 @@
 .k-list-title:is(button,a){display:block;max-inline-size:100%;color:inherit;font:inherit;text-align:start}
 button.k-list-title{appearance:none;background:none;border:0;padding:0;cursor:pointer}
 a.k-list-title{text-decoration-line:underline;text-decoration-thickness:from-font;text-underline-position:from-font}
-@media (hover:hover){button.k-list-title:hover:not(:where(:disabled,[data-disabled])){text-decoration-line:underline;text-decoration-thickness:from-font;text-underline-position:from-font}}
+@media (hover:hover) and (pointer:fine){button.k-list-title:hover:not(:where(:disabled,[data-disabled])){text-decoration-line:underline;text-decoration-thickness:from-font;text-underline-position:from-font}}
 /* The selected row (its details are open): a quiet fill that reaches xs past the row's sides, its words where they were. */
 .k-list-row:is([aria-current="true"],[data-selected]){margin-inline:calc(-1 * var(--ls-space-xs));padding-inline:var(--ls-space-xs)}
