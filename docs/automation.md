@@ -30,7 +30,9 @@ It writes to the six Notion databases only. Every other source is read-only to i
   asking twice, or an ask from a key person. Urgent: you must break off for it (a live incident, a same-day
   escalation, a deadline within four working hours).
 - **Impact by what changed for others.** Finished to-dos are rated `High`, `Medium` or `Low` by downstream effect (not
-  size or hours) and re-rated for 14 days as new evidence shows, unless `Impact` is locked.
+  size or hours) and re-checked for 14 days as new evidence shows, unless `Impact` is locked. When a source read in the
+  run proves a colleague acted because of that work, it also records one `Moved:` line in `Field reasons` (headline,
+  person, date, verbatim quote and link), even if `Impact` is locked.
 - **Idempotent writes.** To-dos match by `External key`, meetings by event ID, roll-ups by day, and every `Events` row
   carries a deterministic `Action ID`, so a retried run creates no duplicates.
 - **Private matters stay in their source.** Hiring, HR, health, performance and passwords go into no to-do, draft or meeting prep.

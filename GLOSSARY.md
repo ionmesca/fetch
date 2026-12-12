@@ -306,7 +306,8 @@ Who a **Waiting** **to-do** waits for, and what.
 _Avoid_: blocker, assignee
 
 **Field reasons**:
-Why the **automation** chose a value it set.
+Why the **automation** chose a value it set, plus at most one `Moved:` evidence line on a finished **to-do** when a
+**source** proves a colleague acted because of it.
 _Avoid_: rationale, explanation, notes
 
 **Key people**:

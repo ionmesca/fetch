@@ -187,6 +187,26 @@ Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to
 ### 8-10 · page · The pup is now a curly apricot doodle with a blue bandana. In the corner he holds the ball in his mouth. When he lets go, he peeks over the ledge with just his curls, eyes and nose showing. His face is larger in Work’s phone bar. Brush the grass beside Key on a computer
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
+### 8-11 · automation · Records when a source proves someone else moved because of your finished work (their words, date and link in Field reasons), so Track progress can highlight real results with proof
+**Needs:** 8-5
+**Before:**
+````
+- **Rate impact by what changed for others.** A quick estimate: make your best call and move on. `High`: someone else moved because of it on something that matters (unblocked, decided, shipped, reused, for a goal, customer or deadline), it removed recurring work, or it lands an effort that ran across several to-dos (whose slices take its rating). `Medium`: it helped a few people, or is a real step toward something not landed yet. `Low`: nobody else's work changed. Size and hours do not count; a 20-minute reply can be `High`. Write `Impact: <what changed>` in `Field reasons`; for 14 days after `Done at`, change it when new evidence shows, unless `Impact` is locked.
+````
+**After:**
+````
+- **Rate impact by what changed for others.** A quick estimate: make your best call and move on. `High`: someone else moved because of it on something that matters (unblocked, decided, shipped, reused, for a goal, customer or deadline), it removed recurring work, or it lands an effort that ran across several to-dos (whose slices take its rating). `Medium`: it helped a few people, or is a real step toward something not landed yet. `Low`: nobody else's work changed. Size and hours do not count; a 20-minute reply can be `High`. Write `Impact: <what changed>` in `Field reasons`; for 14 days after `Done at`, change it when new evidence shows, unless `Impact` is locked.
+  While rating or re-rating (no extra pass over sources), if a source read in this run proves a colleague acted because of this to-do's work (they say so, or their action answers it directly in the same thread or ticket), add a line of its own in `Field reasons` (keeping the rest, including `Impact:`, as is): `Moved: <headline> | <person> | <YYYY-MM-DD> | "<their words>" | <link>`. `<headline>` is a whole past-tense sentence of at most nine words starting with their first name and ending with the person's part (`after your reply`, `after your review`, `with your doc` or similar; e.g. `Nora updated 3 sites after your reply.`, `Sam sent the renewal with your doc.`); `<person>` is their canonical name in `People` (add them if missing); `<YYYY-MM-DD>` is the day they did it or said so; `"<their words>"` is their verbatim words from the source connecting their action to this work (at most 140 characters, in straight double quotes, any `|` or line break replaced by a space); `<link>` is that message, comment or ticket's plain URL. Timing alone, a name in `People`, a thank-you with no action, an open draft or a `High` rating do not establish it; when in doubt, write no line (the page shows `<headline>` as written in large type, so a false claim about a colleague is worse than none). Keep at most one `Moved:` line per to-do: in the 14-day window, write it, replace it on stronger evidence, or remove it if the evidence stops holding, even when `Impact` is locked (it is evidence, not a rating).
+````
+**Before:**
+````
+11. **Rate and re-rate Impact:** apply **Rate impact by what changed for others** to unrated to-dos closed after `since`, and re-rate 14-day closed to-dos on new evidence.
+````
+**After:**
+````
+11. **Rate and re-rate Impact:** apply **Rate impact by what changed for others** to unrated to-dos closed after `since` and, on new evidence, to 14-day closed to-dos.
+````
+
 ## Version 7 (draft, alpha)
 
 ### 7-1 · record · Adds Impact to your to-dos, so Track progress can weigh what you finished by how much it mattered
