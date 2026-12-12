@@ -31,16 +31,19 @@ await page.locator('#card [data-lead]').first().tap(); await w(500); await shot(
 for (let i = 0; i < 12 && await page.locator('.track').count(); i++) { const done = page.locator('.bar [data-do="done"], .bar [data-do="gone"]').first(); if (await done.count()) await done.tap(); else await page.locator('.bar [data-do]').last().tap(); await w(450); }
 await w(4500); await shot('c-walk-done');
 if (await page.locator('.back').count()) { await page.locator('.back').tap(); await w(500); }
-// the other tabs: Track progress (its folds, a chart's numbers on a tap), and Plan ahead (a day at a time, planned by tap)
+// the other tabs: Track progress (its parts, a card on a tap, a folder opened), and Plan ahead (a day at a time, planned by tap)
 const fails = [], check = (m, c) => { if (!c) fails.push(m); };
 await page.locator('.views .nav-i[data-arg="progress"]').tap(); await w(1500); await shot('g-progress');
-await page.locator('.prog').evaluate((el) => { el.scrollTop = el.scrollHeight; }); await shot('h-progress-folded');
-await page.locator('#pr-pile .pr-fold').tap(); await w(500); await page.locator('#pr-pile').evaluate((el) => el.scrollIntoView({ block: 'start' })); await w(300);
-await page.locator('#pr-pile .pc').nth(4).tap(); await shot('i-progress-pile-tapped');
-check('a tap on a chart\'s column shows its numbers', /open at the day’s end, \d+ came in, \d+ done/.test(await page.locator('#tip-text').textContent()) && await page.locator('#tip-text').isVisible());
-await page.locator('.prog').evaluate((el) => { el.scrollTop = 0; }); await w(300);
-await page.locator('.head-say a[href="#pr-stuck"]').tap(); await shot('j-progress-stuck');
-check('the sentence\'s link opens a folded section', (await page.locator('#pr-stuck .pr-fold[aria-expanded="true"]').count()) === 1);
+await page.locator('.rack:not([data-solo]) .pk-name').first().tap(); await w(600); await shot('h-progress-folder');
+check('a tap on a folder\'s name opens it in place', (await page.locator('#pr-folder .todo-l').count()) > 0);
+await page.locator('#pr-folder [data-do="prfolder"]').tap(); await w(300);
+await page.locator('#pg-pile').evaluate((el) => el.scrollIntoView({ block: 'center' })); await w(300);
+await page.locator('.stacks button.pt').nth(3).tap(); await shot('i-progress-pile-tapped');
+check('a tap on a day\'s stack shows its numbers in a card', /· \d+ open/.test(await page.locator('#pcard .pc-h').textContent()) && /\d+ came in/.test(await page.locator('#pcard').textContent()) && await page.locator('#pcard').isVisible());
+await page.locator('#pg-old').evaluate((el) => el.scrollIntoView({ block: 'center' })); await w(300);
+await page.locator('.leaf').first().tap(); await shot('j-progress-page-tapped');
+check('a tap on a calendar page shows its to-do as a link', (await page.locator('#pcard .todo-l').count()) === 1);
+await page.locator('.pg-old .claim').tap(); await w(200);
 await page.locator('.views .nav-i[data-arg="calendar"]').tap(); await w(500); await shot('k-calendar');
 await page.locator('.cal-days .col').first().locator('.blk[data-kind="meeting"]').first().tap(); await shot('l-calendar-meeting-tapped');
 check('a tap on a meeting shows its time and its name', /^\d+:\d\d–\d+:\d\d \S/.test(await page.locator('#tip-text').textContent()) && await page.locator('#tip-text').isVisible());

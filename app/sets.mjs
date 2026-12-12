@@ -3,7 +3,8 @@
 //   palette            eight pairs of paper and ink; the papers also fill the ready stickers (pup/stickers/ready-*.svg)
 //   folderOf(area, s)  the folder an area wears: the motif its record sticker names (s, one emoji), else a word in its
 //                      name, else a stable pick from the name
-//   folder(i)          one of the 64 folders, as markup
+//   folder(i, label, look)  one of the 64 folders, as markup; `look` 'plain' leaves its motif out
+//   jacket(i)          the same folder standing open, large: { back, front }, a slip of paper's place between them
 //   doodle(name)       a person's drawing, one of 24, picked from the name; nothing about a person is read from it
 // Pure: no DOM, nothing read. A name is a seed only, so two people may share a drawing.
 
@@ -51,9 +52,15 @@ export function folderOf(area, sticker = '') {
   const pick = hash(area) % (MOTIF_NAMES.length - 1); // never the ring (index 4) by chance
   return pick >= 4 ? pick + 1 : pick;
 }
-export function folder(i, label = '') {
+export function folder(i, label = '', look = '') {
   const [, paper, ink] = palette[i % 8];
-  return `<svg class="folder" viewBox="0 0 40 40"${label ? ` role="img" aria-label="${label}"` : ' aria-hidden="true"'} fill="${paper}" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9Q2 5 6 5H13Q14 5 15 6L18 9H34Q38 9 38 13V31Q38 35 34 35H6Q2 35 2 31Z" stroke-width="1.7"/><path d="${MOTIFS[MOTIF_NAMES[i]]}" fill="none" transform="translate(9.8 12) scale(.85)" stroke-width="2.65"/></svg>`;
+  return `<svg class="folder" viewBox="0 0 40 40"${label ? ` role="img" aria-label="${label}"` : ' aria-hidden="true"'} fill="${paper}" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9Q2 5 6 5H13Q14 5 15 6L18 9H34Q38 9 38 13V31Q38 35 34 35H6Q2 35 2 31Z" stroke-width="1.7"/>${look === 'plain' ? '' : `<path d="${MOTIFS[MOTIF_NAMES[i]]}" fill="none" transform="translate(9.8 12) scale(.85)" stroke-width="2.65"/>`}</svg>`;
+}
+/** A folder standing open, large: its back with the tab, and its front pocket with the motif, as two drawings, so a
+ * slip of paper can stand between them (Track progress's spotlight: the message a piece of work drew). */
+export function jacket(i) {
+  const [, paper, ink] = palette[i % 8], svg = (cls, d) => `<svg class="${cls}" viewBox="0 0 220 160" aria-hidden="true" fill="${paper}" stroke="${ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  return { paper, ink, back: svg('jacket-b', '<path d="M2 14Q2 3 14 3H73Q79 3 84 9L93 20H207Q218 20 218 32V145Q218 157 204 157H16Q2 157 2 145Z"/>'), front: svg('jacket-f', `<path d="M2 55Q2 42 13 42H207Q218 42 218 55V145Q218 157 204 157H16Q2 157 2 145Z"/><path d="${MOTIFS[MOTIF_NAMES[i]]}" fill="none" transform="translate(73 63) scale(2.7)" stroke-width="1.8"/>`) };
 }
 
 /* ---------- doodles: 24 drawn people on a 48 grid, cropped to their circle by the page's styles ---------- */

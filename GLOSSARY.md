@@ -306,8 +306,15 @@ Who a **Waiting** **to-do** waits for, and what.
 _Avoid_: blocker, assignee
 
 **Field reasons**:
-Why the **automation** chose a value it set.
+Why the **automation** chose a value it set. On a finished **to-do** it may also hold one **evidence line**.
 _Avoid_: rationale, explanation, notes
+
+**Evidence line**:
+One line in a finished **to-do**'s **field reasons** that says what the work moved, in five parts:
+`Moved: <headline> | <person> | <YYYY-MM-DD> | "<their words>" | <link>`. The headline is a whole sentence, the person
+one of the to-do's people by their exact name, the words their own, the link the source message. The **page** reads it
+whole or not at all, and never writes it.
+_Avoid_: proof, quote, testimonial
 
 **Key people**:
 The few colleagues whose asks are always High for this owner.
@@ -495,8 +502,30 @@ as in **Keep 1 suggestion**.
 _Avoid_: accept all
 
 **Track progress**:
-The view of what the owner finished and how the pile moved over a chosen **range**.
-_Avoid_: stats, insights, report; Progress only as a short form in prose
+The view of what the owner finished and for whom, and how the pile moved, over a chosen **range**. It is nine parts,
+each a claim over a picture.
+_Avoid_: stats, insights, report; Progress only as a short form in prose; moment for one of its parts (a **moment** is
+the day's)
+
+**Spotlight**:
+What **Track progress** opens on: the latest to-do done in the **range** with **impact** High and an **evidence
+line**, said in that line's headline. With none, the page opens on the count of what was done and its **areas**.
+_Avoid_: hero, highlight, win of the week
+
+**Claim**:
+The one large line a part of **Track progress** opens on, saying its answer ("The pile is 5 heavier").
+_Avoid_: headline (that is the **evidence line**'s first part), title, stat
+
+**Card** (on Track progress):
+What an object of a picture shows on hover, focus or tap: its numbers and the **to-dos** behind them, each a link
+into **Work**. One card at a time, and none inside another.
+_Avoid_: tooltip, popover, preview, modal
+
+**Unexplained**:
+The part of the pile's change over a **range** that neither what came in nor what was done accounts for: **to-dos**
+snoozed, closed as **Not mine** or **put back**, for which the **record** keeps no day. The page gives the number and
+no cause.
+_Avoid_: missing, error, drift
 
 **Range**:
 The span **Track progress** counts over: this week so far, 7 days, 14 days or 5 weeks.

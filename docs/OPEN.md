@@ -144,3 +144,10 @@ Recorded, not resolved: behaviour is unchanged until each is decided.
 39. **Tool names differ by store.** `To-dos.Source` says `Calendar`; `Events.Tool` says `Google Calendar`.
 40. **"Twice a day."** The set-up skill's default schedule is twice a day, while each owner sets their own and the page
     promises no next run. Keep wording that names twice a day as the default, not a promise.
+41. **Nothing writes the evidence line yet.** Track progress opens on a spotlight only when a finished to-do's
+    `Field reasons` holds a whole `Moved:` line ([GLOSSARY.md](../GLOSSARY.md), evidence line). The page reads it;
+    no step of the automation writes it, so every real page opens on the count and the folders until the template
+    teaches it (a `CHANGES.md` entry of its own). The stand-in's record carries two such lines.
+42. **Where a to-do was closed is known for few.** The record keeps the tool of the automation's own closing and
+    merged pull requests; a to-do the owner closed on the page has neither, so Track progress's "closed in" tools
+    cover only part of what was done, and say so by their counts.

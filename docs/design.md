@@ -7,7 +7,7 @@ For contributors changing what the page shows and how it behaves. How it is buil
 ## What the page is for
 
 **Work** is where you choose what to do next. **Plan ahead** puts work around meetings.
-**Track progress** shows what came in, what got done and what is stuck. Each has one fixed bar.
+**Track progress** shows what got done and for whom, what came in and what is stuck. Each has one fixed bar.
 Work keeps its bar over the list, with a separate top for the open to-do. A line separates panes.
 Scrolling content fades under each bar through a narrow, masked blur. The tint works on its own when the
 browser cannot blur. In Plan ahead the hours fade under the pinned days, and No time yet has its own fade.
@@ -203,13 +203,9 @@ The last item scrolls clear of the tray and the home bar. Walk actions sit above
 - **Work** puts the larger pup face, title, count, ball and sliders on one line. Tap the pup for the summary, the title
   for area counts, or Search beside the tray for the theme switch. The pills scroll sideways. A to-do opens in a sheet that pulls down to close.
   **Go through** opens a sheet with the group, position and arrows above the swipeable cards and actions at the foot.
-- **Track progress** scrolls under a fixed row with the title, range and dates.
-  On the move it keeps short: the first two sections show whole,
-  and each later one is its question and its answer, the question a fold that opens the rest in place; a link in the
-  sentence on top opens its section and goes to it. The done list starts at five rows and the stuck list at five, each
-  with Show more. The charts over days take the whole width on the shelf's day columns, their keys in a row over them;
-  the pile's line says its numbers at both ends, so its ticks give way. A chart's mark that only says its numbers in a
-  tooltip says them when tapped.
+- **Track progress** scrolls under a fixed row with the title, range and dates. The same nine parts in one column,
+  nothing folded: a claim over its picture, the folders three to a row, the two comparisons one under the other.
+  Every card comes on a tap and sits clear of the tab tray; a tap elsewhere puts it away.
 - **Plan ahead** is one day at a time (decided 12 Dec 2026). Press the date between the arrows to choose a week or day.
   The date follows a swipe. Today returns to the grid from another day or No time yet. Under it, the day's line: the meeting bar, how many to-dos are planned, and Keep N for that day's suggestions in one press. Then the day
   itself, the whole width beside hours that stay put: a row of days that swipes sideways and comes to rest on one,
@@ -228,30 +224,67 @@ phone at 390 and 320 px wide.
 
 ## Track progress
 
-The card scrolls inside the same frame as the other views. The range picker shows dates beside a miniature calendar for each choice.
-Each calendar has five rows, Monday to Sunday. Filled squares run from the first day of the range to
-today’s dot. This week starts on Monday and 5 weeks includes the four preceding weeks. The completion list groups by Area or Work type, newest first in each group. The question mark beside What mattered? explains the three estimates with the same weights as the chart.
-A sentence on top says the range in four facts, each a link to its part. Then the parts, full width, each opening
-the same way (its question, the answer in a sentence, the picture, the list): What got done?, What mattered?, Is the
-pile shrinking?, What is stuck?, Where did the work go?, and three signals. Every picture has a label column and the
-chart beside it, so the charts share one left edge, and the ones that run over the range share one day column each.
-Days before the record began are hatched, never zeros.
-On the first day the initial to-dos form the starting pile. The shelf and What mattered appear with the first
-finished to-do. Comparisons start the next day.
+The sheet scrolls inside the same frame as the other views. The range picker shows dates beside a miniature calendar
+for each choice: five rows, Monday to Sunday, filled from the first day of the range to today's dot. This week starts
+on Monday and 5 weeks includes the four preceding weeks.
 
-- **What got done?** Every done to-do is a sticker on a shelf, stacked on the day it was done: its area's folder, a
-  paw with no area. The shelf's rule is `shelfFit` in `app/signals.mjs`: a sticker is 44 px, smaller as the
-  tallest day fills to twelve rows, never under 28 and never bigger for one more done; past that two stand abreast, then
-  one sticker stands for 2, 5, 10, 20 or 50, and a key under the level says so. The level is a plaque on the shelf's
-  ledge with its medal stuck over the top edge; the badges are cards with their sticker bigger than the card. Medals
-  and badges are drawings from `pup/stickers/` in the pup's hand.
-- **What mattered?** Done work weighted by impact (`Impact` on To-dos, which the automation sets by what changed for others: high 3, medium 2, low 1, none rated as medium), and under each working day since the record began that it holds meetings for, a dot:
-  green when the day was focused (a free stretch of two hours or more, at most two switches between areas), an amber
-  ring when it was scattered.
-- A press fades in place (150 ms, instant from the keyboard). On an empty shelf the pup peeks once
-  a sitting. The first look lands the stickers and, on a level of Bronze or more, pops the medal; what was seen is kept
-  in the page's private store (`winSeen`), so a later sitting lands only what was done since. A filter finishes the landing
-  immediately. Keyboard navigation and reduced motion skip the landing and the peek.
+The page is nine parts, one under the other. Each opens on a claim, the one place the app speaks large, and shows a
+picture drawn from the page's own sets. A part keeps the sheet's surface or takes a quiet wash, so parts read apart
+with no line between them. Every number is counted by `app/progress.mjs` from the record; where the record cannot
+say, the page says so or leaves the part out.
+
+1. **The spotlight.** The latest done to-do in the range with `Impact` High and a whole line of evidence in its
+   `Field reasons` (`Moved: headline | person | day | "their words" | link`, read by `movedOf`). Its headline is the
+   claim; beside it the area's folder stands open with the message in it. A chip under the claim opens the message in
+   place: who said it, where and when, their words, the to-do and the way to the message. Without evidence the claim
+   is the count ("16 done in 7 areas"). Under it the areas of what was done are folders, each as big as its share,
+   with the faces of the people on its to-dos (never the owner). More than six areas show three and a chip for the
+   rest. Nothing done: the pup asleep and one line.
+2. **The shelf.** Every done to-do is a sticker (its area's folder, a paw with no area, a star when it mattered) in a
+   column for its day and a band for its impact; what has no rating is its own band, Not rated. Under a working day
+   the record holds meetings for, a dot: green when focused (a free stretch of two hours or more, at most two switches
+   between areas), an amber ring when scattered. 14 days are two shelves of a week; 5 weeks are a row a week, a bar in
+   the areas' colours. The shelf's rule is `shelfFit` in `app/signals.mjs`: a sticker is 44 px, smaller as the tallest
+   band fills, then two abreast, then one sticker stands for 2, 5, 10 and a key says so. Beside the claim, the tools
+   the to-dos are known to have been closed in (a merged pull request is GitHub; else the tool of the automation's
+   closing; the tool a to-do came in through is never called where it was closed). The question mark explains impact.
+3. **The level and what was earned.** The medal with the week's level (the weekly pace over a longer range), and a
+   badge for each thing earned: a streak, the best day, done the day they came in, an area cleared, done after more
+   than a week. No empty badges.
+4. **Closing times.** A row for each number of days from coming in to done, its to-dos' stickers in a run; past five
+   different times the rows are spans. A to-do with no first day is Unknown, never Same day.
+5. **Done against open** by area and by work type: a small folder a to-do, filled when done, an outline while open,
+   either side of the area's own folder.
+6. **What came in.** By the tool it came through, and a coin for each in the group that says who started it: asked of
+   you, you started, unknown. To-dos snoozed or set aside since still came in.
+7. **The pile.** A stack of paper for the day before the range and for each day's end, as tall as its count. The chip
+   says what came in, what was done and what neither explains (snoozes, Not mine, put back: the record keeps no day
+   for them), without naming a cause.
+8. **Open by state.** Each state under its own mark and name, as Work shows it; a folder a to-do with the days it has
+   been open written on it, oldest first. A to-do with no first day shows a question mark.
+9. **Open over a week.** A calendar page for each to-do open eight days or more, the pup asleep on top until one is
+   lifted, and Go through, which walks them oldest first.
+
+Days before the record began are hatched and show a dash, never a zero. On the record's first day the first to-dos
+are the starting pile: the page shows what was done and leaves every comparison until there is an earlier day.
+
+**One card.** An object of a picture (a folder, a sticker, a day, a tool, a stack, a calendar page) has a card: on
+hover, on keyboard focus, or pinned by a press or tap. It is the surface Work's title uses for its counts, one element
+that moves from object to object. It sits over or under its object, inside the sheet, clear of a phone's tab tray, and
+never over the claim of the object's own part. Every to-do a card, an opened folder or the message names is a link
+that opens that to-do in Work (a done one the page no longer holds opens its earlier summary). No card opens another
+card. An area's name under its folder opens the folder in place, under its own row. Escape puts away the card, then
+whatever is open.
+
+**Keyboard and screen readers.** Each picture is one tab stop and the arrow keys move between its objects; Enter pins
+a card and goes into it. Every object says what it stands for (its `aria-label` is the picture's words), and the card
+is announced when it shows.
+
+**Motion.** An object lifts under the pointer (transform only, the kit's duration and ease, so a fast pointer only
+retargets it); the one card glides to the next object; a folder or the message fades in once, on the press that
+opened it. The first time a sticker is seen it lands on the shelf as the shelf comes into view, and a level gained
+tips the medal once; what was seen is kept in the page's private store (`winSeen`), so a later sitting lands only
+what was done since. Nothing loops. Keyboard navigation and reduced motion skip all of it.
 
 ## The drawn sets
 
@@ -326,8 +359,9 @@ minutes, one ending at 22:30), four all-day events, 1,284 to-dos, exactly one, a
   it wraps. An unbreakable word breaks where it has to.
 - Three or more meetings at once show their times only. A meeting block is never shorter than one line of text.
 - Where faces stand together (an opened to-do's people) there are three and then "+N".
-- A long list draws each band's first rows and "Show more". On Track progress a list stops at 16 rows, and past
-  sixteen open to-dos of one age a mark stands for several, as a shelf sticker does; the key says how many.
+- A long list draws each band's first rows and "Show more". On Track progress a picture never draws more marks than
+  it has room for: past its cap (48 folders a state, 45 calendar pages, 60 coins, 12 folders a side) one mark stands
+  for 2, 5, 10 and so on, as a shelf sticker does, and a key says how many.
 - Counts are formatted (`1,284`) and plurals agree (`1 to-do`).
 - An empty view says so once, where the content would be, and "Done for now" only after something was done.
 - Markup in data is shown as text, never run. A missing or broken picture falls back to the person's doodle; a tool with no mark
