@@ -2039,7 +2039,7 @@ function fillCommands() {
     filled.set(row, entry);
     row.querySelector('ui-command-item-icon').innerHTML = entry.glyph || '';
     row.querySelector('.cmd-tail').innerHTML = (entry.art || '') +
-      (entry.hint ? `<span class="cmd-hint"${entry.late ? ' data-late' : ''}>${esc(entry.hint)}</span>` : '') +
+      (entry.hint ? `<span class="cmd-hint"${entry.late ? ' data-late' : ''} title="${esc(entry.hint)}">${esc(entry.hint)}</span>` : '') +
       (entry.key ? `<kbd>${entry.key}</kbd>` : '');
   }
   resultFoot.firstElementChild.textContent = plural(rows.length, 'result');
@@ -2245,12 +2245,16 @@ document.addEventListener('scroll', (e) => {
   liftToasts();
 }, { capture: true, passive: true });
 /* A phone's Calendar: the day the row of days comes to rest on is the day in view; the date picker and the day's line follow,
-   and nothing else is drawn again. */
+   and nothing else is drawn again. A day picked in the date picker (calGoing) is already marked: the days in between,
+   passed on the way there, leave the header and the day's line alone. A finger or a wheel takes over from it. */
+let calGoing = null;
 document.addEventListener('scroll', (e) => {
   const el = e.target?.classList?.contains('cal-days') ? e.target : null; if (!el || !el.clientWidth) return;
   const i = Math.max(0, Math.min(el.children.length - 1, Math.round(Math.abs(el.scrollLeft) / el.clientWidth)));
+  if (calGoing != null) { if (i === calGoing && Math.abs(Math.abs(el.scrollLeft) - i * el.clientWidth) < 2) calGoing = null; return; }
   if (i !== S.calDay) { S.calDay = i; markCalDay(); }
 }, { capture: true, passive: true });
+for (const type of ['touchstart', 'wheel', 'scrollend']) document.addEventListener(type, (e) => { if (e.target.closest?.('.cal-days')) calGoing = null; }, { capture: true, passive: true });
 /** A toast sits over whatever is pinned to the foot of a phone's screen (the tabs, the walk's button, a sheet's), never on it.
  *  Each of those pads itself for the home bar, so the height measured holds it once. */
 function liftToasts() {
@@ -2361,7 +2365,7 @@ const RUN = {
   page: (a) => RUN.week(a === '0' ? 0 : S.page + Number(a)),
   // a phone's Calendar: a day of the date picker comes into view; No time yet takes the days' place, pressed again gives it back
   meeting: toggleMeeting, readprep: markPrep,
-  calday: (a) => { S.calDay = Number(a); const el = document.querySelector('.cal-days'); el?.scrollTo({ left: rtl() * S.calDay * el.clientWidth, behavior: duration('large') && !keyed() ? 'smooth' : 'auto' }); markCalDay(); },
+  calday: (a) => { S.calDay = calGoing = Number(a); const el = document.querySelector('.cal-days'); el?.scrollTo({ left: rtl() * S.calDay * el.clientWidth, behavior: duration('large') && !keyed() ? 'smooth' : 'auto' }); markCalDay(); },
   cleararea: () => { S.area = S.sel = S.cur = null; render(); },
   group: a => { S.groupChosen = true; S.group = a; render(); },
   poolgroup: a => { S.poolByChosen = true; S.poolBy = a; render(); },

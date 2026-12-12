@@ -55,26 +55,27 @@ html,body{overscroll-behavior:none}
 .find .nav-i.search-f{background:var(--ls-quiet);font-weight:var(--ls-weight-regular)}
 @media (hover:hover) and (pointer:fine){.find .nav-i.search-f:hover{background:var(--ls-quiet-strong)}}
 .nav-t{align-self:flex-start;color:var(--ls-neutral-8)}
-/* Peeking shell. The grid holds the rail width. The icons never leave their targets. */
+/* Peeking shell. The grid holds the rail width. The icons never leave their targets. The rail is the state before the
+   script runs, so the frame does not open wide and jump left; only a pinned sidebar (data-nav=open) widens it. */
 @media not (--phone){
   .app{--rail:calc(var(--ls-space-xl) + var(--ls-space-xs));--edge:max(var(--ls-space-l),env(safe-area-inset-left,0px))}
-  .app[data-nav=shut]{grid-template-columns:var(--rail) minmax(0,1fr)}
+  .app:not([data-nav=open]){grid-template-columns:var(--rail) minmax(0,1fr)}
   .side{z-index:5;inline-size:calc(var(--side) + 2 * var(--edge));margin-inline-start:calc(-1 * var(--edge));padding-inline:var(--edge)}
   .side .sky{--k-size:var(--rail)}
   .side .nav-i{inline-size:100%;padding-inline:var(--ls-space-s);flex:none}
   .side .nav-t{align-self:stretch}
   .side .nav-i:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
-  .app[data-nav=shut] .side{background:var(--ls-neutral-3);clip-path:inset(0 calc(100% - var(--rail) - var(--edge) - var(--ls-space-xs)) 0 0)}
-  .app[data-nav=shut] .side:dir(rtl){clip-path:inset(0 0 0 calc(100% - var(--rail) - var(--edge) - var(--ls-space-xs)))}
-  .app[data-nav=shut] .side:not([data-peek]) .nav-i{inline-size:var(--rail)}
-  .app[data-nav=shut] .side:not([data-peek]) .search-f{background:none}
-  .app[data-nav=shut] .side:not([data-peek]) :is(.nav-l,.soft,kbd){opacity:0;transform:translateX(calc(-1 * var(--ls-space-s)))}
-  .app[data-nav=shut] .side[data-peek]{clip-path:inset(0 calc(-1 * var(--ls-space-xxl)) 0 0);box-shadow:var(--ls-shadow-l)}
-  .app[data-nav=shut] .side[data-peek]:dir(rtl){clip-path:inset(0 0 0 calc(-1 * var(--ls-space-xxl)))}
+  .app:not([data-nav=open]) .side{background:var(--ls-neutral-3);clip-path:inset(0 calc(100% - var(--rail) - var(--edge) - var(--ls-space-xs)) 0 0)}
+  .app:not([data-nav=open]) .side:dir(rtl){clip-path:inset(0 0 0 calc(100% - var(--rail) - var(--edge) - var(--ls-space-xs)))}
+  .app:not([data-nav=open]) .side:not([data-peek]) .nav-i{inline-size:var(--rail)}
+  .app:not([data-nav=open]) .side:not([data-peek]) .search-f{background:none}
+  .app:not([data-nav=open]) .side:not([data-peek]) :is(.nav-l,.soft,kbd){opacity:0;transform:translateX(calc(-1 * var(--ls-space-s)))}
+  .app:not([data-nav=open]) .side[data-peek]{clip-path:inset(0 calc(-1 * var(--ls-space-xxl)) 0 0);box-shadow:var(--ls-shadow-l)}
+  .app:not([data-nav=open]) .side[data-peek]:dir(rtl){clip-path:inset(0 0 0 calc(-1 * var(--ls-space-xxl)))}
   @media (prefers-reduced-motion:no-preference){
-    :root:not([data-keyboard]) .app[data-nav=shut] .side{transition:clip-path var(--ls-duration) var(--ls-ease-large)}
-    :root:not([data-keyboard]) .app[data-nav=shut] .side[data-peek]{transition-duration:var(--ls-duration-large)}
-    :root:not([data-keyboard]) .app[data-nav=shut] .side :is(.nav-l,.soft,kbd){transition:opacity var(--ls-hover-in),transform var(--ls-duration) var(--ls-ease-large)}
+    :root:not([data-keyboard]) .app:not([data-nav=open]) .side{transition:clip-path var(--ls-duration) var(--ls-ease-large)}
+    :root:not([data-keyboard]) .app:not([data-nav=open]) .side[data-peek]{transition-duration:var(--ls-duration-large)}
+    :root:not([data-keyboard]) .app:not([data-nav=open]) .side :is(.nav-l,.soft,kbd){transition:opacity var(--ls-hover-in),transform var(--ls-duration) var(--ls-ease-large)}
   }
 }
 /* A quiet button at a row's end keeps its label, not its box, on the edge. */
@@ -199,7 +200,8 @@ button.st .ico{opacity:0;transition:opacity var(--ls-hover-out)}
 
 /* ---------- the walk (kit gap: a walk-through: progress, one card in focus, what is next, what is behind) ---------- */
 .stage{display:flex;flex-direction:column;gap:var(--ls-space-m);min-inline-size:0;padding:var(--ls-space-l) var(--ls-space-xl) var(--ls-space-xl);border-inline-start:var(--ls-border-s) solid var(--ls-border-color)}
-.walkbar{display:flex;align-items:center;gap:var(--ls-space-s);min-block-size:var(--ls-space-xl)}
+/* As tall as its arrows (a small icon button), so the card under it never moves 4 px from one to-do to the next. */
+.walkbar{display:flex;align-items:center;gap:var(--ls-space-s);min-block-size:calc(var(--ls-space-xl) + var(--ls-space-xxs))}
 .count{white-space:nowrap;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);font-variant-numeric:tabular-nums}
 /* ---------- a to-do in detail (kit gaps: a detail panel, a feed of what was said, a callout) ----------
    The Briefing: a bar with its state, where it is in the list and the way out; the title and its properties; Latest
@@ -650,7 +652,8 @@ ui-command-empty b{font-weight:var(--ls-weight-heavy)}
 .cmd-tail,.cmd-foot{display:flex;align-items:center;gap:var(--ls-space-s);color:var(--ls-neutral-8);font-size:var(--ls-text-xs);font-weight:var(--ls-weight-regular)}
 .cmd-tail .art{font-size:var(--ls-text-l);rotate:-5deg;filter:var(--lift)}
 .cmd-tail{margin-inline-start:auto;flex:none;max-inline-size:45%;text-align:end}
-.cmd-hint{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+/* A hint is secondary: an unbreakable one (a long area name) stops at two lines, its whole text in its title. */
+.cmd-hint{overflow-wrap:anywhere;font-variant-numeric:tabular-nums;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
 .cmd-hint[data-late]{color:var(--ls-danger)}
 .cmd-foot{justify-content:space-between;padding:var(--ls-space-s);border-block-start:var(--ls-border-s) solid var(--hairline)}
 #command ui-command-empty{overflow:auto;overscroll-behavior:contain}
@@ -1520,7 +1523,8 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .fetched-k .k-chip{font-size:var(--ls-text-s);background:var(--ls-quiet);color:var(--ls-neutral-10)}
 .fetched-k .k-chip[aria-pressed="true"]{background:var(--ls-neutral-10);color:var(--ls-neutral-1)}
 .urgent-l{display:inline-flex;align-items:center;gap:var(--ls-space-xs);max-inline-size:100%;margin-block-start:var(--ls-space-xxs);padding:var(--ls-space-xxs) var(--ls-space-s);border:0;border-radius:var(--ls-radius-control,var(--ls-radius-s));background:none;color:var(--ls-neutral-10);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);cursor:pointer}
-.urgent-l>b{color:var(--ls-danger);font-weight:var(--ls-weight-heavy)}
+.urgent-l>b{flex:none;white-space:nowrap;color:var(--ls-danger);font-weight:var(--ls-weight-heavy)}
+.urgent-l>.ico{flex:none}
 .urgent-l>.ico:first-child{color:var(--ls-danger)}
 .urgent-l>span{min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .urgent-l>.ico:last-child{color:var(--ls-neutral-8)}
@@ -1702,6 +1706,13 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .finished{display:flex;justify-content:center;flex-wrap:wrap;gap:var(--ls-space-s)}
 .finished span{display:inline-flex;align-items:center;gap:var(--ls-space-xxs);font-size:var(--ls-text-s)}
 .nothing:not(.wait){overflow-y:auto;overscroll-behavior:contain;min-block-size:0}
+/* The pup of the side pane keeps one size and one place whatever its words say (the next to-do, the delivery, a count,
+   a long urgent line): the pane's whole width is its box (a shrink-wrapped box made 80% of it change with the words), the
+   pup sits in the middle row and the words hang under it, so a longer message never lifts it. */
+.nothing{grid-template-columns:minmax(0,1fr)}
+.nothing:not(.wait)>.k-empty-big{align-self:stretch;justify-self:stretch;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto 1fr;justify-items:center;align-items:start;padding-block-end:calc(var(--ls-space-xxl) * 2 + var(--ls-space-l))}
+.nothing:not(.wait)>.k-empty-big>.k-empty-scene{grid-row:2}
+.nothing:not(.wait)>.k-empty-big>.k-empty-body{grid-row:3}
 .destination{margin:0;font-size:var(--ls-text-s)}
 .destination .k-chip{max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;background:var(--ls-neutral-1)}
 .destination .k-avatar{inline-size:100%;block-size:100%}
