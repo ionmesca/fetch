@@ -20,19 +20,22 @@ ask, and what to do by hand when a tool is missing.
 
 ## Install
 
+While the repository is private, paste [START-PROMPT.md](../START-PROMPT.md) into a fresh Claude Code session, or
+clone it locally and run these in Claude Code:
+
 ```
-/plugin marketplace add <owner>/<repo>
+/plugin marketplace add /path/to/fetch
 /plugin install fetch@fetch-marketplace
 /fetch:setup
 ```
 
-Before the repository is published, add it by its local path: `/plugin marketplace add /path/to/fetch`. Start
+Once the repository is public, `/plugin marketplace add <owner>/<repo>` will work without cloning first. Start
 `/fetch:setup` in a fresh chat; `/fetch:setup help` shows the skill's own short guide.
 
 ## What it does
 
-1. **Checks your connectors:** verifies Notion first (with setup steps for a free Notion account if needed), then lists
-   every connector present in the session with one line on what Fetch could pick up from it, and suggests connectors
+1. **Checks your connectors:** lists every connector present in the session with one line on what Fetch could pick up
+   from it, verifies Notion (with connect or sign-in steps if it is missing or signed out), and suggests connectors
    worth adding for any other tools you use — quickly, never pushy.
 2. **Audits what exists.** Running it again is safe: it finds your hub, record, settings, task and page, and carries on
    from the first missing part. A hub named `Today` and a task named `Today — Work Sync` (the app's names before
@@ -77,7 +80,7 @@ deleted, not opened.
 **The first open.** Open your page in a new Claude session (not the one that published it) and choose **Allow** when
 Claude asks about Notion. If the page says Notion is not allowed or not available, the ask was missed, and
 reconnecting Notion does not bring it back. Start a new session and open the link there. If still nothing asks: in
-Claude, **Settings → Connectors → Notion**, switch its read tools to blocked and back to allowed, start a new session
+Claude on the web (`claude.ai`) or the desktop app, open **Settings → Connectors → Notion**, switch its read tools to blocked and back to allowed, start a new session
 and open the page.
 
 ## Meeting notes

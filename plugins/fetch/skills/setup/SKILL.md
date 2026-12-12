@@ -25,25 +25,29 @@ If the input is `help`, `--help`, `how to?` or `how to` (in any case), show the 
 ## Before you start — what Fetch touches, and connectors
 
 1. Open with this, in your own words: Fetch reads the tools they connect and choose, on the schedule they choose, and writes only to a private Notion page that only they can see. It never posts messages, sends email, edits tickets or changes their calendar.
-2. Check **every connector present in this session**:
+2. Check **every connector present in this session** (and note whether each is signed in or needs authentication):
    - **Required (record store):** **Notion** (it holds the record, and the page reads it).
    - **Optional (built-in):** Slack, Google Calendar, Linear, GitHub, Gmail, Google Drive, Google Sheets.
    - **Optional (every other connector present):** Atlassian (Jira/Confluence), Microsoft Teams, Outlook, Discord, Granola, Figma, Intercom, Zendesk, HubSpot, Asana, Todoist, or any other app connected in this session, even ones Fetch does not name here.
-3. Run the required test read on Notion (a `search` that returns). When Slack is connected, read the person's own Slack profile now and keep their Slack user ID for Phase 1; when Google Calendar is connected, read today's events.
-4. **If Notion is missing or its test read fails** (or the person says they do not use Notion): explain plainly that Notion is the record store today and stays the preferred one, that a **free Notion account** works, and that other stores (such as the artifact's own database, Google Sheets or Airtable) are not supported yet. Pause and tell them verbatim:
+3. Run the required test read on Notion (a `search` that returns). When Slack is connected and signed in, read the person's own Slack profile now and keep their Slack user ID for Phase 1; when Google Calendar is connected and signed in, read today's events.
+4. **List every other connector present in this session** (before pausing for Notion if Notion failed, so a person without Notion still sees what Fetch could read). For each one, write **one line** saying what Fetch could pick up from it (asks, threads, comments, tickets, reviews, meetings, notes, follow-ups, etc.), including connectors outside the built-in list (they plug in through `sources.other`). Note any connector that is present but signed out.
+5. **If Notion is missing, signed out, or its test read fails** (or the person says they do not use Notion): pause and tell them verbatim:
 
 > Fetch uses **Notion** as its record store today (other stores, such as the artifact's own database, Google Sheets or Airtable, are not supported yet). A **free Notion account** works.
 >
-> To continue, connect **Notion** on your Claude account:
+> **If Notion is not connected yet:**
 > 1. If you do not have one yet, create a free account at **notion.so**.
-> 2. Open **Settings → Connectors** in Claude.
+> 2. Open **Settings → Connectors** in Claude on the web (`claude.ai`) or the desktop app.
 > 3. Enable **Notion** and sign in with the Notion account you want Fetch to use.
 > 4. Come back here and reply **`connected`**.
+>
+> **If Notion is already enabled there but needs signing in:**
+> - In **Claude Code**: run `/mcp`, choose **Notion**, sign in, then start a new session and run `/fetch:setup`.
+> - In **Claude on the web or the desktop app**: disconnect and reconnect **Notion** under **Settings → Connectors**, then reply **`connected`** (or start a new chat and run `/fetch:setup`).
 
-   When they reply, run the Notion check and test read again. If Notion is still missing from this chat, tell them to restart Claude or start a new chat and run `/fetch:setup` there: the audit below picks up from what exists.
-5. **Once Notion answers — get the most out of their connections (quick, never pushy):**
-   - **List every connector present in this session** (other than Notion). For each one, write **one line** saying what Fetch could pick up from it (asks, threads, comments, tickets, reviews, meetings, notes, follow-ups, etc.) and suggest turning it on — including connectors outside the built-in list (they plug in through `sources.other`).
-   - **Ask what else they use** where asks, commitments or tasks land (chat, calendar, meeting notes, tickets, code, email, design comments, support queues, etc.). For any tool they mention that is not connected yet and has a Claude connector (such as **Atlassian** for Jira/Confluence, Slack, Google Calendar, Linear, GitHub, Gmail, Microsoft 365/Teams or Figma), suggest adding it in one line with what Fetch would pick up and offer the quick **Settings → Connectors** steps (enable, sign in, reply **`connected`**).
+   When they reply, run the Notion check and test read again. If Notion is still missing or signed out in this chat, tell them to restart Claude or start a new chat and run `/fetch:setup` there: the audit below picks up from what exists.
+6. **Once Notion answers — choose which connectors to include (quick, never pushy):**
+   - Suggest turning on the listed connectors that fit, and ask what else they use where asks, commitments or tasks land (chat, calendar, meeting notes, tickets, code, email, design comments, support queues, etc.). For any tool they mention that is not connected yet and has a Claude connector (such as **Atlassian** for Jira/Confluence, Slack, Google Calendar, Linear, GitHub, Gmail, Microsoft 365/Teams or Figma), suggest adding it in one line with what Fetch would pick up and offer the quick **Settings → Connectors** steps in Claude on the web (`claude.ai`) or the desktop app (enable, sign in, reply **`connected`**).
    - Keep this brisk and never pushy: one short list, one easy choice. Make clear that **nothing is required except Notion** — set-up works end to end with Notion alone, and they can skip any connector now and add it later with `/fetch:setup update`.
 
 **Done when:** Notion answered a test read in this chat, every present connector was listed with one line on what Fetch could pick up from it, the person picked which connectors to include (holding the Slack user ID when Slack is on) and had a quick, no-pressure chance to connect any other tool they use.
@@ -56,7 +60,7 @@ A person arrives fresh, or comes back part-way (after connecting a tool and rest
 2. **Hub:** the person's own hub page, found as [references/notion-setup.md](./references/notion-setup.md) Step 1 describes. It accepts only a page that is theirs and carries the hub's `To-dos` database.
 3. **Record:** all six databases under the hub, with the relations of Step 3 and the views of Step 4 in that reference.
 4. **Settings:** a `Settings` block saved on the hub, with no `<…>` placeholder left in it.
-5. **Automation:** a scheduled task under `setup.task_name` or the old name. Look with the scheduled-task tool (`RemoteTrigger` where this session has it); without one, ask the person whether **Scheduled tasks** shows it.
+5. **Automation:** a scheduled task under `setup.task_name` or the old name. Look with the scheduled-task tool (`RemoteTrigger` where this session has it); without one, ask the person whether **Scheduled tasks** (in Claude on the web at `claude.ai/code` or Claude Desktop) shows it.
 6. **First run:** an `Automation run` row in `Events`.
 7. **Page:** a link in `setup.page_url`.
 
@@ -138,21 +142,25 @@ Follow [references/notion-setup.md](./references/notion-setup.md) to create or r
 1. **Fresh set-up:** read [references/automation-work-template.md](./references/automation-work-template.md). Fill every field of its `Settings` block from Phase 1, the six IDs from Phase 2, and the `setup` group (task name and schedule). For any built-in source that is off, set its text fields to `""` and its lists to `[]`. Apply any instruction edits the person confirmed in Phase 1 (keeping both safety rules intact). The filled text is the whole file, from its title to the end of Step 7.
    **On `/fetch:setup update`:** read the existing scheduled task's instructions first (with the scheduled-task tool; without the tool, ask the person to open the task and paste its current instructions so no direct edit is lost) and replace only its `Settings` block (plus any specific rule change the person asked for in this run), keeping every other customisation they made intact.
 2. Save the filled `Settings` block on the hub page under a `Settings` heading, replacing the block if one is there. An update run reads it from here.
-3. **Direct:** if this session has a tool that creates a scheduled task, check its schema first (`RemoteTrigger` takes a `job_config`, may need a cloud environment if none exists yet, and may expect a model ID such as `claude-opus-5-5` rather than the display name). Create one named `Fetch — Work Sync` on the confirmed schedule, with the complete filled text as its instructions, the connectors for every enabled source (Notion plus every enabled built-in and `sources.other` connector), and `setup.model` as its model where the tool takes one. Write the chosen times as one schedule line when they share a minute: for example, `07:38` and `17:38` on weekdays is `38 7,17 * * 1-5`, and `07:38` once a day on weekdays is `38 7 * * 1-5`. **Compare the server's returned next-run time against the person's chosen local time and timezone:** if the server read the cron in UTC, convert the hours to UTC and update the schedule so it fires at the chosen local time. Then read the task back and compare its stored instructions with the filled text, as a diff; correct the task until the two match. On an update, change the existing task (found by its new or old name, see Ground rules) and keep its name.
+3. **Direct:** if this session has a tool that creates a scheduled task, check its schema first (`RemoteTrigger` takes a `job_config`, may need a cloud environment if none exists yet, and may expect a model ID such as `claude-opus-5-5` rather than the display name). On an update, change the existing task (found by its new or old name, see Ground rules) and keep its name.
+   - **Name, instructions, model:** name it `Fetch — Work Sync`, pass the complete filled text as its instructions, and set `setup.model` where the tool takes a model.
+   - **Explicit connector list:** always pass the connector list explicitly (with `RemoteTrigger`, `mcp_connections`) containing **only** Notion and each enabled built-in or `sources.other` connector. Leaving the list empty attaches every connector on the account.
+   - **Schedule and timezone:** write the chosen times as one cron line when they share a minute (for example, `07:38` and `17:38` on weekdays is `38 7,17 * * 1-5`, and `07:38` once a day on weekdays is `38 7 * * 1-5`). Pass `person.timezone` in a timezone field if the tool takes one. **Compare the server's returned next-run time against the person's chosen local time and timezone:** if the tool has no timezone field and read the cron in UTC, convert the hours to UTC and update the schedule so it fires at the chosen local time, tell the person the run moves by an hour at daylight saving clock changes, and note that in `setup.schedule` (on both the hub and the task).
+   - **Read back and verify:** read the task back, compare its stored instructions with the filled text as a diff, and confirm that **only** the chosen connectors are attached; correct the task until both match.
 4. **By hand:** if there is no such tool or it is blocked, hand over the complete filled text, word for word, from its title to Step 7's **Done when** paragraph. Put it in one code block fenced with four backticks (````), so the three-backtick `Settings` fence inside it stays inside. Before sending, check the block's last line before the closing fence is the end of Step 7's **Done when** paragraph. Then tell the person verbatim. On an update, replace steps 1 and 2 with "Open **Scheduled tasks** in Claude on the web (`claude.ai/code`, or cloud Scheduled tasks in Claude Desktop) and open **`[existing task name]`**." and step 6 with "Replace its instructions with the whole block above and save."
 
 > I could not create the scheduled automation from this chat. It takes about a minute by hand:
 > 1. Open **Scheduled tasks** in Claude on the web (`claude.ai/code`) — or cloud Scheduled tasks in Claude Desktop (not local-only tasks, which pause when your computer sleeps) — and choose **New scheduled task**.
 > 2. Name it **`Fetch — Work Sync`**.
 > 3. Set it to run on **[chosen days and times]**. If the form takes only one time, set **[first time]**.
-> 4. Turn on these connectors for the task: **[connectors for Notion and every enabled source]**.
+> 4. Turn on only these connectors for the task: **[connectors for Notion and every enabled source]**.
 > 5. If the form offers a model, choose **[setup.model]**.
 > 6. Copy the whole block above with its copy button, paste it into the instructions field, and save.
 > 7. Reply **`automation created`** here, with the times the task now shows.
 
 5. **Personal channel on:** read [references/automation-personal-template.md](./references/automation-personal-template.md), fill its `Settings` with the Sheet URL and tab name, and hand it over the same way, in a four-backtick block, for the person to paste into a scheduled task on their personal Claude account. Remind them to share the Sheet with the Google account Fetch runs on.
 
-**Done when:** the filled text's `Settings` block has no `<…>` placeholder left, the Settings block is on the hub page, a task you created holds instructions that match the filled text and a next-run time matching the person's local schedule, the scheduled task exists (created by you, or reported by the person with its times), any text handed over sits whole in one four-backtick block ending with Step 7's **Done when**, and the personal text has been handed over if the personal channel is on.
+**Done when:** the filled text's `Settings` block has no `<…>` placeholder left, the Settings block is on the hub page, a task you created holds instructions that match the filled text, only the chosen connectors, and a next-run time matching the person's local schedule, the scheduled task exists (created by you, or reported by the person with its times), any text handed over sits whole in one four-backtick block ending with Step 7's **Done when**, and the personal text has been handed over if the personal channel is on.
 
 ---
 
@@ -166,7 +174,7 @@ Follow [references/publish-page.md](./references/publish-page.md).
 
 ## Phase 5 — Confirm, run once and check
 
-1. **Confirm the task.** If you created it, read it back with the scheduled-task tool. If the person created it, use the times they reported. The name must be `Fetch — Work Sync` (or the old name kept on an update), the times must match `setup.schedule`, and the connectors must cover Notion and every enabled source. If the person chose two times and the form took only one, write that single time into `setup.schedule` on the hub and tell them their record updates once a day.
+1. **Confirm the task.** If you created it, read it back with the scheduled-task tool. If the person created it, use the times they reported. The name must be `Fetch — Work Sync` (or the old name kept on an update), the times must match `setup.schedule`, and the attached connectors must be **only** Notion and each enabled source (confirm no extra connectors were attached by default; fix the task if any unchosen connector is on it). If the person chose two times and the form took only one, write that single time into `setup.schedule` on the hub and tell them their record updates once a day.
 2. **Run once.** When the scheduled task can be started now (a run-now tool in this session, or a **Run now** control the person sees on the task), start it and wait for its `Automation run` row in `Events`: that run also proves the task's own instructions and connectors. Otherwise run the filled text once in this chat, every step to its **Done when**. One run is enough; the first scheduled run is checked tomorrow (closing card).
 3. **Read the heartbeat.** Open the newest `Automation run` row in `Events`. Its `What` ends with the coverage line (format in Step 7 of the automation template). Full coverage is every enabled source read in full and `0 source errors`. Tell the person each shortfall the line names, with its cause, in plain words.
 4. **Check the record:**
@@ -174,7 +182,7 @@ Follow [references/publish-page.md](./references/publish-page.md).
    - Every to-do the run created or changed has `Status`, `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Type`, `Created at` and `External key`. With full coverage, 0 new to-dos is a pass (quiet days, or Notion alone with no other sources enabled yet) — say so.
    - `Prepared` holds a `Ready` draft for each to-do that qualified, and nothing was sent or posted to any connected tool.
    - If Phase 4 published a page, ask the person to open it in a **new** Claude session, choose **Allow** when Claude asks about Notion, and confirm their to-dos appear. The ask shows once, on first open; a page opened in the session that published it often never shows it.
-     - **When the page says Notion is not allowed or not available:** the ask was missed or never shown, and reconnecting Notion does not bring it back. Have the person start a new Claude session and open the page's link there. If nothing asks: in Claude, **Settings → Connectors → Notion**, switch its read tools to blocked, then back to allowed, start a new session and open the page; the ask appears, and **Allow** fixes it.
+     - **When the page says Notion is not allowed or not available:** the ask was missed or never shown, and reconnecting Notion does not bring it back. Have the person start a new Claude session and open the page's link there. If nothing asks: in Claude on the web (`claude.ai`) or the desktop app, open **Settings → Connectors → Notion**, switch its read tools to blocked, then back to allowed, start a new session and open the page; the ask appears, and **Allow** fixes it.
 5. **Close with a short card:**
    - **Notion hub:** link to their hub page.
    - **Automation:** its name and schedule, and that `/fetch:setup update` changes its settings or rules.
@@ -186,7 +194,7 @@ Follow [references/publish-page.md](./references/publish-page.md).
      - **Pull later improvements:** run `/fetch:update` to merge template improvements while keeping what you changed.
    - **Tomorrow morning:** after the first scheduled run, open `Events`; its newest `Automation run` row should end with `0 source errors`.
    - **Meeting notes** (when transcripts are off): offer the guide from [references/transcripts-guide.md](./references/transcripts-guide.md) (noting that Notion AI Meeting Notes needs a Notion plan with AI Meeting Notes), to use before their next meeting.
-   - **Pause or remove:** pause or delete the task in **Scheduled tasks**, and archive the hub page in Notion. Fetch changed nothing in any connected tool.
+   - **Pause or remove:** pause or delete the task in **Scheduled tasks** (in Claude on the web at `claude.ai/code` or Claude Desktop), and archive the hub page in Notion. Fetch changed nothing in any connected tool.
 
 **Done when:** the task's name, times and connectors are confirmed, one run's heartbeat has been read and every shortfall in its coverage line told to the person, every check in step 4 passes or its failure has been told in plain words, and the person has the card with working links.
 

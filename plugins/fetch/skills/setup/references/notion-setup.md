@@ -238,7 +238,7 @@ Omit sorting on system fields like `createdTime` (Notion's view DSL rejects them
 If `notion-create-database` fails with a permission or workspace-scope error, pause and tell the person verbatim:
 
 > Your Notion connector does not currently have permission to create databases in your private Notion space. Two quick ways to fix this:
-> 1. **Reconnect with write access:** open Claude **Settings → Connectors → Notion**, disconnect and reconnect, and grant access to your private pages. Reply **`notion ready`** and I will create the databases automatically.
+> 1. **Reconnect with write access:** open **Settings → Connectors → Notion** in Claude on the web (`claude.ai`) or the desktop app, disconnect and reconnect, and grant access to your private pages. Reply **`notion ready`** and I will create the databases automatically.
 > 2. **Or create one private hub page yourself:** in Notion, create a page called **`Fetch`** under **Private** in the sidebar, then reply **`use this page: <URL>`** with its link so I can build the six databases inside it.
 
 Resume at Step 2 once they reply. If you still cannot create databases inside the page they made, ask for option 1.

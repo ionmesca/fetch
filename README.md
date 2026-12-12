@@ -27,15 +27,18 @@ supported record store for now, and other stores such as the artifact's own data
 supported yet). Every other source is optional: Slack or another chat, Google or another calendar, meeting notes, Linear,
 Jira (through the Atlassian connector), GitHub, email, or any other connector in your session.
 
-This repository is a Claude Code plugin marketplace with one plugin, `fetch`. In Claude Code:
+This repository is a Claude Code plugin marketplace with one plugin, `fetch`. While the repository is private, the
+quickest way to start is to paste [START-PROMPT.md](START-PROMPT.md) into a fresh Claude Code session. Or clone the
+repository locally and run these in Claude Code:
 
 ```
-/plugin marketplace add <owner>/<repo>
+/plugin marketplace add /path/to/fetch
 /plugin install fetch@fetch-marketplace
 /fetch:setup
 ```
 
-Until the repository is published, add it by its local path instead: `/plugin marketplace add /path/to/fetch`.
+Once the repository is public, `/plugin marketplace add <owner>/<repo>` will work without cloning first. If you run
+`claude plugin validate`, the red `LICENSE` line before `Validation passed` is expected while the repository is private.
 
 `/fetch:setup` checks Notion, lists every connector present in your session with what Fetch could pick up from it,
 suggests connectors worth adding for the other tools you use, asks your areas, schedule and any rules of your own, then
