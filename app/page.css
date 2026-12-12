@@ -138,7 +138,7 @@ button.st:active{scale:96%}
 :is(.prep,.cue) .k-button[data-variant="ghost"]:active{background-color:var(--ls-neutral-5)}
 .blk:active:not(:has(>.grip:active)){translate:0 var(--ls-press)}
 
-/* A link in small print (kit gap): Show more, Walk through, Open. */
+/* A link in small print (kit gap): Show more, Go through, Open. */
 .more{align-self:flex-start;padding:0;border:0;background:none;color:var(--ls-neutral-9);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-medium);text-decoration-line:underline;text-decoration-thickness:from-font;text-underline-position:from-font;cursor:pointer;white-space:nowrap}
 
 /* ---------- status mark (kit gap): the Checkbox's box, as a state that is read and never ticked. The shapes are the
@@ -1220,7 +1220,8 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .tray .nav-l{flex:0 1 auto}
   .tray .nav-i>.ico,.tray-count{z-index:1}
   .tray .ico{--k-icon:var(--ls-text-l)}
-  .tray .nav-i[aria-current] .tray-count{position:relative;inset:auto}
+  /* Figtree’s capitals sit slightly above the centre of the line. */
+  .tray .nav-i[aria-current] .tray-count{position:relative;inset:auto;inset-block-end:var(--ls-border-s)}
   @media (max-width:335px){
     .tray .nav-i[aria-current]{padding-inline:var(--ls-space-s);gap:calc(var(--ls-space-s) / 2)}
   }
@@ -1231,10 +1232,13 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .tray-search{flex:none;inline-size:var(--tap);margin-inline:var(--ls-space-xxs);padding:0}
   .tray-search::before{content:"";position:absolute;inset-inline-start:calc(-1 * var(--ls-border-m));block-size:var(--ls-leading-m);border-inline-start:var(--ls-border-s) solid var(--ls-border-color)}
   .tray-search:active,.tray .nav-i:not([aria-current]):active{background:var(--ls-quiet)}
-  .tray-count{position:absolute;inset-block-start:var(--ls-space-xxs);inset-inline-end:max(0px,calc(50% - var(--ls-space-l)));font-size:var(--ls-text-xxs);font-weight:var(--ls-weight-heavy);line-height:var(--ls-leading-xs);min-inline-size:var(--ls-leading-xs);border-radius:var(--ls-leading-xs);padding-inline:var(--ls-border-m);isolation:isolate;color:var(--ls-neutral-10)}
-  .tray-count .pup{position:absolute;inset:0;inline-size:100%;block-size:100%;z-index:-1;filter:none}
-  :root[data-theme=dark] .tray-count{color:var(--ls-neutral-1)}
-  @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .tray-count{color:var(--ls-neutral-1)}}
+  .tray-count{
+    position:absolute;inset-block-start:var(--ls-space-xxs);inset-inline-end:max(0px,calc(50% - var(--ls-space-l)));
+    display:grid;place-items:center;flex:none;white-space:nowrap;min-inline-size:var(--ls-leading-xs);block-size:var(--ls-leading-xs);
+    padding-inline:var(--ls-space-xxs);border-radius:var(--ls-radius-full);background:var(--ball);color:var(--pup-line);
+    font-size:var(--ls-text-xxs);font-weight:var(--ls-weight-heavy);line-height:1;font-variant-numeric:tabular-nums;
+  }
+  .tray .nav-i:not([aria-current]) .tray-count{box-shadow:0 0 0 var(--ls-border-m) var(--ball-rim)}
   /* between: the view fills what is left, and its list or its card is what scrolls */
   .frame{grid-area:main;min-block-size:0}
   .main{flex:1 1 0;min-block-size:0;display:flex;flex-direction:column;padding-block:0;overflow:hidden}
@@ -1611,7 +1615,8 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .archive{display:grid;gap:var(--ls-space-s);border-block-start:var(--ls-border-s) solid var(--hairline);padding-block-start:var(--ls-space-s)}
 .archive .bh{color:var(--ls-neutral-9);background:color-mix(in srgb,var(--ls-quiet) 60%,transparent)}
 .bands .bh{padding-inline:var(--ls-space-xs);gap:var(--ls-space-xxs)}
-.bands .bh .k-button{font-weight:var(--ls-weight-heavy);flex:none;color:var(--ls-neutral-8);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);min-block-size:var(--ls-space-l);padding:var(--ls-space-xxs) var(--ls-space-xs);margin-inline-end:calc(-1 * var(--ls-space-xxs))}
+.bands .bh .k-button{gap:var(--ls-space-xxs);font-weight:var(--ls-weight-heavy);flex:none;color:var(--ls-neutral-8);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);min-block-size:var(--ls-space-l);padding:var(--ls-space-xxs) var(--ls-space-xs);margin-inline-end:calc(-1 * var(--ls-space-xxs))}
+.bands .bh .k-button .ico{--k-icon:var(--ls-text-xs)}
 .bh-fold,.poolg .bh-fold{gap:var(--ls-space-xs);font-size:var(--ls-text-s)}
 .poolg .bh-fold{background:var(--ls-quiet);border-radius:var(--ls-radius-m);min-block-size:calc(var(--ls-space-xl) + var(--ls-space-xxs));padding-inline:var(--ls-space-xs);text-align:start}
 .pool .poolrow{background:none}
@@ -1706,6 +1711,8 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
   .app .sheet.listwrap{border:0}
   .main .vh.merged{min-block-size:calc(var(--bar) + var(--ls-space-xs));padding:var(--ls-space-xs)}
   .vh.work-head .pick{inline-size:var(--tap)}
+  .vh.work-head .pick.moment{padding:0}
+  .vh.work-head .moment .pup{inline-size:min(100%,calc(var(--tap) - var(--ls-space-xxs)))}
   @media (max-width:360px){
     .vh.work-head .pick{inline-size:calc(var(--tap) - var(--ls-space-xs))}
     .vh.work-head{padding-inline:var(--ls-space-xxs)}

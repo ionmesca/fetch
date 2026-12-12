@@ -9,7 +9,7 @@
   .marks{--ink:var(--foreground,#10172B);--paper:var(--card,#fff);--line:var(--border,#E2E8F0);--quiet:var(--muted-foreground,#62748E);color:var(--ink);font:14px/1.45 var(--font-sans,system-ui,sans-serif)}
   /* pup:start */
   /* Peek keeps navy ink on either background. The rim follows solid paint only. */
-  .pup{display:block;fill:none;stroke:var(--pup-line,currentColor);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;overflow:visible;filter:var(--pup-rim,none);--coat:#FFBA69;--ear:#E28B3D;--pup-line:#10172B;--ball:#FFDA28;--tongue:#F29AA8}
+  .pup{display:block;fill:none;stroke:var(--pup-line,currentColor);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;overflow:visible;filter:var(--pup-rim,none);--coat:#FFBA69;--ear:#E28B3D;--pup-line:#10172B;--ball:#FFDA28;--ball-rim:#fff;--tongue:#F29AA8}
   @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pup:not(.pup-fixed){color:oklch(95% .025 82);--pup-line:#10172B;--face:#10172B;--pup-rim:var(--pup-rim-shape,url(#fm-rim));--pup-rim-in:url(#fm-rim-in);--pup-scene-rim:url(#sc-rim)}}
   :root[data-theme="dark"] .pup:not(.pup-fixed){color:oklch(95% .025 82);--pup-line:#10172B;--face:#10172B;--pup-rim:var(--pup-rim-shape,url(#fm-rim));--pup-rim-in:url(#fm-rim-in);--pup-scene-rim:url(#sc-rim)}
   /* The rim grows with the pup (#fm-rim: a share of the box, about half the line). Where the pup is small its rim
@@ -87,7 +87,8 @@
       <symbol id="m-pup" viewBox="0 0 32 32"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-mouth"/></symbol>
       <symbol id="m-peek" viewBox="0 0 32 32"><g clip-path="url(#c-above)"><g transform="translate(0 1.2)"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-mouth"/></g></g><use href="#p-ledge"/></symbol>
       <symbol id="m-run" viewBox="0 0 32 32"><g transform="translate(16 16) scale(0.88) translate(-16 -16)"><use href="#p-ear-l" transform="rotate(24 9 10)"/><use href="#p-ear-r" transform="rotate(-24 23 10)"/><use href="#p-head"/><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-tongue"/><use href="#p-mouth"/></g><path class="fm-fine fm-air" d="M6 24l2 2M26 24l-2 2M16 27v2"/></symbol>
-      <symbol id="m-ball" viewBox="0 0 32 32"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-eyes"/><use href="#p-nose" transform="translate(0 -.65)"/><use href="#p-ball" transform="translate(0 1.25)"/><use href="#p-grip"/></symbol>
+      <g id="p-carry"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-nose" transform="translate(0 -.65)"/></g>
+      <symbol id="m-ball" viewBox="0 0 32 32"><use href="#p-carry"/><use href="#p-eyes"/><use href="#p-ball" transform="translate(0 1.25)"/><use href="#p-grip"/></symbol>
       <symbol id="m-letter" viewBox="0 0 32 32"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-eyes"/><use href="#p-nose" transform="translate(0 -.4)"/><use href="#p-letter" transform="translate(0 .8)"/></symbol>
       <symbol id="m-sit" viewBox="0 0 32 32"><path class="fm-coat" d="M23 27Q27 26 27 22C31 23 29 30 22 29M10 15Q4 19 6 25C3 30 10 30 11 29Q15 31 16 28Q18 31 21 29C28 30 27 26 25 25Q26 19 21 15Z"/><path class="fm-fine" d="M16 28v-4M11 29q-2-2-1-5M21 29q2-2 1-5"/><g transform="translate(16 11.2) scale(.8) translate(-16 -16)"><use href="#p-scarf"/><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-mouth"/></g></symbol>
       <symbol id="m-shades" viewBox="0 0 32 32"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-shades" transform="translate(0 -1)"/><use href="#p-nose"/><use href="#p-mouth"/></symbol>
@@ -96,7 +97,7 @@
       <symbol id="m-sleep" viewBox="0 0 32 32"><g clip-path="url(#c-above)"><g transform="translate(0 1.2)"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-shut"/><use href="#p-nose"/></g></g><use href="#p-ledge"/><use href="#p-zzz" transform="translate(0 1)"/></symbol>
       <symbol id="m-puzzled" viewBox="0 0 32 32"><g transform="rotate(-12 16 17)"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-mouth"/></g><use href="#p-what" transform="translate(3 0) scale(.9)"/></symbol>
       <symbol id="m-doze" viewBox="0 0 32 32"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-shut"/><use href="#p-nose"/><use href="#p-zzz"/></symbol>
-      <symbol id="m-doze-ball" viewBox="0 0 32 32"><use href="#m-doze"/><use href="#p-ball" transform="translate(9.6 3.4)"/></symbol>
+      <symbol id="m-doze-ball" viewBox="0 0 32 32"><use href="#p-carry"/><use href="#p-shut"/><use href="#p-zzz"/><use href="#p-ball" transform="translate(0 1.25)"/><use href="#p-grip"/></symbol>
       <symbol id="i-ball" viewBox="0 0 8 8"><use href="#p-ball" transform="translate(-12.1 -17.6)" stroke-width="1"/></symbol>
     </defs>
   </svg>

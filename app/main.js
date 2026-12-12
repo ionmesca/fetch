@@ -142,7 +142,7 @@ function markOf(t, { press = false } = {}) {
 /** Text that gives way in its middle: the start shortens with an ellipsis, the last words always show. Short text
  * is one piece. The full text is the title. */
 const mid = (text) => { const t = String(text || ''), cut = t.length > 48 ? t.lastIndexOf(' ', t.length - 18) : -1; return cut < 12 ? `<span class="mid"><span class="mid-h">${esc(t)}</span></span>` : `<span class="mid" title="${esc(t)}"><span class="mid-h">${esc(t.slice(0, cut))}</span><span class="mid-t">${esc(t.slice(cut))}</span></span>`; };
-/** A quiet button for what is not the main thing: Walk through, Show more. Underlines are kept for links. */
+/** A quiet button for what is not the main thing: Go through, Show more. Underlines are kept for links. */
 const ghost = (label, verb, { arg = '', id = '', pressed = null, expanded = null } = {}) => `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="${verb}" data-arg="${esc(arg)}" data-id="${esc(id)}"${pressed == null ? '' : ` aria-pressed="${pressed}"`}${expanded == null ? '' : ` aria-expanded="${expanded}"`}>${esc(label)}</button>`;
 /** A tool's mark by name, or nothing when the kit has none for it. */
 const tool = (name) => { try { return name ? logo(name) : ''; } catch { return ''; } };
@@ -583,7 +583,7 @@ function meetingBlock(b, today) {
   const p = personOf(b), n = p ? withPerson(p).length : 0, prep = b.prep;
   const title = `${b.at}–${hm(b.e)} ${b.title}`, active = prep && S.meeting === prep.id;
   const label = `<span class="blk-t"><b>${esc(b.at)}</b> <span class="blk-n">${esc(b.title)}</span></span>`;
-  const count = n ? `<button type="button" class="with" data-do="person" data-arg="${esc(p)}" title="${n} open with ${esc(p)}. Walk through them." aria-label="${n} open with ${esc(p)}. Walk through them.">${n}</button>` : '';
+  const count = n ? `<button type="button" class="with" data-do="person" data-arg="${esc(p)}" title="${n} open with ${esc(p)}. Go through them." aria-label="${n} open with ${esc(p)}. Go through them.">${n}</button>` : '';
   const open = prep ? `<button type="button" class="prep-open"${b.e - b.s >= 45 && b.of < 3 ? ' data-tall' : ''} data-do="meeting" data-arg="${esc(prep.id)}" aria-expanded="${!!active}" aria-label="${esc(title)}, prep${prepRead(prep) ? ', read' : ''}">${label}${readyArt('prep')}</button>` : label;
   return `<div class="blk" data-kind="meeting"${today && b.e <= S.now ? ' data-past' : ''}${b.of > 2 ? ' data-tight' : ''}${active ? ' aria-current="true"' : ''} style="${pos(b)}" title="${esc(title)}">${open}${count}</div>`;
 }
@@ -1148,8 +1148,8 @@ function workHead(f) {
 }
 function workBand({ key, label, sign = '', items, closed = false }, folded) {
   const selected = S.sel && items.some(x => (x.id || x.key) === S.sel);
-  const open = !(S.shut[key] ?? (folded && !selected)), n = closed ? 0 : items.filter(inWalk).length;
-  const walk = n ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="walkband" data-arg="${esc(key)}" aria-label="Walk ${num(n)} in ${esc(label)}">Walk ${num(n)}</button>` : '';
+  const open = !(S.shut[key] ?? (folded && !selected));
+  const walk = !closed && items.some(inWalk) ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="walkband" data-arg="${esc(key)}" aria-label="Go through ${esc(label)}">${icon('play-fill')}Go through</button>` : '';
   const toggle = foldBtn(`<button type="button" class="bh-fold" data-arg="${esc(key)}" aria-expanded="${open}">${caret}${sign}<span class="bh-n">${esc(label)}</span><span class="soft">${num(items.length)}</span></button>`);
   const body = foldPanel(open, () => `<ul class="rows" role="list">${items.slice(0, shown(key)).map(closed ? doneRow : row).join('')}</ul>${more(key, items.length)}`);
   return `<section class="band">${foldOf('shut', key, open, `<div class="bh">${toggle}${walk}</div>${body}`)}</section>`;
@@ -1732,8 +1732,8 @@ function takeBall() {
 const VIEW_ICON = { work: [icon('layer-group'), icon('layer-group-fill')], calendar: [icon('calendar-week'), icon('calendar-week-fill')], progress: [icon('chart-simple'), icon('chart-simple-fill')] };
 /** A view in the navigation. Shut to its icons, each says its name in a tooltip to the right. */
 function navItem(v, label, cur, n, badge = 0) {
-  const tab = S.phone ? ` role="tab" id="tab-${v}" aria-controls="view" aria-selected="${cur}" tabindex="${cur ? 0 : -1}" aria-label="${esc(label)}${badge ? ', ' + num(badge) + ' new' : ''}"` : '';
-  const count = badge ? `<span aria-hidden="true" class="tray-count"><svg class="pup" aria-hidden="true"><rect width="100%" height="100%" rx="50%" style="fill:var(--ball);stroke:none"/></svg>${badge > 99 ? '99+' : num(badge)}</span>` : '';
+  const tab = S.phone ? ` role="tab" id="tab-${v}" aria-controls="view" aria-selected="${cur}" tabindex="${cur ? 0 : -1}" aria-label="${esc(label)}${badge ? ', ' + num(badge) + ' fetched' : ''}"` : '';
+  const count = badge ? `<span aria-hidden="true" class="tray-count pup pup-fixed">${num(badge)}</span>` : '';
   const ink = S.phone && cur ? '<span aria-hidden="true" class="tray-ink"></span>' : '';
   return `<button type="button" class="nav-i"${tab} data-do="view" data-arg="${esc(v)}"${cur ? ' aria-current="page"' : ''}${S.phone ? '' : ` aria-label="${esc(label)}"`}>${ink}${VIEW_ICON[v][cur ? 1 : 0]}<span class="nav-l${S.phone && !cur ? ' k-sr' : ''}">${esc(label)}</span>${count}${n != null ? `<span class="soft">${num(n)}</span>` : ''}</button>`;
 }
@@ -1780,17 +1780,15 @@ rail.addEventListener('focusout', e => { if (!rail.contains(e.relatedTarget)) pe
 /* The page's mark, where a logo would sit: Fetch's pup alone, from the same parts as every other (PUP, above). Pressed,
    it falls asleep: it is the light and dark switch, awake by day. */
 /* The switch stays put as the record arrives. */
-/* With something fetched and not yet looked at, the pup holds its ball; asleep, the ball lies beside it. */
-const BALL = (at = '') => `<g class="ball"${at}><use href="#p-ball"/></g>`;
-// A fixed ledge clips the rising head. Keep the ball as a real group for its arrival bounce.
+// Keep the ball separate for its arrival bounce. Only the empty-mouthed pup rises behind the ledge.
 function skyArt(ball, mood) {
-  const head = '<use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/>';
-  const day = ball ? head + '<use href="#p-eyes"/><use href="#p-nose" transform="translate(0 -.65)"/>' : `<use href="#${mood === 'happy' ? 'm-happy' : 'm-pup'}"/>`;
-  const night = head + '<use href="#p-shut"/><use href="#p-nose"/><use href="#p-zzz"/>';
-  const peek = (key, face, toy) => `<svg class="pup ${key}" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-    <g clip-path="url(#c-above)"><g class="tilt"><g class="rise"><g transform="translate(0 1.2)">${face}</g></g></g></g>
-    <use href="#p-ledge"/>${ball ? `<g class="tilt">${toy}</g>` : ''}</svg>`;
-  return peek('sun', day, BALL(' transform="translate(0 2.45)"')) + peek('moon', night, BALL(' transform="translate(9.6 3.4)"'));
+  const mark = (key, face) => `<svg class="pup ${key}" viewBox="0 0 32 32" aria-hidden="true" focusable="false">${face}</svg>`;
+  if (ball) {
+    const holding = eyes => `<g class="tilt"><use href="#p-carry"/>${eyes}<g class="ball"><use href="#p-ball" transform="translate(0 1.25)"/></g><use href="#p-grip"/></g>`;
+    return mark('sun', holding('<use href="#p-eyes"/>')) + mark('moon', holding('<use href="#p-shut"/><use href="#p-zzz"/>'));
+  }
+  const peek = face => `<g clip-path="url(#c-above)"><g class="tilt"><g class="rise"><g transform="translate(0 1.2)"><use href="#${face}"/></g></g></g></g><use href="#p-ledge"/>`;
+  return mark('sun', peek(mood === 'happy' ? 'm-happy' : 'm-pup')) + mark('moon', peek('m-doze'));
 }
 let firstPeek;
 const sky = (dark, ball = false) => `<button type="button" class="sky" role="switch" aria-checked="${dark}" aria-label="Dark mode" title="Light or dark" data-do="theme"${ball ? ' data-ball' : ''}>${skyArt(ball, S.mood)}</button>`;
@@ -1800,7 +1798,7 @@ function renderNav() {
   if (S.phone || !S.navShut) peek(false);
   const cur = (v) => (S.chunk ? S.chunk.back === v : S.view === v);
   $('nav').dataset.tipSide = 'right';
-  const fresh = S.phone && ball ? delivery.new.filter(t => later(t.fx.came, looked())).length : 0;
+  const fresh = S.phone && ball ? delivery.n : 0;
   const tabs = VIEWS.map(([v, label]) => navItem(v, label, cur(v), count[v], v === 'work' ? fresh : 0)).join('');
   if (S.phone) {
     $('view').setAttribute('role', 'tabpanel');
@@ -1817,9 +1815,8 @@ function renderNav() {
   firstPeek ??= performance.now();
   const elapsed = performance.now() - firstPeek;
   if (elapsed < 520 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    for (const part of $('nav').querySelectorAll('.sky .rise, .sky .ball')) {
-      const frames = part.matches('.rise') ? [{ translate: '0 20px' }, { translate: '0 -1px', offset: .78 }, { translate: '0 0' }]
-        : [{ opacity: 0 }, { opacity: 0, offset: .55 }, { opacity: 1 }];
+    for (const part of $('nav').querySelectorAll('.sky .rise')) {
+      const frames = [{ translate: '0 20px' }, { translate: '0 -1px', offset: .78 }, { translate: '0 0' }];
       part.animate(frames, { duration: 520, delay: -elapsed, easing: 'ease-out' });
     }
   }
@@ -1926,7 +1923,7 @@ function renderParts() {
 <section class="choice-states"><h2>List controls</h2>
 ${part('Show as pills', `<div class="choice-tree">${choice('checkbox','data-mixed',false,'Groupings')}<div>${choice('checkbox','',true,'Focus')}${choice('checkbox','',false,'Area')}${choice('checkbox','disabled',true,'Person')}</div></div>`)}
 ${part('Order', `<div class="wrap">${choice('radio','name="sample"',true,'Smart')}${choice('radio','name="sample"',false,'Priority')}${choice('radio','name="sample" disabled',false,'Unavailable')}</div>`)}</section>
-<section><h2>Buttons and controls</h2>${part('The main button, once a view', `<div class="wrap">${btn('Copy brief', 'x', '', { variant: 'accent' })}</div>`)}${part('Second to it', `<div class="wrap">${btn('Not mine', 'x', '', { variant: 'secondary' })}</div>`)}${part('Quiet', `<div class="wrap">${ghost('Walk 3', 'x')}${iconBtn('Mark done', 'x', '', icon('check'))}${iconBtn('Snooze', 'x', '', icon('moon'))}${iconBtn('More', 'x', '', icon('ellipsis'))}${iconBtn('Close', 'x', '', icon('xmark'))}</div>`)}${part('The page’s mark: light, and dark once pressed', `<div class="wrap">${sky(false)}${sky(true)}</div>`)}${part('A key', `<div class="wrap keys-x"><kbd>⌘K</kbd><kbd>J</kbd><kbd>esc</kbd></div>`)}${part('Navigation: the open view’s icon filled', `<div class="nav-x"><div class="find"><span class="nav-i search-f">${icon('magnifying-glass')}<span class="nav-l">Search</span><kbd>⌘K</kbd></span></div><span class="nav-i" aria-current="page">${VIEW_ICON.work[1]}<span class="nav-l">Work</span><span class="soft">34</span></span><span class="nav-i">${VIEW_ICON.calendar[0]}<span class="nav-l">Plan ahead</span></span><span class="nav-i">${VIEW_ICON.progress[0]}<span class="nav-l">Track progress</span></span><span class="nav-i nav-t">${icon('sidebar')}</span></div>`)}</section>
+<section><h2>Buttons and controls</h2>${part('The main button, once a view', `<div class="wrap">${btn('Copy brief', 'x', '', { variant: 'accent' })}</div>`)}${part('Second to it', `<div class="wrap">${btn('Not mine', 'x', '', { variant: 'secondary' })}</div>`)}${part('Quiet', `<div class="wrap">${btn('Go through', 'x', '', { variant: 'ghost', size: 's', ico: icon('play-fill') })}${iconBtn('Mark done', 'x', '', icon('check'))}${iconBtn('Snooze', 'x', '', icon('moon'))}${iconBtn('More', 'x', '', icon('ellipsis'))}${iconBtn('Close', 'x', '', icon('xmark'))}</div>`)}${part('The page’s mark: light, and dark once pressed', `<div class="wrap">${sky(false)}${sky(true)}</div>`)}${part('A key', `<div class="wrap keys-x"><kbd>⌘K</kbd><kbd>J</kbd><kbd>esc</kbd></div>`)}${part('Navigation: the open view’s icon filled', `<div class="nav-x"><div class="find"><span class="nav-i search-f">${icon('magnifying-glass')}<span class="nav-l">Search</span><kbd>⌘K</kbd></span></div><span class="nav-i" aria-current="page">${VIEW_ICON.work[1]}<span class="nav-l">Work</span><span class="soft">34</span></span><span class="nav-i">${VIEW_ICON.calendar[0]}<span class="nav-l">Plan ahead</span></span><span class="nav-i">${VIEW_ICON.progress[0]}<span class="nav-l">Track progress</span></span><span class="nav-i nav-t">${icon('sidebar')}</span></div>`)}</section>
 <section><h2>Plan ahead</h2>${part('A day: meetings, three at once, a focus block, a to-do you placed, one suggested', `<div class="cal-x"><div class="cal" style="--days:1;--hrs:${H1 - H0}">${hours()}${dayCol(day)}</div></div>`)}${part('How full a day is', `<div class="load-x">${dayLoad(day)}</div>`)}${part('With no time yet', `<div class="pool-x"><span class="poolrow">${mark('todo')}<span>Share the interview notes</span></span><span class="poolrow">${mark('waiting')}<span>Test the signup flow on a phone</span></span></div>`)}${part('The calendar’s key', `<p class="legend"><span><i data-kind="suggested"></i>Suggested</span><span><i data-kind="yours"></i>Yours</span><span><i data-kind="meeting"></i>Meeting</span></p>`)}</section>
 <section><h2>A to-do, opened</h2>${part('A message is ready', still(card(by.prep)))}${part('A brief for an agent', still(card(by.brief)))}${part('Waiting', still(card(by.waiting)))}</section>
 </div>`;
@@ -1974,14 +1971,13 @@ function commandItems(typed) {
   if (!typed || !D) return [group('Go to', views), group('Next today', today.slice(0, 3).map(todo)), group('Actions', actions)];
   for (const [key, { label, matches }] of Object.entries(shortWalks)) {
     const n = today.filter(matches).length;
-    actions.push({ value: 'shortwalk:' + key, label, glyph: icon('play'), hint: n ? 'Walk ' + plural(n, 'to-do') : 'Nothing left today', disabled: !n });
+    actions.push({ value: 'shortwalk:' + key, label, glyph: icon('play'), keywords: ['Go through'], hint: n ? 'Go through' : 'Nothing left today', disabled: !n });
   }
-  const counts = new Map();
-  for (const t of open.filter(inWalk)) for (const p of new Set(t.people)) counts.set(p, (counts.get(p) || 0) + 1);
+  const people = new Set(open.filter(inWalk).flatMap(t => t.people));
   const areas = [...new Set(open.map(t => t.area).filter(Boolean))].sort();
   return [
     group('To-dos', DB.items.filter(t => !t.done && !t.gone).map(todo)),
-    group('People', [...counts].map(([p, n]) => ({ value: 'person:' + p, label: D.people[p]?.name || p, keywords: [p], glyph: face(p), hint: 'Walk ' + plural(n, 'open to-do') }))),
+    group('People', [...people].map(p => ({ value: 'person:' + p, label: D.people[p]?.name || p, keywords: [p, 'Go through'], glyph: face(p), hint: 'Go through' }))),
     group('Go to', [...views, ...areas.map(a => ({ value: 'area:' + a, label: a, glyph: areaMark(a), keywords: ['area'] }))]),
     group('Actions', actions),
     group('Done', closedAll().map(x => ({ value: 'completed:' + x.key, label: x.title, glyph: mark('done'), hint: x.day === D.today ? 'Done today' : 'Done ' + dayShort(x.day), keywords: [x.area, x.type, ...(item(x.key)?.people || [])].filter(Boolean) }))),
@@ -2296,7 +2292,7 @@ function change(id, message, fn, tone) {
 // to-do closed elsewhere (ended) is put back.
 const revert = (id) => changes.change('Put back', (db) => { const t = db.items.find((x) => x.id === id); Object.assign(t, { flightBy: null }, t.was || {}, { done: null, doneAt: null, gone: false, snz: null, acted: null, ended: false, was: undefined }); S.copied[id] = false; });
 /** Any set of to-dos becomes a walk: one in focus, the rest a short index. Back returns to where it began. */
-function walk(label, items) { const ids = items.filter(inWalk).map((t) => t.id); if (!ids.length) { toast('Nothing left to walk through there'); return; } Object.assign(S, { chunk: { label, ids, back: S.chunk?.back || S.view, origin: S.origin }, view: 'walk', sel: null, cur: ids[0] }); render(); scrollTo(0, 0); focusSoon('#card-title'); }
+function walk(label, items) { const ids = items.filter(inWalk).map((t) => t.id); if (!ids.length) { toast('Nothing left to go through there'); return; } Object.assign(S, { chunk: { label, ids, back: S.chunk?.back || S.view, origin: S.origin }, view: 'walk', sel: null, cur: ids[0] }); render(); scrollTo(0, 0); focusSoon('#card-title'); }
 const leave = () => { const from = S.chunk?.origin; Object.assign(S, { view: S.chunk?.back || 'work', chunk: null, cur: null }); render(); if (from) focusSoon(from); };
 
 async function copy(text) {

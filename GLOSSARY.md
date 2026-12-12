@@ -424,7 +424,8 @@ A **to-do** whose **do on** or **plan** is today, or that has a Ready **draft**.
 _Avoid_: ready, today's
 
 **Walk**:
-Going through one group's remaining actions in list order. Its heading says Walk and the number left to act on.
+Going through one group's remaining actions in list order. **Go through** starts the walk.
+The group heading carries the count. The button shows a play icon and the words alone.
 _Avoid_: queue, flow, focus mode
 
 **Detail**:
@@ -453,7 +454,8 @@ What the owner's day calls for now: a **meeting** about to start, or a gap betwe
 _Avoid_: context, mode
 
 **Command bar**:
-Search (⌘K). It opens a view, a **to-do**, a **walk** with a person, Quick wins, For agents or a page action.
+Search (⌘K). It opens a view, a **to-do** or a page action. **Go through** starts a **walk** for a person,
+Quick wins or For agents.
 _Avoid_: command palette
 
 **Plan sheet**:
@@ -461,7 +463,8 @@ One card for choosing a day, start and length for a **to-do**. **No time yet** c
 _Avoid_: scheduler
 
 **Tab tray**:
-The phone’s three named views and Search. The badge on **Work** counts new to-dos since the last **look**.
+The phone’s three named views and Search. The badge on **Work** shows the full **fetched** count since the
+last **look**. Opening the **ball** clears the badge.
 _Avoid_: dock
 
 **Work**:
@@ -519,7 +522,8 @@ _Avoid_: dog, logo, avatar
 
 **Pup state**:
 The small pup's face for a moment of the app: Peek, On its way, Brought back, Draft ready, Waiting, Focus, All done,
-Party, Asleep, Puzzled.
+Party, Asleep, Puzzled. In the corner, Brought back shows the whole face with the ball in its mouth.
+Peek returns when the pup lets the ball go.
 _Avoid_: mood, mark, icon
 
 **Scene**:

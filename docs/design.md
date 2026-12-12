@@ -44,9 +44,10 @@ outside both solo groups. One-off contacts get their own group. Just me means no
 Every grouping adds up to the open count. Snoozed and Done in the last 7 days start folded below a divider.
 The seven days include today and are independent of Track progress. Not mine stays out.
 
-**Walk** on a heading opens only that group's remaining actions in list order, including rows beyond Show more.
-The number excludes work already acted on in this sitting. At zero the button goes away. The walk keeps its
-index, the current to-do and the lines with Undo. Escape returns to the same group.
+**Go through** starts a walk through the group's remaining actions in list order, including rows beyond Show more.
+The heading shows the group count once. The quiet ghost button has a small play icon and the words Go through.
+It disappears when there are no actions left. The walk skips work already acted on in this sitting and keeps
+its index, the current to-do and the lines with Undo. Escape returns to the same group.
 
 **Spacing** in Fetch menus and lists uses xxs (4 px) between items, one xs (8 px) inset and s (12 px)
 between groups. The inset fills already give neighbouring task rows their gap. Only keyboard focus draws a ring.
@@ -80,9 +81,9 @@ that same list and continues through the rest of Today. Fetch again refreshes th
 The theme action names the other theme. Undo explains when there is nothing to undo.
 
 Typing brings in the full index. A to-do carries its state, ready sticker and timing when available. Matching
-also looks at people, area, work type and state. A person opens a walk through the remaining actions with them.
-Areas, views and actions remain searchable. Type Quick wins or For agents for walks through those
-parts of today's remaining work. Waiting on others lives in Focus and Status. Done comes last and opens the stored card or its earlier summary.
+also looks at people, area, work type and state. **Go through** beside a person opens the remaining actions
+with them. Quick wins and For agents offer the same action for their parts of today's remaining work.
+Areas, views and actions remain searchable. Waiting on others lives in Focus and Status. Done comes last and opens the stored card or its earlier summary.
 Arrows wrap past disabled rows, Enter opens the selection and Escape dismisses the bar. The result count is announced.
 
 ## Plan ahead
@@ -160,8 +161,8 @@ since; rules marked *designed* are not built.
 | 4 | The record changes during a walk | The card in focus never moves or disappears; it gets one quiet line. Cards not yet reached may reorder | Built for the card in focus |
 | 5 | Urgent news arrives | One line above the walk, offered between cards: "1 urgent · Look · After this". Only the agent's urgent mark may do this, and it says why | Designed |
 | 6 | A meeting moves | Suggested slots move themselves to the next gap. A slot the person set keeps its time and shows a conflict, with a gap offered. What no longer fits goes to "No time yet" | Built for suggested slots |
-| 7 | Ten minutes, low energy | Search for Quick wins to walk through today's messages, decisions and work of 20 minutes or less | Built |
-| 8 | Two free hours | Search for For agents to walk through longer work with a prepared handoff | Built |
+| 7 | Ten minutes, low energy | Search for Quick wins to go through today's messages, decisions and work of 20 minutes or less | Built |
+| 8 | Two free hours | Search for For agents to go through longer work with a prepared handoff | Built |
 | 9 | A one-to-one in ten minutes | Choose Person to see what is open with someone, or use the meeting's count in Plan ahead | Built |
 | 10 | Back after two working days or more | A catch-up walk before the day's: what the agent marked done (to confirm), drafts older than their source (made again first), maybes | Designed |
 | 11 | Nothing prepared | Focus suggests where to start from the remaining open work | Built |
@@ -171,17 +172,19 @@ since; rules marked *designed* are not built.
 ## The phone
 
 The floating **tab tray** shows the open view’s icon and name together on the ink pill. The other two
-show icons and keep their names for screen readers. Work’s yellow badge follows its name when open and
-sits by its icon otherwise. It counts new to-dos since the last look. Opening the ball clears it.
+show icons and keep their names for screen readers. Work’s yellow badge centres the full fetched count
+beside its name when open. On the icon it has a white ring in both themes. It matches the ball in Work
+across New, With news and Done for you. Opening the ball clears the badge and its spoken count.
+The filter keeps its count while you go through the delivery.
 Search sits beside the tabs. Left and Right move between tabs, Home and End go to the ends.
 The pill slides on a tap. Keyboard navigation and reduced motion switch instantly.
 
 Rows, hours, charts, walk cards and search results scroll under the tray, softening into the page colour.
 The last item scrolls clear of the tray and the home bar. Walk actions sit above the tray. A to-do sheet covers it.
 
-- **Work** puts the pup, title, count, ball and sliders on one line. Tap the pup for the summary, the title
+- **Work** puts the larger pup face, title, count, ball and sliders on one line. Tap the pup for the summary, the title
   for area counts, or Search in the tray for the theme switch. The pills scroll sideways. A to-do opens in a sheet that pulls down to close.
-  Walk opens a sheet with the group, position and arrows above the swipeable cards and actions at the foot.
+  **Go through** opens a sheet with the group, position and arrows above the swipeable cards and actions at the foot.
 - **Track progress** scrolls under a fixed row with the title, range and dates.
   On the move it keeps short: the first two sections show whole,
   and each later one is its question and its answer, the question a fold that opens the rest in place; a link in the
@@ -254,10 +257,11 @@ the parts and rules from between their markers for the build; a change to an ear
 Its rules:
 
 - Peek has apricot curls, caramel ears, a cream muzzle, a blue bandana and a yellow tennis ball. Dark backgrounds
-  get a white rim around the navy outline. In the corner his head rises above a fixed ledge and tilts on hover.
+  get a white rim around the navy outline. In the corner his head tilts on hover.
 - It shows where a place is empty, something has happened, or Fetch spoke in an opened to-do's activity; never on a
   to-do row, a draft or the calendar. It is decoration: the words beside it say the same.
-- It brings what was fetched: with something new since the person last looked, it holds a ball.
+- When there is something fetched since the last look, the small mark shows the full face holding the ball
+  in its mouth, awake or asleep. Once the person opens the ball, the pup peeks over the ledge again.
 - **Catch** (`s-watch`, chosen on 12 Dec 2026): the big pup of every empty place, one size everywhere (no to-do open,
   nothing open, a walk done, the delivery, nothing due, the first run, a search that finds nothing). Sitting front on,
   it watches the pointer; pressed, it tosses its ball and catches it; a new ball drops into its mouth; a to-do marked

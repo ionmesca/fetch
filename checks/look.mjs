@@ -46,21 +46,39 @@ await w(900);
 /* the page opens on Work, on a phone too */
 const walks = page.locator('[data-do=walkband][data-arg="work:focus:ready"]');
 say('Work opens with Focus, Person, Area and Priority', await text('.set-name') === 'Work' && (await page.locator('.pills button').allTextContents()).join('|') === 'Focus|Person|Area|Priority');
+const readyCount = Number(await text('.bh-fold[data-arg="work:focus:ready"] .soft'));
+say('Go through has a play icon and leaves the count on the heading', readyCount > 1 && await walks.evaluate(b =>
+  b.dataset.variant === 'ghost' && b.textContent.trim() === 'Go through' && !!b.querySelector('.ico[aria-hidden=true]') &&
+  b.getAttribute('aria-label') === 'Go through Ready or planned today'));
 if (phone) {
-  const fitsTray = () => page.evaluate(() => {
+  const fetched = await page.locator('.work-head [data-do=fetched]').getAttribute('aria-label');
+  say('the larger summary pup fits beside Work', await page.evaluate(() => {
+    const face = document.querySelector('.work-head .moment .pup').getBoundingClientRect();
+    const title = document.querySelector('.work-head h1').getBoundingClientRect();
+    return face.width >= 36 && face.height === face.width && face.right <= title.left;
+  }));
+  const fitsTray = () => page.evaluate(fetched => {
     const tabs = [...document.querySelectorAll('.tray [role=tab]')], search = document.querySelector('.tray-search').getBoundingClientRect();
     const names = ['Work', 'Plan ahead', 'Track progress'];
+    const count = document.querySelector('#tab-work .tray-count');
+    if (!count || count.textContent + ' fetched' !== fetched) return false;
+    const rect = count.getBoundingClientRect(), range = document.createRange();
+    range.selectNodeContents(count);
+    const digits = range.getBoundingClientRect(), ring = getComputedStyle(count).boxShadow;
+    if (range.getClientRects().length !== 1 || Math.abs(digits.left + digits.width / 2 - rect.left - rect.width / 2) > 1) return false;
+    if (tabs[0].ariaSelected === 'true' ? ring !== 'none' : !ring.includes('rgb(255, 255, 255)')) return false;
     return tabs.length === names.length && tabs.filter(t => t.ariaSelected === 'true').length === 1 && tabs.every((tab, i) => {
       const r = tab.getBoundingClientRect(), label = tab.querySelector('.nav-l'), selected = tab.ariaSelected === 'true';
-      return tab.getAttribute('aria-label') === (i ? names[i] : 'Work, 3 new') && label.textContent === names[i] &&
+      return tab.getAttribute('aria-label') === (i ? names[i] : 'Work, ' + fetched) && label.textContent === names[i] &&
         (selected ? label.clientHeight >= 14 && label.scrollWidth <= label.clientWidth + 1 : label.getBoundingClientRect().width <= 1) &&
         r.left >= 0 && r.right <= search.left && r.height >= 44 && r.width >= 44;
     }) && search.width >= 44 && search.right <= innerWidth && search.bottom <= innerHeight;
-  });
-  say('the tray names only Work, followed by its new count, and floats over the list', await fitsTray() && await page.evaluate(() => {
+  }, fetched);
+  say('Work shows the full fetched count beside its name and floats over the list', await fitsTray() && await page.evaluate(() => {
     const tray = document.querySelector('.tray').getBoundingClientRect(), label = document.querySelector('#tab-work .nav-l').getBoundingClientRect();
     const badge = document.querySelector('.tray-count').getBoundingClientRect(), list = document.querySelector('.bands');
-    return label.right < badge.left && badge.right < document.querySelector('#tab-work').getBoundingClientRect().right &&
+    return Math.abs(label.top + label.height / 2 - badge.top - badge.height / 2) <= 1 &&
+      label.right < badge.left && badge.right < document.querySelector('#tab-work').getBoundingClientRect().right &&
       list.getBoundingClientRect().bottom > tray.bottom && parseFloat(getComputedStyle(list).paddingBottom) > innerHeight - tray.top;
   }));
   for (const next of ['dark', 'light']) {
@@ -72,20 +90,20 @@ if (phone) {
     say('the tray command switches to ' + next, await page.locator('html').getAttribute('data-theme') === next);
   }
   await page.locator('.tray [aria-selected=true]').press('ArrowRight'); await w();
-  say('the arrow moves focus and the label to Plan ahead', await fitsTray() && await page.locator('.tray [data-arg=calendar]:focus[aria-selected=true]').count() === 1);
+  say('Plan ahead takes focus and Work keeps its fetched count with a white ring', await fitsTray() && await page.locator('.tray [data-arg=calendar]:focus[aria-selected=true]').count() === 1);
   await page.keyboard.press('End'); await w();
   say('End selects Track progress with its full name', await fitsTray() && await page.locator('.tray [data-arg=progress]:focus[aria-selected=true]').count() === 1);
   await page.keyboard.press('Home'); await w();
   say('on a phone: the page itself never scrolls; the list does', await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.body.scrollHeight <= innerHeight + 1));
-  const n = Number((await walks.textContent()).match(/\d+/)[0]);
+  const n = readyCount;
   await walks.click(); await w(600);
   say('on a phone: a group opens in a sheet with its count, cards and actions', (await text('.walk-head strong')) === 'Ready or planned today' && await page.locator('.walk .tray').isVisible() && await page.evaluate((n) => { const t = document.querySelector('.track'), c = [...t.children], bar = document.querySelector('[data-bar]').getBoundingClientRect(); return c.length === n && c[1].getBoundingClientRect().left < innerWidth - 8 && c[0].getBoundingClientRect().right < innerWidth && bar.bottom <= document.querySelector('.tray').getBoundingClientRect().top + 1 && t.getBoundingClientRect().bottom > bar.bottom && new RegExp(`^1 of ${n}$`).test(document.querySelector('.pager .count').textContent); }, n));
   { const before = await title(); await page.locator('.track').evaluate((el) => el.scrollTo({ left: el.children[1].offsetLeft - el.children[0].offsetLeft })); await w(400); const moved = await title(); say('on a phone: a swipe puts the next card in focus, and the count and the button follow', moved !== before && /2 of \d+/.test(await text('.pager .count')) && (await page.locator('.track [aria-current="true"]').count()) === 1); await page.locator('.pager [data-arg="-1"]').click(); await w(700); say('on a phone: the arrows step the same row', (await title()) === before && /1 of \d+/.test(await text('.pager .count'))); }
   say('on a phone: the to-do in focus starts in the first screen', (await page.locator('#card-title').boundingBox()).y < 420);
 } else {
-  const n = Number((await walks.textContent()).match(/\d+/)[0]);
+  const n = readyCount;
   await walks.click(); await w();
-  say('Walk opens just the ready group', await text('.hello.chunk h1') === 'Ready or planned today' && await page.locator('.index .ix').count() === n);
+  say('Go through opens just the ready group', await text('.hello.chunk h1') === 'Ready or planned today' && await page.locator('.index .ix').count() === n);
 }
 say('one to-do in focus, its one main thing marked, and no loud button but the walk\'s', (await page.locator('#card').count()) === 1 && (await page.locator(LEAD).count()) === 1 && (await page.locator('#card .k-button[data-variant="accent"]').count()) === 0);
 await shot('walk');
@@ -431,14 +449,18 @@ if (!phone) {
   await page.keyboard.press('Meta+k'); await w();
   say('the command bar starts with three views, three next to-dos and actions', (await page.locator('#command ui-command-group-label').allTextContents()).join('|') === 'Go to|Next today|Actions' &&
     await page.locator('#command ui-command-item[value^="open:"]').count() === 3 && await page.locator('#command ui-command-item[value^="view:"] kbd').count() === 3);
-  await page.keyboard.type('juno'); await w();
+  await page.keyboard.type('quick wins'); await w();
+  say('Quick wins offers Go through', await text('ui-command-item[value="shortwalk:quick"] .cmd-hint') === 'Go through');
+  await page.locator('#cmdk-input').fill('juno'); await w();
   const person = page.locator('ui-command-item[value^="person:"]');
   say('search marks the match, offers a person walk and counts results', await person.locator('mark').count() === 1 && await text('.cmd-foot [role=status]') === (await page.locator('ui-command-item').count()) + ' results');
-  const leftWithJuno = Number((await person.textContent()).match(/\d+/)[0]);
+  say('a person offers Go through without a second count', await person.locator('.cmd-hint').textContent() === 'Go through');
   await page.keyboard.press('ArrowUp'); await w();
   say('the up arrow wraps from the first to the last match', await person.getAttribute('aria-selected') === 'true');
   await page.keyboard.press('Enter'); await w();
-  say('Enter walks just that person’s open work', /With Juno/.test(await text('.hello.chunk h1')) && leftWithJuno > 0 && await page.locator('.index .ix').count() === leftWithJuno && (await page.locator('.index .ix span').allTextContents()).every(t => /survey dates|new table|chart colours/.test(t)));
+  const shared = await page.locator('.index .ix span').allTextContents();
+  say('Enter opens both remaining to-dos with that person', /With Juno/.test(await text('.hello.chunk h1')) &&
+    shared.length === 2 && shared.some(t => /survey dates/.test(t)) && shared.some(t => /new table/.test(t)));
   await page.keyboard.press('Escape'); await w();
   await page.keyboard.press('Meta+k'); await w(); await page.keyboard.type('newsletter'); await w();
   await page.locator('ui-command-item[value^="completed:"]').first().click(); await w();
@@ -686,8 +708,14 @@ await activity();
   say('before any look, the count is what the last run brought, not everything written since the page was first opened', n < (await page.evaluate(() => JSON.parse(document.querySelector('#today-data').textContent).items.filter((t) => t.fx?.came > '2026-11-10').length)));
   say('with something fetched, Work carries the ball in its header with the count, the ball a sticker', n > 0 && (await ballChip.locator('.fetch-ball svg use[href="#p-ball"]').count()) === 1 && (await ballChip.getAttribute('data-variant')) === 'ghost' && (await ballChip.getAttribute('aria-pressed')) === 'false');
   if (!phone) say('the pup holds the same ball, and the footer says only when the run was', (await page.locator(`.sky[data-ball] svg.${lit} .ball`).count()) === 1 && /^Fetched \d\d:\d\d/.test((await text('#status')).trim()) && (await page.locator('ui-hover-card.fetch-hc, #fetched-pop').count()) === 0);
+  if (!phone) say('both corner faces carry the ball in their mouth without peeking', await page.evaluate(() =>
+    [...document.querySelectorAll('.sky svg')].every(svg => svg.querySelector('use[href="#p-grip"]') &&
+      svg.querySelector('.ball use[href="#p-ball"]') && !svg.querySelector('.rise, [clip-path], use[href="#p-ledge"]'))));
   await selectFetched(); await shot('fetched');
-  if (phone) say('looking at the delivery clears the new badge', !await page.locator('.tray-count').count());
+  if (phone) say('looking clears the fetched badge and its spoken count', !await page.locator('.tray-count').count() &&
+    await page.locator('#tab-work').getAttribute('aria-label') === 'Work');
+  else say('the ledge returns after the look', await page.locator('.sky .rise').count() === 2 &&
+    await page.locator('.sky use[href="#p-ledge"]').count() === 2 && !await page.locator('.sky .ball').count());
   if (wide) {
     say('beside the list, the delivery: the pup holding the ball, how many were fetched, a chip for each kind, and the one urgent to-do', (await page.locator('.nothing .play[data-pose="watch"][data-ball] use[href="#s-watch"]').count()) === 1 && (await text('.nothing .k-empty-title')).trim() === `${n} fetched` && (await page.locator('.fetched-k .k-chip').count()) >= 2 && /^Urgent/.test((await text('.nothing .urgent-l')).trim()) && !/See what changed/.test(await text('.nothing')));
     say('each kind’s chip names its tools in its tooltip, with their marks', await page.evaluate(() => [...document.querySelectorAll('.fetched-k .k-chip')].every((c) => c.title && /<svg/.test(c.dataset.tipHtml || ''))));
