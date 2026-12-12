@@ -465,6 +465,31 @@ say('finding 4: while the private state is slow to read, nothing is written over
 await p2.clock.fastForward(20e3); await p2.waitForTimeout(200); await p2.clock.fastForward(3000); await p2.waitForTimeout(200);
 const doc2 = await p2.evaluate((k) => window.__dbDocs.get(k), KEPT);
 say('… once read, what the person opened meanwhile is added to it, and his theme comes back', doc2?.theme === 'dark' && doc2.listW === 520 && doc2.seen?.[FIRST] && doc2.seen?.[SECOND] && doc2.extra === 'kept' && (await p2.evaluate(() => document.documentElement.dataset.theme)) === 'dark');
+/* ---------- the two reviews before version 8: the page's part, each failing before its fix ---------- */
+/** One read, as when the person comes back to the tab, waited for until it is taken in. */
+const readIn = async (q) => { const n = await q.evaluate(() => window.__adopts); await q.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); for (let i = 0; i < 40 && (await q.evaluate(() => window.__adopts)) === n; i++) await tick(q, 1000); };
+const writesOf = (q, from) => q.evaluate((n) => window.__notionCalls.slice(n).filter((c) => c.tool !== 'query-data-sources' && c.tool !== 'fetch').length, from);
+const rowOfUrl = (q, u) => q.evaluate((u) => { const r = Object.values(window.__notionRows)[0].find((x) => x.url === u); return r && { status: r.Status, snooze: r['date:Snooze until:start'] || null, before: r['State before snooze'] || null }; }, u);
+/* 2. a control a read left behind: the redraw waits while the snooze popover or a menu is open, the data does not */
+{
+  const { q, c } = await fresh();
+  const [A, B] = (await dataOf(q)).items.filter(picks.plain);
+  await rowIn(q, A.id); await q.locator('#card [data-snooze-for]').click(); await q.waitForTimeout(200);
+  await q.evaluate((u) => { const r = Object.values(window.__notionRows)[0].find((x) => x.url === u); r.Status = 'Done'; r['date:Done at:start'] = new Date().toISOString(); }, A.n.url);
+  await tick(q, 21e3); await readIn(q);
+  const waited = await q.locator('.snz-pick').first().isVisible(), from = await q.evaluate(() => window.__notionCalls.length);
+  await q.locator('.snz-pick').first().click(); await tick(q, 3000);
+  const row = await rowOfUrl(q, A.n.url);
+  say('review before version 8, 2: a snooze picked after a read brought its to-do closed changes nothing: no write, no snooze on the closed row, and the card shows it closed, with Put back', waited && (await writesOf(q, from)) === 0 && row.status === 'Done' && !row.snooze && !row.before && (await q.locator('.snz-pick').count()) === 0 && (await q.locator('#card [data-lead]', { hasText: 'Put back' }).count()) === 1, JSON.stringify(row));
+  // … and a state chosen from the menu of a to-do the read took away altogether
+  await rowIn(q, B.id); await q.locator('#card ui-menu button').first().click(); await q.waitForTimeout(200);
+  await q.evaluate((u) => { Object.values(window.__notionRows)[0].find((x) => x.url === u).__trash = true; }, B.n.url);
+  await tick(q, 21e3); await readIn(q);
+  const open = await q.locator('ui-menu-item[value="state:flight"]').first().isVisible(), from2 = await q.evaluate(() => window.__notionCalls.length), e0 = errs.length;
+  await q.locator('ui-menu-item[value="state:flight"]').first().click(); await tick(q, 3000);
+  say('… and a state chosen after a read took its to-do away changes nothing and breaks nothing: the page shows what it holds now', open && errs.length === e0 && (await writesOf(q, from2)) === 0 && (await q.locator('#card').count()) === 0 && (await q.locator(`.row-t[data-id="${B.id}"]`).count()) === 0, errs.slice(e0).join(' | '));
+  await c.close();
+}
 console.log(errs.length ? `ERRORS\n${[...new Set(errs)].join('\n')}` : 'no errors logged');
 await browser.close();
 process.exit(fails || errs.length ? 1 : 0);

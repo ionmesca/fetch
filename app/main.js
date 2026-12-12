@@ -2273,15 +2273,25 @@ function nameCut() { for (const el of document.querySelectorAll('.vh:not(.work-h
 // Every change, undo and redo replaces DB whole; the source is told what it was and what it is (app/record/index.mjs, save), so
 // Undo saves the old values back like any other change.
 const changes = createChanges({ read: () => DB, write: (d) => { const before = DB; DB = d; SRC.save(before, d); }, render });
+/** The to-do a press is for, as the page holds it now. A press can outlive what it was drawn for: while a menu, the
+ * snooze popover or a field holds a redraw back (renderFree), a read is still taken in at once. When that read took
+ * the to-do away, or left it no longer one the press is for (`fits`: open, unless the caller says otherwise), nothing
+ * is changed and the page is drawn as it now is. */
+const isOpen = (t) => !t.done && !t.gone;
+const still = (id, fits = isOpen) => { const t = item(id); if (t && fits(t)) return t; render(); return null; };
 /** One change to one to-do, with its toast and Undo. In a walk, acting on the one in focus moves on to the next. */
-function change(id, message, fn, tone) {
+function change(id, message, fn, tone, fits) {
+  if (!still(id, fits)) return;
   const l = S.view === 'walk' && S.cur === id ? walkList().filter(inWalk) : null, i = l ? l.findIndex((x) => x.id === id) : -1, after = l ? (l[i + 1] || l[i - 1])?.id || null : null;
   changes.change(message, (db) => { const t = db.items.find((x) => x.id === id); edit.remember(t); fn(t); }, { tone });
   if (l && !inWalk(item(id))) { S.cur = after; render(); focusSoon('#card-title'); }
   else if (S.phone && SHEETS.has(S.view) && S.sel === id && !live(item(id))) RUN.close();
 }
-// Put back (changes.mjs): as it was before this sitting's change; what was copied for it is to be copied again.
+// Put back (changes.mjs): a closed to-do open again, one with a line as it was before it; what was copied for it is to
+// be copied again.
 const revert = (id) => changes.change('Put back', (db) => { edit.putBack(db.items.find((x) => x.id === id)); S.copied[id] = false; });
+/** What Put back, or a line's Undo, is for: a closed to-do, or one with a line. */
+const hasLine = (t) => !!(t.done || t.gone || t.acted || t.snz);
 /** Any set of to-dos becomes a walk: one in focus, the rest a short index. Back returns to where it began. */
 function walk(label, items) { const ids = items.filter(inWalk).map((t) => t.id); if (!ids.length) { toast('Nothing left to go through there'); return; } Object.assign(S, { chunk: { label, ids, back: S.chunk?.back || S.view, origin: S.origin }, view: 'walk', sel: null, cur: ids[0] }); render(); scrollTo(0, 0); focusSoon('#card-title'); }
 const leave = () => { const from = S.chunk?.origin; Object.assign(S, { view: S.chunk?.back || 'work', chunk: null, cur: null }); render(); if (from) focusSoon(from); };
@@ -2301,13 +2311,15 @@ async function main(id) {
     S.copied[id] = copyKey(t); render(); focusSoon(`[data-do="main"][data-id="${CSS.escape(id)}"]`);
     toast(s.kind === 'message' ? `Copied. Paste it in ${s.where}, then mark it sent.` : s.sheet === 'brief' ? `Brief copied. Paste it into ${s.to || 'your agent'}, then mark it started.` : COPIED[s.sheet] || 'Copied.'); return;
   }
-  if (s.kind === 'message') change(id, `Sent. Now waiting on ${s.to}.`, (x) => edit.sent(x), 'success');
-  else change(id, 'Started. It is in flight.', edit.started, 'success');
+  // a closed to-do's card offers its draft too: marking it sent or started is not held to open to-dos
+  if (s.kind === 'message') change(id, `Sent. Now waiting on ${s.to}.`, (x) => edit.sent(x), 'success', () => true);
+  else change(id, 'Started. It is in flight.', edit.started, 'success', () => true);
 }
 /** Start in agent, from the bar at a to-do's foot when no brief is ready: the first press copies the to-do for an
  * agent (handoff), the second says it was started. */
 async function agent(id) {
-  const t = item(id), text = handoff(t), key = `agent:${text}`;
+  const t = still(id, agentable); if (!t) return;
+  const text = handoff(t), key = `agent:${text}`;
   if (S.copied[id] !== key) {
     if (!(await copy(text))) { toast('Couldn’t copy from here.', { tone: 'error' }); return; }
     S.copied[id] = key; render(); focusSoon(`[data-do="agent"][data-id="${CSS.escape(id)}"]`);
@@ -2340,7 +2352,7 @@ const RUN = {
   // from Progress: a bar goes to its area, or to Work grouped the same way; a dot opens its to-do there. A grouping
   // that is not among the pills shown is a pill for this visit (workRows); the stored list controls stay as they are.
   go: (a) => { const kind = a.slice(0, a.indexOf(':')), label = a.slice(kind.length + 1); if (kind === 'area' && label !== 'No area') { S.shut.done = false; RUN.area(label); return; } RUN.view('work'); if (GROUPS[kind]) { S.group = kind; render(); } },
-  open: (a, id) => { RUN.view('work'); if (item(id)?.done) S.shut.done = false; for (const b of bandsOf(scope())) { const i = b.items.findIndex((t) => t.id === id); if (i < 0) continue; S.shut[b.key] = false; if (i >= shown(b.key)) S.more[b.key] = Math.ceil((i + 1) / PAGE) * PAGE; } Object.assign(S, { sel: id, cur: id }); render(); focusSoon('#card-title'); },
+  open: (a, id) => { RUN.view('work'); if (!item(id)) return; if (item(id)?.done) S.shut.done = false; for (const b of bandsOf(scope())) { const i = b.items.findIndex((t) => t.id === id); if (i < 0) continue; S.shut[b.key] = false; if (i >= shown(b.key)) S.more[b.key] = Math.ceil((i + 1) / PAGE) * PAGE; } Object.assign(S, { sel: id, cur: id }); render(); focusSoon('#card-title'); },
   completed: key => {
     if (item(key)) return RUN.open('', key);
     const x = closedAll().find(entry => entry.key === key);
@@ -2374,7 +2386,7 @@ const RUN = {
   person: (a) => walk(`With ${a}`, withPerson(a)),
   // on a phone a step is a swipe: the row of cards moves, and where it comes to rest is the one in focus
   leave, step: (a) => { const track = S.phone ? document.querySelector('.track') : null, el = track?.querySelector('[aria-current="true"]'), to = Number(a) < 0 ? el?.previousElementSibling : el?.nextElementSibling; if (to) track.scrollTo({ left: to.offsetLeft - track.firstElementChild.offsetLeft, behavior: duration('large') && !keyed() ? 'smooth' : 'auto' }); else if (!track) step(Number(a)); },
-  jump: (a, id) => { if (!inWalk(item(id))) return; S.cur = id; render(); },
+  jump: (a, id) => { const t = item(id); if (!t || !inWalk(t)) return; S.cur = id; render(); },
   show: (a, id) => {
     // Keep the order of No time yet when a narrow layout hides it behind the detail.
     S.poolOrder = S.view === 'calendar' && document.querySelector(`.pool .poolrow[data-id="${CSS.escape(id)}"]`)
@@ -2389,10 +2401,11 @@ const RUN = {
   fold: (a) => { S.open[a] = !S.open[a]; render(); },
   main: (a, id) => main(id), agent: (a, id) => agent(id),
   wake: (a, id) => change(id, 'Awake now', edit.wake),
-  mine: (a, id) => change(id, 'It’s yours now', edit.mine),
-  replied: (a, id) => change(id, 'Back with you', edit.replied),
+  mine: (a, id) => change(id, 'It’s yours now', edit.mine, undefined, (t) => isOpen(t) && !!t.start.ask),
+  replied: (a, id) => change(id, 'Back with you', edit.replied, undefined, (t) => isOpen(t) && t.state === 'waiting'),
   // the pup answers: the big one beside the list wags (cheers for the day's last); with none in view, the corner's is glad
   done: (a, id) => {
+    if (!still(id)) return;
     const due = (t) => live(t) && (t.due?.late || (inWalk(t) && onToday(t))), last = due(item(id)) && DB.items.filter(due).length === 1;
     change(id, 'Marked done', (x) => edit.done(x), 'success');
     const cheer = last || !DB.items.some(live);
@@ -2401,10 +2414,11 @@ const RUN = {
   gone: (a, id) => change(id, 'Marked not yours', edit.notMine),
   snooze: (a, id) => { const [day, min] = a.split('|'), w = { day, min: Number(min) }; change(id, `Snoozed until ${whenText(w, D.today)}`, (x) => edit.snooze(x, w)); },
   revert: (a, id) => {
+    if (!still(id, hasLine)) return;
     if (S.view === 'calendar' && S.page < 0) S.sel = S.cur = null;
     revert(id);
   },
-  plan: (a, id) => showPlan(id),
+  plan: (a, id) => { if (still(id, live)) showPlan(id); },
   keep: (a) => { const on = new Set(a ? [a] : pageDays().map((d) => d.key)), ids = DB.items.filter((t) => inWalk(t) && !t.slot?.set && on.has(slotOf(t)?.day)).map((t) => [t.id, slotOf(t)]); changes.change(`Kept ${plural(ids.length, 'suggestion')}`, (db) => { for (const [id, sl] of ids) edit.plan(db.items.find((x) => x.id === id), sl, D.today); }, { tone: 'success' }); },
 };
 /* Work: the list keeps one width whether or not a to-do is open beside it. The line between them drags (and takes
@@ -2442,7 +2456,8 @@ document.addEventListener('pointermove', (e) => {
 });
 const endGrip = () => {
   if (!grip) return; const g = grip; grip = null; gripEnded = Date.now();
-  if (g.e !== g.from) changes.change(`${span(g.e - g.s)} now, until ${hm(g.e)}`, (db) => edit.stretch(db.items.find((y) => y.id === g.id), g)); else render();
+  const t = item(g.id); // a read may have taken it away, or closed it, while its edge was held
+  if (g.e !== g.from && t && live(t)) changes.change(`${span(g.e - g.s)} now, until ${hm(g.e)}`, (db) => edit.stretch(db.items.find((y) => y.id === g.id), g)); else render();
 };
 document.addEventListener('pointerup', endGrip); document.addEventListener('pointercancel', endGrip);
 
@@ -2495,7 +2510,7 @@ document.addEventListener('openchange', (e) => {
 document.addEventListener('action', (e) => {
   const m = e.target.closest?.('ui-menu[data-for]'); if (!m) return;
   const id = m.dataset.for, v = String(e.detail?.value ?? '');
-  setTimeout(() => { if (v === 'notion') window.open(item(id).notion, '_blank', 'noopener'); else if (v.startsWith('state:')) change(id, `Set to ${NAME[v.slice(6)].toLowerCase()}`, (x) => edit.setState(x, v.slice(6))); else RUN[v]?.('', id); }, 0);
+  setTimeout(() => { if (v === 'notion') { const url = item(id)?.notion; if (url) window.open(url, '_blank', 'noopener'); } else if (v.startsWith('state:')) change(id, `Set to ${NAME[v.slice(6)].toLowerCase()}`, (x) => edit.setState(x, v.slice(6))); else RUN[v]?.('', id); }, 0);
 }, true);
 document.addEventListener('valuechange', (e) => { if (e.target.id === 'by') { const v = [].concat(e.detail?.value ?? [])[0]; if (v && v !== S.by) { S.by = v; render(); focusSoon(`#by ui-toggle[value="${CSS.escape(v)}"] button`); } return; } }, true);
 
@@ -2569,7 +2584,7 @@ document.addEventListener('dragover', (e) => { const z = e.target.closest?.('[da
 document.addEventListener('dragleave', (e) => { e.target.closest?.('[data-drop]')?.removeAttribute('data-over'); });
 document.addEventListener('drop', (e) => {
   const z = e.target.closest?.('[data-drop]'); if (!z) return; e.preventDefault(); z.removeAttribute('data-over');
-  const id = e.dataTransfer.getData('text/plain'), t = item(id); if (!t) return;
+  const id = e.dataTransfer.getData('text/plain'), t = item(id); if (!t || !live(t)) return; // gone, or closed, while it was dragged
   if (!z.dataset.drop) return clearPlan(id);
   const cur = slotOf(t), len = cur ? cur.e - cur.s : lenOf(t), box = z.getBoundingClientRect(), px = box.height / (H1 - H0);
   const s = Math.max(H0 * 60, Math.min(Math.round((((e.clientY - box.top) / px) * 60 + H0 * 60 - len / 2) / 15) * 15, H1 * 60 - len)), day = DAYS.find((x) => x.key === z.dataset.drop);

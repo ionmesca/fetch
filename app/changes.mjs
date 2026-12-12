@@ -4,7 +4,7 @@
 // Undo, the walk moving on, the pup's answer.
 //
 // A change takes the to-do `x` and alters it in place; record/shape.mjs (toWrites) turns the difference into writes.
-//   remember(x)                what the to-do was before this sitting's first change to it, for Put back
+//   remember(x)                what the to-do was before the change that gives it its line, for that line's Undo
 //   done(x), notMine(x)        closed: Done, Not mine
 //   sent(x)                    its drafted message was sent: it waits on whom the message went to
 //   started(x)                 started by the owner, in an agent or by hand: In flight
@@ -14,15 +14,18 @@
 //   plan(x, slot, today)       a time on a day, { day, s, e }: from the plan sheet, a drop on Plan ahead, a kept suggestion
 //   stretch(x, slot)           its plan made longer or shorter on the day it is on
 //   unplan(x)                  back to No time yet: no time and no day
-//   putBack(x)                 a closed or changed to-do as it was before this sitting's change
+//   putBack(x)                 a closed to-do open again; an open one with a line as it was before the line
 // Taking a read in:
 //   merge(held, read, first)   the page's to-dos after a read: `read` is the page's data, `held` what the page holds
 //   letGo(id, items, read)     whether the to-do in focus is gone from the record altogether
 
 /* ---------- the owner's changes ---------- */
-/** Kept once per sitting, before the first change: Put back returns to it. */
+/** Kept before the change that gives the to-do its line (sent, started, snoozed), for that line's Undo, and held
+ * while the line is. A to-do with no line has nothing of the kind to undo: what an earlier change kept is let go, so
+ * an Undo never reaches back past the line it is on (a message sent and since answered stays sent). */
 export function remember(x) {
-  x.was ??= { state: x.state, waitingOn: x.waitingOn, waitingSince: x.waitingSince, start: x.start, ready: x.ready, day: x.day, slot: x.slot, flightBy: x.flightBy ?? null };
+  if (x.was && (x.acted || x.snz || x.done || x.gone)) return;
+  x.was = { state: x.state, waitingOn: x.waitingOn, waitingSince: x.waitingSince, start: x.start, ready: x.ready, day: x.day, slot: x.slot, flightBy: x.flightBy ?? null };
 }
 export function done(x, at = Date.now()) { x.done = 'Done'; x.doneAt = at; }
 export function notMine(x) { x.gone = true; }
@@ -50,10 +53,13 @@ export function plan(x, { day, s, e }, today) {
 }
 export function stretch(x, { day, s, e }) { x.slot = { day, s, e, set: true }; x.day = day; }
 export function unplan(x) { x.slot = null; x.ready = false; x.day = null; }
-/** As it was before this sitting's change, the session it started too (a to-do started here had none). A to-do closed
- * elsewhere (`ended`) is put back to Not started. */
+/** A closed to-do is open again, and awake: only the close is undone. What was done to it before (a message sent, a
+ * session started, taken as the owner's) stays, and so does its line, whose own Undo takes that back. A to-do closed
+ * elsewhere (`ended`) is put back to Not started. An open to-do with a line is as it was before the change that gave
+ * it the line, the session it started too (a to-do started here had none). */
 export function putBack(x) {
-  Object.assign(x, { flightBy: null }, x.was || {}, { done: null, doneAt: null, gone: false, snz: null, acted: null, ended: false, was: undefined });
+  if (x.done || x.gone) Object.assign(x, { done: null, doneAt: null, gone: false, snz: null, ended: false });
+  else Object.assign(x, x.was || {}, { snz: null, acted: null, was: undefined });
 }
 
 /* ---------- a read taken into the sitting ---------- */
