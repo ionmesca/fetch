@@ -26,6 +26,10 @@ test('on today: prepared for today, or planned into it by the owner; late is pas
   assert.equal(onToday(todo('b', { slot: at(600) }), TODAY), true);
   assert.ok(!onToday(todo('c', { slot: at(600, '2026-12-07') }), TODAY));
   assert.ok(!onToday(todo('d', { slot: { day: TODAY, s: 600, e: 630 } }), TODAY), 'a slot the owner did not set is a suggestion');
+  // the owner's plan comes before being prepared: a reply drafted is prepared at every read, wherever it was planned
+  assert.equal(onToday(todo('e', { ready: true, slot: at(600, '2026-12-07') }), TODAY), false, 'prepared, and planned by the owner for a later day');
+  assert.equal(onToday(todo('f', { ready: true, slot: at(600) }), TODAY), true, 'prepared, and planned today');
+  assert.equal(onToday(todo('g', { ready: true, slot: at(600, '2026-12-02') }), TODAY), true, 'prepared, its plan on a day gone by: still to do today');
   assert.deepEqual([todo('a', { due: late }), todo('b', { due: dueToday }), todo('c')].map(overdue), [true, false, false]);
 });
 

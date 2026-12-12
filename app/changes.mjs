@@ -13,7 +13,7 @@
 //   snooze(x, when), wake(x)   hidden until { day, min }; back now
 //   plan(x, slot, today)       a time on a day, { day, s, e }: from the plan sheet, a drop on Plan ahead, a kept suggestion
 //   stretch(x, slot)           its plan made longer or shorter on the day it is on
-//   unplan(x)                  back to No time yet: no time and no day
+//   unplan(x)                  back to No time yet: no time and no day, held through the sitting's reads
 //   putBack(x)                 a closed to-do open again; an open one with a line as it was before the line
 // Taking a read in:
 //   merge(held, read, first)   the page's to-dos after a read: `read` is the page's data, `held` what the page holds
@@ -48,11 +48,13 @@ export function wake(x) { x.snz = null; }
 /** A plan is the owner's time on a day, and the day is the to-do's Do on. Planned on another day, it is no longer on
  * today for being prepared (`ready`). */
 export function plan(x, { day, s, e }, today) {
-  x.slot = { day, s, e, set: true }; x.day = day;
+  x.slot = { day, s, e, set: true }; x.day = day; x.cleared = false;
   if (day !== today) x.ready = false;
 }
 export function stretch(x, { day, s, e }) { x.slot = { day, s, e, set: true }; x.day = day; }
-export function unplan(x) { x.slot = null; x.ready = false; x.day = null; }
+/** `cleared`: the owner took it off its day. The record has nowhere to say so of a to-do with no day (a reply drafted
+ * is read as prepared for today every time), so the page holds it for the sitting (merge). */
+export function unplan(x) { x.slot = null; x.ready = false; x.day = null; x.cleared = true; }
 /** A closed to-do is open again, and awake: only the close is undone. What was done to it before (a message sent, a
  * session started, taken as the owner's) stays, and so does its line, whose own Undo takes that back. A to-do closed
  * elsewhere (`ended`) is put back to Not started. An open to-do with a line is as it was before the change that gave
@@ -67,13 +69,14 @@ export function putBack(x) {
  * The to-dos the page holds after a read. `read` is the page's data: `items` (open), `ended` (closed in the window) and
  * `closed` (the done list); `held` is what the page holds now; `first` is the first read, or the first after the data
  * was taken down. What was acted on in this sitting keeps its line and what it was (`acted`, `was`); a slot kept in the
- * data is one the owner set, any other is the page's to suggest; a to-do closed in the record shows as it was closed in
+ * data is one the owner set, any other is the page's to suggest; a to-do the owner took off its day (`cleared`) stays
+ * off today until the record gives it a day or a time of the owner's; a to-do closed in the record shows as it was closed in
  * this sitting while its line is shown, else as the record has it; one closed in this sitting and gone from the read
  * stays as it was, so its line does not vanish under the owner.
  */
 export function merge(held, read, first) {
   const old = new Map(held.map((t) => [t.id, t])), closed = new Set(read.closed.map((x) => x.id).filter(Boolean));
-  const items = read.items.map((t) => { const o = old.get(t.id); return { ...t, slot: t.slot?.set ? t.slot : null, ...(o?.acted ? { acted: o.acted, was: o.was } : {}) }; });
+  const items = read.items.map((t) => { const o = old.get(t.id); return { ...t, slot: t.slot?.set ? t.slot : null, ...(o?.acted ? { acted: o.acted, was: o.was } : {}), ...(o?.cleared && !t.slot?.set && !t.day ? { ready: false, cleared: true } : {}) }; });
   const ids = new Set(items.map((t) => t.id));
   // closed in the record: as it was closed in this sitting while its line is shown, else as the record has it
   const ended = (read.ended || []).filter((t) => !ids.has(t.id)).map((t) => { const o = old.get(t.id); return o?.acted && (o.done || o.gone) ? o : { ...t, slot: null }; });

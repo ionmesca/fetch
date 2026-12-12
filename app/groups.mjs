@@ -26,7 +26,9 @@ export const live = (t) => !t.done && !t.gone && !t.snz;
 export const inWalk = (t) => live(t) && !t.acted;
 export const stateOf = (t) => (t.done ? 'done' : t.gone ? 'gone' : t.snz ? 'snz' : t.state);
 export const NAME = { maybe: 'Maybe', todo: 'Not started', flight: 'In flight', waiting: 'Waiting', snz: 'Snoozed', done: 'Done', gone: 'Not mine' };
-export const onToday = (t, today) => t.ready || (t.slot?.set && t.slot.day === today);
+/** Prepared for today, or planned into it by the owner. The owner's plan comes first: planned for a later day, a to-do
+ * is not on today for being prepared (a reply drafted is prepared at every read, wherever it was planned). */
+export const onToday = (t, today) => (t.slot?.set && t.slot.day >= today ? t.slot.day === today : !!t.ready);
 /** Past its day, not merely due today: the only lateness that is red. */
 export const overdue = (t) => !!t.due?.late && !/today/i.test(t.due.text);
 /** The part of the pile an open to-do is in, by the names Work's bar uses. */

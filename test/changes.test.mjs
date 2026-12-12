@@ -78,6 +78,24 @@ test('No time yet clears the time, the day and being on today', () => {
   assert.deepEqual([t.slot, t.day, t.ready], [null, null, false]);
 });
 
+test('No time yet holds through a re-read: a drafted reply is not put back on today, until it is planned or the record gives it a day', () => {
+  // a reply with no day: the record has nothing to write for "not today", and reads it as prepared for today each time
+  const held = [message('a')]; edit.unplan(held[0]);
+  const again = () => read({ items: [message('a')] });
+  let [a] = edit.merge(held, again(), false);
+  assert.deepEqual([a.ready, a.slot, a.day], [false, null, null], 'still off today after the read');
+  [a] = edit.merge([a], again(), false);
+  assert.equal(a.ready, false, 'and after the next');
+  // the record gives it a day, or the owner's own time (set elsewhere): the record is followed again
+  assert.equal(edit.merge([a], read({ items: [message('a', { day: TODAY })] }), false)[0].ready, true);
+  const planned = edit.merge([a], read({ items: [message('a', { day: '2026-12-07', slot: { day: '2026-12-07', s: 600, e: 660, set: true } })] }), false)[0];
+  assert.deepEqual([planned.ready, planned.slot.day], [true, '2026-12-07']);
+  assert.equal(edit.merge([planned], again(), false)[0].ready, true, 'the hold ended with it');
+  // planned again on the page, it is no longer set aside
+  edit.plan(a, { day: TODAY, s: 600, e: 630 }, TODAY);
+  assert.equal(edit.merge([a], again(), false)[0].ready, true);
+});
+
 test('put back on a closed to-do undoes the close alone: a message sent or a session started before it stays', () => {
   const t = message('a', { day: TODAY });
   make(t, (x) => edit.sent(x, '2026-12-04T09:40:00.000Z'));

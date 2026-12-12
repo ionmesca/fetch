@@ -595,6 +595,23 @@ const focusOn = (q) => q.evaluate(() => { const a = document.activeElement; retu
   say('review before version 8, 15: a redraw after a read leaves the keyboard where it was: on its pill, its action in the card, its row; and beside a row the read took away', pill === 'group:area::' && action === `done::${A.id}:card` && row === `show::${B.id}:row` && !!beside && after === `show::${beside}:row`, [pill, action, row, after].join(' | '));
   await c.close();
 }
+/* a reply planned for another day, and one taken off its day: both as the owner left them after a read */
+{
+  const { q, c } = await fresh();
+  const [A, B] = (await dataOf(q)).items.filter((x) => picks.message(x) && !x.day && !x.slot);
+  const today = (id) => q.locator(`.row:has(.row-t[data-id="${id}"]) .row-due`).textContent();
+  await rowIn(q, A.id); const was = (await today(A.id)).trim();
+  await planThirdDay(q); await q.waitForTimeout(300);
+  const planned = (await today(A.id)).trim();
+  await tick(q, 25e3); await readIn(q);
+  say('a reply the owner planned for another day is not on today, before a read and after it', was === 'Today' && planned === '' && (await today(A.id)).trim() === '', `"${was}" → "${planned}" → "${(await today(A.id)).trim()}"`);
+  await rowIn(q, B.id); await q.locator('#card [data-do=plan]').click(); await q.locator('.planner [data-unplan]').click(); await q.waitForTimeout(300);
+  const off = (await today(B.id)).trim();
+  await tick(q, 25e3); await readIn(q);
+  await q.locator('.nav-i', { hasText: 'Plan ahead' }).click(); await q.waitForTimeout(200);
+  say('… and a reply taken off its day (No time yet) stays off it through a read: no suggested time comes back', off === '' && (await q.locator(`.col .blk[data-id="${B.id}"]`).count()) === 0 && (await q.locator(`.pool .poolrow[data-id="${B.id}"]`).count()) === 1, off);
+  await c.close();
+}
 console.log(errs.length ? `ERRORS\n${[...new Set(errs)].join('\n')}` : 'no errors logged');
 await browser.close();
 process.exit(fails || errs.length ? 1 : 0);
