@@ -35,9 +35,10 @@ html,body{overscroll-behavior:none}
    rules (pup.mjs). Kit gap: the theme has no caramel; the pup is a drawing, and those are its colours. */
 .sky[aria-checked="true"] .sun{opacity:0;scale:60%;rotate:12deg}
 .sky[aria-checked="false"] .moon{opacity:0;scale:60%;rotate:-12deg}
+.sky .tilt{transform-origin:16px 22px;transition:rotate var(--ls-duration) var(--ls-ease)}
 .sky:active svg{scale:97%}
 .sky:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
-@media (prefers-reduced-motion:reduce){.sky svg{transition-duration:0s}}
+@media (prefers-reduced-motion:reduce){.sky svg,.sky .tilt{transition-duration:0s}}
 /* What the pup brings (main.js, fetched): beside All work's title, the pup's ball as a sticker with the count, its
    line thinned to the stickers' weight at that size; in the footer, room kept for the run's time so that Refresh stays
    put while the page reads, and a source the run could not read, in the warning colour. */
@@ -108,7 +109,7 @@ html,.side,.f-body,.ages,.cal,.ago,.bands,.stage,.pool,.index,.sheet,.keys{scrol
   button.st:hover .ico{opacity:1}
   button.st[data-state="maybe"]:hover .maybe-q{visibility:hidden}
   :is(.bh-fold,.back,button.agob):hover{color:var(--ls-neutral-10)}
-  @media (prefers-reduced-motion:no-preference){.sky[aria-checked="false"]:hover .sun,.sky[aria-checked="true"]:hover .moon{rotate:-8deg}}
+  @media (prefers-reduced-motion:no-preference){.sky[aria-checked="false"]:hover .sun .tilt,.sky[aria-checked="true"]:hover .moon .tilt{rotate:-8deg}}
   .split-h:hover::after{inset-inline-start:calc(50% - var(--ls-border-l) / 2);inline-size:var(--ls-border-l);background:var(--ls-neutral-7);transition-duration:var(--ls-hover-in)}
   :is(.kb,.poolrow):hover{background:var(--ls-quiet-strong)}
   .dot:hover{background:var(--ls-quiet-strong)}
@@ -537,7 +538,7 @@ ui-hover-card.glance-hc,.glance-hc ui-hover-card-trigger{display:contents}
 /* Search is a shortcut. Keyboard navigation never waits for a popup or a selection. */
 #cmdk :is(.k-dialog,.k-dialog-backdrop){transition:none;scale:none}
 :root[data-keyboard] :is(.k-toast,.k-toast-icon,.k-toast-icon .ico){animation:none;transition:none}
-:root[data-keyboard] :is(.k-menu,.k-popover,ui-select-content,.k-toggle-thumb,.k-toggle-group button,.sky svg,.k-button,.k-chip,.st){transition:none}
+:root[data-keyboard] :is(.k-menu,.k-popover,ui-select-content,.k-toggle-thumb,.k-toggle-group button,.sky svg,.sky .tilt,.k-button,.k-chip,.st){transition:none}
 :is(.k-menu,.k-popover,ui-select-content)[data-ending-style]{pointer-events:none}
 @media (prefers-reduced-motion:reduce){
   :is(.sky:active svg,button.st:active){rotate:none;scale:none}

@@ -197,8 +197,8 @@ Fetch's mascot is drawn once, by hand, in two sheets: `pup/marks.html` (the head
 the parts and rules from between their markers for the build; a change to an ear there changes every pup on the page.
 Its rules:
 
-- One hand: a 1.75 line with round ends and joins, caramel ears, a yellow ball. On a dark page it stays a sticker: navy
-  line, white face, and a white die-cut rim around what is solid.
+- Peek has apricot curls, caramel ears, a cream muzzle, a blue bandana and a yellow tennis ball. Dark backgrounds
+  get a white rim around the navy outline. In the corner his head rises above a fixed ledge and tilts on hover.
 - It shows where a place is empty, something has happened, or Fetch spoke in an opened to-do's activity; never on a
   to-do row, a draft or the calendar. It is decoration: the words beside it say the same.
 - It brings what was fetched: with something new since the person last looked, it holds a ball.
