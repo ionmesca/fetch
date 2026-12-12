@@ -115,6 +115,7 @@ await page.evaluate(() => { window.__notionFail = { tool: 'notion-update-page', 
 from = await mark();
 await page.locator(`button[data-do="done"][data-id="${await idOf(t)}"]`).first().click(); await w(1500);
 calls = await sent(from);
+say('a refused save does not flag the last read as failed', !await page.locator('#status [data-asof] strong').count());
 say('a save Notion refuses: the page says the change is not finished, with Retry, and writes no Events line for it', /Not finished in Notion/.test(await page.locator('ui-toast').allTextContents().then((a) => a.join(' '))) && (await retryButton().count()) > 0 && !createsIn(calls, EVENTS).length);
 for (let i = 0; i < 15; i++) { await page.clock.fastForward(1000); await w(60); }
 say('… then shows the to-do as Notion holds it: not done', (await page.locator(`button[data-do="done"][data-id="${await idOf(t)}"]`).count()) === 1 && (await page.evaluate((u) => Object.values(window.__notionRows)[0].find((r) => r.url === u)?.Status, url)) !== 'Done');
@@ -213,7 +214,7 @@ const sug = (await page.evaluate(() => [...new Set([...document.querySelectorAll
 const [okId, badId] = sug, urlById = async (i) => (await data()).items.find((x) => x.id === i)?.n.url;
 const okUrl = await urlById(okId), badUrl = await urlById(badId);
 await page.evaluate((u) => { window.__notionFail = { tool: 'notion-update-page', page: u }; }, badUrl); from = await mark();
-await page.locator('[data-menu=calendar]').click(); await page.locator('[data-do="keep"]').first().click(); await w(1500);
+await page.locator('.vh-actions > [data-do="keep"]').click(); await w(1500);
 // each to-do's row is read before it is written: eight of them take a little longer to save behind the screen
 for (let i = 0; i < 40 && !/Not finished in Notion/.test(await toasts()); i++) await w(200);
 const said = await toasts(); calls = await sent(from);
@@ -235,6 +236,7 @@ await w(3000); await readNow();
 const meetingsIn = (d) => [...d.days, ...d.ahead].reduce((a, x) => a + x.meetings.length, 0), m0 = meetingsIn(await data());
 await page.evaluate((ds) => { window.__notionFail = { tool: 'query-data-sources', ds }; }, cfg.meetingsDsId);
 const tookIn = await readOnce(), m1 = meetingsIn(await data()), failedOnce = await page.evaluate(() => !window.__notionFail);
+say('a partial read offers Try again', await page.locator('#status [data-asof] strong').isVisible());
 say(`finding 7: when the meetings cannot be read, the meetings read before stay (${m0} → ${m1}), straight after that read, and the page says so`, tookIn && failedOnce && m0 > 0 && m1 === m0 && /meetings could not be read/i.test(await toasts()));
 /* 13. a refresh while the person types a snooze; the to-do in focus closed elsewhere */
 await walkReady(page); await w(); await page.clock.fastForward(9000);
@@ -370,7 +372,7 @@ async function truthIn(q, id) {
 const shownOf = (t) => (!t ? 'none' : t.done || t.gone ? JSON.stringify({ closed: t.done ? 'done' : 'not mine' }) : JSON.stringify({ state: t.state, snz: t.snz || null, flightBy: t.flightBy || null, waitingOn: t.waitingOn || null, day: t.day || null, slot: t.slot?.set ? [t.slot.day, t.slot.s, t.slot.e] : null, start: t.start?.kind || null, prep: t.start?.prep || null }));
 const onPage = async (q, id) => shownOf(await q.evaluate((i) => { const d = JSON.parse(document.getElementById('today-data').textContent); return d.items.find((x) => x.id === i) || d.ended?.find((x) => x.id === i); }, id));
 const tick = async (q, ms) => { for (let i = 0; i < ms / 1000; i++) { await q.clock.fastForward(1000); await q.waitForTimeout(30); } };
-/** Refresh pressed 5, 12 and 25 s after a save: after each read is taken in, the page holds each to-do as Notion does. */
+/** Fetched time pressed 5, 12 and 25 s after a save: after each read is taken in, the page holds each to-do as Notion does. */
 // `wait`: how long a refresh may take to be taken in. A read waits for the saves before it, and a bulk change of ten
 // to-dos (each row read, then written, with an event) and its undo take about a minute of Notion calls.
 async function threeReads(q, ids, label, wait = 40) {
@@ -419,7 +421,7 @@ const ACTS = [
   { name: 'set a state', pick: 'plain', act: async (q, t) => { await rowIn(q, t.id); await q.locator('#card ui-menu button').first().click(); await q.waitForTimeout(150); await q.locator('ui-menu-item[value="state:waiting"]').first().click(); } },
   { name: 'snooze', pick: 'plain', act: async (q, t) => { await rowIn(q, t.id); await q.locator('#card [data-snooze-for]').click(); await q.waitForTimeout(200); await q.locator('[data-snooze-words]').first().fill('friday 2pm'); await q.waitForTimeout(100); await q.keyboard.press('Enter'); } },
   { name: 'plan a time', pick: 'plain', act: async (q, t) => { await rowIn(q, t.id); await planThirdDay(q); } },
-  { name: 'a bulk plan ("Keep" the Plan ahead\'s suggestions)', bulk: true, act: async (q) => { await q.locator('.nav-i', { hasText: 'Plan ahead' }).click(); await q.waitForTimeout(150); await q.locator('[data-menu=calendar]').click(); await q.locator('[data-do="keep"]').first().click(); } },
+  { name: 'a bulk plan ("Keep" the Plan ahead\'s suggestions)', bulk: true, act: async (q) => { await q.locator('.nav-i', { hasText: 'Plan ahead' }).click(); await q.waitForTimeout(150); await q.locator('.vh-actions > [data-do="keep"]').click(); } },
 ];
 const suggested = (q) => q.evaluate(() => [...new Set([...document.querySelectorAll('.col .blk[data-suggested][data-id]')].map((b) => b.dataset.id))]);
 for (const a of ACTS) {

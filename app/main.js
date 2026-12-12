@@ -677,21 +677,39 @@ const caret = icon('chevron-down');
 function picker(id, label, trigger, body, cls = '') {
   return `<ui-popover class="picker"><ui-popover-trigger><button type="button" class="pick ${cls}${cls === 'impact-help' ? '' : ' k-button'}"${cls === 'impact-help' ? '' : ' data-variant="ghost" data-size="s"'}${['sliders','moment'].includes(cls) ? ' data-icon' : ''} data-menu="${id}" aria-label="${esc(label)}">${trigger}</button></ui-popover-trigger><ui-popover-content hidden aria-label="${esc(label)}" class="k-popover options" data-options="${id}">${body}</ui-popover-content></ui-popover>`;
 }
-function option(verb, arg, label, { active, hint = '' }) {
-  return `<button type="button" class="option" data-do="${verb}" data-arg="${esc(arg)}" aria-pressed="${active}"><span>${esc(label)}</span>${hint ? `<small>${hint}</small>` : ''}${active ? icon('check') : ''}</button>`;
+// The same choice in both date pickers. The text carries the preview's meaning.
+function dateOption(verb, arg, label, hint, preview, active) {
+  return `<button type="button" class="option" data-do="${verb}" data-arg="${arg}" aria-pressed="${active}"${markAttrs(active)}>${preview}<span>${label}<small>${hint}</small></span>${active ? icon('check') : ''}</button>`;
 }
 const period = keys => rangeText(keys[0], keys.at(-1));
 const dayCaption = k => k === D.today ? `Today ${dm(k)}` : dayShort(k);
-function weekNav(keys) {
-  const date = period(keys), single = S.phone && S.page >= 0 && !S.calPool;
+const meetingMinutes = d => busyMinutes(d.meetings, DAY_START, DAY_END);
+function weekChoices() {
+  // Earlier weeks have a different measure. Use one scale across them all.
+  const done = new Map();
+  for (const { day } of closedAll()) if (day < D.today) done.set(day, (done.get(day) || 0) + 1);
+  const peak = Math.max(1, ...done.values());
   const weeks = [];
   for (let i = -PAGES_BACK; i <= PAGES_AHEAD; i++) {
-    const dates = i < 0 ? pastKeys(i) : DAYS.slice(i * 5, i * 5 + 5).map(d => d.key);
-    weeks.push(option('week', i, period(dates), { active: i === S.page, hint: i === 0 ? 'Today' : '' }));
+    const past = i < 0, days = past ? [] : DAYS.slice(i * 5, i * 5 + 5);
+    const dates = past ? pastKeys(i) : days.map(d => d.key);
+    const values = past ? dates.map(k => done.get(k) || 0) : days.map(d => d.key > D.readTo ? null : meetingMinutes(d));
+    const total = values.reduce((sum, v) => sum + (v ?? 0), 0);
+    const read = values.filter(v => v != null).length;
+    const hint = past ? `${num(total)} done` : !read ? 'Not read yet' : read < days.length ? `${read} of ${days.length} days read` :
+      total ? `${span(total)}${total > 60 && total % 60 ? ' min' : ''} in meetings` : 'No meetings';
+    const bars = values.map(v => v == null ? '<i data-unread></i>' : `<i style="--v:${v / (past ? peak : DAY_END - DAY_START)}"></i>`).join('');
+    const preview = `<span class="week-bars" aria-hidden="true"${past ? ' data-done' : ''}>${bars}</span>`;
+    const today = dates.includes(D.today) ? ' · Today' : '';
+    weeks.push(dateOption('week', i, period(dates) + today, hint, preview, i === S.page));
   }
-  const days = keys.map((k, i) => `<button type="button" class="option cal-day" data-do="jumpday" data-arg="${i}" aria-current="${single && i === S.calDay}"${k === D.today ? ' data-today' : ''}>${dayCaption(k)}</button>`).join('');
+  return `<div class="week-list" data-rove role="group" aria-label="Weeks">${weeks.join('')}</div>`;
+}
+function weekNav(keys) {
+  const date = period(keys), single = S.phone && S.page >= 0 && !S.calPool;
+  const days = keys.map((k, i) => `<button type="button" class="option cal-day" data-do="jumpday" data-arg="${i}" aria-label="${dayCaption(k)}" aria-current="${single && i === S.calDay}"${k === D.today ? ' data-today' : ''}><small>${dayShort(k).split(' ')[0]}</small><b>${Number(k.slice(8))}</b></button>`).join('');
   const label = `${single ? `<strong data-current-day>${dayCaption(keys[S.calDay])}</strong>` : ''}<span class="range">${date}</span>`;
-  const menu = picker('dates', single ? `Choose dates, ${dayCaption(keys[S.calDay])}, ${date}` : `Choose dates, ${date}`, `<span>${label}</span>${caret}`, `<div class="week-list">${weeks.join('')}</div><hr>${days}`, 'period');
+  const menu = picker('dates', single ? `Choose dates, ${dayCaption(keys[S.calDay])}, ${date}` : `Choose dates, ${date}`, `<span>${label}</span>${caret}`, `<div class="day-strip" role="group" aria-label="${date}">${days}</div><hr>${weekChoices()}`, 'period');
   return `<div class="cal-strip">${iconBtn('Earlier', 'page', '', icon('chevron-left'), { arg: '-1', off: S.page <= -PAGES_BACK })}${menu}${iconBtn('Later', 'page', '', icon('chevron-right'), { arg: '1', off: S.page >= PAGES_AHEAD })}</div>`;
 }
 // UI SDK sets starting-style again on a mid-exit press. Start at the visible
@@ -708,9 +726,12 @@ document.addEventListener('openchange', (event) => {
     pop.style.removeProperty('--from-scale');
   }
   if (pop.dataset.options === 'moment') play.schedule();
-  if (pop.dataset.options === 'dates') requestAnimationFrame(() => {
-    const current = pop.querySelector('.week-list [aria-pressed=true]');
-    if (current) current.parentElement.scrollTop = current.offsetTop - current.parentElement.offsetTop - current.offsetHeight;
+  if (['dates', 'ranges'].includes(pop.dataset.options)) requestAnimationFrame(() => {
+    const current = pop.querySelector('[aria-pressed=true]');
+    if (!current || !current.offsetHeight) return;
+    const list = current.parentElement;
+    if (list.matches('.week-list')) list.scrollTop = current.offsetTop - list.offsetTop - current.offsetHeight;
+    if (keyed()) current.focus({ preventScroll: true });
   });
 }, true);
 const backToday = () => `<button type="button" data-do="page" data-arg="0" class="k-button" data-variant="ghost" data-size="s"${S.page || S.calPool || (S.phone && S.calDay) ? '' : ' hidden'}>Today</button>`;
@@ -718,7 +739,7 @@ const backToday = () => `<button type="button" data-do="page" data-arg="0" class
 /* ---------- Calendar ---------- */
 /* Only meetings fill the bar. Plans and focus time are separate. */
 function dayLoad(d) {
-  const busy = busyMinutes(d.meetings, DAY_START, DAY_END);
+  const busy = meetingMinutes(d);
   const planned = DB.items.filter((t) => inWalk(t) && slotOf(t)?.day === d.key).length;
   if (d.key > D.readTo) {
     const tip = `Meetings read through ${dayShort(D.readTo)} · ${plural(planned, 'planned to-do')}`;
@@ -820,13 +841,12 @@ function renderCal() {
   const meeting = S.meeting && !t && !past && pageDays().flatMap((d) => d.meetings).find((m) => m.prep?.id === S.meeting);
   if (!meeting) S.meeting = null;
   if (S.phone) return calPhone(keys, past, pool, t, meeting);
-  const keep = !past && sug ? `<button type="button" class="k-button" data-variant="secondary" data-size="s" data-do="keep" aria-label="Keep ${plural(sug, 'suggestion')}" title="Keep ${plural(sug, 'suggested time')} in this view">Keep ${num(sug)}<span>suggestion${sug === 1 ? '' : 's'}</span></button>` : '';
-  const calendarControls = picker('calendar', 'Plan ahead controls', icon('sliders'), `${keep}<div class="legend"><span><i data-kind="suggested"></i>Suggested</span><span><i data-kind="yours"></i>Yours</span><span><i data-kind="meeting"></i>Meeting</span></div>`, 'sliders');
-  const head = viewHead('Plan ahead', weekNav(keys) + backToday(), keep ? calendarControls : '');
+  const keep = !past && sug ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="keep" aria-label="Keep ${plural(sug, 'suggestion')}">Keep ${num(sug)}<span> suggestion${sug === 1 ? '' : 's'}</span></button>` : '';
+  const head = viewHead('Plan ahead', weekNav(keys) + backToday(), keep);
   if (past) return `${head}${agoHTML(keys)}`;
   const days = pageDays();
-  return `<div class="k-card sheet calwrap"><div class="plan-column">${head}<div class="cal" data-pane="cal:${S.page}" style="--days:${days.length};--hrs:${H1 - H0}"><span></span>${days.map((d) => `<div class="calh"><span><b>${esc(d.label === d.short ? d.short.split(' ')[0] : d.label)}</b> <span class="soft">${esc(d.short.split(' ').slice(1).join(' '))}</span></span>${dayLoad(d)}${d.allDay.map((a) => `<span class="k-badge" data-variant="outline" title="${esc(a)}">${esc(a)}</span>`).join('')}</div>`).join('')}${hours()}${days.map((d) => dayCol(d)).join('')}<p class="legend" aria-hidden="true"><span><i data-kind="suggested"></i>Suggested</span><span><i data-kind="yours"></i>Yours</span><span><i data-kind="meeting"></i>Meeting</span></p></div></div>
-${t ? card(t, { panel: true }) : meeting ? meetingPanel(meeting) : poolHTML(pool)}</div>`;
+  return `<div class="k-card sheet calwrap">${poolHTML(pool)}<div class="plan-column">${head}<div class="cal" data-pane="cal:${S.page}" style="--days:${days.length};--hrs:${H1 - H0}"><span></span>${days.map((d) => `<div class="calh"><span><b>${esc(d.label === d.short ? d.short.split(' ')[0] : d.label)}</b> <span class="soft">${esc(d.short.split(' ').slice(1).join(' '))}</span></span>${dayLoad(d)}${d.allDay.map((a) => `<span class="k-badge" data-variant="outline" title="${esc(a)}">${esc(a)}</span>`).join('')}</div>`).join('')}${hours()}${days.map((d) => dayCol(d)).join('')}<p class="legend" aria-hidden="true"><span><i data-kind="suggested"></i>Suggested</span><span><i data-kind="yours"></i>Yours</span><span><i data-kind="meeting"></i>Meeting</span></p></div></div>
+${t ? card(t, { panel: true }) : meeting ? meetingPanel(meeting) : ''}</div>`;
 }
 
 /* ---------- Work ---------- */
@@ -1163,7 +1183,7 @@ function workRows(f) {
   const tail = (sleeping.length ? workBand({ key: 'snz', label: NAME.snz, items: sleeping }, true) : '') +
     (done.length ? workBand({ key: got ? 'delivered' : 'done', label: got ? 'Done for you' : 'Done in the last 7 days', items: done, closed: true }, !got) : '');
   const open = bands.map((b,i) => workBand(b, !got && !S.area && i >= (S.group === 'person' ? 3 : 2))).join('');
-  return `${open ? pills(lists.work.pills, S.group, 'group') : ''}${open}${tail ? `<div class="archive">${tail}</div>` : ''}${open || tail ? '' : empty('done', S.area ? 'Nothing open in this area' : 'Nothing open', '')}${S.phone ? `<p class="list-foot"><span class="soft">${asOfParts().html}</span>${SRC.refresh ? ghost('Refresh', 'refresh') : ''}</p>` : ''}`;
+  return `${open ? pills(lists.work.pills, S.group, 'group') : ''}${open}${tail ? `<div class="archive">${tail}</div>` : ''}${open || tail ? '' : empty('done', S.area ? 'Nothing open in this area' : 'Nothing open', '')}${S.phone ? `<p class="list-foot">${stamp()}</p>` : ''}`;
 }
 const listPane = () => `list:${S.area || ''}:${S.fetched || ''}:${S.group}`;
 function renderWork() {
@@ -1204,6 +1224,15 @@ function colsOf(r, t = D.today) {
   const days = listDays(r === 'week' ? mondayOf(t) : r === 'weeks' ? addDays(mondayOf(t), -28) : addDays(t, r === '14' ? -13 : -6), t);
   if (r === 'weeks') return { days, cols: [0, 1, 2, 3, 4].map((i) => { const a = addDays(days[0], i * 7), now = i === 4; return { key: a, days: listDays(a, now ? t : addDays(a, 6)), label: now ? 'This week' : dm(a), name: now ? 'this week' : `in the week of ${dm(a)}`, title: now ? 'This week' : `Week of ${dm(a)}`, now, week: true }; }) };
   return { days, cols: days.map((k) => ({ key: k, days: [k], label: k === t && r !== '14' ? 'Today' : dayShort(k).split(' ').slice(0, r === '14' ? 2 : 1).join(' '), name: k === t ? 'today' : `on ${dayShort(k)}`, title: dayShort(k), now: k === t })) };
+}
+// Five Monday-to-Sunday rows. Every range ends at the same dot, today.
+function rangeChoices() {
+  const start = colsOf('weeks').days[0], grid = listDays(start, addDays(start, 34));
+  return ['week', '7', '14', 'weeks'].map(k => {
+    const { days } = colsOf(k);
+    const cells = grid.map(day => `<i${day >= days[0] && day <= D.today ? ' data-in' : ''}${day === D.today ? ' data-today' : ''}></i>`).join('');
+    return dateOption('range', k, RANGES[k].label, period(days), `<span class="range-grid" aria-hidden="true">${cells}</span>`, S.range === k);
+  }).join('');
 }
 function setRange() { if (!RANGES[S.range]) S.range = '7'; ({ days: WEEK, cols: COLS } = colsOf(S.range)); }
 const SOURCE = { slack: ['Slack', 'slack'], notion: ['Notion', 'notion'], linear: ['Linear', 'linear'], github: ['GitHub', 'github'], calendar: ['Calendar', 'google-calendar'] };
@@ -1560,10 +1589,10 @@ function renderProgress() {
   const P = progress(); regionsDrawn = 0;
   // The first import is the starting pile. Show the first stickers as soon as something is done,
   // but leave day-to-day comparisons until there is an earlier day to compare with.
-  const ranges = ['week','7','14','weeks'].map(k => option('range', k, RANGES[k].label, { hint: period(colsOf(k).days), active: S.range === k })).join('');
+  const ranges = `<div class="range-list" data-rove role="group" aria-label="Range">${rangeChoices()}</div>`;
   const dates = period(WEEK);
   const pick = picker('ranges', `${rangeNow().label}, ${dates}`, `<span><strong>${rangeNow().label}</strong><span class="soft range">${dates}</span></span>${caret}`, ranges, 'period');
-  const head = viewHead('Track progress', '', pick);
+  const head = viewHead('Track progress', pick);
   if (!P.start || (P.opening && !P.done.length)) return `${head}<div class="k-card sheet prog" data-pane="progress">${firstDay()}</div>`;
   return `${head}
 <div class="k-card sheet prog" data-pane="progress">${P.opening ? winRegion(P) + impactRegion(P) : headSay(P) + winRegion(P) + impactRegion(P) + pileRegion(P) + stuckRegion(P) + mixRegion(P) + signalsRegion(P)}</div>`;
@@ -1755,9 +1784,9 @@ function drawTray(tabs) {
   const moving = '.tray-ink, .views .ico, .tray-count';
   const key = el => el.matches('.ico') ? el.parentElement.dataset.arg : el.className;
   const before = ms && new Map([...rail.querySelectorAll(moving)].map(el => [key(el), el.getBoundingClientRect()]));
-  rail.innerHTML = `<div class="tray k-material-float">
-    <div class="views" role="tablist" aria-label="Views">${tabs}</div>
-    <button type="button" class="tray-search" data-do="search" aria-label="Search" aria-haspopup="dialog">${icon('magnifying-glass')}</button>
+  rail.innerHTML = `<div class="tray">
+    <div class="views k-material-float" role="tablist" aria-label="Views">${tabs}</div>
+    <button type="button" class="tray-search k-material-float" data-do="search" aria-label="Search" aria-haspopup="dialog">${icon('magnifying-glass')}</button>
   </div>`;
   if (!ms) return;
   const timing = { duration: ms, easing: easing() };
@@ -1787,8 +1816,8 @@ function skyArt(ball, mood) {
     const holding = eyes => `<g class="tilt"><use href="#p-carry"/>${eyes}<g class="ball"><use href="#p-ball" transform="translate(0 1.25)"/></g><use href="#p-grip"/></g>`;
     return mark('sun', holding('<use href="#p-eyes"/>')) + mark('moon', holding('<use href="#p-shut"/><use href="#p-zzz"/>'));
   }
-  const peek = face => `<g clip-path="url(#c-above)"><g class="tilt"><g class="rise"><g transform="translate(0 1.2)"><use href="#${face}"/></g></g></g></g><use href="#p-ledge"/>`;
-  return mark('sun', peek(mood === 'happy' ? 'm-happy' : 'm-pup')) + mark('moon', peek('m-doze'));
+  const peek = face => `<g clip-path="url(#c-above)"><g class="tilt"><g class="rise"><use href="#p-peek-${face}"/></g></g></g><use href="#p-ledge"/>`;
+  return mark('sun', peek(mood === 'happy' ? 'glad' : 'awake')) + mark('moon', peek('asleep'));
 }
 let firstPeek;
 const sky = (dark, ball = false) => `<button type="button" class="sky" role="switch" aria-checked="${dark}" aria-label="Dark mode" title="Light or dark" data-do="theme"${ball ? ' data-ball' : ''}>${skyArt(ball, S.mood)}</button>`;
@@ -2106,11 +2135,14 @@ function render() {
   const html = S.view === 'walk' ? renderWalk() : S.view === 'calendar' ? renderCal() : S.view === 'progress' ? renderProgress() : S.view === 'parts' ? renderParts() : S.view === 'sets' ? renderSets() : renderWork();
   $('view').innerHTML = html;
   placeTray();
+  if (S.phone) asOf();
   if (S.view === 'parts') $('view').querySelector('[data-mixed]').indeterminate = true;
   for (const el of document.querySelectorAll('[data-pane]')) if (PANE[el.dataset.pane]) el.scrollTop = PANE[el.dataset.pane];
   // a phone's Calendar: the day in view stays in view; a week seen for the first time opens an hour before now
   const days = document.querySelector('.cal-days');
   if (days) { days.scrollLeft = rtl() * S.calDay * days.clientWidth; const y = days.closest('.cal-y'); if (PANE[y.dataset.pane] == null && !S.page) { const h = days.firstElementChild.offsetHeight / (H1 - H0); y.scrollTop = Math.max(0, (S.now / 60 - H0 - 1) * h); PANE[y.dataset.pane] = y.scrollTop; } }
+  const selected = document.querySelector('.plan-column .blk[aria-current="true"]');
+  if (selected) selected.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   if (S.view === 'progress') afterProgress();
   const track = document.querySelector('.track'), sheet = S.phone && S.chunk ? document.querySelector('.walk') : S.phone && SHEETS.has(S.view) && S.sel ? $('card') : null;
   if (track) { const el = track.querySelector('[aria-current="true"]'); if (el) track.scrollLeft = el.offsetLeft - track.firstElementChild.offsetLeft; }
@@ -2382,9 +2414,9 @@ const RUN = {
   leave, step: (a) => { const track = S.phone ? document.querySelector('.track') : null, el = track?.querySelector('[aria-current="true"]'), to = Number(a) < 0 ? el?.previousElementSibling : el?.nextElementSibling; if (to) track.scrollTo({ left: to.offsetLeft - track.firstElementChild.offsetLeft, behavior: duration('large') && !keyed() ? 'smooth' : 'auto' }); else if (!track) step(Number(a)); },
   jump: (a, id) => { if (!inWalk(item(id))) return; S.cur = id; render(); },
   show: (a, id) => {
-    // Desktop detail replaces the pool. Snapshot its visible order, including folds and grouping.
-    S.poolOrder = S.view === 'calendar' && document.querySelector(`.poolrow[data-id="${CSS.escape(id)}"]`)
-      ? [...document.querySelectorAll('.poolrow')].map((r) => r.dataset.id) : null;
+    // Keep the order of No time yet when a narrow layout hides it behind the detail.
+    S.poolOrder = S.view === 'calendar' && document.querySelector(`.pool .poolrow[data-id="${CSS.escape(id)}"]`)
+      ? [...document.querySelectorAll('.pool .poolrow')].map((r) => r.dataset.id) : null;
     S.sel = S.sel === id ? null : id; S.cur = id; markSeen(id); render();
     if (S.sel) focusSoon('#card-title');
   },
@@ -2460,7 +2492,7 @@ document.addEventListener('click', (e) => {
     e.preventDefault();
     if (!prOpen(id) && $(id).hasAttribute('data-fold')) { S.open[`pr:${id}`] = true; render(); }
     const pane = document.querySelector('.prog'), target = $(id);
-    pane.scrollTop += target.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+    pane.scrollTop += target.getBoundingClientRect().top - pane.getBoundingClientRect().top - parseFloat(getComputedStyle(pane).scrollPaddingTop);
     const heading = $(`${id}-h`) || target;
     if (!heading.matches('button')) heading.tabIndex = -1; heading.focus({ preventScroll: true }); return;
   }
@@ -2541,7 +2573,10 @@ function markSeen(id) {
 }
 function stepIds() {
   if (S.view === 'walk') return walkList().filter(inWalk).map((t) => t.id);
-  if (S.view === 'calendar' && S.page >= 0 && S.sel && S.poolOrder?.includes(S.sel)) return S.poolOrder.filter(item);
+  if (S.view === 'calendar' && S.page >= 0 && S.sel) {
+    if (S.poolOrder?.includes(S.sel)) return S.poolOrder.filter(item);
+    return [...document.querySelectorAll('.col .blk[data-do="show"]')].map(r => r.dataset.id);
+  }
   if (!['work', 'calendar'].includes(S.view)) return [];
   return [...new Set([...document.querySelectorAll('#view :is(.bands,.cal,.cal-p,.pool,.ago) [data-do="show"][data-id]')].map((r) => r.dataset.id))];
 }
@@ -2579,9 +2614,16 @@ function fitScreen() { S.phone = PHONE.matches; }
 matchMedia('(max-width: 1100px)').addEventListener('change', () => render());
 PHONE.addEventListener('change', () => { fitScreen(); render(); });
 fitScreen();
-// The footer, drawn once: the time of the data, Refresh when the source can read again, and the key's trigger, which
-// a redraw would reset. Only the time changes after (asOf).
-$('status').innerHTML = `<span class="soft" data-asof></span>${SRC.refresh ? ghost('Refresh', 'refresh') : ''}<span class="grow"></span><ui-popover-trigger for="keys-pop"><button type="button" class="k-button" data-variant="ghost" data-size="s" data-keys>Key<kbd>?</kbd></button></ui-popover-trigger>`;
+// Keep the Key trigger mounted. The same time control ends Work on a phone.
+function stamp() {
+  return SRC.refresh ? '<button type="button" class="k-button" data-variant="ghost" data-size="s" data-asof data-do="refresh"></button>' : '<span class="soft" data-asof></span>';
+}
+const grass = `<svg class="grass" viewBox="0 0 48 24" aria-hidden="true" focusable="false">
+  <path d="M7 25Q6 21 2 18Q8 19 10 25ZM11 25Q10 19 14 15Q13 21 13 25Z"/>
+  <path d="M23 25Q22 18 17 14Q23 15 26 25ZM26 25Q25 16 31 10Q28 17 29 25Z"/>
+  <path d="M30 25Q31 20 38 17Q34 21 33 25ZM40 25Q41 21 45 20L42 25Z"/>
+</svg>`;
+$('status').innerHTML = `${stamp()}<span class="grow">${grass}</span><ui-popover-trigger for="keys-pop"><button type="button" class="k-button" data-variant="ghost" data-size="s" data-keys>Key<kbd>?</kbd></button></ui-popover-trigger>`;
 /* The footer's one line: when the automation last ran ("Fetched 07:55") and, after it, a source that run could not
    read in full. Without a run (a record no run has written to) it is the time of the data. */
 function asOfParts() {
@@ -2593,8 +2635,16 @@ function asOfParts() {
   return { html: `Fetched ${esc(when)}${lost ? ` · <span class="lost">${esc(lost)}</span>` : ''}`, title: `The automation’s last run. The page read Notion ${D.asOf}${took}.` };
 }
 function asOf() {
-  const el = $('status').querySelector('[data-asof]'), a = asOfParts();
-  el.innerHTML = a.html; if (a.title) el.title = a.title; else el.removeAttribute('title');
+  const a = asOfParts(), failed = D && SRC.readFailed?.();
+  for (const el of document.querySelectorAll('[data-asof]')) {
+    if (el === tipFor) hideTip();
+    el.hidden = !D;
+    el.innerHTML = `<span>${a.html}</span>${failed ? ' <strong>Try again</strong>' : ''}`;
+    if (SRC.refresh) {
+      el.title = `Fetch again. ${a.title}`.trim();
+      el.setAttribute('aria-label', `${el.firstChild.textContent}. ${failed ? 'Try again' : 'Fetch again'}`);
+    } else el.title = a.title;
+  }
 }
 RUN.refresh = () => SRC.refresh?.();
 RUN.retry = () => SRC.retry?.();

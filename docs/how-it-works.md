@@ -73,9 +73,9 @@ change does not land, it reads what Notion holds, shows that, and offers Retry.
 - It cannot send anything. Drafts and briefs are copied and sent, or pasted into an agent, by you.
 - It has no control yet for priority, area, type, due day or estimate. Change those in Notion, and add the field to
   the row's `Person-locked fields` so later runs keep it.
-- It is as fresh as the last run. The page reads Notion live (on open, on return to the tab, on Refresh, and every five
-  minutes), but what is in Notion changes only when the automation runs or you edit it. The page says when the last
-  run was and promises no next one, since each person sets their own schedule.
+- The page reads Notion when you open it, return to the tab and every five minutes while it’s visible.
+  Press the fetched time or choose Fetch again in Search to read sooner. Try again appears if the read failed.
+  The time shows when the automation last ran. Reading the record again leaves that schedule alone.
 
 ## What stays yours
 

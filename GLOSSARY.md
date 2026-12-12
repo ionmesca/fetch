@@ -462,8 +462,13 @@ _Avoid_: command palette
 One card for choosing a day, start and length for a **to-do**. **No time yet** clears the plan.
 _Avoid_: scheduler
 
+**Fetch again**:
+Read the record again by pressing the **fetched** time or choosing Fetch again in Search.
+**Try again** appears when the page could not read all of the record.
+_Avoid_: Refresh
+
 **Tab tray**:
-The phone’s three named views and Search. The badge on **Work** shows the full **fetched** count since the
+The phone’s three views. Search floats beside the tray in its own circle. The badge on **Work** shows the full **fetched** count since the
 last **look**. Opening the **ball** clears the badge.
 _Avoid_: dock
 
@@ -479,6 +484,15 @@ _Avoid_: badge, kind icon
 **Plan ahead** (view):
 The owner's working days by the hour: **meetings**, **plans**, and earlier weeks' closed work.
 _Avoid_: schedule, agenda, Calendar (the source)
+
+**No time yet**:
+The list in **Plan ahead** of to-dos with neither a confirmed nor a suggested time.
+_Avoid_: pool, backlog
+
+**Keep suggestions**:
+Confirm the suggested times in the visible week, or the visible day on a phone. The button gives the count,
+as in **Keep 1 suggestion**.
+_Avoid_: accept all
 
 **Track progress**:
 The view of what the owner finished and how the pile moved over a chosen **range**.
@@ -523,7 +537,7 @@ _Avoid_: dog, logo, avatar
 **Pup state**:
 The small pup's face for a moment of the app: Peek, On its way, Brought back, Draft ready, Waiting, Focus, All done,
 Party, Asleep, Puzzled. In the corner, Brought back shows the whole face with the ball in its mouth.
-Peek returns when the pup lets the ball go.
+Peek returns when the pup lets the ball go. Only the curls, ears, eyes and nose show above the ledge.
 _Avoid_: mood, mark, icon
 
 **Scene**:

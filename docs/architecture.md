@@ -84,7 +84,7 @@ record store other than Notion has no second adapter in sight; `shape.mjs` stays
 
 | Module | Interface | What it hides |
 | --- | --- | --- |
-| `app/record/index.mjs` | `openRecord(host, config, { directory })` → the page's source: `initial()`, `now()`, `person`, `pref`, `setPref`, `seen`, `save(before, after)`, `refresh()`, `retry()`, `start(app)` | Reading (paging, the call cache, side-by-side reads, retries), the save queue and its checks, private prefs, Notion's lag |
+| `app/record/index.mjs` | `openRecord(host, config, { directory })` → the page's source: `initial()`, `now()`, `person`, `pref`, `setPref`, `seen`, `save(before, after)`, `refresh()`, `retry()`, `readFailed()`, `start(app)` | Reading (paging, the call cache, side-by-side reads, retries), the save queue and its checks, private prefs, Notion's lag |
 | `app/record/shape.mjs` | `queries`, `rowQuery`, `actionQuery`, `inputOf`, `answer`, `toPage`, `toWrites`, `clearWake`, `statusOf`, `STATUS`, `lostLink`, `mendLinks`, and the value writers (`pageId`, `iso`, `list`, `multi`, `dsUrl`, `dsId`) | The schema: which rows the page reads and the SQL for them, rows to page data, a change to the writes that save it. Pure. Its `answer` is what lets the stand-in reply exactly as Notion's SQL would |
 | `app/days.mjs` | day keys, `now()`, `setNow()`, `todayKey()`, and the reckoning (`fit`, `momentOf`, `parseSnooze`, `whenText`, `busyMinutes`, `earlierPages`) | Time zones and the clock; every reckoning takes "now" as an argument so it is tested without waiting |
 | `app/sets.mjs` | `palette`, `hash`, `folderOf`, `folder`, `THEMES`, `MOTIF_NAMES`, `doodle`, `doodleAt`, `doodleIndex`, `DOODLES` | The drawn sets: an area's folder and a person's doodle, picked from names, on one palette. Pure |
@@ -98,8 +98,9 @@ for row readers), the save checks through `openRecord` over the stand-in.
 
 ## The read path
 
-Reads happen on open, on return to the tab, on Refresh, and every five minutes while the page is visible. Seven lists
-over five databases (`shape.mjs`, `queries`; the Daily Roll-up is not read), each one SQL query, fifty rows a call,
+The page reads on open, on return to the tab and every five minutes while visible. Pressing the fetched time
+or choosing Fetch again also starts a read. `readFailed()` records a failed or partial read independently of
+save errors and missed sources in the automation. Seven lists over five databases (`shape.mjs`, `queries`; the Daily Roll-up is not read), each one SQL query, fifty rows a call,
 paged until a page comes back empty. On the first read the
 first call goes alone, because it is the one that asks the person to allow Notion; then every list is read side by
 side.

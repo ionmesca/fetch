@@ -551,6 +551,11 @@ for (const sq of SEQ) {
   const h = await harness(), count = (d) => [...d.days, ...d.ahead].reduce((a, x) => a + x.meetings.length, 0), m0 = count(h.current);
   h.win.__notionFail = { tool: 'query-data-sources', ds: dsOf('meetings') }; await h.refresh();
   ok('straight after one failed read of meetings, the meetings read before are still there, and the page says so', m0 > 0 && count(h.current) === m0 && h.statuses.some((s) => /meetings could not be read/i.test(s.title || '')), `${m0} → ${count(h.current)}`);
+  ok('a partial read offers Try again', h.src.readFailed?.());
+  await h.refresh();
+  ok('a complete read clears Try again', h.src.readFailed?.() === false);
+  h.win.__notionFail = { tool: 'query-data-sources', ds: dsOf('todos') }; await h.refresh();
+  ok('a failed to-do read offers Try again over the last good list', h.src.readFailed?.() && count(h.current) === m0);
 }
 { // two quick edits and an Undo
   const h = await harness(), t = h.current.items.find(plain);

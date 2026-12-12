@@ -14,7 +14,8 @@
 //   setPref(key, value)  remember one
 //   seen(id)             the person opened a to-do (what is unread is counted from it)
 //   save(before, after)  the to-dos changed from `before` to `after` (each a { items } snapshot); undo is a change too
-//   refresh(), retry()   read Notion again (Refresh; Retry after a read failed)
+//   refresh(), retry()   read Notion again (Fetch again, Try again after a failed first read)
+//   readFailed()         the last read failed in whole or in part
 //   start(app)           called once, with the page's hooks: { adopt(data), status(s), prefs(), render(), asOf(),
 //                        drop(s) }; adopt takes the data in at once and redraws when the person is not typing or
 //                        choosing; drop takes it down again and shows `s` in its place
@@ -24,7 +25,7 @@
 // opened, which groups are folded, the divider's place, the theme) goes in the artifact's own database (`db`), under
 // his user id, which nobody else can read.
 //
-// Reading: on open, on return to the tab, on Refresh, and every five minutes while the page is visible. One SQL query
+// Reading: on open, on return to the tab, on Fetch again, and every five minutes while the page is visible. One SQL query
 // per database (shape.mjs, queries), fifty rows a call, paged by url until a page comes back empty (the connector's "more
 // rows" flag is not trusted); on the first read the first call goes alone, because it is the one that asks the person to
 // allow Notion, then every list is read side by side. The connector keeps each list call's answer for a week (its
@@ -320,8 +321,8 @@ async function mendRows(rows) {
   return out;
 }
 
-let reading = null, keptTried = false, privateRead = null;
-// The to-dos done before the window (`past`) change little: read on the first read, on a new day, on Refresh, and
+let reading = null, readFailed = false, keptTried = false, privateRead = null;
+// The to-dos done before the window (`past`) change little: read on the first read, on a new day, on Fetch again, and
 // otherwise once an hour; between, the rows of the last read stand.
 const HOUR = 36e5; let pastAt = 0, pastOn = '';
 const keptDay = () => { try { const d = localStorage.getItem(DAY); return /^\d{4}-\d\d-\d\d$/.test(d || '') ? d : null; } catch { return null; } };
@@ -385,6 +386,7 @@ function read(why) {
         }
         Object.assign(listed, lists);
         for (const [id, p, n] of agreed) if (pins.get(id) === p && p.versions.length === n) pins.delete(id); // the lists agree
+        readFailed = !stale && missed.length > 0;
         last = data; latest = data.items; app.adopt(data); // the page redraws when the person is not typing or choosing
         window.dispatchEvent(new CustomEvent('fetch:adopted', { detail: data }));
         const news = twice.filter((k) => !reported.has(k)); news.forEach((k) => reported.add(k));
@@ -399,14 +401,16 @@ function read(why) {
         return;
       }
     } catch (e) {
+      readFailed = true;
       const t = trouble(e);
       // the last visit's copy, and Notion's door is closed (not connected, not allowed): the copy is taken down
       if (last?.kept && t.scene === 'door') { last = null; latest = []; app.drop({ kind: 'error', ...t }); }
       else if (!last) app.status({ kind: 'error', ...t });
       else {
         const turned = last.kept === 'updating'; // the copy stays, now with the time it is from
-        if (turned) { last.kept = 'old'; app.asOf(); }
+        if (turned) last.kept = 'old';
         if (why !== 'timer' || turned) app.status({ kind: 'error', title: `${t.title}. Showing what was read before.` });
+        else app.asOf(); // a failed background read offers Try again without interrupting work
       }
       console.warn('Today: read failed', e?.code, e?.message);
     } finally { reading = null; }
@@ -806,6 +810,7 @@ return {
     }
   },
   save,
+  readFailed: () => readFailed,
   refresh: () => read('refresh'),
   retry: () => { app.status({ kind: 'reading', title: 'Fetching your to-dos', text: 'From Notion, through your connector.' }); return read('retry'); },
   start(a) { app = a; boot(); },

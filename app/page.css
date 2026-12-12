@@ -26,7 +26,7 @@ html,body{overscroll-behavior:none}
 
 /* ---------- shell (kit gap: an app shell, a side navigation beside one view) ---------- */
 .app{--side:calc(var(--ls-space-xxl) * 5);display:grid;grid-template-columns:var(--side) minmax(0,1fr);column-gap:var(--ls-space-xl);padding-left:max(var(--ls-space-l),env(safe-area-inset-left,0px));padding-right:max(var(--ls-space-l),env(safe-area-inset-right,0px))}
-.side{position:sticky;inset-block-start:0;block-size:100dvh;overflow-y:auto;overscroll-behavior:contain;padding-block:var(--ls-space-xxl) var(--ls-space-l);display:flex;flex-direction:column;gap:var(--ls-space-m)}
+.side{position:sticky;inset-block-start:0;block-size:100dvh;overflow-y:auto;overscroll-behavior:contain;padding-block:var(--ls-space-l) var(--ls-space-m);display:flex;flex-direction:column;gap:var(--ls-space-m)}
 /* The page's mark (kit gap), where a logo would sit: the pup alone, as tall as a view's heading row so the two line
    up. Pressed, it falls asleep: it is the light and dark switch; the new theme opens as a circle from it (main.js). */
 .sky{--k-size:var(--ls-space-xxl);position:relative;flex:none;inline-size:var(--k-size);block-size:var(--k-size);padding:0;border:0;border-radius:var(--ls-radius-full);background:none;color:var(--ls-neutral-10);cursor:pointer}
@@ -40,11 +40,8 @@ html,body{overscroll-behavior:none}
 .sky:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
 @media (prefers-reduced-motion:reduce){.sky svg,.sky .tilt{transition-duration:0s}}
 /* What the pup brings (main.js, fetched): beside Work's title, the pup's ball as a sticker with the count, its
-   line thinned to the stickers' weight at that size; in the footer, room kept for the run's time so that Refresh stays
-   put while the page reads, and a source the run could not read, in the warning colour. */
+   line thinned to the stickers' weight at that size. */
 .fetch-ball .pup{inline-size:100%;block-size:100%;stroke-width:.4}
-.status [data-asof]{min-inline-size:13ch}
-.status .lost{color:var(--ls-warning)}
 .brand{display:flex;align-items:center;min-block-size:var(--ls-space-xxl)}
 .nav-g{display:flex;flex-direction:column;gap:var(--ls-space-xxs)}
 .nav-i{--k-font:var(--ls-text-s);--k-line:var(--ls-leading-s);display:flex;align-items:center;gap:var(--ls-space-xs);padding:var(--ls-space-xs) var(--ls-space-s);border:0;border-radius:calc((var(--ls-leading-s) + 2 * var(--ls-space-xs)) * var(--ls-pill-share) / 2);background:none;color:var(--ls-neutral-9);font-weight:var(--ls-weight-medium);text-align:start;cursor:pointer;min-inline-size:0;transition:background-color var(--ls-hover-out)}
@@ -87,8 +84,23 @@ html,body{overscroll-behavior:none}
    of a view's sheet, scroll on their own, the sheet runs to the foot of the window, and a thin footer sits under
    it. On a phone the page scrolls as a page does (the phone block below). */
 .frame{display:flex;flex-direction:column;min-inline-size:0}
-.status{flex:none;display:flex;align-items:center;gap:var(--ls-space-m);min-block-size:var(--ls-space-xxl);padding-inline:var(--ls-space-xs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
-.status .k-button{gap:var(--ls-space-xs);margin-inline-end:calc(-1 * var(--ls-space-xs))}
+.status{flex:none;display:flex;align-items:center;gap:var(--ls-space-xs);min-block-size:calc(var(--ls-space-xl) + var(--ls-space-xs));padding-inline:var(--ls-space-xs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
+.status .k-button,.list-foot .k-button{gap:var(--ls-space-xxs);padding:var(--ls-space-xxs) var(--ls-space-xs);color:var(--ls-neutral-8);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);font-weight:var(--ls-weight-regular)}
+.status [data-asof],.list-foot [data-asof]{min-inline-size:0;white-space:normal;text-align:start;gap:var(--ls-space-s);min-block-size:var(--tap,var(--ls-space-xl))}
+[data-asof] strong{flex:none;color:var(--ls-neutral-10);white-space:nowrap}
+[data-asof] .lost{color:var(--ls-warning)}
+.status ui-popover-trigger{display:flex}
+.status [data-keys] kbd{min-inline-size:var(--ls-space-m);min-block-size:var(--ls-space-m);padding:0;background:var(--ls-quiet);color:inherit;line-height:1}
+/* The patch only occupies spare footer space. Its hit area stays still as the blades bend. */
+.grass{display:none}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  .status .grow{position:relative;align-self:stretch;overflow:hidden}
+  .grass{display:block;position:absolute;inset-block-end:0;inset-inline-end:var(--ls-space-l);inline-size:var(--ls-space-xxl);fill:var(--ls-success);opacity:.48;pointer-events:all}
+  .grass path{transform-box:fill-box;transform-origin:center bottom;transition:transform var(--ls-duration) var(--ls-ease)}
+  .grass path:nth-child(2){transition-delay:calc(var(--ls-duration) / 6)}
+  .grass path:last-child{transition-delay:calc(var(--ls-duration) / 3)}
+  .grass:hover path{transform:skewX(-22deg)}
+}
 .find .nav-i{color:var(--ls-neutral-8)}
 .swap{display:inline-grid}
 .swap>*{grid-area:1/1}
@@ -430,6 +442,7 @@ ui-popover-content.snz{padding:var(--ls-space-xs);gap:var(--ls-space-xxs)}
 .merged h1{white-space:nowrap}
 .merged .k-button[hidden],.pool-icon{display:none}
 .vh-actions{margin-inline-start:auto;flex:none}
+.vh-actions:empty{display:none}
 .picker,.picker ui-popover-trigger{display:block;min-inline-size:0;max-inline-size:100%}
 .pick:not(.k-button),.option{border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-align:start;padding:var(--ls-space-xs);border-radius:var(--ls-radius-m);-webkit-tap-highlight-color:transparent;transition:background-color var(--ls-hover-out)}
 .pick:not(.k-button){min-block-size:var(--ls-space-xl)}
@@ -439,7 +452,7 @@ ui-popover-content.snz{padding:var(--ls-space-xs);gap:var(--ls-space-xxs)}
 .set-count{font-size:var(--ls-text-s);font-weight:var(--ls-weight-medium);letter-spacing:normal;color:var(--ls-neutral-8)}
 .pick.period{padding-inline:var(--ls-space-s);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
 .period>span{display:flex;align-items:center;gap:var(--ls-space-s)}
-.cal-strip .period{justify-content:center;min-inline-size:16ch}
+.cal-strip .period{justify-content:center}
 .cal-strip .range{font-weight:var(--ls-weight-heavy)}
 
 .merged .pick.period[aria-expanded=true]{background:var(--ls-quiet-strong)}
@@ -448,18 +461,31 @@ ui-popover-content.k-popover.options[data-starting-style]{opacity:var(--from-opa
 ui-popover-content.options{padding:var(--ls-space-xs);gap:var(--ls-space-xxs);inline-size:min(calc(5 * var(--ls-space-xxl) + var(--ls-space-xl)),100vw - var(--ls-space-l));overscroll-behavior:contain;color:var(--ls-neutral-10);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
 .options hr{margin:var(--ls-space-xs) 0;border:0;border-block-start:var(--ls-border-s) solid var(--hairline)}
 .option{min-block-size:calc(var(--ls-space-xl) + var(--ls-space-xxs));width:100%;padding-inline:var(--ls-space-s);flex:none;font-weight:var(--ls-weight-medium)}
-.option>span:not(.k-chip-sticker){white-space:normal;overflow-wrap:anywhere}
-.option>:is(.ico,.area-m,.emo):first-child{inline-size:var(--ls-space-l);flex:none}
-.option :is(b,small),.option>.ico:last-child{margin-inline-start:auto;font-size:inherit;color:var(--ls-neutral-8)}
-.option>:is(b,small)+.ico{margin-inline-start:0}
-
-
-.option:is([aria-pressed=true],[aria-current=true]){background:color-mix(in srgb,var(--ls-cat-2) 12%,transparent);font-weight:var(--ls-weight-heavy)}
-.option[aria-pressed=true]>.ico:last-child{color:var(--ls-cat-2)}
-.week-list{display:grid;gap:var(--ls-space-xxs);max-block-size:calc(4 * var(--ls-space-xxl));overflow:auto;overscroll-behavior:contain;flex:none}
-.pick:focus-visible,.option:focus-visible{outline:var(--ls-focus-ring);outline-offset:calc(-1 * var(--ls-border-m))}
+.option>span{white-space:normal;overflow-wrap:anywhere}
+.option small{display:block;color:var(--ls-neutral-8);font-weight:var(--ls-weight-regular);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
+.option>.ico:last-child{margin-inline-start:auto;color:inherit}
+.option:is([aria-pressed=true],[aria-current=true]){background:var(--ls-quiet-strong);color:var(--ls-neutral-10);font-weight:var(--ls-weight-heavy)}
+/* Kit gap: date choices with a shared preview and a strip for jumping within the open week. */
+ui-popover-content.options:is([data-options=dates],[data-options=ranges]){inline-size:min(calc(7 * var(--ls-space-xxl)),100vw - var(--ls-space-l));white-space:normal}
+.week-list,.range-list{display:grid;grid-auto-rows:max-content;gap:var(--ls-space-xxs);grid-template-columns:minmax(0,1fr)}
+.week-list{max-block-size:calc(8 * var(--ls-space-xxl) + var(--ls-space-xs));min-block-size:var(--ls-space-xxl);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.day-strip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--ls-space-xxs);flex:none}
+.day-strip .cal-day{flex-direction:column;gap:var(--ls-space-xxs);padding:var(--ls-space-xxs) 0}
+.cal-day b{display:grid;place-items:center;inline-size:var(--ls-space-l);block-size:var(--ls-space-l);border-radius:var(--ls-radius-full)}
+.cal-day[data-today] b{color:var(--ls-neutral-1);background:var(--ls-neutral-10)}
+.week-bars,.range-grid{flex:none;inline-size:var(--ls-space-xxl);display:grid;gap:var(--ls-border-m)}
+.week-bars{block-size:var(--ls-space-l);grid-auto-columns:1fr;grid-auto-flow:column}
+.week-bars i{display:flex;align-items:end;background:var(--ls-quiet-strong);border-radius:var(--ls-radius-xs)}
+.week-bars i:not([data-unread])::after{content:"";inline-size:100%;block-size:calc(var(--v) * 100%);border-radius:inherit;background:var(--ls-neutral-8)}
+.week-bars[data-done] i::after{background:var(--ls-success)}
+.week-bars [data-unread]{background:repeating-linear-gradient(-45deg,var(--ls-neutral-6) 0 var(--ls-border-s),transparent var(--ls-border-s) var(--ls-space-xxs))}
+.range-grid{grid-template-columns:repeat(7,1fr)}
+.range-grid i{aspect-ratio:1;border-radius:var(--ls-border-s);background:var(--ls-quiet-strong)}
+.range-grid [data-in]{background:var(--ls-neutral-7)}
+.range-grid [data-today]{background:var(--ls-neutral-10);border-radius:var(--ls-radius-full)}
+:root:not([data-keyboard]) .picker :focus{outline:none}
 @media (hover:hover) and (pointer:fine){
-  .pick:not(.k-button):hover,.option:hover{background:var(--ls-quiet-strong)}
+  .pick:not(.k-button):hover,.option:hover{background:var(--ls-quiet)}
 }
 .pick:not(.k-button):active,.picker[data-open] .pick:not(.k-button),.option:active{background:var(--ls-quiet-strong)}
 #pr-imp .qh{gap:var(--ls-space-xxs)}
@@ -473,25 +499,30 @@ ui-popover-content.options[data-options="impact"]{padding:var(--ls-space-m);gap:
 .impact-row i[data-imp="high"]{box-shadow:none}
 .options p{margin:0;color:var(--ls-neutral-9)}
 @media (min-width:641px) and (max-width:900px){
-  .merged [data-do="keep"] span,.main[data-view="calendar"] .merged h1{display:none}
   .vh.merged{gap:var(--ls-space-xs)}
   .period>span:has(strong){flex-direction:column;gap:0}
   .merged .pick.period{padding-block:0;line-height:var(--ls-leading-s)}
   .merged .k-button{padding-inline:var(--ls-space-xs)}
-  .cal-strip .period{min-inline-size:0}
-  .cal-strip{gap:0}
 }
-.app .sheet.calwrap{display:grid;grid-template-columns:minmax(0,1fr) calc(var(--ls-space-xxl) * 6.5);align-items:start}
+.app .sheet.calwrap{display:grid;grid-template-columns:calc(var(--ls-space-xxl) * 6.5) minmax(0,1fr);align-items:start}
 .calwrap .plan-column>.cal>:is(.calh,span:first-child){position:sticky;inset-block-start:0;z-index:3;padding-block-start:var(--ls-space-l);background:var(--ls-material-frost-fill)}
 /* room for the first hour's label, which sits on the grid's top line */
 .calwrap .plan-column>.cal>:is(.hours,.col){margin-block-start:var(--ls-space-s)}
 /* An unusually busy day gets enough width for the times in its overlapping lanes. */
 .calwrap .plan-column>.cal{grid-template-columns:var(--ls-space-xxl) repeat(var(--days),minmax(auto,1fr));overflow-x:auto;overscroll-behavior-x:contain}
 .calwrap .col{min-inline-size:max(calc(2 * var(--ls-space-xxl)),calc(var(--lanes) * (var(--ls-space-xxl) + var(--ls-space-m))))}
-.calwrap .plan-column>.cal{padding-block:0 var(--ls-space-l);padding-inline:var(--ls-space-xs) var(--ls-space-l);border-inline-end:var(--ls-border-s) solid var(--hairline)}
+.calwrap .plan-column>.cal{padding-block:0 var(--ls-space-l);padding-inline:var(--ls-space-xs) var(--ls-space-l)}
 /* With a to-do open the days keep a width a title can be read at, and scroll sideways if they must. */
 .app .sheet.calwrap:has(.panel){grid-template-columns:minmax(0,1fr) calc(var(--ls-space-xxl) * 8.5)}
-.calwrap:has(.panel) .cal .col{min-inline-size:max(calc(var(--ls-space-xxl) * 2.75),calc(var(--lanes) * (var(--ls-space-xxl) + var(--ls-space-m))))}
+@media not (--phone){
+  .main[data-view=calendar]{container:calendar / inline-size}
+  .calwrap:has(.panel)>.pool{display:none}
+  .calwrap .panel{border-inline-start:var(--ls-border-s) solid var(--hairline)}
+  @container calendar (min-width:1300px){
+    .app .sheet.calwrap:has(.panel){grid-template-columns:calc(var(--ls-space-xxl) * 5.5) minmax(0,1fr) calc(var(--ls-space-xxl) * 8.5)}
+    .calwrap:has(.panel)>.pool{display:flex}
+  }
+}
 .calh{display:flex;flex-direction:column;align-items:flex-start;gap:var(--ls-space-xs);padding:0 var(--ls-space-xs) var(--ls-space-m);min-inline-size:0}
 .calh .k-badge{max-inline-size:100%;overflow:hidden;text-overflow:ellipsis}
 /* Calendar's hours are tall enough that half an hour holds a line with room. */
@@ -1129,7 +1160,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
 @media not (--phone){
   html,body{block-size:100dvh;overflow:hidden}
   .frame{block-size:100dvh}
-  .main{flex:1 1 0;min-block-size:0;display:flex;flex-direction:column;padding-block:var(--ls-space-xxl) 0}
+  .main{flex:1 1 0;min-block-size:0;display:flex;flex-direction:column;padding-block:var(--ls-space-l) 0}
   .main>*{flex:none}
   .app .main>.sheet{flex:1 1 0;min-block-size:0;overflow:hidden}
   .app .sheet:is(.listwrap,.walk,.calwrap){grid-template-rows:minmax(0,1fr);align-items:stretch}
@@ -1149,14 +1180,15 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .stage{border-inline-start:0}
   .index{display:none}
   .app .sheet.listwrap,.app .sheet.calwrap:has(.panel){grid-template-columns:minmax(0,1fr)}
-  .app .sheet.calwrap:not(:has(.panel)){grid-template-columns:minmax(0,1fr) calc(var(--ls-space-xxl) * 4.5)}
+  .app .sheet.calwrap:not(:has(.panel)){grid-template-columns:calc(var(--ls-space-xxl) * 5) minmax(0,1fr)}
   .calwrap .plan-column>.cal{padding-inline-end:var(--ls-space-s)}
   .split-h,.nothing:not(.wait){display:none}
   .listwrap[data-open] .work-column,.calwrap:has(.panel) .plan-column{display:none}
+  .calwrap .panel{border-inline-start:0}
 }
 @media (max-width:960px){
   .app .sheet.calwrap:not(:has(.panel)){grid-template-columns:minmax(0,1fr)}
-  .calwrap .plan-column>.cal{border-inline-end:0}
+  .calwrap>.pool{grid-row:2}
   .pool{border-block-start:var(--ls-border-s) solid var(--ls-border-color)}
 }
 /* At high zoom keep the day's hours reachable, even below several all-day labels. */
@@ -1209,12 +1241,13 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   }
   .tray{
     position:absolute;inset-inline:0;inset-block-end:max(var(--ls-space-m),env(safe-area-inset-bottom,0px));z-index:4;
-    display:flex;align-items:center;margin-inline:auto;padding:var(--ls-space-xxs);border-radius:var(--ls-space-xxl);
+    display:flex;align-items:center;margin-inline:auto;gap:var(--ls-space-xs);pointer-events:none;
     inline-size:min(calc(100% - 2 * var(--ls-space-xs)),calc(10 * var(--ls-space-xl)));
   }
-  .tray .views{isolation:isolate;flex:auto;min-inline-size:0;display:flex;gap:var(--ls-space-xxs)}
-  .tray .nav-i,.tray-search{position:relative;display:flex;align-items:center;justify-content:center;min-block-size:var(--tap);border-radius:var(--ls-space-xxl);color:var(--ls-neutral-9);border:0;background:none;cursor:pointer}
-  .tray .nav-i{flex:1 0 var(--tap);gap:var(--ls-space-xs);padding:var(--ls-space-xs) 0;font-weight:var(--ls-weight-heavy)}
+  .tray .views,.tray-search{pointer-events:auto;block-size:var(--tray-height);border-radius:var(--ls-radius-full)}
+  .tray .views{isolation:isolate;padding:var(--ls-space-xxs);flex:auto;min-inline-size:0;display:flex;gap:var(--ls-space-xxs)}
+  .tray .nav-i,.tray-search{position:relative;display:flex;align-items:center;justify-content:center;min-block-size:var(--tap);border-radius:var(--ls-space-xxl);color:var(--ls-neutral-9);border:0;cursor:pointer}
+  .tray .nav-i{background:none;flex:1 0 var(--tap);gap:var(--ls-space-xs);padding:var(--ls-space-xs) 0;font-weight:var(--ls-weight-heavy)}
   .tray .nav-i[aria-current]{flex:0 1 auto;padding-inline:var(--ls-space-m);color:var(--ls-neutral-1)}
   .tray-ink{position:absolute;inset:0;z-index:-1;background:var(--ls-neutral-10);border-radius:inherit;pointer-events:none}
   .tray .nav-l{flex:0 1 auto}
@@ -1223,15 +1256,15 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   /* Figtree’s capitals sit slightly above the centre of the line. */
   .tray .nav-i[aria-current] .tray-count{position:relative;inset:auto;inset-block-end:var(--ls-border-s)}
   @media (max-width:335px){
-    .tray .nav-i[aria-current]{padding-inline:var(--ls-space-s);gap:calc(var(--ls-space-s) / 2)}
+    .tray .nav-i[aria-current]{padding-inline:var(--ls-space-xs);gap:var(--ls-space-xxs)}
   }
   @media (prefers-reduced-motion:no-preference){
     :root:not([data-keyboard]) .tray button{transition:scale var(--ls-duration) var(--ls-ease),background-color var(--ls-hover-out)}
     :root:not([data-keyboard]) .tray button:active{scale:97%}
   }
-  .tray-search{flex:none;inline-size:var(--tap);margin-inline:var(--ls-space-xxs);padding:0}
-  .tray-search::before{content:"";position:absolute;inset-inline-start:calc(-1 * var(--ls-border-m));block-size:var(--ls-leading-m);border-inline-start:var(--ls-border-s) solid var(--ls-border-color)}
-  .tray-search:active,.tray .nav-i:not([aria-current]):active{background:var(--ls-quiet)}
+  .tray-search{flex:none;inline-size:var(--tray-height);padding:0}
+  .tray-search:active{background-color:var(--ls-neutral-2)}
+  .tray .nav-i:not([aria-current]):active{background:var(--ls-quiet)}
   .tray-count{
     position:absolute;inset-block-start:var(--ls-space-xxs);inset-inline-end:max(0px,calc(50% - var(--ls-space-l)));
     display:grid;place-items:center;flex:none;white-space:nowrap;min-inline-size:var(--ls-leading-xs);block-size:var(--ls-leading-xs);
@@ -1279,7 +1312,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
 
   /* Work: one list from edge to edge. A group's heading stays at the top while its rows pass under it; a row is as
      tall as a thumb, and so is what its tick answers to. */
-  .app .sheet.listwrap{display:block;overflow:hidden;background:var(--ls-neutral-1);border-block-start:var(--ls-border-s) solid var(--ls-border-color)}
+  .app .sheet.listwrap{display:block;overflow:hidden;background:var(--ls-neutral-1)}
   .listwrap>:is(.split-h,.nothing){display:none}
   .bands .rows{margin:0}
   .bands .row{align-items:center;gap:var(--ls-space-s);min-block-size:var(--bar);padding:var(--ls-space-xs) var(--ls-space-m);border-radius:0}
@@ -1289,8 +1322,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .row-t{flex:1 1 0;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   .band-more,.list-foot{padding-inline:var(--ls-space-m)}
   .list-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--ls-space-s);min-block-size:var(--tap);margin:var(--ls-space-m) 0 0;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
-  .list-foot .lost{color:var(--ls-warning)}
-  .list-foot .k-button{margin-inline-end:calc(-1 * var(--ls-space-m))}
+  .list-foot .k-button{margin-inline-start:calc(-1 * var(--ls-space-xs))}
   .bands>.k-empty-big{margin-block:auto}
 
   /* A to-do opened from the list: a sheet that comes up over it (main.js, slide), with a handle to pull it down by.
@@ -1357,7 +1389,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .cal-line .dl-t{flex-wrap:nowrap;gap:var(--ls-space-s);white-space:nowrap}
   .cal-line .k-badge{min-inline-size:0;max-inline-size:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .cal-line>.k-button{flex:none;margin-inline-end:calc(-1 * var(--ls-space-xs))}
-  .app .sheet.calwrap{display:flex;flex-direction:column;align-items:stretch;overflow:hidden;background:var(--ls-neutral-1);border-block-start:var(--ls-border-s) solid var(--ls-border-color)}
+  .app .sheet.calwrap{display:flex;flex-direction:column;align-items:stretch;overflow:hidden;background:var(--ls-neutral-1)}
   .cal-y{flex:1 1 0;min-block-size:0;overflow-y:auto;overscroll-behavior:contain;padding-block:var(--ls-space-s) var(--ls-space-l)}
   .cal-p{--h:calc(var(--ls-space-xxl) + var(--ls-space-xs));display:grid;grid-template-columns:var(--ls-space-xxl) minmax(0,1fr)}
   .cal-days{display:grid;grid-auto-flow:column;grid-auto-columns:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y pinch-zoom}
@@ -1369,9 +1401,9 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .calwrap .poolrow span{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   .calwrap .poolrow[aria-current="true"],.calwrap .poolrow:active{background:var(--ls-quiet)}
   .calwrap[data-pool] .pool-empty{margin:var(--ls-space-s) var(--ls-space-m)}
-  .history .agos{overflow-y:auto;overscroll-behavior:contain;padding:0 0 var(--ls-space-l);background:var(--ls-neutral-1);border-block-start:var(--ls-border-s) solid var(--ls-border-color)}
+  .history .agos{overflow-y:auto;overscroll-behavior:contain;padding:0 0 var(--ls-space-l);background:var(--ls-neutral-1)}
   .ago{display:flex;flex-direction:column;gap:0}
-  .agod>.calh{position:sticky;inset-block-start:0;z-index:2;flex-direction:row;align-items:baseline;justify-content:space-between;gap:var(--ls-space-s);padding:var(--ls-space-xs) var(--ls-space-m);background:var(--ls-neutral-2);box-shadow:0 var(--ls-border-s) 0 var(--ls-neutral-4)}
+  .agod>.calh{position:sticky;inset-block-start:var(--under);z-index:2;flex-direction:row;align-items:baseline;justify-content:space-between;gap:var(--ls-space-s);padding:var(--ls-space-xs) var(--ls-space-m);background:var(--ls-neutral-2)}
   .agod>.calh .dayload{flex-direction:row;inline-size:auto}
   .agod>.calh .dayload .bar{display:none}
   .agol{gap:0;padding:0;border:0}
@@ -1420,7 +1452,9 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   }
   /* a toast sits over what is pinned to the foot (main.js, liftToasts, which measures it with its home-bar inset),
      never on it */
-  ui-toast-region.k-toasts{inset-block-end:calc(var(--toast-lift,calc(var(--bar) + env(safe-area-inset-bottom,0px))) + var(--ls-space-s))}
+  ui-toast-region.k-toasts{inset-block-end:calc(var(--toast-lift,calc(var(--bar) + env(safe-area-inset-bottom,0px))) + var(--ls-space-s) + var(--retry-space,0px))}
+  /* Keep the failed read's toast clear of Try again at the foot of Work. */
+  body:has(.list-foot [data-asof] strong):not(:has(.panel,.walk)) ui-toast-region.k-toasts{--retry-space:calc(var(--bar) + var(--ls-leading-s))}
 }
 @media (max-width:359px){
   .lv .ladder{grid-column:1/-1;grid-row:2}
@@ -1553,7 +1587,7 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .plan-column{container:plan / inline-size}
 .vh.merged,.pool-h,.work-head .vh-actions{gap:var(--ls-space-xs)}
 .main .vh.merged,.pool-h,.listwrap .panel>.f-top,.calwrap .panel>.f-top{
-  flex:none;min-block-size:calc(var(--ls-space-xxl) + var(--ls-space-m));padding:var(--ls-space-xs) var(--ls-space-m);border-block-end:var(--ls-border-s) solid var(--hairline)
+  flex:none;min-block-size:calc(var(--ls-space-xxl) + var(--ls-space-m));padding:var(--ls-space-xs) var(--ls-space-m)
 }
 .main .merged h1,.pool-h h2,.walk-head{margin:0;font-size:var(--ls-text-m);line-height:var(--ls-leading-m);font-weight:var(--ls-weight-heavy);letter-spacing:normal}
 .work-head h1,.glance-trigger{display:flex;align-items:baseline;gap:var(--ls-space-xs);min-inline-size:0}
@@ -1595,8 +1629,13 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
   .work-head .fetch-word{display:none}
   .work-head [data-do=fetched]{gap:var(--ls-space-xxs)}
 }
-.plan-column .cal-strip{margin-inline-start:auto}
-.plan-column>.vh{border-inline-end:var(--ls-border-s) solid var(--hairline)}
+@media not (--phone){
+  .merged .cal-strip{gap:0}
+  .merged .cal-strip .period{min-inline-size:0}
+}
+@media (min-width:961px){.calwrap>.pool{border-inline-end:var(--ls-border-s) solid var(--hairline)}}
+.plan-column [data-do=keep]{gap:var(--ls-space-xxs)}
+@container plan (max-width:560px){.plan-column .merged [data-do=keep] span{display:none}}
 @container plan (max-width:465px){.plan-column>.vh h1{display:none}}
 .calwrap .plan-column>.cal{flex:1 1 0}
 @media (min-width:641px) and (max-width:1100px){
@@ -1605,10 +1644,37 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 }
 @media (--phone){
   .main[data-view=calendar]>.merged{padding-block:var(--ls-space-xxs)}
-  .main[data-view=progress]>.merged{border-radius:0}
 }
-.main[data-view="progress"] .merged{background:var(--ls-neutral-1);border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0}
-.app .main>.sheet.prog{margin-block-start:0;border-start-start-radius:0;border-start-end-radius:0}
+/* Kit gap: the last 8px of each bar overlap the scrollport. Only this narrow strip
+   and the space below it soften. The tint works even without backdrop-filter. */
+.main{--under:var(--ls-space-xs);--fade:var(--ls-space-l);--surface:var(--ls-material-frost-fill)}
+:is(.work-head,.pool-h,.panel>.f-top,.main>.merged:has(+ .prog,+ .history),.cal-line,.walk-head){
+  position:relative;z-index:4
+}
+:is(.work-head,.pool-h,.panel>.f-top,.main>.merged:has(+ .prog,+ .history),.cal-line,.walk-head,
+    .plan-column>.cal>:is(.calh,span:first-child))::after{
+  content:"";position:absolute;inset-inline:0;inset-block-start:calc(100% - var(--under));block-size:var(--fade);
+  background:linear-gradient(var(--surface),transparent);pointer-events:none;
+  -webkit-backdrop-filter:blur(var(--ls-space-xxs));backdrop-filter:blur(var(--ls-space-xxs));
+  mask-image:linear-gradient(currentColor,color-mix(in srgb,currentColor 88%,transparent) 20%,color-mix(in srgb,currentColor 34%,transparent) 60%,transparent)
+}
+.main :is(.work-column>.bands,.pool-body,.panel>.f-body){
+  margin-block-start:calc(-1 * var(--under));padding-block-start:var(--fade);scroll-padding-block-start:var(--fade)
+}
+.main>.merged:has(+ .prog,+ .history){border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0;background:var(--surface)}
+.app .main>.sheet:is(.prog,.history){margin-block-start:calc(-1 * var(--under));border-start-start-radius:0;border-start-end-radius:0}
+.main .prog,.history .agos{scroll-padding-block-start:var(--fade)}
+.main .plan-column>.cal>:is(.calh,span:first-child)::after{inset-block-start:100%;block-size:var(--ls-space-m)}
+@media (max-height:600px){.main .plan-column>.cal>:is(.calh,span:first-child)::after{content:none}}
+.prog>.pr:first-child{border-block-start:0}
+@media (--phone){
+  .main{--surface:var(--ls-neutral-1)}
+  .main>.merged:has(+ .prog,+ .history){border-radius:0}
+  .main[data-view=calendar]>.merged,.cal-line,.main .sheet.prog{background:var(--surface)}
+  .app .main>.cal-line + .sheet.calwrap:not(:has(.cal-prep)){margin-block-start:calc(-1 * var(--under))}
+  .main .history .agos,.main .cal-y{padding-block-start:var(--fade);scroll-padding-block-start:var(--fade)}
+  .app .main .walk-head::after{inset-block-start:100%;block-size:var(--ls-space-xs)}
+}
 .pills{flex:none;display:flex;gap:var(--ls-space-xxs);align-items:center;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none;min-inline-size:0}
 .pills .k-button{flex:none;min-block-size:var(--ls-space-xl);padding-inline:var(--ls-space-s);border-radius:var(--ls-radius-full);box-shadow:inset 0 0 0 var(--ls-border-s) var(--ls-border-color);color:var(--ls-neutral-9);font-weight:var(--ls-weight-medium);outline-offset:calc(-1 * var(--ls-border-m))}
 .pills .k-button[aria-pressed=true]{background:var(--ls-quiet-strong);color:var(--ls-neutral-10);font-weight:var(--ls-weight-heavy)}
@@ -1692,7 +1758,7 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
 }
 :root[data-keyboard] :is(.choice:has(:focus-visible) i,.segments .choice:has(:focus-visible),.reorder:focus-visible,.glance-trigger:focus-visible){outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
 :root[data-keyboard] .segments .choice:has(:focus-visible) i{outline:none}
-.options[data-options=calendar] .legend{padding:var(--ls-space-xs)}
+.pool .poolrow[aria-current=true]{background:var(--ls-quiet-strong)}
 :root:not([data-keyboard]) :is(.pick,.option,.pref button,.pills button,.poolrow,.bh-fold):active{scale:97%}
 @media (prefers-reduced-motion:reduce){
   :root:not([data-keyboard]) :is(.pick,.option,.pref button,.pills button,.poolrow,.bh-fold):active{scale:none}
@@ -1706,9 +1772,7 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
 @media (--phone){
   .work-column,.behind,.behind .listwrap{block-size:100%;min-block-size:0}
   .app .listwrap[data-open] .work-column{display:flex}
-  .app .listwrap .bands{display:flex;padding-block-start:0}
-  .bands>.pills{margin-block-start:var(--ls-space-xs)}
-  .app .sheet.listwrap{border:0}
+  .app .listwrap .bands{display:flex}
   .main .vh.merged{min-block-size:calc(var(--bar) + var(--ls-space-xs));padding:var(--ls-space-xs)}
   .vh.work-head .pick{inline-size:var(--tap)}
   .vh.work-head .pick.moment{padding:0}
@@ -1718,7 +1782,8 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
     .vh.work-head{padding-inline:var(--ls-space-xxs)}
   }
   .pills .k-button{min-block-size:calc(var(--tap) - var(--ls-space-xxs))}
-  .bands .bh{position:sticky;inset-block-start:0;z-index:2;background:var(--ls-neutral-2)}
+  /* The sticky inset starts after the list's top padding for the fade. */
+  .bands .bh{position:sticky;inset-block-start:calc(var(--under) - var(--fade));z-index:2;background:var(--ls-neutral-2)}
   .bands .bh-fold{min-block-size:var(--tap)}
   .bands .bh .k-button{min-block-size:var(--ls-space-xl)}
   .bands .row{padding-inline:var(--ls-space-xs);gap:var(--ls-space-xs);border-radius:var(--ls-radius-m)}
@@ -1726,7 +1791,7 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
   .bands .row-act{inset-inline:calc(var(--ls-space-xs) * 2 + var(--ls-leading-s)) var(--ls-space-xs)}
   .calwrap[data-pool]>.pool{flex:1 1 0;min-block-size:0;border:0}
   .app .main>.sheet.walk{position:fixed;inset:auto 0 0;block-size:90dvh;z-index:41;display:flex;flex-direction:column;background:var(--ls-neutral-1);border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0}
-  .walk-head{display:flex;flex:none;align-items:center;gap:var(--ls-space-xxs);padding:var(--ls-space-xs);border-block-end:var(--ls-border-s) solid var(--ls-border-color);touch-action:none;font-size:var(--ls-text-s)}
+  .walk-head{display:flex;flex:none;align-items:center;gap:var(--ls-space-xxs);padding:var(--ls-space-xs);touch-action:none;font-size:var(--ls-text-s)}
   .walk-head strong{flex:1;min-inline-size:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
   .walk-head .back{align-self:center}
   .walk-head .pager{gap:0;white-space:nowrap;font-size:var(--ls-text-xs)}

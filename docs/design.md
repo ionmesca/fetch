@@ -8,18 +8,25 @@ For contributors changing what the page shows and how it behaves. How it is buil
 
 **Work** is where you choose what to do next. **Plan ahead** puts work around meetings.
 **Track progress** shows what came in, what got done and what is stuck. Each has one fixed bar.
-Work keeps its bar over the list, with a separate top for the open to-do.
+Work keeps its bar over the list, with a separate top for the open to-do. A line separates panes.
+Scrolling content fades under each bar through a narrow, masked blur. The tint works on its own when the
+browser cannot blur. In Plan ahead the hours fade under the pinned days, and No time yet has its own fade.
 
 Desktop starts with an icon rail. Move to the left edge or tab into the rail to see the names over the page.
 The foot button and `[` pin or unpin it. Only pinning changes the space available to the page. The page remembers
-that choice. The pup switches themes, Search opens the command bar, and the current view has a filled icon.
+that choice. The app starts 24 px from the top and leaves 40 px for the footer. The pup switches themes, Search opens the command bar, and the current view has a filled icon.
+
+Press **Fetched** and its time to read the record again. On a phone, the button sits at the end of Work.
+The time belongs to the automation. Fetch again reads the record without starting a run.
+If a page read fails in whole or in part, the button adds **Try again** until a full read succeeds.
+A missed source in the automation stays on the time line. A failed save keeps its own Retry.
 
 The page says only what it knows. A number, a time or a promise on screen comes from the record or the clock; where the
 record cannot say (a run that has not happened, a list it could not read), the page says that instead.
 
 ## Work
 
-All three bars use a small title, quiet actions and a soft divider. Work and its open count share a baseline.
+All three bars use a small title and quiet actions. Work and its open count share a baseline.
 Hover, focus or tap Work for a track of all open to-dos by area. Segment width shows the count, its colour
 matches the folder, and the key names every area, including work with no area. Escape dismisses the card.
 The count stays the same when the ball filters the list. An area opened from Search or Track progress
@@ -88,15 +95,27 @@ Arrows wrap past disabled rows, Enter opens the selection and Escape dismisses t
 
 ## Plan ahead
 
-The date picker sits between the arrows, with Today when away. Plan ahead controls appear when there are suggestions to keep.
-No time yet has independent Area, Status and Work type pills and sliders for their order, visibility, opening
-group and sort. Opening a to-do keeps the pool's order and scroll position.
+The week follows the title, with the date picker between the arrows and Today when away.
+**Keep 1 suggestion** (or the count for the week) appears as a ghost button at the end of the bar
+only when the visible days have suggestions. The legend stays under the grid and in Key.
+
+The week picker starts with the days of the open week. A filled circle marks today. Press a day to jump to it.
+Below, each week has one bar per day. Earlier weeks show how many to-dos were done, scaled to the busiest
+day across those weeks. From today on, each bar shows the same share of meeting time as the grid.
+Hatching means unread. A partly read week says how many days Fetch read. Both date pickers use the pills’
+quiet fill, bold ink and a check for the selection. Keyboard focus starts there. Arrows move through choices,
+Enter selects and Escape closes. A pointer opens the picker without a focus ring.
+
+Above 960 px, **No time yet** sits to the left of the days. It keeps its own bar, Area, Status and Work type
+pills and sliders for their order, visibility, opening group and sort. A to-do or meeting prep opens on the
+right. When the frame has at least 1,300 px, all three panes stay visible. In less space, the list steps
+aside for the detail, then the grid does too at 1,100 px and below. Closing restores the list at its position.
 
 Plan ahead draws meetings grey and the person's focus blocks (`Meetings.Kind = Focus`: focus-time events and events they
 made alone) in a calm teal under the to-dos that share their time. A focus block is never a meeting: it frees the day
 for Track progress's focused days and takes suggested slots. Each day shows its planned count. The bar shows the share of 9:00 to 18:00 taken by meetings.
 Hover or tap for minutes and the planned count. An unread day says Not read yet. Every earlier Done row opens,
-with a read-only summary when the full to-do has left the two-week window. Above 960 px, No time yet stays beside the grid. A day with many meetings at the
+with a read-only summary when the full to-do has left the two-week window. A day with many meetings at the
 same time can grow wider, with sideways scrolling inside Plan ahead.
 
 ### Plan sheet
@@ -120,8 +139,7 @@ reads top to bottom as the story so far (the Briefing, chosen on 12 Dec 2026 fro
 
 - **A bar on top:** its state as words with its box (the menu that sets it, Not mine, Open in Notion), where it is in
   the list beside it (`4 / 49`), up and down (also J and K), and Close. In Plan ahead the state scrolls with the title. Plan sits beside the estimate and offers the same
-  fifteen working days as the grid. Previous and Next follow the visible order in No time yet, even while the detail
-  takes its place. Close restores that list at its previous position.
+  fifteen working days as the grid. Previous and Next follow the order of the list or grid that opened the to-do.
 - **The title, then its properties:** area (its folder), type (its icon), the people on it (stacked faces beside their names), estimate,
   high priority; the plan opens the [plan sheet](#plan-sheet). The due day turns red only when late.
 - **Where it stands, said once:** snoozed until when; waiting on whom since when (with They replied), in the waiting
@@ -176,14 +194,14 @@ show icons and keep their names for screen readers. Work’s yellow badge centre
 beside its name when open. On the icon it has a white ring in both themes. It matches the ball in Work
 across New, With news and Done for you. Opening the ball clears the badge and its spoken count.
 The filter keeps its count while you go through the delivery.
-Search sits beside the tabs. Left and Right move between tabs, Home and End go to the ends.
+Search floats in a separate circle beside the tray, the same height and material. Left and Right move between tabs, Home and End go to the ends.
 The pill slides on a tap. Keyboard navigation and reduced motion switch instantly.
 
 Rows, hours, charts, walk cards and search results scroll under the tray, softening into the page colour.
 The last item scrolls clear of the tray and the home bar. Walk actions sit above the tray. A to-do sheet covers it.
 
 - **Work** puts the larger pup face, title, count, ball and sliders on one line. Tap the pup for the summary, the title
-  for area counts, or Search in the tray for the theme switch. The pills scroll sideways. A to-do opens in a sheet that pulls down to close.
+  for area counts, or Search beside the tray for the theme switch. The pills scroll sideways. A to-do opens in a sheet that pulls down to close.
   **Go through** opens a sheet with the group, position and arrows above the swipeable cards and actions at the foot.
 - **Track progress** scrolls under a fixed row with the title, range and dates.
   On the move it keeps short: the first two sections show whole,
@@ -210,7 +228,9 @@ phone at 390 and 320 px wide.
 
 ## Track progress
 
-The card scrolls inside the same frame as the other views. The range chooser shows each period with its dates. The completion list groups by Area or Work type, newest first in each group. The question mark beside What mattered? explains the three estimates with the same weights as the chart.
+The card scrolls inside the same frame as the other views. The range picker shows dates beside a miniature calendar for each choice.
+Each calendar has five rows, Monday to Sunday. Filled squares run from the first day of the range to
+today’s dot. This week starts on Monday and 5 weeks includes the four preceding weeks. The completion list groups by Area or Work type, newest first in each group. The question mark beside What mattered? explains the three estimates with the same weights as the chart.
 A sentence on top says the range in four facts, each a link to its part. Then the parts, full width, each opening
 the same way (its question, the answer in a sentence, the picture, the list): What got done?, What mattered?, Is the
 pile shrinking?, What is stuck?, Where did the work go?, and three signals. Every picture has a label column and the
@@ -262,6 +282,8 @@ Its rules:
   to-do row, a draft or the calendar. It is decoration: the words beside it say the same.
 - When there is something fetched since the last look, the small mark shows the full face holding the ball
   in its mouth, awake or asleep. Once the person opens the ball, the pup peeks over the ledge again.
+  The logo and corner share the same ears, curls, eyes and nose. The mouth stays behind the ledge even
+  through a tilt, a rise or a glad face. The 16 px mark follows the same crop.
 - **Catch** (`s-watch`, chosen on 12 Dec 2026): the big pup of every empty place, one size everywhere (no to-do open,
   nothing open, a walk done, the delivery, nothing due, the first run, a search that finds nothing). Sitting front on,
   it watches the pointer; pressed, it tosses its ball and catches it; a new ball drops into its mouth; a to-do marked
@@ -285,8 +307,10 @@ Its rules:
   height; pills stay pills; a row inside a popup is concentric with it.
 - No edge on edge: an action inside a filled bar or row is a small quiet action (text xs, 24 tall, no fill at rest),
   inset from the bar's end as far as from its top and bottom, lit one fill step above the bar's hover.
-- Motion confirms, never decorates: hover changes colour, a press moves a pixel at most, popups fade, a selection mark
+- Motion on controls confirms an action. Hover changes colour, a press moves a pixel at most, popups fade, a selection mark
   travels to the new choice. A long wait shows the button pending, never a second press.
+- A few blades of grass in the spare space before Key bend when brushed with a fine pointer. They stay
+  still at rest, take no space and disappear on touch and with reduced motion.
 - Copy is short and specific, in sentence case: a title says what the thing is, a button says what it does.
 - Every change a person makes shows a toast with Undo.
 

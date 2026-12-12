@@ -170,19 +170,19 @@ Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to
 6. **Log what the person finished:** take each piece of work Step 2 shows the person finished since `since`: their own message that they shipped, published, fixed, sent, reviewed, approved or decided something (work an agent did at their request in a channel included), a ticket they own or created that reached done, a pull request they wrote or approved that merged. Work that belongs to an open or `Done` to-do is handled there by Step 4 rules 5 and 6 (including a merged pull request the person wrote, without creating a second to-do). Only when finished work belongs to no to-do and `options.log_own_work` is `true`, create one to-do with `Status = Done`, `Done at` and `Created at` the time the source shows, `Origin = Self-started` (`Asked` when it answered a request), `Outcome`, `Context`, `Type`, `Area`, `Area sticker`, `Impact` by **Rate impact by what changed for others**, `Source`, `External key`, any ticket or pull request in `Related work` and other permalinks in `Links`, and a `Source activity` row with `Who = person.name`. Everything done on one deliverable goes into one to-do. A direct ask the person settled with their reply counts, however short the reply: the test is that the asker needs nothing more from them. A decision that settles something counts too; skip chatter, acknowledgements and opinions that settle nothing.
 ````
 
-### 8-6 · page · Work opens in Focus, with late or due work first. Switch to Person, Area or Priority, or add Work type and Status in List controls. Each group shows its count once. Press Go through to start a walk. Work’s title shows open work by area and the ball filters to what Fetch brought. Calendar is now Plan ahead, Track progress explains impact ratings and Copy summary is gone
+### 8-6 · page · Work opens in Focus, with late or due work first. Switch to Person, Area or Priority, or add Work type and Status in List controls. Each group shows its count once. Press Go through to start a walk. Work’s title shows open work by area and the ball filters to what Fetch brought. Calendar is now Plan ahead, Track progress explains impact ratings and Copy summary is gone. The desktop frame starts higher and rows fade under the bars
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
-### 8-7 · page · Press ⌘K to jump to a view, find open or finished to-dos, or choose Go through for a person, Quick wins or For agents
+### 8-7 · page · Press ⌘K to jump to a view, find open or finished to-dos, or choose Go through for a person, Quick wins or For agents. Press the fetched time to fetch again. Try again appears when a read fails
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
-### 8-8 · page · Plan a to-do's day, start and length in one card that knows your meetings
+### 8-8 · page · Plan a to-do's day, start and length in one card that knows your meetings. On a computer, No time yet sits left of the days and details open on the right. Keep suggestions appears in the Plan ahead bar when there are times to confirm. The week picker previews completed work and meeting time. Track progress previews each range on a small calendar
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
-### 8-9 · page · On a phone, the floating tab bar names the open view and keeps Search under your thumb. Work’s badge matches the full fetched count and clears when you open the ball. On a computer the sidebar folds away and peeks in from the left edge
+### 8-9 · page · On a phone, the floating tray names the open view. Search has its own round button beside it. Work’s badge matches the full fetched count and clears when you open the ball. On a computer the sidebar folds away and peeks in from the left edge
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
-### 8-10 · page · The pup is now a curly apricot doodle with a blue bandana. In the corner he holds the ball in his mouth and peeks over the ledge again when he lets go. His face is larger in Work’s phone bar
+### 8-10 · page · The pup is now a curly apricot doodle with a blue bandana. In the corner he holds the ball in his mouth. When he lets go, he peeks over the ledge with just his curls, eyes and nose showing. His face is larger in Work’s phone bar. Brush the grass beside Key on a computer
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ## Version 7 (draft, alpha)

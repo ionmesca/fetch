@@ -22,6 +22,13 @@ const shot = async (name, full = false) => { await w(); await page.screenshot({ 
 const title = () => page.locator('#card-title').textContent();
 const text = (sel) => page.locator(sel).first().textContent();
 const wide = width > 1100, phone = width <= 640;
+const fades = (...bars) => page.evaluate(selectors => selectors.every(sel => {
+  const bar = document.querySelector(sel);
+  if (!bar?.offsetHeight) return false;
+  const edge = getComputedStyle(bar, '::after');
+  return getComputedStyle(bar).borderBottomWidth === '0px' && edge.pointerEvents === 'none' &&
+    edge.maskImage.includes('linear-gradient') && edge.backdropFilter.includes('blur(');
+}), bars);
 // a to-do's main button: in its card, and on a phone pinned under a walk's row of cards
 const LEAD = '#card [data-lead]';
 const toWork = async () => { if (phone) { if (await page.locator('.back').count()) await page.locator('.back').click(); } else await page.locator('.nav-i', { hasText: 'Work' }).click(); await w(); };
@@ -50,6 +57,8 @@ const readyCount = Number(await text('.bh-fold[data-arg="work:focus:ready"] .sof
 say('Go through has a play icon and leaves the count on the heading', readyCount > 1 && await walks.evaluate(b =>
   b.dataset.variant === 'ghost' && b.textContent.trim() === 'Go through' && !!b.querySelector('.ico[aria-hidden=true]') &&
   b.getAttribute('aria-label') === 'Go through Ready or planned today'));
+say('Work scrolls under a masked blur', await fades('.work-head') && await page.evaluate(() =>
+  document.querySelector('.bands').getBoundingClientRect().top < document.querySelector('.work-head').getBoundingClientRect().bottom));
 if (phone) {
   const fetched = await page.locator('.work-head [data-do=fetched]').getAttribute('aria-label');
   say('the larger summary pup fits beside Work', await page.evaluate(() => {
@@ -59,6 +68,9 @@ if (phone) {
   }));
   const fitsTray = () => page.evaluate(fetched => {
     const tabs = [...document.querySelectorAll('.tray [role=tab]')], search = document.querySelector('.tray-search').getBoundingClientRect();
+    const views = document.querySelector('.tray .views.k-material-float')?.getBoundingClientRect();
+    if (!views || !document.querySelector('.views + button.tray-search.k-material-float[aria-label="Search"]') ||
+        views.right >= search.left || search.width !== search.height || search.height !== views.height || views.top !== search.top) return false;
     const names = ['Work', 'Plan ahead', 'Track progress'];
     const count = document.querySelector('#tab-work .tray-count');
     if (!count || count.textContent + ' fetched' !== fetched) return false;
@@ -74,7 +86,7 @@ if (phone) {
         r.left >= 0 && r.right <= search.left && r.height >= 44 && r.width >= 44;
     }) && search.width >= 44 && search.right <= innerWidth && search.bottom <= innerHeight;
   }, fetched);
-  say('Work shows the full fetched count beside its name and floats over the list', await fitsTray() && await page.evaluate(() => {
+  say('Work shows the full count in the floating tray beside a separate round Search button', await fitsTray() && await page.evaluate(() => {
     const tray = document.querySelector('.tray').getBoundingClientRect(), label = document.querySelector('#tab-work .nav-l').getBoundingClientRect();
     const badge = document.querySelector('.tray-count').getBoundingClientRect(), list = document.querySelector('.bands');
     return Math.abs(label.top + label.height / 2 - badge.top - badge.height / 2) <= 1 &&
@@ -178,29 +190,59 @@ say('Undo on the line puts it back', (await page.locator('.acted').count()) === 
 /* Plan ahead: not on a phone */
 if (!phone) {
 await page.locator('.nav-i', { hasText: 'Plan ahead' }).click(); await w();
+say('week arrows follow Plan ahead and both columns fade at the top', await fades('.calh', '.pool-h') && await page.evaluate(() => {
+  const title = document.querySelector('.plan-column h1').getBoundingClientRect();
+  const gap = document.querySelector('.cal-strip').getBoundingClientRect().left - title.right;
+  return (!title.width || (gap >= 0 && gap <= 16)) && getComputedStyle(document.querySelector('.plan-column .vh')).borderBottomWidth === '0px';
+}));
 say('the five day headers sit on one line', (await page.evaluate(() => new Set([...document.querySelectorAll('.calh')].map((h) => Math.round(h.getBoundingClientRect().top))).size)) === 1);
 say('Plan ahead: five days by the hour', (await page.locator('.calh').count()) === 5 && (await page.locator('.col .blk[data-kind="meeting"]').count()) > 10);
 say('Plan ahead: the person\'s focus blocks in their own colour, apart from meetings', await page.evaluate(() => { const f = document.querySelector('.col .blk[data-kind="focus"]'), m = document.querySelector('.col .blk[data-kind="meeting"]'); return !!f && getComputedStyle(f).backgroundColor !== getComputedStyle(m).backgroundColor && f.textContent.includes('Focus time'); }));
 say('Plan ahead: the now line and what is past stay inside the day\'s hours', await page.evaluate(() => { const c = document.querySelector('.col:has(.past)')?.getBoundingClientRect(), p = document.querySelector('.col .past')?.getBoundingClientRect(), n = document.querySelector('.col .nowl')?.getBoundingClientRect(); return !!c && !!p && p.bottom <= c.bottom + 0.5 && (!n || (n.top >= c.top && n.bottom <= c.bottom + 0.5)); }));
 await shot('calendar');
 if (wide) {
-  await page.locator('[data-menu=calendar]').click();
-  const keep = page.locator('.vh .k-button', { hasText: 'Keep' });
+  const keep = page.locator('.plan-column .vh-actions > [data-do=keep][data-variant=ghost]');
   const n = await page.locator('.blk[data-suggested]').count();
+  say('No time yet and its controls sit left of the grid, Keep sits in the bar', n > 0 && await keep.textContent() === `Keep ${n} suggestion${n === 1 ? '' : 's'}` && await page.evaluate(() =>
+    document.querySelector('.pool').getBoundingClientRect().right <= document.querySelector('.plan-column').getBoundingClientRect().left &&
+    !!document.querySelector('.pool-h [data-menu=pool-controls]') && !!document.querySelector('.pool .pills')));
+  await page.locator('[data-menu=dates]').click(); await w();
+  say('the date picker marks today and previews earlier work, meetings and unread days without a pointer ring', await page.evaluate(() => {
+    const pop = document.querySelector('[data-options=dates]'), current = pop.querySelector('[aria-pressed=true]');
+    return pop.querySelector('.cal-day[data-today] b').textContent === '4' && !!pop.querySelector('.week-bars[data-done]') &&
+      current.querySelectorAll('.week-bars i').length === 5 && !!pop.querySelector('.week-bars [data-unread]') &&
+      getComputedStyle(document.activeElement).outlineStyle === 'none' &&
+      getComputedStyle(current).backgroundColor === getComputedStyle(document.querySelector('.pool [aria-pressed=true]')).backgroundColor;
+  }));
+  await shot('calendar-dates');
+  await page.keyboard.press('Escape'); await w();
+  await page.locator('[data-menu=dates]').press('Enter'); await w();
+  say('keyboard focus starts on the selected week with a ring', await page.locator('.week-list [aria-pressed=true]:focus').count() === 1 &&
+    await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle !== 'none'));
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter'); await w();
+  say('the next week opens from the keyboard and returns focus to the picker', await page.locator('[data-menu=dates]:focus').count() === 1 && await page.locator('.week-list [data-arg="1"][aria-pressed=true]').count() === 1);
+  await page.locator('[data-do=page][data-arg="0"]').click(); await w();
+  const onRight = () => page.evaluate(() => document.querySelector('.calwrap .panel').getBoundingClientRect().left >= document.querySelector('.plan-column').getBoundingClientRect().right - 1);
+  await page.locator('.prep-open').first().click(); await w();
+  say('meeting prep opens on the right', await page.locator('.cal-prep').isVisible() && await onRight());
+  await page.keyboard.press('Escape'); await w();
   await keep.click(); await w();
-  say(`keeping ${n} suggestions makes them solid`, (await page.locator('.blk[data-suggested]').count()) === 0);
+  say(`keeping ${n} suggestions makes them solid and hides Keep`, (await page.locator('.blk[data-suggested]').count()) === 0 && !await keep.count());
   await page.locator('.poolrow').first().dragTo(page.locator('.col').nth(2), { targetPosition: { x: 40, y: 200 } }); await w(500);
   say('drag from "No time yet" plans it', (await page.locator('.col').nth(2).locator('.blk[data-kind="todo"]').count()) > 0);
   // stretch a block by its lower edge: an hour further down is an hour longer
   const panels = await page.locator('.panel').count();
-  const blk = page.locator('.col .blk[data-kind="todo"]').first(), box = await blk.boundingBox(), before = await blk.getAttribute('title');
+  const blk = page.locator('.col .blk[data-kind="todo"]').first(), box = await blk.boundingBox();
+  // While the tooltip is visible it owns the block's title.
+  const interval = () => blk.evaluate(b => b.dataset.tip || b.title);
+  const before = await interval();
   const hour = (await page.locator('.col').first().boundingBox()).height / (await page.locator('.hours span').count() - 1);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height - 3); await page.mouse.down(); await page.mouse.move(box.x + box.width / 2, box.y + box.height - 3 + hour / 2, { steps: 4 }); await page.mouse.move(box.x + box.width / 2, box.y + box.height - 3 + hour, { steps: 4 }); await page.mouse.up(); await w(500);
-  const after = await page.locator('.col .blk[data-kind="todo"]').first().getAttribute('title');
+  const after = await interval();
   const mins = (t) => { const [a, b] = t.match(/\d+:\d+/g).map((x) => x.split(':').reduce((h, m) => h * 60 + +m)); return b - a; };
   say(`a block stretches by its lower edge (${mins(before)} to ${mins(after)} min)`, mins(after) === mins(before) + 60 && (await page.locator('.panel').count()) === panels);
   await page.locator('.col .blk[data-kind="todo"]').first().click(); await w();
-  say('a block opens its to-do beside the days', (await page.locator('.panel').count()) === 1);
+  say('a block opens its to-do on the right of the days', (await page.locator('.panel').count()) === 1 && await onRight());
   await shot('calendar-open');
   await page.keyboard.press('Escape'); await w();
 }
@@ -293,6 +335,7 @@ const listW = wide ? (await page.locator('.bands').boundingBox()).width : 0;
 if (wide) say('with nothing open, the list keeps its width and the side says so', (await page.locator('.listwrap .nothing').isVisible()) && listW < (await page.locator('.listwrap').boundingBox()).width * 0.72);
 await page.locator('.row-t').nth(2).click(); await w();
 say('a row opens its to-do beside the list, on the same sheet', (await page.locator('.sheet.listwrap[data-open] .panel #card-title').count()) === 1);
+say('the open to-do uses the same top fade', await fades('.panel>.f-top'));
 await shot('work-open');
 if (wide) {
   say('opening a to-do does not move or resize the list', Math.abs((await page.locator('.bands').boundingBox()).width - listW) < 1);
@@ -359,7 +402,7 @@ say('the stickers are drawn: the level, its ladder and every badge from the stic
 say('no edge on edge: the band over what is stuck past a week stops inside the sheet, clear of its edge', await page.evaluate(() => { const b = document.querySelector('.ages-old').getBoundingClientRect(), s = document.querySelector('.sheet.prog').getBoundingClientRect(); return s.right - b.right >= 16 && b.left - s.left >= 16; }));
 {
   const before = await page.evaluate(() => { const v = document.querySelector('.sheet.prog'); v.scrollTop = 1600; return { header: document.querySelector('.vh').getBoundingClientRect().top, top: v.scrollTop, scrolls: v.scrollHeight > v.clientHeight + 400 }; }); await w();
-  say('the Progress card scrolls inside the frame and the header stays put', before.scrolls && before.top > 0 && await page.evaluate((top) => { const h = document.querySelector('.vh').getBoundingClientRect(), v = document.getElementById('view'), s = document.querySelector('.sheet.prog'); return h.top === top && h.bottom <= s.getBoundingClientRect().top && !v.scrollTop && s.scrollTop > 0 && getComputedStyle(s).overflowY === 'auto'; }, before.header) && (await page.locator('[data-menu=ranges]').isVisible()));
+  say('the Progress card scrolls inside the frame and the header stays put', await fades('.vh') && before.scrolls && before.top > 0 && await page.evaluate((top) => { const h = document.querySelector('.vh').getBoundingClientRect(), v = document.getElementById('view'), s = document.querySelector('.sheet.prog'); return h.top === top && h.bottom > s.getBoundingClientRect().top && h.bottom - s.getBoundingClientRect().top <= 12 && !v.scrollTop && s.scrollTop > 0 && getComputedStyle(s).overflowY === 'auto'; }, before.header) && (await page.locator('[data-menu=ranges]').isVisible()));
   await page.evaluate(() => { document.querySelector('.sheet.prog').scrollTop = 0; }); await w();
 }
 { const stops = await page.evaluate(() => [...document.querySelectorAll('#view :is(a[href],button,[tabindex])')].filter((el) => el.tabIndex >= 0 && !el.disabled && !el.closest('[hidden],[inert]') && el.offsetParent).length);
@@ -390,6 +433,15 @@ if (await best.count()) {
   say(`5 weeks: ${w5.big} done, a column for each week, the last one this week`, w5.big === want.weeks && w5.sum === w5.big && w5.cols === 5 && w5.bars === 5 && w5.head === '5 weeks' && /^\d+.*[A-Za-z]$/.test(w5.dates) && (await page.locator('.shelf-day').last().textContent()).includes('This week') && w5.big > want[14]);
   say('days before the record began are hatched and said, never counted as zero', (await page.locator('.shelf .before').count()) === 1 && (await page.locator('.pl-x .before').count()) === 1 && /Before Fetch kept a record/.test(await text('.shelf .before')) && (await text('.shelf-day >> nth=0')).includes('–'));
   await shot('progress-5-weeks');
+  await page.locator('[data-menu=ranges]').click(); await w();
+  say('the range previews cover the exact days through today, with a quiet selected row and no pointer ring', await page.evaluate(n => {
+    const pop = document.querySelector('[data-options=ranges]'), rows = [...pop.querySelectorAll('.option')];
+    return rows.length === 4 && rows.every((r,i) => r.querySelectorAll('.range-grid [data-in]').length === [n,7,14,28+n][i] &&
+      r.querySelector('.range-grid [data-in][data-today]')) && getComputedStyle(document.activeElement).outlineStyle === 'none' &&
+      getComputedStyle(rows[3]).backgroundColor === getComputedStyle(document.querySelector('.pills [aria-pressed=true]')).backgroundColor;
+  }, want.wkCols));
+  await shot('progress-ranges');
+  await page.keyboard.press('Escape'); await w();
   await page.locator('.shelf-day').last().click(); await w();
   say('a week\'s name under the shelf filters the list to that week', (await page.locator('#pr-win .dl-r').count()) > 0 && /^Done this week/.test((await text('.dl-f .k-chip')).trim()));
   await page.locator('.dl-f .k-chip').click(); await w();
@@ -443,7 +495,7 @@ if (await slot.count()) { await slot.click(); await w(); say('today\'s empty pla
 if (!phone) {
   await page.keyboard.press('Escape'); await w(); await page.keyboard.press('1'); await w();
   say('the page itself never scrolls: the navigation and each part of the sheet do', await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && getComputedStyle(document.querySelector('.bands')).overflowY === 'auto'));
-  say('the sheet runs to the footer, which holds the time of the data (or of the last run) and the key', await page.evaluate(() => { const s = document.querySelector('#view .sheet').getBoundingClientRect(), f = document.querySelector('#status').getBoundingClientRect(); return Math.abs(s.bottom - f.top) < 2 && Math.abs(f.bottom - innerHeight) < 2; }) && /As of|Fetched/.test(await text('#status')) && (await page.locator('#status [data-keys]').count()) === 1);
+  say('the sheet runs to the footer, which holds the time of the data (or of the last run) and the key', await page.evaluate(() => { const s = document.querySelector('#view .sheet').getBoundingClientRect(), f = document.querySelector('#status').getBoundingClientRect(); return s.top > 0 && s.top < f.height && Math.abs(s.bottom - f.top) < 2 && Math.abs(f.bottom - innerHeight) < 2; }) && /As of|Fetched/.test(await text('#status')) && (await page.locator('#status [data-keys]').count()) === 1);
   const top = await page.evaluate(() => { const el = document.querySelector('.bands'); el.scrollTop = 300; return el.scrollTop; });
   if (top > 0 && wide) { await page.locator('.row-t').nth(7).click(); await w(); say('the list keeps its place when a to-do opens beside it', (await page.evaluate(() => document.querySelector('.bands').scrollTop)) === top); await page.keyboard.press('Escape'); await w(); }
   await page.keyboard.press('Meta+k'); await w();
@@ -582,7 +634,7 @@ await activity();
 } else {
   /* a phone's Work: one list from edge to edge, the opened to-do as a sheet that pulls down, search over the whole screen */
   await toWork();
-  say('on a phone: no footer; the list runs from edge to edge, a group\'s heading stays on top as its rows pass, and a row is as tall as a thumb', await page.evaluate(() => { const b = document.querySelector('.bands'), r = b.getBoundingClientRect(), row = b.querySelector('.row').getBoundingClientRect(); b.scrollTop = 90; const h = b.querySelector('.bh').getBoundingClientRect(); b.scrollTop = 0; return getComputedStyle(document.querySelector('#status')).display === 'none' && r.left === 0 && r.right === innerWidth && Math.abs(h.top - r.top) < 1 && row.height >= 56; }));
+  say('on a phone: no footer; the list runs from edge to edge, a group\'s heading stays on top as its rows pass, and a row is as tall as a thumb', await page.evaluate(() => { const b = document.querySelector('.bands'), r = b.getBoundingClientRect(), row = b.querySelector('.row').getBoundingClientRect(); b.scrollTop = 90; const h = b.querySelector('.bh').getBoundingClientRect(); b.scrollTop = 0; return getComputedStyle(document.querySelector('#status')).display === 'none' && r.left === 0 && r.right === innerWidth && Math.abs(h.top - document.querySelector(".work-head").getBoundingClientRect().bottom) < 1 && row.height >= 56; }));
   say('on a phone: a tick answers to a thumb, not only to its box', await page.evaluate(() => { const st = document.querySelector('.bands .row button.st'), r = st.getBoundingClientRect(), hit = document.elementFromPoint(r.left - 12, r.top - 12); return hit === st; }));
   say('on a phone: the list ends with when the run was', /^Fetched \d\d:\d\d/.test((await text('.list-foot')).trim()));
   await page.locator('.bands .row .row-t').first().click(); await w(700);
@@ -629,6 +681,7 @@ await activity();
   say('on a phone: every section open, nothing runs past the screen\'s edge', await page.evaluate(() => [...document.querySelectorAll('#view *')].every((el) => { const r = el.getBoundingClientRect(); return !r.width || (r.left >= -1 && r.right <= innerWidth + 1); })));
   await shot('progress-open');
   await page.locator('.views .nav-i[data-arg="calendar"]').click(); await w(600);
+  say('the phone day line fades into the hours', await fades('.cal-line'));
   const inView = () => page.evaluate(() => { const d = document.querySelector('.cal-days'); return { i: Number(document.querySelector('.cal-day[aria-current="true"]').dataset.arg), at: Math.round(Math.abs(d.scrollLeft) / d.clientWidth * 100) / 100, line: document.querySelector('[data-line]').textContent }; });
   say('on a phone: the Plan ahead tab opens on today, one day across the width beside the hours, with a picker for the week\'s days', (await text('.vh h1')) === 'Plan ahead' && (await page.locator('.views .nav-i[aria-current="page"]').getAttribute('data-arg')) === 'calendar' && await page.evaluate(() => { const s = [...document.querySelectorAll('.cal-day')], d = document.querySelector('.cal-days'), c = d.children[0].getBoundingClientRect(), h = document.querySelector('.cal-p .hours').getBoundingClientRect(), y = document.querySelector('.cal-y').getBoundingClientRect(), tabs = document.querySelector('.views').getBoundingClientRect(); return s.length === 5 && s[0].hasAttribute('data-today') && s[0].getAttribute('aria-current') === 'true' && !!document.querySelector("[data-current-day]") && d.children.length === 5 && d.scrollWidth >= d.clientWidth * 5 - 1 && c.left >= h.right - 1 && c.right <= innerWidth && c.width > innerWidth * 0.7 && y.bottom > tabs.bottom && parseFloat(getComputedStyle(document.querySelector(".cal-y")).paddingBottom) > innerHeight - tabs.top && y.top > document.querySelector(".vh").getBoundingClientRect().bottom; }));
   say('on a phone: Plan ahead has no day\'s sentence and nothing to drag or stretch, and No time yet is not over the days', await page.evaluate(() => !document.querySelector('#view .summary') && !document.querySelector('#view [draggable="true"], #view .grip') && !document.querySelector('#view .pool') && document.documentElement.scrollHeight <= innerHeight + 1));
@@ -672,6 +725,7 @@ await activity();
   await page.locator('.cal-pool').click(); await w(500);
   const pooled = await page.locator('.poolrow').count();
   say('on a phone: No time yet takes the days\' place behind its toggle, its rows as tall as a thumb', (await page.locator('.cal-pool').getAttribute('aria-pressed')) === 'true' && (await page.locator('.cal-days').count()) === 0 && pooled > 3 && await page.evaluate(() => [...document.querySelectorAll('.poolrow')].slice(0, 4).every((r) => r.getBoundingClientRect().height >= 44 && r.getBoundingClientRect().width > innerWidth * 0.8)));
+  say('the phone pool fades into its bar', await fades('.pool-h'));
   await shot('calendar-pool');
   await page.locator('.poolrow').first().click(); await w(700);
   { const id = await page.locator('#card [data-do=plan]').getAttribute('data-id');
@@ -714,7 +768,14 @@ await activity();
   await selectFetched(); await shot('fetched');
   if (phone) say('looking clears the fetched badge and its spoken count', !await page.locator('.tray-count').count() &&
     await page.locator('#tab-work').getAttribute('aria-label') === 'Work');
-  else say('the ledge returns after the look', await page.locator('.sky .rise').count() === 2 &&
+  else say('the peek ends at the nose after the look, including the logo and glad face', await page.evaluate(() =>
+    document.querySelectorAll('.sky .rise use[href^="#p-peek-"]').length === 2 &&
+    document.querySelector('#m-peek use')?.getAttribute('href') === '#p-peek-awake' &&
+    ['p-peek','p-peek-awake','p-peek-glad','p-peek-asleep'].every(id => {
+      const part = document.getElementById(id);
+      return part && part.querySelector(id === 'p-peek' ? '[href="#p-nose"]' : '[href="#p-peek"]') &&
+        !part.querySelector('[href="#p-mouth"],[href="#p-tongue"]');
+    })) &&
     await page.locator('.sky use[href="#p-ledge"]').count() === 2 && !await page.locator('.sky .ball').count());
   if (wide) {
     say('beside the list, the delivery: the pup holding the ball, how many were fetched, a chip for each kind, and the one urgent to-do', (await page.locator('.nothing .play[data-pose="watch"][data-ball] use[href="#s-watch"]').count()) === 1 && (await text('.nothing .k-empty-title')).trim() === `${n} fetched` && (await page.locator('.fetched-k .k-chip').count()) >= 2 && /^Urgent/.test((await text('.nothing .urgent-l')).trim()) && !/See what changed/.test(await text('.nothing')));
@@ -740,6 +801,30 @@ await activity();
     await selectFetched(); await groupBy('area');
     say('regrouping keeps the fetched set and count', await text('.set-name') === 'Work' && await ballChip.getAttribute('aria-pressed') === 'true' && await ballCount() === n && await page.locator('.bh .area-m').count() > 0);
     await groupBy('focus'); await clear();
+  }
+}
+{
+  const time = page.locator(phone ? '.list-foot [data-asof]' : '#status [data-asof]');
+  say('the time alone offers Fetch again, by pointer and name', await time.evaluate(el =>
+    el.matches('button[data-do=refresh]') && /Fetch again/.test(el.title || el.dataset.tip) &&
+    /Fetch again/.test(el.getAttribute('aria-label')) && !/Refresh|Try again/.test(el.parentElement.textContent)));
+  await page.evaluate(() => { window.__notionFail = { tool: 'query-data-sources', ds: Object.keys(window.__notionRows)[0] }; });
+  await time.click();
+  await time.locator('strong').waitFor();
+  say('a failed read offers Try again beside the time', /Fetched .*Try again/.test(await time.textContent()));
+  await time.click();
+  await time.locator('strong').waitFor({ state: 'detached' });
+  say('a fresh read clears Try again', /^Fetched /.test(await time.textContent()));
+  if (!phone) {
+    const grass = page.locator('.grass');
+    const before = await page.locator('[data-keys]').first().boundingBox();
+    await grass.hover(); await w();
+    say('the grass bends without moving Key', await grass.evaluate(el => el.ariaHidden === 'true' &&
+      getComputedStyle(el.firstElementChild).transform !== 'none') &&
+      JSON.stringify(before) === JSON.stringify(await page.locator('[data-keys]').first().boundingBox()));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    say('the grass is absent with reduced motion', !await grass.isVisible());
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
   }
 }
 /* a second visit: the page opens on the copy the connector kept from the last one, says so, and reads Notion behind it */

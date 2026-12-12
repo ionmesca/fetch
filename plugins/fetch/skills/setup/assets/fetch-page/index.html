@@ -38,7 +38,12 @@
 
       <clipPath id="c-above"><rect width="32" height="24.6"/></clipPath>
       <symbol id="m-pup" viewBox="0 0 32 32"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-mouth"/></symbol>
-      <symbol id="m-peek" viewBox="0 0 32 32"><g clip-path="url(#c-above)"><g transform="translate(0 1.2)"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-mouth"/></g></g><use href="#p-ledge"/></symbol>
+      <!-- The ledge stays still. Even at the top of a rise or tilt the face ends at the nose. -->
+      <g id="p-peek"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-nose"/></g>
+      <g id="p-peek-awake" transform="translate(0 3.2)"><use href="#p-peek"/><use href="#p-eyes"/></g>
+      <g id="p-peek-glad" transform="translate(0 3.2)"><use href="#p-peek"/><use href="#p-glad"/></g>
+      <g id="p-peek-asleep" transform="translate(0 3.2)"><use href="#p-peek"/><use href="#p-shut"/><use href="#p-zzz"/></g>
+      <symbol id="m-peek" viewBox="0 0 32 32"><g clip-path="url(#c-above)"><use href="#p-peek-awake"/></g><use href="#p-ledge"/></symbol>
       <symbol id="m-run" viewBox="0 0 32 32"><g transform="translate(16 16) scale(0.88) translate(-16 -16)"><use href="#p-ear-l" transform="rotate(24 9 10)"/><use href="#p-ear-r" transform="rotate(-24 23 10)"/><use href="#p-head"/><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-tongue"/><use href="#p-mouth"/></g><path class="fm-fine fm-air" d="M6 24l2 2M26 24l-2 2M16 27v2"/></symbol>
       <g id="p-carry"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-nose" transform="translate(0 -.65)"/></g>
       <symbol id="m-ball" viewBox="0 0 32 32"><use href="#p-carry"/><use href="#p-eyes"/><use href="#p-ball" transform="translate(0 1.25)"/><use href="#p-grip"/></symbol>
@@ -47,7 +52,7 @@
       <symbol id="m-shades" viewBox="0 0 32 32"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-shades" transform="translate(0 -1)"/><use href="#p-nose"/><use href="#p-mouth"/></symbol>
       <symbol id="m-happy" viewBox="0 0 32 32"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-glad"/><use href="#p-nose"/><use href="#p-tongue"/><use href="#p-mouth"/></symbol>
       <symbol id="m-party" viewBox="0 0 32 32"><g transform="translate(0 2)"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-glad"/><use href="#p-nose"/><use href="#p-tongue"/><use href="#p-mouth"/></g><use href="#p-hat" transform="translate(0 -1) rotate(10 16 9)"/><use href="#p-confetti"/></symbol>
-      <symbol id="m-sleep" viewBox="0 0 32 32"><g clip-path="url(#c-above)"><g transform="translate(0 1.2)"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-shut"/><use href="#p-nose"/></g></g><use href="#p-ledge"/><use href="#p-zzz" transform="translate(0 1)"/></symbol>
+      <symbol id="m-sleep" viewBox="0 0 32 32"><g clip-path="url(#c-above)"><use href="#p-peek-asleep"/></g><use href="#p-ledge"/></symbol>
       <symbol id="m-puzzled" viewBox="0 0 32 32"><g transform="rotate(-12 16 17)"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-mouth"/></g><use href="#p-what" transform="translate(3 0) scale(.9)"/></symbol>
       <symbol id="m-doze" viewBox="0 0 32 32"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-shut"/><use href="#p-nose"/><use href="#p-zzz"/></symbol>
       <symbol id="m-doze-ball" viewBox="0 0 32 32"><use href="#p-carry"/><use href="#p-shut"/><use href="#p-zzz"/><use href="#p-ball" transform="translate(0 1.25)"/><use href="#p-grip"/></symbol>
