@@ -958,6 +958,7 @@ ui-tooltip-content.k-tooltip:is([data-starting-style],[data-ending-style]){opaci
    kit lacks; REPORT-BUILD.md lists them as pieces to add.
    Menu and list stacks use xxs inside, xs around, s between groups. Each column has its own bar. */
 [hidden]{display:none!important}
+#scene-defs *,#pup-defs *{animation:none!important}
 :root{--hairline:color-mix(in srgb,var(--ls-neutral-10) 9%,transparent)}
 .grow{flex:1 1 0}
 .soft{color:var(--ls-neutral-8);font-weight:var(--ls-weight-regular)}
