@@ -1,0 +1,151 @@
+// The owner's changes to a to-do and a read taken into the sitting (app/changes.mjs). Made-up to-dos only.
+//   node --test test/changes.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as edit from '../app/changes.mjs';
+
+const TODAY = '2026-12-04';
+const todo = (id, over = {}) => ({ id, title: `To-do ${id}`, state: 'todo', waitingOn: null, waitingSince: null, ready: false, day: null, slot: null, start: { kind: 'do', label: 'Next step', act: 'Mark done' }, ...over });
+const message = (id, over = {}) => todo(id, { ready: true, start: { kind: 'message', to: 'Mo', where: '#kit-crew', text: 'Hi Mo', prep: 'draft-1', then: 'Mark sent' }, ...over });
+/** The page's data as a read gives it: open to-dos, those closed in the window, the done list. */
+const read = ({ items = [], ended = [], closed = [] } = {}) => ({ items, ended, closed });
+const closedAs = (t, how = { done: 'Done' }) => ({ ...t, state: 'todo', ...how, ended: true });
+/** One change as main.js makes it through change(): what the to-do was is kept first. */
+const make = (t, fn) => { edit.remember(t); fn(t); return t; };
+
+test('done, not mine, snooze and wake each touch only their own field', () => {
+  const t = todo('a');
+  edit.done(t, 1234); assert.deepEqual([t.done, t.doneAt, t.state], ['Done', 1234, 'todo']);
+  const u = todo('b'); edit.notMine(u); assert.deepEqual([u.gone, u.done], [true, undefined]);
+  const v = todo('c'); edit.snooze(v, { day: '2026-12-07', min: 540 }); assert.deepEqual(v.snz, { day: '2026-12-07', min: 540 });
+  edit.wake(v); assert.equal(v.snz, null);
+});
+
+test('sent: it waits on whom the message went to, from now, and keeps its line', () => {
+  const t = message('a');
+  edit.sent(t, '2026-12-04T09:40:00.000Z');
+  assert.deepEqual([t.state, t.waitingOn, t.waitingSince, t.acted], ['waiting', 'Mo', '2026-12-04T09:40:00.000Z', 'Sent · waiting on Mo']);
+  assert.deepEqual(t.start, { kind: 'do', label: 'Waiting for', text: 'Mo to answer', act: 'They replied' }, 'the draft is no longer its next step');
+});
+
+test('started: in flight, by the owner, with its line', () => {
+  const t = todo('a'); edit.started(t);
+  assert.deepEqual([t.state, t.flightBy, t.acted], ['flight', 'you', 'Started · in flight']);
+});
+
+test('a state from the menu wakes the to-do, drops its line, and keeps whom it waits on only while waiting', () => {
+  const t = todo('a', { state: 'waiting', waitingOn: 'Mo', waitingSince: '2026-12-01T10:00:00.000Z', snz: { day: '2026-12-07', min: 540 }, acted: 'Sent · waiting on Mo' });
+  edit.setState(t, 'flight', '2026-12-04T09:40:00.000Z');
+  assert.deepEqual([t.state, t.snz, t.acted, t.waitingOn, t.waitingSince], ['flight', null, null, null, null]);
+  const u = todo('b', { waitingOn: 'Lea' });
+  edit.setState(u, 'waiting', '2026-12-04T09:40:00.000Z');
+  assert.deepEqual([u.state, u.waitingOn, u.waitingSince], ['waiting', 'Lea', '2026-12-04T09:40:00.000Z'], 'set to waiting: since now, on whom it already named');
+});
+
+test('mine and replied bring a to-do back to Not started', () => {
+  const t = todo('a', { state: 'maybe', start: { kind: 'do', ask: true, copy: 'A brief' } }); edit.mine(t);
+  assert.deepEqual([t.state, t.start.ask, t.start.kind, t.start.act], ['todo', false, 'agent', 'Copy brief']);
+  const u = todo('b', { state: 'maybe', start: { kind: 'do', ask: true } }); edit.mine(u);
+  assert.deepEqual([u.start.kind, u.start.act], ['do', 'Mark done']);
+  const w = todo('c', { state: 'waiting', waitingOn: 'Mo', waitingSince: '2026-12-01T10:00:00.000Z', acted: 'Sent · waiting on Mo' }); edit.replied(w);
+  assert.deepEqual([w.state, w.waitingOn, w.waitingSince, w.acted], ['todo', null, null, null]);
+});
+
+test('a plan sets the time and the day together; on another day the to-do leaves today', () => {
+  const t = message('a');
+  edit.plan(t, { day: '2026-12-07', s: 600, e: 660 }, TODAY);
+  assert.deepEqual([t.slot, t.day, t.ready], [{ day: '2026-12-07', s: 600, e: 660, set: true }, '2026-12-07', false]);
+  const u = message('b');
+  edit.plan(u, { day: TODAY, s: 600, e: 630 }, TODAY);
+  assert.deepEqual([u.slot, u.day, u.ready], [{ day: TODAY, s: 600, e: 630, set: true }, TODAY, true], 'planned today, it stays prepared for today');
+});
+
+test('a kept suggestion is a plan: a to-do on today only for its draft gets today as its day', () => {
+  // the suggestion as the page holds it (main.js, SUG): a day, a start and an end, nothing more
+  const t = message('a', { day: null });
+  edit.plan(t, { day: TODAY, s: 615, e: 645 }, TODAY);
+  assert.deepEqual([t.slot, t.day], [{ day: TODAY, s: 615, e: 645, set: true }, TODAY]);
+});
+
+test('a stretch changes the plan on its day and leaves the rest', () => {
+  const t = message('a', { day: '2026-12-07', slot: { day: '2026-12-07', s: 600, e: 660, set: true } });
+  edit.stretch(t, { day: '2026-12-07', s: 600, e: 690 });
+  assert.deepEqual([t.slot, t.day, t.ready], [{ day: '2026-12-07', s: 600, e: 690, set: true }, '2026-12-07', true]);
+});
+
+test('No time yet clears the time, the day and being on today', () => {
+  const t = message('a', { day: TODAY, slot: { day: TODAY, s: 600, e: 660, set: true } }); edit.unplan(t);
+  assert.deepEqual([t.slot, t.day, t.ready], [null, null, false]);
+});
+
+test('put back: a to-do is as it was before the sitting’s first change, whatever came after', () => {
+  const t = message('a', { day: TODAY });
+  const before = structuredClone(t);
+  make(t, (x) => edit.sent(x, '2026-12-04T09:40:00.000Z'));
+  make(t, (x) => edit.snooze(x, { day: '2026-12-07', min: 540 }));
+  make(t, (x) => edit.done(x, 1234));
+  edit.putBack(t);
+  assert.deepEqual([t.state, t.waitingOn, t.waitingSince, t.start, t.ready, t.day, t.slot, t.flightBy], [before.state, null, null, before.start, true, TODAY, null, null]);
+  assert.deepEqual([t.done, t.doneAt, t.gone, t.snz, t.acted, t.ended, t.was], [null, null, false, null, null, false, undefined]);
+  const s = make(todo('b'), edit.started); edit.putBack(s);
+  assert.deepEqual([s.state, s.flightBy], ['todo', null], 'a to-do started here had no session before');
+});
+
+test('an acted line survives a re-read, with what the to-do was before', () => {
+  const held = [make(message('a'), (x) => edit.sent(x, '2026-12-04T09:40:00.000Z')), todo('b', { slot: { day: TODAY, s: 600, e: 630 } })];
+  // Notion has taken the change: the read gives the to-do waiting, and knows nothing of the line
+  const fresh = read({ items: [todo('a', { state: 'waiting', waitingOn: 'Mo', waitingSince: '2026-12-04T09:40:02.000Z' }), todo('b', { slot: { day: TODAY, s: 700, e: 730 } }), todo('new')] });
+  const items = edit.merge(held, fresh, false);
+  assert.deepEqual(items.map((t) => t.id), ['a', 'b', 'new']);
+  assert.equal(items[0].acted, 'Sent · waiting on Mo');
+  assert.equal(items[0].was.state, 'todo');
+  assert.equal(items[0].waitingSince, '2026-12-04T09:40:02.000Z', 'everything else is as the record has it');
+  assert.equal(items[1].slot, null, 'a slot that is not the owner’s own is the page’s to suggest again');
+  assert.equal(items[1].acted, undefined);
+});
+
+test('a to-do closed elsewhere leaves the open ones and is held closed, as the record has it', () => {
+  const held = [todo('a'), make(todo('b'), edit.started), todo('c')];
+  const fresh = read({ items: [todo('c')], ended: [closedAs(todo('a')), closedAs(todo('b'), { gone: true })], closed: [{ id: 'a' }] });
+  const items = edit.merge(held, fresh, false);
+  assert.deepEqual(items.map((t) => [t.id, !!t.ended, t.done || (t.gone ? 'Not mine' : null)]), [['c', false, null], ['a', true, 'Done'], ['b', true, 'Not mine']]);
+  assert.equal(items[2].acted, undefined, 'started here but still open then: the record’s closing takes its place');
+  assert.equal(items[1].slot, null);
+});
+
+test('a to-do closed in this sitting keeps its line through a re-read, and stays when the read no longer has it', () => {
+  const sentThenDone = make(make(message('a'), (x) => edit.sent(x, '2026-12-04T09:40:00.000Z')), (x) => edit.done(x, 1234));
+  const notMine = make(todo('b'), edit.notMine), plainDone = make(todo('c'), (x) => edit.done(x, 1234));
+  const held = [sentThenDone, notMine, plainDone, todo('d')];
+  // the record holds a and c closed; b is no longer in what the page reads; d is gone from it without being closed here
+  const fresh = read({ items: [], ended: [closedAs(todo('a')), closedAs(todo('c'))], closed: [{ id: 'a' }, { id: 'c' }] });
+  const items = edit.merge(held, fresh, false);
+  assert.deepEqual(items.map((t) => t.id), ['a', 'c', 'b']);
+  assert.equal(items[0], sentThenDone, 'as it was closed here, with its line');
+  assert.equal(items[1].ended, true, 'no line to keep: as the record has it');
+  assert.equal(items[2], notMine, 'closed here and gone from the read: it stays');
+  assert.deepEqual(edit.merge(held, fresh, true).map((t) => t.id), ['a', 'c'], 'a first read keeps nothing from before');
+  // done here, the write not yet in Notion's done list, the row gone from the read: it stays; once the done list has it, it goes
+  assert.deepEqual(edit.merge([plainDone], read(), false).map((t) => t.id), ['c']);
+  assert.deepEqual(edit.merge([plainDone], read({ closed: [{ id: 'c' }] }), false).map((t) => t.id), []);
+});
+
+test('put back after a re-read: a to-do acted on returns to what it was, one closed elsewhere to Not started', () => {
+  const held = [make(message('a', { day: TODAY }), (x) => edit.sent(x, '2026-12-04T09:40:00.000Z')), make(todo('b', { state: 'flight' }), (x) => edit.done(x, 1234))];
+  const fresh = read({ items: [todo('a', { state: 'waiting', waitingOn: 'Mo', waitingSince: '2026-12-04T09:40:02.000Z', day: TODAY })], ended: [closedAs(todo('b'))], closed: [{ id: 'b' }] });
+  const [a, b] = edit.merge(held, fresh, false);
+  edit.putBack(a);
+  assert.deepEqual([a.state, a.waitingOn, a.waitingSince, a.start.kind, a.ready, a.acted], ['todo', null, null, 'message', true, null], 'the message is its next step again');
+  // done here with no line: after the read it is the record's closed to-do, which does not know it was in flight
+  edit.putBack(b);
+  assert.deepEqual([b.state, b.done, b.ended], ['todo', null, false]);
+});
+
+test('a to-do gone from the record lets go of the selection; one in the done list is kept', () => {
+  const fresh = read({ items: [todo('a')], ended: [closedAs(todo('b'))], closed: [{ id: 'b' }, { id: 'old' }, { title: 'No id' }] });
+  const items = edit.merge([todo('a'), todo('b'), todo('gone')], fresh, false);
+  assert.equal(edit.letGo('gone', items, fresh), true);
+  assert.equal(edit.letGo('a', items, fresh), false);
+  assert.equal(edit.letGo('b', items, fresh), false, 'closed elsewhere: it shows closed, with Put back');
+  assert.equal(edit.letGo('old', items, fresh), false, 'done weeks ago: an earlier week of Plan ahead still shows it');
+});

@@ -18,6 +18,7 @@
 import { harness, dsOf } from './harness.mjs';
 import { list, pageId, queries, toPage } from '../app/record/shape.mjs';
 import { setNow } from '../app/days.mjs';
+import * as edit from '../app/changes.mjs';
 
 setNow('2026-12-04T09:40:00'); // the harness's clock
 const QS = queries({ todosDsId: 't' }, '2026-12-04'), inWindow = QS[0].test;
@@ -54,25 +55,29 @@ const truth = (h, id) => { const P = fresh(h); return shown(P.items.find((x) => 
 const screen = (h, id) => shown(onScreen(h, id));
 const lastSay = (h, id) => [...h.statuses].reverse().find((s) => s.id === `save:${id}`);
 
-/* ---------- the changes that write more than one row, as main.js makes them ---------- */
-const sent = (x) => { const s = x.start; x.state = 'waiting'; x.waitingOn = s.to; x.waitingSince = new Date().toISOString(); x.acted = `Sent · waiting on ${s.to}`; x.start = { kind: 'do', label: 'Waiting for', text: `${s.to} to answer`, act: 'They replied' }; };
-const start = (x) => { x.state = 'flight'; x.flightBy = 'you'; x.acted = 'Started · in flight'; };
+/* ---------- the changes that write more than one row: the page's own (app/changes.mjs), as main.js makes them ---------- */
+const TODAY = '2026-12-04';
+const sent = (x) => edit.sent(x), start = (x) => edit.started(x), done = (x) => edit.done(x);
 const plain = (x) => x.state === 'todo' && !x.start.prep && !x.slot && !x.snz && !x.done;
 const message = (x) => x.start.kind === 'message' && x.state !== 'waiting';
 const brief = (x) => x.state === 'todo' && x.start.copy && x.start.prep && x.start.kind !== 'message';
-const slot = { day: '2026-12-07', s: 600, e: 660, set: true };
+const slot = { day: '2026-12-07', s: 600, e: 660 };
+const one = (items, id) => items.find((x) => x.id === id);
+// main.js makes a change to a to-do's standing through change() (h.change: what it was is kept for Put back), and a
+// plan, a kept suggestion and Put back straight on the to-dos (h.changeAll). "Move 2 to a day" has no control on the
+// page: it stays as the one change of a day alone.
 const ACTIONS = [
-  { name: 'Mark done', pick: plain, act: (h, t) => h.change(t.id, (x) => { x.done = 'Done'; }) },
-  { name: 'Set a state (menu)', pick: plain, act: (h, t) => h.change(t.id, (x) => { x.state = 'waiting'; x.waitingSince = new Date().toISOString(); }) },
-  { name: 'Snooze', pick: plain, act: (h, t) => h.change(t.id, (x) => { x.snz = { day: '2026-12-11', min: 14 * 60 }; }) },
+  { name: 'Mark done', pick: plain, act: (h, t) => h.change(t.id, done) },
+  { name: 'Set a state (menu)', pick: plain, act: (h, t) => h.change(t.id, (x) => edit.setState(x, 'waiting')) },
+  { name: 'Snooze', pick: plain, act: (h, t) => h.change(t.id, (x) => edit.snooze(x, { day: '2026-12-11', min: 14 * 60 })) },
   { name: 'Mark sent', pick: message, act: (h, t) => h.change(t.id, sent) },
   { name: 'Undo of Mark sent', pick: message, setup: (h, t) => h.change(t.id, sent), act: (h, t, c) => h.undo(c) },
   { name: 'Mark started', pick: brief, act: (h, t) => h.change(t.id, start) },
   { name: 'Undo of Mark started', pick: brief, setup: (h, t) => h.change(t.id, start), act: (h, t, c) => h.undo(c) },
-  { name: 'Move 2 to a day (bulk)', pick: plain, two: true, act: (h, t, c, u) => h.changeAll((items) => { for (const id of [t.id, u.id]) items.find((x) => x.id === id).day = '2026-12-08'; }) },
-  { name: 'Keep 2 suggestions (bulk plan)', pick: plain, two: true, act: (h, t, c, u) => h.changeAll((items) => { for (const id of [t.id, u.id]) Object.assign(items.find((x) => x.id === id), { slot, day: slot.day }); }) },
-  { name: 'Plan a time', pick: plain, act: (h, t) => h.change(t.id, (x) => { x.slot = slot; x.day = slot.day; }) },
-  { name: 'Reopen', pick: plain, setup: (h, t) => h.change(t.id, (x) => { x.done = 'Done'; }), act: (h, t) => h.change(t.id, (x) => { x.done = null; }) },
+  { name: 'Move 2 to a day (bulk)', pick: plain, two: true, act: (h, t, c, u) => h.changeAll((items) => { for (const id of [t.id, u.id]) one(items, id).day = '2026-12-08'; }) },
+  { name: 'Keep 2 suggestions (bulk plan)', pick: plain, two: true, act: (h, t, c, u) => h.changeAll((items) => { for (const id of [t.id, u.id]) edit.plan(one(items, id), slot, TODAY); }) },
+  { name: 'Plan a time', pick: plain, act: (h, t) => h.changeAll((items) => edit.plan(one(items, t.id), slot, TODAY)) },
+  { name: 'Reopen', pick: plain, setup: (h, t) => h.change(t.id, done), act: (h, t) => h.changeAll((items) => edit.putBack(one(items, t.id))) },
 ];
 const A = Object.fromEntries(ACTIONS.map((a) => [a.name, a]));
 /** A fresh page with the action's to-do(s) picked and its setup saved. */
@@ -240,10 +245,10 @@ for (const how of ['trashed', 'failed']) { // 2. Retry trusts a session it creat
 const SEQ = [
   { name: 'mark started from a brief', pick: brief, act: (x) => start(x) },
   { name: 'mark sent', pick: message, act: (x) => sent(x) },
-  { name: 'tick done', pick: plain, act: (x) => { x.done = 'Done'; } },
-  { name: 'set a state', pick: plain, act: (x) => { x.state = 'waiting'; x.waitingSince = new Date().toISOString(); } },
-  { name: 'snooze', pick: plain, act: (x) => { x.snz = { day: '2026-12-11', min: 14 * 60 }; } },
-  { name: 'plan a time', pick: plain, act: (x) => { x.slot = slot; x.day = slot.day; } },
+  { name: 'tick done', pick: plain, act: done },
+  { name: 'set a state', pick: plain, act: (x) => edit.setState(x, 'waiting') },
+  { name: 'snooze', pick: plain, act: (x) => edit.snooze(x, { day: '2026-12-11', min: 14 * 60 }) },
+  { name: 'plan a time', pick: plain, act: (x) => edit.plan(x, slot, TODAY) },
   { name: 'a bulk move', pick: plain, two: true, act: (x) => { x.day = '2026-12-08'; } },
 ];
 async function refreshes(h, ids) {

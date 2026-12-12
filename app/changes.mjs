@@ -1,0 +1,80 @@
+// CHANGES. The owner's changes to a to-do, each by name, and a fresh read taken into the sitting. Plain functions over
+// the page's to-dos (shape.mjs, toPage), so main.js, the save checks (test/save-checks.mjs) and the harness
+// (test/harness.mjs) make every change and every merge the same way. main.js keeps what is the screen's: the toast,
+// Undo, the walk moving on, the pup's answer.
+//
+// A change takes the to-do `x` and alters it in place; record/shape.mjs (toWrites) turns the difference into writes.
+//   remember(x)                what the to-do was before this sitting's first change to it, for Put back
+//   done(x), notMine(x)        closed: Done, Not mine
+//   sent(x)                    its drafted message was sent: it waits on whom the message went to
+//   started(x)                 started by the owner, in an agent or by hand: In flight
+//   setState(x, state)         a state chosen from the menu: 'todo', 'flight' or 'waiting'
+//   mine(x), replied(x)        a Maybe is the owner's after all; the one it waited on answered
+//   snooze(x, when), wake(x)   hidden until { day, min }; back now
+//   plan(x, slot, today)       a time on a day, { day, s, e }: from the plan sheet, a drop on Plan ahead, a kept suggestion
+//   stretch(x, slot)           its plan made longer or shorter on the day it is on
+//   unplan(x)                  back to No time yet: no time and no day
+//   putBack(x)                 a closed or changed to-do as it was before this sitting's change
+// Taking a read in:
+//   merge(held, read, first)   the page's to-dos after a read: `read` is the page's data, `held` what the page holds
+//   letGo(id, items, read)     whether the to-do in focus is gone from the record altogether
+
+/* ---------- the owner's changes ---------- */
+/** Kept once per sitting, before the first change: Put back returns to it. */
+export function remember(x) {
+  x.was ??= { state: x.state, waitingOn: x.waitingOn, waitingSince: x.waitingSince, start: x.start, ready: x.ready, day: x.day, slot: x.slot, flightBy: x.flightBy ?? null };
+}
+export function done(x, at = Date.now()) { x.done = 'Done'; x.doneAt = at; }
+export function notMine(x) { x.gone = true; }
+/** `acted` is the line the to-do keeps in a walk for the rest of the sitting. */
+export function sent(x, at = new Date().toISOString()) {
+  const s = x.start;
+  x.state = 'waiting'; x.waitingOn = s.to; x.waitingSince = at; x.acted = `Sent · waiting on ${s.to}`; x.start = { kind: 'do', label: 'Waiting for', text: `${s.to} to answer`, act: 'They replied' };
+}
+export function started(x) { x.state = 'flight'; x.flightBy = 'you'; x.acted = 'Started · in flight'; }
+/** A state from the menu wakes the to-do and drops its line; only Waiting keeps whom it waits on, from now. */
+export function setState(x, state, at = new Date().toISOString()) {
+  x.state = state; x.snz = null; x.acted = null; x.waitingSince = x.state === 'waiting' ? at : null; if (x.state !== 'waiting') x.waitingOn = null;
+}
+export function mine(x) {
+  x.state = 'todo'; x.start = { ...x.start, ask: false, kind: x.start.copy ? 'agent' : 'do', label: 'Next step', act: x.start.copy ? 'Copy brief' : 'Mark done' };
+}
+export function replied(x) { x.state = 'todo'; x.waitingOn = null; x.waitingSince = null; x.acted = null; }
+export function snooze(x, when) { x.snz = when; }
+export function wake(x) { x.snz = null; }
+/** A plan is the owner's time on a day, and the day is the to-do's Do on. Planned on another day, it is no longer on
+ * today for being prepared (`ready`). */
+export function plan(x, { day, s, e }, today) {
+  x.slot = { day, s, e, set: true }; x.day = day;
+  if (day !== today) x.ready = false;
+}
+export function stretch(x, { day, s, e }) { x.slot = { day, s, e, set: true }; x.day = day; }
+export function unplan(x) { x.slot = null; x.ready = false; x.day = null; }
+/** As it was before this sitting's change, the session it started too (a to-do started here had none). A to-do closed
+ * elsewhere (`ended`) is put back to Not started. */
+export function putBack(x) {
+  Object.assign(x, { flightBy: null }, x.was || {}, { done: null, doneAt: null, gone: false, snz: null, acted: null, ended: false, was: undefined });
+}
+
+/* ---------- a read taken into the sitting ---------- */
+/**
+ * The to-dos the page holds after a read. `read` is the page's data: `items` (open), `ended` (closed in the window) and
+ * `closed` (the done list); `held` is what the page holds now; `first` is the first read, or the first after the data
+ * was taken down. What was acted on in this sitting keeps its line and what it was (`acted`, `was`); a slot kept in the
+ * data is one the owner set, any other is the page's to suggest; a to-do closed in the record shows as it was closed in
+ * this sitting while its line is shown, else as the record has it; one closed in this sitting and gone from the read
+ * stays as it was, so its line does not vanish under the owner.
+ */
+export function merge(held, read, first) {
+  const old = new Map(held.map((t) => [t.id, t])), closed = new Set(read.closed.map((x) => x.id).filter(Boolean));
+  const items = read.items.map((t) => { const o = old.get(t.id); return { ...t, slot: t.slot?.set ? t.slot : null, ...(o?.acted ? { acted: o.acted, was: o.was } : {}) }; });
+  const ids = new Set(items.map((t) => t.id));
+  // closed in the record: as it was closed in this sitting while its line is shown, else as the record has it
+  const ended = (read.ended || []).filter((t) => !ids.has(t.id)).map((t) => { const o = old.get(t.id); return o?.acted && (o.done || o.gone) ? o : { ...t, slot: null }; });
+  const was = new Set([...ids, ...ended.map((t) => t.id)]);
+  const kept = first ? [] : held.filter((t) => !was.has(t.id) && (t.done || t.gone) && !t.ended && !closed.has(t.id));
+  return [...items, ...ended, ...kept];
+}
+/** The to-do in focus is gone from the record: not among the page's to-dos after the read, nor in its done list (an
+ * earlier week of Plan ahead shows those). */
+export const letGo = (id, items, read) => !items.some((t) => t.id === id) && !read.closed.some((x) => x.id === id);

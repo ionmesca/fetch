@@ -1,6 +1,7 @@
 // HARNESS. The record (app/record/index.mjs, openRecord) over the stand-in for Notion (host/stand-in.mjs, standIn), in
-// Node, on a clock the checks move by hand: no browser, no waiting. The page is a stand-in too: it keeps what the adapter gives it (adopt, status)
-// and makes changes the way main.js does (a before and an after snapshot, handed to save). Needs Node's module VM, for
+// Node, on a clock the checks move by hand: no browser, no waiting. The page is a stand-in too: it takes each read in
+// with the page's own merge (app/changes.mjs, merge), keeps what it was told (status), and makes changes the way
+// main.js does (what the to-do was is kept, then a before and an after snapshot handed to save). Needs Node's module VM, for
 // the hand-moved clock (Date and setTimeout in the modules' own context):
 //   node --experimental-vm-modules test/save-checks.mjs
 // FETCH_ROOT=<a Fetch checkout> runs the same checks against another copy of the code (an older commit).
@@ -8,6 +9,7 @@ import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { webcrypto } from 'node:crypto';
+import { merge, remember } from '../app/changes.mjs';
 
 process.env.TZ = 'Europe/Berlin';
 export const ROOT = process.env.FETCH_ROOT ? resolve(process.env.FETCH_ROOT) : resolve(dirname(new URL(import.meta.url).pathname), '..');
@@ -63,8 +65,12 @@ export async function harness({ intercept, prefixed = false, unlisted = false } 
   const call = (a, s, t, i, o) => { named.push(t); if (!listed.includes(t)) return Promise.reject(Object.assign(new Error(`no tool ${t}`), { code: 'blocked_by_policy' })); return route(a, own(t), i, o); };
   const host = { use: async (name) => { const a = await real.use(name); return name === 'mcp' ? { callTool: (s, t, i, o) => call(a, s, t, i, o), listTools: async () => ({ servers: [{ server: 'Notion', authStatus: 'unknown', tools: unlisted ? [] : listed.map((n) => ({ name: n, description: '' })) }] }) } : a; } };
   const src = record.namespace.openRecord(host, cfg);
+  // `current` is the page's data as last read, with the to-dos the page holds after its merge: `items` the open ones
+  // and those closed in this sitting, `ended` those the record closed
   let current;
-  const app = { adopt(d) { current = structuredClone(d); adopts.push(current); }, status(s) { statuses.push(s); }, prefs() {} };
+  const hold = (data, items) => ({ ...data, items: items.filter((t) => !t.ended), ended: items.filter((t) => t.ended) });
+  const held = () => (current ? [...current.items, ...current.ended] : []);
+  const app = { adopt(d) { const read = structuredClone(d); current = hold(read, merge(held(), read, !current)); adopts.push(current); }, status(s) { statuses.push(s); }, prefs() {} };
   // every queued promise step runs before the clock moves on
   const flush = async () => { for (let i = 0; i < 3; i++) await new Promise((r) => setImmediate(r)); };
   async function tick(ms) {
@@ -78,11 +84,13 @@ export async function harness({ intercept, prefixed = false, unlisted = false } 
   }
   src.start(app); await tick(2000);
   const tables = () => Object.fromEntries(DS.map((k) => [k, win.__notionRows[dsOf(k)]]));
-  /** One change to the to-do `id`, as main.js makes it: the page shows it, the source is told. */
-  const change = (id, fn) => { const before = structuredClone(current), after = structuredClone(before); fn(after.items.find((x) => x.id === id), after.items); current = { ...current, items: after.items }; src.save(before, after); return { before, after }; };
+  /** A change to any of the to-dos the page holds, as main.js makes one: the page shows it, the source is told what it
+   * was and what it is ({ items } snapshots, the closed ones among them). */
+  const changeAll = (fn) => { const before = structuredClone({ items: held() }), after = structuredClone(before); fn(after.items); current = hold(current, after.items); src.save(before, after); return { before, after }; };
+  /** One change to the to-do `id`, as main.js's change() makes it: what it was is kept first, for Put back. */
+  const change = (id, fn) => changeAll((items) => { const t = items.find((x) => x.id === id); remember(t); fn(t, items); });
   /** Undo of a change: the snapshot before it, saved back. */
-  const undo = (c) => { current = { ...current, items: structuredClone(c.before.items) }; src.save(structuredClone(c.after), structuredClone(c.before)); };
-  const changeAll = (fn) => { const before = structuredClone(current), after = structuredClone(before); fn(after.items); current = { ...current, items: after.items }; src.save(before, after); return { before, after }; };
+  const undo = (c) => { current = hold(current, structuredClone(c.before.items)); src.save(structuredClone(c.after), structuredClone(c.before)); };
   return {
     win, src, app, logs, adopts, statuses, tick, tables, change, changeAll, undo, named,
     refresh: async (ms = 15000) => { src.refresh(); await tick(ms); },

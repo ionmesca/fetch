@@ -12,6 +12,7 @@ import { IMPACT, LEVELS, SHELF, UNITS, ageColumns, bestDay, breakdown, cleared, 
 import { palette, DOODLES, MOTIF_NAMES, THEMES, doodle, doodleAt, folder, folderOf, hash } from './sets.mjs';
 import { playPup } from './play.mjs';
 import { fetchedOf, isOpeningDay, lookOf, nothingFetched, toolsOf } from './fetched.mjs';
+import * as edit from './changes.mjs';
 import { PUP_ICON, MARK_DEFS, SCENE_DEFS } from '../pup/scene-defs.gen.mjs';
 
 /** The page, started on `SRC`, the source (app/record/index.mjs). Called once. (The body is not indented: it holds
@@ -326,10 +327,7 @@ planner.addEventListener('change', e => {
   else drawPlan(name);
 });
 function clearPlan(id) {
-  changes.change('Back to no time', db => {
-    const x = db.items.find(t => t.id === id);
-    x.slot = null; x.ready = false; x.day = null;
-  });
+  changes.change('Back to no time', db => edit.unplan(db.items.find(t => t.id === id)));
 }
 planner.addEventListener('click', e => {
   const b = e.target.closest('button');
@@ -358,11 +356,7 @@ planner.addEventListener('click', e => {
     planner.close();
     const end = start + length;
     if (t.slot?.set && t.slot.day === day && t.slot.s === start && t.slot.e === end) return;
-    changes.change(`Planned ${day === D.today ? 'today' : dayShort(day)}, ${hm(start)}–${hm(end)}`, db => {
-      const x = db.items.find(y => y.id === id);
-      x.slot = { day, s: start, e: end, set: true }; x.day = day;
-      if (day !== D.today) x.ready = false;
-    });
+    changes.change(`Planned ${day === D.today ? 'today' : dayShort(day)}, ${hm(start)}–${hm(end)}`, db => edit.plan(db.items.find(y => y.id === id), { day, s: start, e: end }, D.today));
   }
   focusSoon('#card [data-do=plan]');
 });
@@ -2120,15 +2114,8 @@ function adopt(next) {
   PAGES_AHEAD = Math.ceil(DAYS.length / 5) - 1;
   EARLIER = earlierPages(D.today, D.closed.map((x) => x.day).sort()[0] || null); PAGES_BACK = EARLIER.length;
   // Slots are the page's to suggest (plan), from the clock it is shown at; a slot kept in the data is one the person set.
-  const old = new Map(DB.items.map((t) => [t.id, t])), closed = new Set(D.closed.map((x) => x.id).filter(Boolean));
-  const items = D.items.map((t) => { const o = old.get(t.id); return { ...t, slot: t.slot?.set ? t.slot : null, ...(o?.acted ? { acted: o.acted, was: o.was } : {}) }; });
-  const ids = new Set(items.map((t) => t.id));
-  // closed in the record: as it was closed in this sitting while its line is shown, else as the record has it
-  const ended = (D.ended || []).filter((t) => !ids.has(t.id)).map((t) => { const o = old.get(t.id); return o?.acted && (o.done || o.gone) ? o : { ...t, slot: null }; });
-  const was = new Set([...ids, ...ended.map((t) => t.id)]);
-  const kept = first ? [] : DB.items.filter((t) => !was.has(t.id) && (t.done || t.gone) && !t.ended && !closed.has(t.id));
-  DB = { items: [...items, ...ended, ...kept] };
-  if (S.view === 'calendar' && S.sel && !item(S.sel) && !closed.has(S.sel)) S.sel = S.cur = null;
+  DB = { items: edit.merge(DB.items, D, first) };
+  if (S.view === 'calendar' && S.sel && edit.letGo(S.sel, DB.items, D)) S.sel = S.cur = null;
   S.keep = S.cur; // the card in focus stays where it is in a walk, even if the read moved it out (renderWalk)
   S.now = SRC.now(); S.status = null;
   // more than the last look found: it is counted from that look again, and the new ball bounces once
@@ -2340,13 +2327,12 @@ const changes = createChanges({ read: () => DB, write: (d) => { const before = D
 /** One change to one to-do, with its toast and Undo. In a walk, acting on the one in focus moves on to the next. */
 function change(id, message, fn, tone) {
   const l = S.view === 'walk' && S.cur === id ? walkList().filter(inWalk) : null, i = l ? l.findIndex((x) => x.id === id) : -1, after = l ? (l[i + 1] || l[i - 1])?.id || null : null;
-  changes.change(message, (db) => { const t = db.items.find((x) => x.id === id); t.was ??= { state: t.state, waitingOn: t.waitingOn, waitingSince: t.waitingSince, start: t.start, ready: t.ready, day: t.day, slot: t.slot, flightBy: t.flightBy ?? null }; fn(t); }, { tone });
+  changes.change(message, (db) => { const t = db.items.find((x) => x.id === id); edit.remember(t); fn(t); }, { tone });
   if (l && !inWalk(item(id))) { S.cur = after; render(); focusSoon('#card-title'); }
   else if (S.phone && SHEETS.has(S.view) && S.sel === id && !live(item(id))) RUN.close();
 }
-// Put back: as it was before this sitting's change, the session it started too (a to-do started here had none). A
-// to-do closed elsewhere (ended) is put back.
-const revert = (id) => changes.change('Put back', (db) => { const t = db.items.find((x) => x.id === id); Object.assign(t, { flightBy: null }, t.was || {}, { done: null, doneAt: null, gone: false, snz: null, acted: null, ended: false, was: undefined }); S.copied[id] = false; });
+// Put back (changes.mjs): as it was before this sitting's change; what was copied for it is to be copied again.
+const revert = (id) => changes.change('Put back', (db) => { edit.putBack(db.items.find((x) => x.id === id)); S.copied[id] = false; });
 /** Any set of to-dos becomes a walk: one in focus, the rest a short index. Back returns to where it began. */
 function walk(label, items) { const ids = items.filter(inWalk).map((t) => t.id); if (!ids.length) { toast('Nothing left to go through there'); return; } Object.assign(S, { chunk: { label, ids, back: S.chunk?.back || S.view, origin: S.origin }, view: 'walk', sel: null, cur: ids[0] }); render(); scrollTo(0, 0); focusSoon('#card-title'); }
 const leave = () => { const from = S.chunk?.origin; Object.assign(S, { view: S.chunk?.back || 'work', chunk: null, cur: null }); render(); if (from) focusSoon(from); };
@@ -2365,8 +2351,8 @@ async function main(id) {
     S.copied[id] = copyKey(t); render(); focusSoon(`[data-do="main"][data-id="${CSS.escape(id)}"]`);
     toast(s.kind === 'message' ? `Copied. Paste it in ${s.where}, then mark it sent.` : s.sheet === 'brief' ? `Brief copied. Paste it into ${s.to || 'your agent'}, then mark it started.` : COPIED[s.sheet] || 'Copied.'); return;
   }
-  if (s.kind === 'message') change(id, `Sent. Now waiting on ${s.to}.`, (x) => { x.state = 'waiting'; x.waitingOn = s.to; x.waitingSince = new Date().toISOString(); x.acted = `Sent · waiting on ${s.to}`; x.start = { kind: 'do', label: 'Waiting for', text: `${s.to} to answer`, act: 'They replied' }; }, 'success');
-  else change(id, 'Started. It is in flight.', (x) => { x.state = 'flight'; x.flightBy = 'you'; x.acted = 'Started · in flight'; }, 'success');
+  if (s.kind === 'message') change(id, `Sent. Now waiting on ${s.to}.`, (x) => edit.sent(x), 'success');
+  else change(id, 'Started. It is in flight.', edit.started, 'success');
 }
 /** Start in agent, from the bar at a to-do's foot when no brief is ready: the first press copies the to-do for an
  * agent (handoff), the second says it was started. */
@@ -2377,7 +2363,7 @@ async function agent(id) {
     S.copied[id] = key; render(); focusSoon(`[data-do="agent"][data-id="${CSS.escape(id)}"]`);
     toast('Copied for your agent. Paste it into Claude, then mark it started.'); return;
   }
-  change(id, 'Started. It is in flight.', (x) => { x.state = 'flight'; x.flightBy = 'you'; x.acted = 'Started · in flight'; }, 'success');
+  change(id, 'Started. It is in flight.', edit.started, 'success');
 }
 const RUN = {
   // a view chosen from inside the key (Every part) puts the key away, so it never covers the view it opened
@@ -2450,24 +2436,24 @@ const RUN = {
   kids: (a, id) => { S.kids[id] = !S.kids[id]; render(); },
   fold: (a) => { S.open[a] = !S.open[a]; render(); },
   main: (a, id) => main(id), agent: (a, id) => agent(id),
-  wake: (a, id) => change(id, 'Awake now', (x) => { x.snz = null; }),
-  mine: (a, id) => change(id, 'It’s yours now', (x) => { x.state = 'todo'; x.start = { ...x.start, ask: false, kind: x.start.copy ? 'agent' : 'do', label: 'Next step', act: x.start.copy ? 'Copy brief' : 'Mark done' }; }),
-  replied: (a, id) => change(id, 'Back with you', (x) => { x.state = 'todo'; x.waitingOn = null; x.waitingSince = null; x.acted = null; }),
+  wake: (a, id) => change(id, 'Awake now', edit.wake),
+  mine: (a, id) => change(id, 'It’s yours now', edit.mine),
+  replied: (a, id) => change(id, 'Back with you', edit.replied),
   // the pup answers: the big one beside the list wags (cheers for the day's last); with none in view, the corner's is glad
   done: (a, id) => {
     const due = (t) => live(t) && (t.due?.late || (inWalk(t) && onToday(t))), last = due(item(id)) && DB.items.filter(due).length === 1;
-    change(id, 'Marked done', (x) => { x.done = 'Done'; x.doneAt = Date.now(); }, 'success');
+    change(id, 'Marked done', (x) => edit.done(x), 'success');
     const cheer = last || !DB.items.some(live);
     if (!play.react(cheer ? 'clear' : 'tick')) gladFor(cheer ? 1050 : 600);
   },
-  gone: (a, id) => change(id, 'Marked not yours', (x) => { x.gone = true; }),
-  snooze: (a, id) => { const [day, min] = a.split('|'), w = { day, min: Number(min) }; change(id, `Snoozed until ${whenText(w, D.today)}`, (x) => { x.snz = w; }); },
+  gone: (a, id) => change(id, 'Marked not yours', edit.notMine),
+  snooze: (a, id) => { const [day, min] = a.split('|'), w = { day, min: Number(min) }; change(id, `Snoozed until ${whenText(w, D.today)}`, (x) => edit.snooze(x, w)); },
   revert: (a, id) => {
     if (S.view === 'calendar' && S.page < 0) S.sel = S.cur = null;
     revert(id);
   },
   plan: (a, id) => showPlan(id),
-  keep: (a) => { const on = new Set(a ? [a] : pageDays().map((d) => d.key)), ids = DB.items.filter((t) => inWalk(t) && !t.slot?.set && on.has(slotOf(t)?.day)).map((t) => [t.id, slotOf(t)]); changes.change(`Kept ${plural(ids.length, 'suggestion')}`, (db) => { for (const [id, sl] of ids) db.items.find((x) => x.id === id).slot = { ...sl, set: true }; }, { tone: 'success' }); },
+  keep: (a) => { const on = new Set(a ? [a] : pageDays().map((d) => d.key)), ids = DB.items.filter((t) => inWalk(t) && !t.slot?.set && on.has(slotOf(t)?.day)).map((t) => [t.id, slotOf(t)]); changes.change(`Kept ${plural(ids.length, 'suggestion')}`, (db) => { for (const [id, sl] of ids) edit.plan(db.items.find((x) => x.id === id), sl, D.today); }, { tone: 'success' }); },
 };
 /* Work: the list keeps one width whether or not a to-do is open beside it. The line between them drags (and takes
    the arrow keys) to change that width; a double press puts it back. The width is kept on this device. */
@@ -2504,7 +2490,7 @@ document.addEventListener('pointermove', (e) => {
 });
 const endGrip = () => {
   if (!grip) return; const g = grip; grip = null; gripEnded = Date.now();
-  if (g.e !== g.from) changes.change(`${span(g.e - g.s)} now, until ${hm(g.e)}`, (db) => { const x = db.items.find((y) => y.id === g.id); x.slot = { day: g.day, s: g.s, e: g.e, set: true }; x.day = g.day; }); else render();
+  if (g.e !== g.from) changes.change(`${span(g.e - g.s)} now, until ${hm(g.e)}`, (db) => edit.stretch(db.items.find((y) => y.id === g.id), g)); else render();
 };
 document.addEventListener('pointerup', endGrip); document.addEventListener('pointercancel', endGrip);
 
@@ -2557,7 +2543,7 @@ document.addEventListener('openchange', (e) => {
 document.addEventListener('action', (e) => {
   const m = e.target.closest?.('ui-menu[data-for]'); if (!m) return;
   const id = m.dataset.for, v = String(e.detail?.value ?? '');
-  setTimeout(() => { if (v === 'notion') window.open(item(id).notion, '_blank', 'noopener'); else if (v.startsWith('state:')) change(id, `Set to ${NAME[v.slice(6)].toLowerCase()}`, (x) => { x.state = v.slice(6); x.snz = null; x.acted = null; x.waitingSince = x.state === 'waiting' ? new Date().toISOString() : null; if (x.state !== 'waiting') x.waitingOn = null; }); else RUN[v]?.('', id); }, 0);
+  setTimeout(() => { if (v === 'notion') window.open(item(id).notion, '_blank', 'noopener'); else if (v.startsWith('state:')) change(id, `Set to ${NAME[v.slice(6)].toLowerCase()}`, (x) => edit.setState(x, v.slice(6))); else RUN[v]?.('', id); }, 0);
 }, true);
 document.addEventListener('valuechange', (e) => { if (e.target.id === 'by') { const v = [].concat(e.detail?.value ?? [])[0]; if (v && v !== S.by) { S.by = v; render(); focusSoon(`#by ui-toggle[value="${CSS.escape(v)}"] button`); } return; } }, true);
 
@@ -2635,7 +2621,7 @@ document.addEventListener('drop', (e) => {
   if (!z.dataset.drop) return clearPlan(id);
   const cur = slotOf(t), len = cur ? cur.e - cur.s : lenOf(t), box = z.getBoundingClientRect(), px = box.height / (H1 - H0);
   const s = Math.max(H0 * 60, Math.min(Math.round((((e.clientY - box.top) / px) * 60 + H0 * 60 - len / 2) / 15) * 15, H1 * 60 - len)), day = DAYS.find((x) => x.key === z.dataset.drop);
-  changes.change(`Planned ${day.key === D.today ? 'today' : day.short}, ${hm(s)}`, (db) => { const x = db.items.find((y) => y.id === id); x.slot = { day: day.key, s, e: s + len, set: true }; x.day = day.key; if (day.key !== D.today) x.ready = false; });
+  changes.change(`Planned ${day.key === D.today ? 'today' : day.short}, ${hm(s)}`, (db) => edit.plan(db.items.find((y) => y.id === id), { day: day.key, s, e: s + len }, D.today));
 });
 function fitScreen() { S.phone = PHONE.matches; }
 matchMedia('(max-width: 1100px)').addEventListener('change', () => render());
