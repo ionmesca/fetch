@@ -2,7 +2,7 @@
 // the stand-in for Notion (host/stand-in.mjs) and the mapping's tests. Every name and word here is invented. It is sized like a
 // real working week, so the page's browser checks (checks/look.mjs) meet what a real record holds: a
 // full day with more prepared than fits, a week of meetings, two weeks of done work, every state and every awkward row.
-import { addDays, at, keyOf } from '../app/days.mjs';
+import { addDays, at, keyOf, workdayFrom } from '../app/days.mjs';
 
 const hex = (n, kind) => `${kind.toString(16).padStart(2, '0')}${String(n).padStart(6, '0')}`.padEnd(32, '0');
 const url = (n, kind) => `https://www.notion.so/${hex(n, kind)}`;
@@ -46,7 +46,7 @@ export function fixtures(now, { person = 'Robin Example', missed = false, data }
     if (o.closedBy) events.push({ url: url(++ev, 4), What: 'Closed: the pull request merged', 'Action ID': `run-${id}-closed`, 'To-do': J([url(id, 1)]), Kind: 'Status change', Who: 'Automation', Where: 'GitHub', Tool: 'GitHub', 'userDefined:URL': `https://github.com/example/app/pull/${id}`, ...date('When', o.closedBy) });
     if (o.msg) prepared.push({ url: url(++pr, 2), Headline: 'A reply is ready', 'To-do': J([url(id, 1)]), Kind: o.msg.kind || 'Reply', Text: o.msg.text, To: o.msg.to, Where: o.msg.where, 'Target URL': `https://example.slack.com/archives/C0/p${id}`, 'Source version': '1', State: 'Ready', ...date('Made at', hoursAgo(2)), ...date('Expires at', null), ...date('Used at', null) });
     if (o.msg) Object.assign(prepared[prepared.length - 1], { 'Target URL': o.msg.target || prepared[prepared.length - 1]['Target URL'] });
-    if (o.brief) prepared.push({ url: url(++pr, 2), Headline: 'A brief is ready', 'To-do': J([url(id, 1)]), Kind: o.brief.kind || 'Brief', Text: o.brief.text, To: o.brief.to || 'Claude Code', Where: o.brief.where || 'Claude Code', 'Target URL': o.brief.target || null, 'Source version': '1', State: 'Ready', ...date('Made at', hoursAgo(5)), ...date('Expires at', null), ...date('Used at', null) });
+    if (o.brief) prepared.push({ url: url(++pr, 2), Headline: 'A brief is ready', 'To-do': J([url(id, 1)]), Kind: o.brief.kind || 'Brief', Text: o.brief.text, To: o.brief.to || 'Claude Code', Where: o.brief.where || 'Claude Code', 'Target URL': o.brief.target || null, 'Source version': '1', State: 'Ready', ...date('Made at', hoursAgo(5)), ...date('Expires at', o.brief.expires), ...date('Used at', null) });
     if (o.session) sessions.push({ url: url(++se, 3), Label: o.session.label, 'To-do': J([url(id, 1)]), Tool: o.session.tool || 'Claude Code', Link: o.session.link || null, State: o.session.state || 'Running', 'Started by': o.session.by || 'Runner', ...date('Updated at', hoursAgo(o.session.ago ?? 1)), Result: o.session.result || null });
     // what the connector's fetch gives for a property where SQL gives something else: a URL Notion turned into a mention
     if (o.md) Object.defineProperty(todos[todos.length - 1], '__md', { value: o.md, enumerable: false, writable: true });
@@ -54,8 +54,9 @@ export function fixtures(now, { person = 'Robin Example', missed = false, data }
   }
   const say = (text, to, where, kind = 'Reply', target) => ({ text, to, where, kind, target });
   const brief = (text, kind = 'Brief', more = {}) => ({ text, kind, ...more });
-  // a meeting today that a prep to-do is linked to (Meetings.To-dos), written with the week's meetings below
-  const ROADMAP = url(900, 5), roadmapAt = at(today, 16, 45);
+  // Keep the examples on the first working day when the demo opens at the weekend.
+  const firstDay = workdayFrom(today), reviewDay = now >= at(today, 12) ? wd(1) : firstDay;
+  const ROADMAP = url(900, 5), roadmapAt = at(firstDay, 16, 45);
   const LONG = 'We looked at the numbers again this morning and the second option still reads better on small screens, so I would go with it unless legal objects';
 
   /* On today: more prepared than the day has room for. Messages first, then briefs, reviews, decisions. */
@@ -67,7 +68,7 @@ export function fixtures(now, { person = 'Robin Example', missed = false, data }
   todo('Audit the spacing tokens', { doOn: today, est: 60, effort: 'Deep', area: 'Design system', type: 'Automation', who: 'Agent', source: 'Linear', brief: brief(brf), trail: [['Linear', 'Can you check which controls would move if we retired the 6 px spacing token?', 24, 'Mo Varga'], ['#kit-crew', 'The new scale is in the proposal. Leave table density alone.', 20, 'Mo Varga']], links: 'Spacing proposal | https://www.notion.so/example/spacing-proposal', related: 'ticket | PUP-428 Retire the 6 px token | todo | https://linear.app/example/issue/PUP-428\npr | #82 New spacing scale | waiting | https://github.com/example/kit/pull/82' });
   todo('Review the toggle switch', { doOn: today, est: 30, area: 'Design system', type: 'Review', brief: brief(brf), people: ['Mo Varga'], trail: [['GitHub', 'Opened a pull request for the toggle switch, with the keyboard fixes and tests.', 5, 'Mo Varga']], due: today, related: 'pr | #91 Toggle switch | flight | https://github.com/example/kit/pull/91' });
   todo('Decide the empty state wording', { doOn: today, est: 20, area: 'Website', type: 'Decision', people: ['Lea Okafor'], decided: 'Keep it short; No illustrations', open: 'Who signs off?', brief: brief('Should the empty state say why the list is empty, or tell people what to do?\n\nOption one: "No projects yet". Short, but may read like an access problem. Lea favours it.\nOption two: "Create your first project". A clear next step, but it repeats the button below. Three testers asked for it.\n\nThe rule we set in October: an empty state names the next step.\n\nRecommendation (guess, from that rule): option two.\n\nDraft reply: Let’s go with "Create your first project", and drop the button label to "New project".', 'Decision', { to: 'Robin Example', where: 'Thread in #site-relaunch', target: 'https://example.slack.com/archives/C0/p66' }), trail: [['#site-relaunch', 'Should the empty state explain why the list is empty or tell people what to do?', 22, 'Lea Okafor'], ['#site-relaunch', 'Three testers read "No projects yet" as an access issue.', 20, 'Lea Okafor']] });
-  todo('Prep the roadmap check-in', { doOn: today, est: 30, area: 'Planning', type: 'Meeting prep', meeting: ROADMAP, brief: brief('Agenda\nWalk through the new dashboard, then agree on a launch date and an owner.\n\nOpen questions\nCan we ship before the library update? Who covers support next week?\n\nTalking points\nThe charts are ready. The new table can follow separately if its keyboard fixes need more time.', 'Prep', { to: 'Robin Example', where: 'Meeting "Roadmap check-in"', target: 'https://zoom.us/j/0' }), trail: [['Meeting note "Planning notes"', 'Robin to lead the dashboard review and bring a launch date.', 23, 'Theo Lind', 'Notion'], ['#team-updates', 'We have time for one more change before the holidays.', 18, 'Mo Varga']] });
+  todo('Prep the roadmap check-in', { doOn: firstDay, est: 30, area: 'Planning', type: 'Meeting prep', meeting: ROADMAP, plan: [iso(firstDay, 15, 30), iso(firstDay, 16)], brief: brief('About\nPick a launch date for the dashboard.\n\nRead first\nRelease plan | https://www.notion.so/example/release-plan\n\nWhat to know\nThe charts are ready. The table can ship later, after the keyboard fixes.\n\nBring\nShow the charts and propose a date.', 'Prep', { to: 'Robin Example', where: 'Meeting "Roadmap check-in"', expires: iso(firstDay, 17, 15), target: 'https://zoom.us/j/0' }), trail: [['Meeting note "Planning notes"', 'Robin to lead the dashboard review and bring a launch date.', 23, 'Theo Lind', 'Notion'], ['#team-updates', 'We have time for one more change before the holidays.', 18, 'Mo Varga']] });
   todo('Write the release note for the table', { doOn: today, est: 45, area: 'Help centre', type: 'Admin', next: 'Add the density shortcut to the December release note and ask Noor to check it.', trail: [['Linear', 'Could you add a short note explaining how to switch back to roomy rows?', 2, 'Noor Haddad']], links: 'Release notes | ', md: { Links: 'Release notes | <mention-page url="https://www.notion.so/example/release-notes">December release note</mention-page>' } });
   todo('Check the FAQ draft', { doOn: today, est: 20, area: 'Help centre', type: 'Review', trail: [['#faq-crew', 'Draft two of the FAQ is up.', 4]], people: ['Noor Haddad'] });
   todo('Sketch the settings page', { doOn: today, est: 90, effort: 'Deep', area: 'Dashboard', type: 'Design', trail: [['Figma', 'New comments on the settings frame from Tuesday’s review, on the empty states', 30]] });
@@ -130,9 +131,17 @@ export function fixtures(now, { person = 'Robin Example', missed = false, data }
   for (let i = -9; i <= 6; i++) {
     const k = wd(i);
     for (const [j, [h, m, len, title]] of DAY.entries()) {
-      if ((i + j) % 4 === 3 || (i < -3 && i % 3 === 0 && j)) continue;
+      if ((i + j) % 4 === 3 && !(k === firstDay && j === 2)) continue;
+      if (i < -3 && i % 3 === 0 && j) continue;
       const s = at(k, h, m);
-      meetings.push({ url: url(meetings.length + 1, 5), Title: title, 'Event ID': `ev-${i}-${j}`, ...date('Start', s.toISOString()), ...date('End', new Date(s.getTime() + len * 6e4).toISOString()), 'All day': '__NO__', Kind: 'Meeting', Attendees: J(PEOPLE.slice(j, j + 2)), Organizer: 'mo@example.com', RSVP: j === 4 && i === 1 ? 'Declined' : 'Accepted', Recurring: '__YES__', 'Meeting URL': 'https://zoom.us/j/0', 'Notes URL': null, 'To-dos': J([]) });
+      // A prep without a deliverable lives on its occurrence. The roadmap below uses its linked draft instead.
+      const prep = k === reviewDay && j === 1 ? 'About\nChoose a chart palette for the dashboard.\n\nRead first\nChart palettes | https://www.figma.com/design/example-palettes\n\nWhat to know\nLea added contrast scores. Juno’s teal line is easier to follow where the lines cross.'
+        : k === firstDay && j === 2 ? 'Mo is waiting for your review of the keyboard fixes in the toggle switch.'
+        : i === 1 && j === 3 ? 'Theo moved the design review to Thursday. The team still needs someone to run the retro.'
+        : k === firstDay && j === 4 ? 'About\nFind out why the team exports the dashboard each Friday.\n\nRead first\nExport request | https://example.com/export-request\n\nWhat to know\nNoor said the finance team needs totals by region. Today’s export combines all regions.'
+        : null;
+      const guests = j === 2 ? ['Mo Varga'] : j === 1 ? ['Juno Brandt', 'Lea Okafor'] : j === 3 ? ['Theo Lind', 'Mo Varga', 'Sam Ito'] : PEOPLE.slice(j, j + 2);
+      meetings.push({ url: url(meetings.length + 1, 5), Title: title, 'Event ID': `ev-${i}-${j}`, ...date('Start', s.toISOString()), ...date('End', new Date(s.getTime() + len * 6e4).toISOString()), 'All day': '__NO__', Kind: 'Meeting', Attendees: J(guests), Prep: prep, Organizer: j === 1 ? 'juno@example.com' : j === 4 ? 'noor@company.com' : 'mo@example.com', RSVP: j === 4 && i === 1 && k !== firstDay ? 'Declined' : 'Accepted', Recurring: j === 1 || j === 4 ? '__NO__' : '__YES__', 'Meeting URL': 'https://zoom.us/j/0', 'Notes URL': null, 'To-dos': J([]) });
     }
     // the person's own focus time every other morning (Kind = Focus): drawn apart, never counted as a meeting
     if (i % 2 === 0) { const s = at(k, 8, 30); meetings.push({ url: url(meetings.length + 1, 5), Title: 'Focus time', 'Event ID': `ev-${i}-focus`, ...date('Start', s.toISOString()), ...date('End', new Date(s.getTime() + 90 * 6e4).toISOString()), 'All day': '__NO__', Kind: 'Focus', Attendees: J([]), Organizer: null, RSVP: 'Accepted', Recurring: '__YES__', 'Meeting URL': null, 'Notes URL': null, 'To-dos': J([]) }); }

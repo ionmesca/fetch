@@ -165,8 +165,7 @@ finished to-do. Comparisons start the next day.
   one sticker stands for 2, 5, 10, 20 or 50, and a key under the level says so. The level is a plaque on the shelf's
   ledge with its medal stuck over the top edge; the badges are cards with their sticker bigger than the card. Medals
   and badges are drawings from `pup/stickers/` in the pup's hand.
-- **What mattered?** Done work weighted by impact (`Impact` on To-dos, which the automation sets by the person's own
-  rules: high 3, medium 2, low 1, none rated as medium), and under each working day since the record began that it holds meetings for, a dot:
+- **What mattered?** Done work weighted by impact (`Impact` on To-dos, which the automation sets by what changed for others: high 3, medium 2, low 1, none rated as medium), and under each working day since the record began that it holds meetings for, a dot:
   green when the day was focused (a free stretch of two hours or more, at most two switches between areas), an amber
   ring when it was scattered.
 - A press fades in place (150 ms, instant from the keyboard). On an empty shelf the pup peeks once

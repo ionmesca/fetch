@@ -12,14 +12,14 @@ Each person owns one private Notion hub page named **`Fetch`** (kept private, ne
 | **Prepared** | Draft replies, nudges, emails, agent briefs, decision sheets, and prep sheets (meetings, reviews, reading) | Linked to a to-do; stale rows expire |
 | **Sessions** | Agent runs (Claude Code, Cursor, Claude) attached to a to-do | Linked to a to-do |
 | **Events** | Append-only activity log and automation run heartbeats | Window loaded on page; older rows stay in Notion |
-| **Meetings** | Calendar meetings (past and upcoming) with links to prep to-dos | 14 days back to 28 days ahead (rolled up before pruning) |
+| **Meetings** | Calendar meetings (past and upcoming) with context-only prep and links to prep to-dos | 14 days back to 28 days ahead (rolled up before pruning) |
 | **Daily Roll-up** | One finalized summary row per past day for long-term trends | Permanent |
 
 ### Page window and out-of-Notion stores
 
 - **Window loaded by the page:** every open to-do (`Status` not in `Done`, `Not mine`), every to-do closed in the last 14 days, their linked `Prepared`, `Sessions`, and `Events` rows, `Meetings` from 14 days back to 28 days ahead, and `Daily Roll-up` rows for older trends.
 - **People directory (not in Notion):** no colleague directory ships with Fetch, so faces on the page show initials. `To-dos.People IDs` and `To-dos.People` are still written so an owner who adds their own directory can match on them.
-- **Page-private state (not in Notion):** each viewer's last-seen timestamps per to-do (for unread dots), pending offline write queue, and UI layout preferences (theme, divider width, folded bands) live in the Claude artifact's private `db`.
+- **Page-private state (not in Notion):** each viewer's last-seen timestamps per to-do (for unread dots), meeting prep read timestamps (`prepRead`, keyed by occurrence, day and text hash, kept for 14 days), pending offline write queue, and UI layout preferences (theme, divider width, folded bands) live in the Claude artifact's private `db`.
 
 ---
 
@@ -45,7 +45,7 @@ One row per to-do. Subtasks (`Parts`) and follow-ups (`Follows`) are rows in thi
 | `Area` | Select | Person's project/domain names (e.g. `Product`, `Design system`, `Operations`, `Other`) | Automation, Person | Grouping, Progress butterfly chart, search |
 | `Area sticker` | Text | Single emoji corresponding to `Area` | Person, Automation (when creating a new area) | Area visual cue on bands, Details, Progress |
 | `Type` | Select | Default: `Deep work`, `Review`, `Decision`, `Communication`, `Meeting prep`, `Planning`, `Admin`, `Automation` (tailorable per person) | Automation, Person | Type badge, default start framing, Progress |
-| `Impact` | Select | `High`, `Medium`, `Low`; set on every to-do the automation closes or logs as done, by the kinds of work under Settings `impact:` (anything not named there is `Medium`); empty on to-dos done before the record had it | Automation, Person | Track progress "What mattered?" (done work weighted by impact) |
+| `Impact` | Select | `High`, `Medium`, `Low`; quick estimate of what changed for others (not size or hours): `High` when someone else moved on something that matters, recurring work was removed, or a multi-to-do effort landed; `Medium` when it helped a few or is a real step not landed yet; `Low` when nobody else's work changed. Set when closed and re-rated for 14 days on new evidence unless locked; empty on to-dos done before the record had it | Automation, Person | Track progress "What mattered?" (done work weighted by impact) |
 | `Side` | Select | `Work`, `Personal` | Automation (`Work`; `Personal` for personal Sheet rows) | Separates work items from personal-channel items |
 | `Origin` | Select | `Asked`, `Self-started` | Automation | Progress "More signals" (who sets the agenda) |
 | `Source` | Select | `Slack`, `Notion`, `Linear`, `GitHub`, `Calendar`, `Gmail`, `Personal Sheet`, `Manual` (plus any tool names added from `sources.other`) | Automation, Page (`Manual`) | Progress "More signals" (where work enters) |
@@ -68,7 +68,7 @@ One row per to-do. Subtasks (`Parts`) and follow-ups (`Follows`) are rows in thi
 | `Follows` / `Followed by` | Relation (dual self) | Closed to-do ↔ follow-up to-do | Automation, Person | Follow-up chains after `Done` |
 | `Related to-dos` | Relation (self) | Peer to-dos | Automation, Person | Related work section |
 | `Meeting` | Relation (dual) | Linked row(s) in `Meetings` (`Meetings.To-dos`) | Automation | Meeting moment and meeting prep without title guessing |
-| `Person-locked fields` | Multi-select | Any of: `Status`, `Priority`, `Area`, `Area sticker`, `Type`, `Due`, `Do on`, `Plan`, `Estimate`, `Effort`, `Who can do it`, `Waiting on`, `Urgent` | Page, Person | Automation preserves every listed field unchanged |
+| `Person-locked fields` | Multi-select | Any of: `Status`, `Priority`, `Area`, `Area sticker`, `Type`, `Due`, `Do on`, `Plan`, `Estimate`, `Effort`, `Who can do it`, `Waiting on`, `Urgent`, `Impact` | Page, Person | Automation preserves every listed field unchanged |
 | `Field reasons` | Text | One per line: `Field: short reason` for agent-chosen values | Automation | Explains why the agent set a value |
 | `Created at` | Date (with time) | ISO 8601 datetime with time; set once on creation, never overwritten. On a to-do logged for work already finished, the time its source shows | Automation, Page | Progress "came in" and age columns |
 | `Done at` | Date (with time) | ISO 8601 datetime, always with the time, never a bare date (a row that holds only a day is rewritten as noon of that day); when the work finished: from the automation, the time its source shows (the message, merge or close), not the time of the run; otherwise the moment `Status` becomes `Done` or `Not mine` | Automation, Page, Person | Progress "done", Calendar earlier weeks, 14-day window cutoff |
@@ -145,13 +145,14 @@ Calendar events from 14 days back to 28 days ahead (working-location markers and
 | `Start` | Date (with time) | ISO 8601 datetime (or `YYYY-MM-DD` when `All day` is `true`) | Automation | Calendar grid, free-time reckoning, 15-min meeting moment |
 | `End` | Date (with time) | ISO 8601 datetime; when `All day` is `true`, `YYYY-MM-DD` of the event's last day (Calendar gives the day after) | Automation | Calendar grid, free-time reckoning |
 | `All day` | Checkbox | `true` / `false`; `true` for all-day events and for day markers: an invite the person has not answered that lasts four hours or more (a meeting-free day), or an event of eight hours or more with no other attendees. An accepted invite with other attendees is a timed meeting at any length | Automation | All-day header strip above the hour grid |
-| `Kind` | Select | `Meeting`, `Focus`. `Focus` for a focus-time event and for an event the person made with no other attendees that is not a day marker; `Meeting` for every other event. Empty on rows written before it existed, read as `Meeting` | Automation | Calendar draws focus blocks in their own colour; a focus block is no meeting: no `Meeting minutes`, no slot moved off it, no prep to-do |
+| `Kind` | Select | `Meeting`, `Focus`. `Focus` for a focus-time event and for an event the person made with no other attendees that is not a day marker; `Meeting` for every other event. Empty on rows written before it existed, read as `Meeting` | Automation | Calendar draws focus blocks in their own colour; a focus block is no meeting: no `Meeting minutes`, no slot moved off it, no prep |
 | `Attendees` | Multi-select | Canonical full names of other participants | Automation | Meeting moment ("what is open with this person") |
 | `Organizer` | Text | Organizer's name or email | Automation | Fix my calendar (deciding whether event can be moved directly) |
 | `RSVP` | Select | `Accepted`, `Tentative`, `Needs action`, `Declined` | Automation | Free-time reckoning (every timed meeting except `Declined` blocks time, an unanswered invite included; day markers and focus blocks take none); Fix my calendar |
 | `Recurring` | Checkbox | `true` / `false` | Automation | Fix my calendar (single occurrence vs series rule) |
 | `Meeting URL` | URL | Video call or calendar event link | Automation | Quick-join from meeting moment |
 | `Notes URL` | URL | Link to the Notion meeting notes/transcript page once recorded | Automation | Post-meeting follow-up and evidence links |
+| `Prep` | Text | Context-only prep written by the automation (Full: blank-line sections with bare headings `About`, `Read first` as `Label \| https://…`, `What to know`, `Bring`, omitting empty parts; or one plain sentence). Left empty when a linked open to-do carries a Ready `Prep` draft (`Where = Meeting "…"`), kept verbatim when unchanged so the page preserves its read state, and cleared at `End` or when declined, superseded, or obsolete | Automation | Calendar meeting prep panel when no linked `Prep` draft exists; read timestamps live in page-private `prepRead` |
 | `To-dos` | Relation (dual) | Linked rows in `To-dos` (`To-dos.Meeting`) | Automation | Prep cards and open items for a meeting |
 
 ---

@@ -37,13 +37,13 @@ _Avoid_: marker, fingerprint
 
 **Settings**:
 The owner's saved choices that the **automation** and an **update** both read: who they are, where the **record** is,
-which **sources** are on, their **areas**, **types** and **impact**, options and set-up facts. One block, kept identical on the
+which **sources** are on, their **areas** and **types**, options and set-up facts. One block, kept identical on the
 **hub** and in the **automation**.
 _Avoid_: config, page config, preferences
 
 **Page preferences**:
 What the **page** remembers for its owner alone and keeps out of the **record**: what they last opened, folded groups,
-theme, layout, the chosen **range**, the last **look**.
+theme, layout, the chosen **range**, the last **look**, and which **meeting** preps they marked read.
 _Avoid_: settings, private settings, state
 
 **Page**:
@@ -221,8 +221,9 @@ automation); the owner may tailor the list.
 _Avoid_: kind (kept for **draft kind**, event kind and meeting kind), category, label
 
 **Impact**:
-How much a finished **to-do** mattered: High, Medium or Low, set by the **automation** by the kinds of work the owner
-named at set-up (`impact:` in the **settings**). **Track progress** weighs done work by it.
+How much a finished **to-do** mattered, estimated by what changed for others (not size or hours): High, Medium or Low,
+set by the **automation** when closed and re-rated for 14 days on new evidence unless locked. **Track progress** weighs
+done work by it.
 _Avoid_: value, importance, priority (that is how soon, not how much)
 
 **Side**:
@@ -346,7 +347,9 @@ A kickoff prompt for an agent to start a **to-do** an agent can do. A to-do with
 _Avoid_: kickoff, agent brief, prep brief; never **reader instructions**
 
 **Prep**:
-A preparation sheet for an upcoming **meeting**, review, or reading the owner must engage with directly.
+A preparation sheet for an upcoming **meeting**, review, reading, or catch-up the owner must engage with directly: a
+**draft** on a linked **to-do** when the owner owes work, or on the **meeting** itself (`Meetings.Prep`) when context
+alone is needed.
 _Avoid_: prep brief, meeting brief
 
 **Draft state**:
@@ -383,7 +386,8 @@ A change worth one **event**: anything but a refresh of **related work** states,
 _Avoid_: update, edit
 
 **Meeting**:
-A calendar event inside the **window** that the owner has not declined, with its attendees and linked **to-dos**.
+A calendar event inside the **window** that the owner has not declined, with its attendees, optional context-only
+**prep**, and linked **to-dos**.
 _Avoid_: event (kept for the log), invite, appointment
 
 **Day marker**:
@@ -574,7 +578,7 @@ _Avoid_: old name, alias
   **follow-up** is a new to-do that follows a Done one.
 - A **person lock** belongs to one field of one **to-do**; the **page** adds locks, the **automation** honours them.
 - An **event** belongs to zero or one **to-do** (a **heartbeat** to none).
-- A **meeting** links zero or more **to-dos**; a **day marker** and a **focus block** are stored with meetings but are not one.
+- A **meeting** holds zero or one context-only **prep** and links zero or more **to-dos**; a **day marker** and a **focus block** are stored with meetings but are not one.
 - A **daily roll-up** summarises one past working day once and is never recomputed.
 - The **template** has one **template version** at a time; each version holds one or more **template changes**; an
   **update** brings a **copy** from its template version to the newest, minus **skipped changes**.

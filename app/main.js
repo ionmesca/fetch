@@ -16,7 +16,7 @@ import { createChanges, duration, easing, focusSoon, icon, logo, logoLabel } fro
 import { toast } from '../vendor/kit/components/toast/behaviour.js';
 import { DAY_END, DAY_START, addDays, busyMinutes, dayLong, dayShort, daysApart, earlierPages, fit, hm, isWorkday, keyOf as dayKey, momentOf, nextWorkday, parseSnooze, span, whenText, workdayFrom } from './days.mjs';
 import { IMPACT, LEVELS, SHELF, UNITS, ageColumns, bestDay, breakdown, cleared, focusOf, levelOf, median, pile, shelfFit, streak, waited, weightOf } from './signals.mjs';
-import { DOODLES, MOTIF_NAMES, THEMES, doodle, doodleAt, folder, folderOf } from './sets.mjs';
+import { DOODLES, MOTIF_NAMES, THEMES, doodle, doodleAt, folder, folderOf, hash } from './sets.mjs';
 import { playPup } from './play.mjs';
 import { MARK_DEFS, SCENE_DEFS } from '../pup/scene-defs.gen.mjs';
 
@@ -29,7 +29,7 @@ for (const face of document.fonts) face.load().catch(() => {});
 // when the source reads again (adopt, below). Until the first read, D is null and the page says it is reading.
 let D = null, DB = { items: [] };
 const VIEWS = [['work', 'All work'], ['calendar', 'Calendar'], ['progress', 'Track progress']];
-const S = { navShut: SRC.pref('navShut') === true, view: 'work', now: SRC.now(), page: 0, by: 'area', detail: false, chunk: null, cur: null, sel: null, area: null, group: 'focus', more: {}, open: {}, kids: {}, shut: { done: true, snz: true, ...(SRC.pref('shut') || {}) }, copied: {}, poolBy: 'area', win: null, range: '7', calDay: 0, calPool: false };
+const S = { navShut: SRC.pref('navShut') === true, view: 'work', now: SRC.now(), page: 0, by: 'area', detail: false, chunk: null, cur: null, sel: null, area: null, group: 'focus', more: {}, open: {}, kids: {}, shut: { done: true, snz: true, ...(SRC.pref('shut') || {}) }, copied: {}, poolBy: 'area', win: null, range: '7', calDay: 0, calPool: false, meeting: null };
 // The days ahead (the five the page opens on, then ten more for the Calendar's later weeks), the week behind, and the
 // rest that follows from the data: set by adopt() whenever data arrives.
 let DAYS = [], TODAY = null, H1 = 19, WEEK = [], COLS = [], EARLIER = [], PAGES_BACK = 0, PAGES_AHEAD = 0;
@@ -309,9 +309,10 @@ function ready(t) {
   const [label, go] = READY[k], text = s.kind === 'message' ? s.text : s.copy, id = t.id, copied = S.copied[id] === copyKey(t);
   const long = text.length > 470 || text.split('\n').length > 12, whole = !!S.open[`p:${id}`];
   const to = s.kind === 'message' || k === 'brief' ? s.to : '', meet = k === 'prep' && t.meet;
+  const prep = meet && s.prep && meetingPreps().find((p) => p.draft === s.prep);
   const button = s.then ? swapBtn(copied ? s.then : s.act, copied ? s.act : s.then, 'main', id, { lead: ['message', 'brief'].includes(leadKind(t)) }) : `<button type="button" class="k-button lead-b" data-variant="ghost" data-size="s" data-do="main" data-id="${esc(id)}"${leadKind(t) === 'copy' ? ' data-lead' : ''}>${icon('copy')}${esc(s.act)}</button>`;
   const where = meet?.url ? outBtn('Open meeting', meet.url, { mark: tool('google-calendar') }) : go && s.url && s.url !== t.trail?.[t.trail.length - 1]?.url ? outBtn(go, s.url, { mark: tool(hostTool(s.url)) }) : '';
-  return `<div class="prep" data-ready="${k}"><p class="prep-h">${readyArt(k === 'prep' && s.kind === 'review' ? 'review' : k)}<b>${label}</b>${to ? `<span class="soft">for ${esc(to)}</span>` : ''}</p>${meet ? `<p class="meet">${tool('google-calendar')}<b>${esc(meet.title)}</b><span class="soft">${meet.day === D.today ? 'Today' : dayShort(meet.day)}${meet.s != null ? ` · ${hm(meet.s)}${meet.e != null ? `–${hm(meet.e)}` : ''}` : ''}</span></p>` : ''}<div class="draft"${long && !whole ? ' data-short' : ''}>${paras(text, k !== 'reply' && k !== 'nudge')}</div>${long ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="fold" data-arg="p:${esc(id)}" aria-expanded="${whole}">${whole ? 'Show less' : 'Read full draft'}${icon('chevron-down')}</button>` : ''}<div class="f-acts">${button}${where}</div></div>`;
+  return `<div class="prep" data-ready="${k}"><p class="prep-h">${readyArt(k === 'prep' && s.kind === 'review' ? 'review' : k)}<b>${label}</b>${to ? `<span class="soft">for ${esc(to)}</span>` : ''}</p>${meet ? `<p class="meet">${tool('google-calendar')}<b>${esc(meet.title)}</b><span class="soft">${meet.day === D.today ? 'Today' : dayShort(meet.day)}${meet.s != null ? ` · ${hm(meet.s)}${meet.e != null ? `–${hm(meet.e)}` : ''}` : ''}</span></p>` : ''}<div class="draft"${long && !whole ? ' data-short' : ''}>${meet ? prepText(text) : paras(text, k !== 'reply' && k !== 'nudge')}</div>${long ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="fold" data-arg="p:${esc(id)}" aria-expanded="${whole}">${whole ? 'Show less' : 'Read full draft'}${icon('chevron-down')}</button>` : ''}<div class="f-acts">${button}${where}${prep ? readButton(prep) : ''}</div></div>`;
 }
 /** An agent's session, as the record has it now: its tool, its state and when it changed, what it was, its result,
  * the way in. One started on the page and not yet in the record is said as started by you. */
@@ -381,6 +382,63 @@ const actedLine = (t) => `<div class="acted">${markOf(t)}<span class="acted-t">$
 
 /* ---------- the day by the hour ---------- */
 const pos = (b) => `--s:${(b.s - H0 * 60) / 60};--l:${(Math.min(b.e, H1 * 60) - b.s) / 60};--lane:${b.lane};--of:${b.of}`;
+// Meeting prep belongs to an occurrence. Reading it leaves the to-do and the draft available.
+const meetingPreps = () => DAYS.flatMap((d) => d.meetings.filter((m) => m.prep).map((m) => m.prep));
+const prepKey = (p) => p.id + '/' + p.day + '/' + hash(p.text);
+const prepRead = (p) => !!SRC.pref('prepRead')?.[prepKey(p)];
+function markPrep(key) {
+  const before = SRC.pref('prepRead')?.[key], at = before ? null : new Date().toISOString();
+  const set = (value) => {
+    const reads = { ...SRC.pref('prepRead') };
+    for (const k of Object.keys(reads)) if (daysApart(reads[k].slice(0, 10), D.today) > 14) delete reads[k];
+    if (value) reads[key] = value; else delete reads[key];
+    SRC.setPref('prepRead', reads);
+    render();
+  };
+  set(at);
+  toast(at ? 'Prep marked as read.' : 'Prep marked as unread.', { id: 'prep-read', action: { label: 'Undo', onAction: () => set(before) } });
+}
+function readButton(p) {
+  const read = prepRead(p);
+  return `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="readprep" data-arg="${esc(prepKey(p))}" aria-pressed="${read}"${read ? ' title="Mark unread"' : ''}>${read ? icon('check') + 'Read' : 'Mark read'}</button>`;
+}
+// A named reference keeps its bare URL in the text copied from the draft.
+function prepText(text) {
+  return text.trim().split(/\n\s*\n/).map((part) => {
+    const link = /^Read first\n([^|\n]+) \| (https:\/\/\S+)$/.exec(part);
+    return link ? `<div class="part-p prep-link"><b>Read first</b>${outBtn(link[1], link[2], { mark: tool(hostTool(link[2])) })}</div>` : paras(part, true);
+  }).join('');
+}
+function meetingBlock(b, today) {
+  const p = personOf(b), n = p ? withPerson(p).length : 0, prep = b.prep;
+  const title = `${b.at}–${hm(b.e)} ${b.title}`, active = prep && S.meeting === prep.id;
+  const label = `<span class="blk-t"><b>${esc(b.at)}</b> <span class="blk-n">${esc(b.title)}</span></span>`;
+  const count = n ? `<button type="button" class="with" data-do="person" data-arg="${esc(p)}" title="${n} open with ${esc(p)}. Walk through them." aria-label="${n} open with ${esc(p)}. Walk through them.">${n}</button>` : '';
+  const open = prep ? `<button type="button" class="prep-open"${b.e - b.s >= 45 && b.of < 3 ? ' data-tall' : ''} data-do="meeting" data-arg="${esc(prep.id)}" aria-expanded="${!!active}" aria-label="${esc(title)}, prep${prepRead(prep) ? ', read' : ''}">${label}${readyArt('prep')}</button>` : label;
+  return `<div class="blk" data-kind="meeting"${today && b.e <= S.now ? ' data-past' : ''}${b.of > 2 ? ' data-tight' : ''}${active ? ' aria-current="true"' : ''} style="${pos(b)}" title="${esc(title)}">${open}${count}</div>`;
+}
+function meetingPanel(m) {
+  const p = m.prep, t = p.todo && item(p.todo);
+  const when = `${p.day === D.today ? 'Today' : dayShort(p.day)} · ${m.at}–${hm(m.e)}`;
+  const who = p.people.length ? `<span class="meta-who">${avatars(p)}${esc(p.people.slice(0, 3).join(', '))}${p.people.length > 3 ? ' +' + num(p.people.length - 3) : ''}</span>` : '';
+  const where = p.url ? outBtn('Open meeting', p.url, { mark: tool(hostTool(p.url)) }) : '';
+  const todo = t && live(t) ? `<button class="poolrow" type="button" data-do="show" data-id="${esc(t.id)}">${markOf(t)}<span>${esc(t.title)}</span>${icon('chevron-right')}</button>` : '';
+  return `<article class="focus cal-prep${S.phone ? '' : ' panel'}" aria-labelledby="prep-title">
+    <div class="f-top"><span class="prep-h">${readyArt('prep')}</span><h2 class="f-title" id="prep-title" tabindex="-1">${esc(m.title)}</h2><span class="grow"></span>${iconBtn('Close', 'meeting', '', icon('xmark'))}</div>
+    <div class="f-body" data-pane="prep:${esc(p.id)}"><p class="meta"><span>${esc(when)}</span>${who}</p>
+      <div class="draft">${prepText(p.text)}</div><div class="f-acts">${where}<span class="grow"></span>${readButton(p)}</div>${todo}
+    </div></article>`;
+}
+function toggleMeeting(id) {
+  const prev = S.meeting;
+  S.meeting = id && prev !== id ? id : null;
+  S.sel = S.cur = null;
+  render();
+  const trigger = `.prep-open[data-arg="${CSS.escape(S.meeting || prev)}"]`;
+  document.querySelector(trigger)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  focusSoon(S.meeting ? '#prep-title' : trigger);
+}
+
 function dayCol(d) {
   const todos = DB.items.filter((t) => inWalk(t) && slotOf(t)?.day === d.key);
   const blocks = [...d.meetings.map((m) => ({ ...m, m: true })), ...todos.map((t) => ({ ...slotOf(t), t }))].sort((a, b) => a.s - b.s || (a.m ? 1 : -1));
@@ -392,7 +450,7 @@ function dayCol(d) {
   // the person's focus blocks lie under the rest, the column's width: time kept for work, so a to-do may sit in one
   const focus = (d.focus || []).map((f) => `<div class="blk" data-kind="focus"${today && f.e <= S.now ? ' data-past' : ''} style="${pos({ ...f, lane: 0, of: 1 })}" title="${esc(f.at)}–${hm(f.e)} ${esc(f.title)}"><span class="blk-t"><b>${esc(f.at)}</b> <span class="blk-n">${esc(f.title)}</span></span></div>`).join('');
   return `<div class="col" data-drop="${d.key}" style="--lanes:${lanes.length}">${focus}${today ? `<i class="past" style="--l:${Math.min(H1 - H0, Math.max(0, (S.now - H0 * 60) / 60))}"></i>${S.now >= H0 * 60 && S.now <= H1 * 60 ? `<i class="nowl" style="--s:${(S.now - H0 * 60) / 60}"></i>` : ''}` : ''}${blocks.map((b) => {
-    if (b.m) { const p = personOf(b), n = p ? withPerson(p).length : 0; return `<div class="blk" data-kind="meeting"${today && b.e <= S.now ? ' data-past' : ''}${b.of > 2 ? ' data-tight' : ''} style="${pos(b)}" title="${esc(b.at)}–${hm(b.e)} ${esc(b.title)}"><span class="blk-t"><b>${esc(b.at)}</b> <span class="blk-n">${esc(b.title)}</span></span>${n ? `<button type="button" class="with" data-do="person" data-arg="${esc(p)}" title="${n} open with ${esc(p)}. Walk through them." aria-label="${n} open with ${esc(p)}. Walk through them.">${n}</button>` : ''}</div>`; }
+    if (b.m) return meetingBlock(b, today);
     return `<button type="button" class="blk" data-kind="todo"${b.set ? '' : ' data-suggested'}${S.sel === b.t.id ? ' aria-current="true"' : ''} style="${pos(b)}"${S.phone ? '' : ` draggable="true" data-drag="${esc(b.t.id)}"`} data-do="show" data-id="${esc(b.t.id)}" title="${b.set ? '' : 'Suggested · '}${hm(b.s)}–${hm(b.e)}">${markOf(b.t)}<span class="blk-t">${esc(b.t.title)}</span>${S.phone ? '' : `<i class="grip" data-grip="${esc(b.t.id)}" aria-hidden="true"></i>`}</button>`;
   }).join('')}</div>`;
 }
@@ -501,7 +559,7 @@ function calLine(d) {
   const n = sugOn(d.key);
   return `${d.key > D.readTo ? '<span class="soft">Not read yet</span>' : dayLoad(d)}${d.allDay.map((a) => `<span class="k-badge" data-variant="outline">${esc(a)}</span>`).join('')}<span class="grow"></span>${n ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="keep" data-arg="${d.key}" aria-label="Keep ${plural(n, 'suggestion')} on ${dayLong(d.key)} ${dm(d.key)}">Keep ${num(n)}</button>` : ''}`;
 }
-function calPhone(keys, past, pool, t) {
+function calPhone(keys, past, pool, t, meeting) {
   const strip = (mid) => `<div class="cal-strip">${iconBtn('Earlier', 'page', '', icon('chevron-left'), { arg: '-1', off: S.page <= -PAGES_BACK })}${mid}${iconBtn('Later', 'page', '', icon('chevron-right'), { arg: '1', off: S.page >= PAGES_AHEAD })}</div>`;
   const head = `<header class="vh"><h1>Calendar</h1><span class="vh-a">${S.page ? btn('Today', 'page', '', { variant: 'secondary', size: 's', arg: '0' }) : ''}${past ? '' : `<button type="button" class="k-button cal-pool" data-variant="secondary" data-size="s" data-do="calpool" aria-pressed="${!!S.calPool}">No time yet<span class="soft">${num(pool.length)}</span></button>`}</span></header>`;
   if (past) return `${head}${strip(`<span class="soft range">${rangeText(keys[0], keys[keys.length - 1])} · completed work</span>`)}${agoHTML(keys)}`;
@@ -510,23 +568,32 @@ function calPhone(keys, past, pool, t) {
   const days = pageDays(); S.calDay = Math.min(S.calDay, days.length - 1);
   const pick = `<div class="cal-s" role="group" aria-label="Days">${days.map((d, i) => `<button type="button" class="cal-day" data-do="calday" data-arg="${i}" aria-current="${i === S.calDay}" aria-label="${d.key === D.today ? 'Today, ' : ''}${dayLong(d.key)} ${dm(d.key)}"${d.key === D.today ? ' data-today' : ''}><span class="cal-dw">${d.key === D.today ? 'Today' : dayShort(d.key).split(' ')[0]}</span><span class="cal-dn">${Number(d.key.slice(8))}</span></button>`).join('')}</div>`;
   return `${head}${strip(pick)}<div class="cal-line" data-line>${calLine(days[S.calDay])}</div>
-<div class="k-card sheet calwrap"><div class="cal-y" data-pane="caly:${S.page}"><div class="cal-p" style="--hrs:${H1 - H0}">${hours()}<div class="cal-days" role="group" aria-label="One day at a time">${days.map((d) => dayCol(d)).join('')}</div></div><p class="legend" aria-hidden="true"><span><i data-kind="suggested"></i>Suggested</span><span><i data-kind="yours"></i>Yours</span><span><i data-kind="meeting"></i>Meeting</span></p></div>${sheet}</div>`;
+<div class="k-card sheet calwrap">${meeting ? meetingPanel(meeting) : ''}<div class="cal-y" data-pane="caly:${S.page}"><div class="cal-p" style="--hrs:${H1 - H0}">${hours()}<div class="cal-days" role="group" aria-label="One day at a time">${days.map((d) => dayCol(d)).join('')}</div></div><p class="legend" aria-hidden="true"><span><i data-kind="suggested"></i>Suggested</span><span><i data-kind="yours"></i>Yours</span><span><i data-kind="meeting"></i>Meeting</span></p></div>${sheet}</div>`;
 }
 /** The day in view on a phone, said by the strip and the day's line; a swipe or a press on the strip changes it in place. */
 function markCalDay() {
+  if (S.meeting) {
+    S.meeting = null;
+    document.querySelector('.cal-prep')?.remove();
+    const open = document.querySelector('.prep-open[aria-expanded="true"]');
+    open?.setAttribute('aria-expanded', 'false');
+    open?.closest('.blk')?.removeAttribute('aria-current');
+  }
   for (const b of document.querySelectorAll('.cal-day')) b.setAttribute('aria-current', String(Number(b.dataset.arg) === S.calDay));
   const line = document.querySelector('[data-line]'); if (line) line.innerHTML = calLine(pageDays()[S.calDay]);
 }
 function renderCal() {
   const past = S.page < 0, keys = past ? pastKeys(S.page) : pageDays().map((d) => d.key), on = new Set(keys);
   const pool = DB.items.filter((t) => inWalk(t) && !slotOf(t)), t = S.sel && item(S.sel), sug = DB.items.filter((x) => inWalk(x) && !x.slot?.set && on.has(slotOf(x)?.day)).length;
-  if (S.phone) return calPhone(keys, past, pool, t);
+  const meeting = S.meeting && !t && !past && pageDays().flatMap((d) => d.meetings).find((m) => m.prep?.id === S.meeting);
+  if (!meeting) S.meeting = null;
+  if (S.phone) return calPhone(keys, past, pool, t, meeting);
   const head = `<header class="vh"><div class="vh-t"><h1>Calendar</h1><span class="soft range">${rangeText(keys[0], keys[keys.length - 1])}${past ? ' · completed work' : ''}</span></div><span class="grow"></span>${!past && sug ? btn(`Keep ${plural(sug, 'suggestion')}`, 'keep', '', { variant: 'secondary', size: 's' }) : ''}${S.page ? btn('Today', 'page', '', { variant: 'secondary', size: 's', arg: '0' }) : ''}<span class="pager">${iconBtn('Earlier', 'page', '', icon('chevron-left'), { arg: '-1', off: S.page <= -PAGES_BACK })}${iconBtn('Later', 'page', '', icon('chevron-right'), { arg: '1', off: S.page >= PAGES_AHEAD })}</span></header>`;
   if (past) return `${head}${agoHTML(keys)}`;
   const days = pageDays();
   return `${head}${S.page ? '' : daySay()}
 <div class="k-card sheet calwrap"><div class="cal" data-pane="cal:${S.page}" style="--days:${days.length};--hrs:${H1 - H0}"><span></span>${days.map((d) => `<div class="calh"><span><b>${esc(d.label === d.short ? d.short.split(' ')[0] : d.label)}</b> <span class="soft">${esc(d.short.split(' ').slice(1).join(' '))}</span></span>${d.key > D.readTo ? `<span class="dayload soft" title="Meetings are read up to ${dayShort(D.readTo)}">Not read yet</span>` : dayLoad(d)}${d.allDay.map((a) => `<span class="k-badge" data-variant="outline" title="${esc(a)}">${esc(a)}</span>`).join('')}</div>`).join('')}${hours()}${days.map((d) => dayCol(d)).join('')}<p class="legend" aria-hidden="true"><span><i data-kind="suggested"></i>Suggested</span><span><i data-kind="yours"></i>Yours</span><span><i data-kind="meeting"></i>Meeting</span></p></div>
-${t ? card(t, { panel: true }) : poolHTML(pool)}</div>`;
+${t ? card(t, { panel: true }) : meeting ? meetingPanel(meeting) : poolHTML(pool)}</div>`;
 }
 
 /* ---------- All work ---------- */
@@ -1341,6 +1408,7 @@ function render() {
   if (S.view === 'walk' && !S.chunk) S.view = 'work';
   document.querySelector('.app').dataset.nav = S.navShut && !S.phone ? 'shut' : 'open';
   if (!D) { renderNav(); $('view').dataset.view = S.view; $('view').innerHTML = waitingHTML(); return; }
+  if (S.view !== 'calendar') S.meeting = null;
   plan(); renderNav();
   // Each part of a sheet scrolls on its own (page.css, the frame), and a redraw replaces those parts: a part drawn
   // again under the same name (data-pane) keeps where it was scrolled to; a new name, or a new view, starts at its top.
@@ -1567,8 +1635,9 @@ const RUN = {
   view: (a) => { Object.assign(S, { view: a, page: 0, calDay: 0, calPool: false, area: null, chunk: null, sel: null, cur: null, fetched: false }); PANE = {}; if (!$('keys').hidden) showKey(false); render(); scrollTo(0, 0); $('view').scrollTop = 0; },
   page: (a) => { S.page = a === '0' ? 0 : Math.max(-PAGES_BACK, Math.min(PAGES_AHEAD, S.page + Number(a))); S.sel = null; S.calDay = 0; render(); },
   // a phone's Calendar: a day of the strip comes into view; No time yet takes the days' place, pressed again gives it back
+  meeting: toggleMeeting, readprep: markPrep,
   calday: (a) => { S.calDay = Number(a); const el = document.querySelector('.cal-days'); el?.scrollTo({ left: rtl() * S.calDay * el.clientWidth, behavior: duration('large') && !keyed() ? 'smooth' : 'auto' }); markCalDay(); },
-  calpool: () => { Object.assign(S, { calPool: !S.calPool, sel: null }); render(); focusSoon('.cal-pool'); },
+  calpool: () => { Object.assign(S, { calPool: !S.calPool, sel: null, meeting: null }); render(); focusSoon('.cal-pool'); },
   // from Progress: a bar goes to its area, or to All work grouped the same way; a dot opens its to-do there
   go: (a) => { const kind = a.slice(0, a.indexOf(':')), label = a.slice(kind.length + 1); if (kind === 'area' && label !== 'No area') { S.shut.done = false; RUN.area(label); return; } RUN.view('work'); S.group = kind; render(); },
   open: (a, id) => { RUN.view('work'); if (item(id)?.done) S.shut.done = false; for (const b of bandsOf(scope())) { const i = b.items.findIndex((t) => t.id === id); if (i < 0) continue; S.shut[b.key] = false; if (i >= shown(b.key)) S.more[b.key] = Math.ceil((i + 1) / PAGE) * PAGE; } Object.assign(S, { sel: id, cur: id }); render(); focusSoon('#card-title'); },
@@ -1725,7 +1794,7 @@ document.addEventListener('keydown', (e) => {
     const tipUp = !!tipFor, card = [...document.querySelectorAll('ui-hover-card')].find((c) => c.open); hideTip();
     if (card) { card.api?.close(); return; }
     if (layer || keysPop.open || e === keysEsc || e === layerEsc || tipUp) return;
-    if (S.sel) RUN.close(); else if (S.chunk) leave(); return;
+    if (S.meeting) toggleMeeting(''); else if (S.sel) RUN.close(); else if (S.chunk) leave(); return;
   }
   if (layer) return;
   const id = S.sel || S.cur;

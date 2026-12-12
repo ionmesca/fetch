@@ -18,6 +18,158 @@ A `record` change gives the property, option or view to add in place of the two 
 
 A `page` change to the app itself gives `**Files:**` in place of the two texts: the app's files to publish again from this plugin's own copy (`setup`'s `assets/fetch-page/`, refreshed with `SHA256SUMS` by `pnpm build` in a local clone), checked against their hashes, under the same names. The person's own `index.html`, which holds their settings, stays as it is.
 
+## Version 8 (draft, alpha)
+
+### 8-1 · record · Adds Prep to your Meetings, so Calendar can show context-only meeting prep without creating a to-do
+Add the property `Prep` to the Meetings database: a Text (`RICH_TEXT`) property. Existing meetings keep it empty.
+
+### 8-2 · automation · Replaces meeting prep with a single principle: a to-do and Prepared draft only when you owe work, context-only prep (full or one line) on Meetings.Prep, and nothing for broadcasts, quiet syncs or bare invites
+Needs `8-1` (`Meetings.Prep`).
+**Before:**
+````
+- **Count every meeting the person has not declined.** A meeting whose `RSVP` is `Accepted`, `Tentative` or `Needs action` blocks time, counts in `Meeting minutes`, and can get a prep to-do. Only `RSVP = Declined` frees the time; most invites are never answered, so an unanswered invite counts too. Two kinds of event are not meetings: the day marker and the focus block below.
+- **A day marker is not a meeting.** An invite the person has not answered (`RSVP = Needs action`) that lasts four hours or more, such as a weekly "meeting-free day", marks the day rather than filling it, and so does an event of eight hours or more with no other attendees. Store it in `Meetings` with `All day = true` (`Start` and `End` are then the day it covers, as dates) so the page shows it in the strip above the hours, and count none of it as meeting time or as time taken: it adds nothing to `Meeting minutes`, never moves a suggested slot, and gets no prep to-do. An invite with other attendees that the person accepted is a real meeting at any length and follows the rule above.
+- **A focus block is the person's own time.** A focus-time event, and an event the person made with no other attendees that is not a day marker, is a focus block: time they keep for their own work. Store it in `Meetings` with `Kind = Focus` so the page draws it in its own colour, and every other event with `Kind = Meeting`; read a row with no `Kind` as `Meeting`. A focus block is no meeting: it adds nothing to `Meeting minutes`, never moves a suggested slot, and gets no prep to-do.
+````
+**After:**
+````
+- **Count every meeting the person has not declined.** A meeting whose `RSVP` is `Accepted`, `Tentative` or `Needs action` blocks time, counts in `Meeting minutes`, and can get prep. Only `RSVP = Declined` frees the time; most invites are never answered, so an unanswered invite counts too. Two kinds of event are not meetings: the day marker and the focus block below.
+- **A day marker is not a meeting.** An invite the person has not answered (`RSVP = Needs action`) that lasts four hours or more, such as a weekly "meeting-free day", marks the day rather than filling it, and so does an event of eight hours or more with no other attendees. Store it in `Meetings` with `All day = true` (`Start` and `End` are then the day it covers, as dates) so the page shows it in the strip above the hours, and count none of it as meeting time or as time taken: it adds nothing to `Meeting minutes`, never moves a suggested slot, and gets no prep. An invite with other attendees that the person accepted is a real meeting at any length and follows the rule above.
+- **A focus block is the person's own time.** A focus-time event, and an event the person made with no other attendees that is not a day marker, is a focus block: time they keep for their own work. Store it in `Meetings` with `Kind = Focus` so the page draws it in its own colour, and every other event with `Kind = Meeting`; read a row with no `Kind` as `Meeting`. A focus block is no meeting: it adds nothing to `Meeting minutes`, never moves a suggested slot, and gets no prep.
+````
+**Before:**
+````
+- **Leave private matters in their source.** The record holds work facts: titles, next steps, dates and links. Colleagues' private matters (hiring, HR, career, health, performance), confidential detail beyond what a title and a next step need, and passwords and codes go into no to-do, draft or event. Where the person must act on one, write a neutral title and the link.
+````
+**After:**
+````
+- **Leave private matters in their source.** The record holds work facts: titles, next steps, dates and links. Colleagues' private matters (hiring, HR, career, health, performance), confidential detail beyond what a title and a next step need, and passwords and codes go into no to-do, draft, meeting prep or event. Where the person must act on one, write a neutral title and the link.
+````
+**Before:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `External key`, `Person-locked fields`, `Status`, `Snooze until`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Related work`, and `Links`, plus `Outcome` and `Done at` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**After:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `External key`, `Person-locked fields`, `Status`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Meeting`, `Related work`, and `Links`, plus `Outcome` and `Done at` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**Before:**
+````
+5. From `Meetings`, read every row with `Start` between `today - 14 days` and `today + 28 days`.
+````
+**After:**
+````
+5. From `Meetings`, read every row with `Start` between `today - 14 days` and `today + 28 days`, keeping `Notes URL` and `Prep`.
+````
+**Before:**
+````
+- **Google Calendar (if enabled, fixed window):** read events from `today - 14 days` to `today + 28 days` on `calendar_id`, on every run. Pass both `startTime` and `endTime` (the connector reads only seven days when they are left out), or read the window in consecutive slices, and follow `nextPageToken` to the last page. Skip working-location markers and out-of-office blocks; they are not meetings. Keep focus-time blocks. Capture `Event ID`, `Start`, `End`, `All day`, `Kind`, `Attendees` (canonical names), `Organizer`, `RSVP`, `Recurring`, and `Meeting URL`. For an all-day event, `End` is its last day: Calendar gives the day after. Mark each day marker (to be stored as all-day) and each focus block (to be stored with `Kind = Focus`): see the operating rules for both. When a result is too large to come back, read the window a week at a time and join the weeks.
+````
+**After:**
+````
+- **Google Calendar (if enabled, fixed window):** read events from `today - 14 days` to `today + 28 days` on `calendar_id`, on every run. Pass both `startTime` and `endTime` (the connector reads only seven days when they are left out), or read the window in consecutive slices, and follow `nextPageToken` to the last page. Skip working-location markers and out-of-office blocks; they are not meetings. Keep focus-time blocks. Capture `Event ID`, `Start`, `End`, `All day`, `Kind`, `Attendees` (canonical names), `Organizer`, `RSVP`, `Recurring`, and `Meeting URL`. For this run only, keep guest and organiser domains, hidden or unexpanded guest lists, series ID, description, attachments, and links. For an all-day event, `End` is its last day: Calendar gives the day after. Mark each day marker (to be stored as all-day) and each focus block (to be stored with `Kind = Focus`): see the operating rules for both. When a result is too large to come back, read the window a week at a time and join the weeks.
+````
+**Before:**
+````
+3. **Create meeting preps:** for timed meetings (`All day = false`, `Kind` not `Focus`) from today through the next `prep_lookahead_working_days` working days (with 2: today and the two working days after it, so a Monday run covers Monday to Wednesday) whose `RSVP` is not `Declined` where the person must present, review, decide, or bring material and no prep to-do is linked yet: when an open to-do already covers the meeting, link that one to its row in `Meetings`; otherwise create a `Type = Meeting prep` to-do linked to that row, with `Due` the meeting's day and `Do on` by the dating rule in point 5.
+````
+**After:**
+````
+3. **Link or create meeting prep to-dos:** for timed meetings (`All day = false`, `Kind` not `Focus`, `RSVP` not `Declined`) from today through `prep_lookahead_working_days` of `person.working_hours` where the person owes work (present, review, decide, bring material) and none is linked yet: link a matching open to-do to `Meetings`, else create `Type = Meeting prep` (`Due` the meeting's day, `Do on` by point 5). Context-only meetings stay in `Meetings.Prep` (Step 6). Catch-up for a past meeting needs a direct request, never `RSVP` alone.
+````
+**Before:**
+````
+- **Never invent what the source did not say:** every date, deadline, promise, and link comes from the source or the record. Never commit the person to dates or actions they did not offer, never speculate about who else might own work, never invent agenda time blocks, and never summarise a video or file you could not open (state that you could not access it). Mark any recommendation `(guess)` and name what it rests on.
+````
+**After:**
+````
+- **Never invent what the source did not say:** every date, deadline, promise, and link comes from the source or the record. Never commit the person to dates or actions they did not offer, never speculate about who else might own work, never invent agendas or roles, and never summarise a video or file you could not open (state that you could not access it). Mark any recommendation `(guess)` and name what it rests on.
+````
+**Before:**
+````
+| `Prep` | Upcoming `Meeting prep`, or a review (work, code, doc, walkthrough), reading/strategic input, or multi-blocker checklist | *Review:* what was shared and when, the specific question asked (often narrower than "thoughts?"), what changed, checks against known rules or automated findings (doc gaps vs recent work; walkthrough timestamps if accessible, else note unread), reply skeleton with `[your call]` slots. *Meeting/demo:* purpose and decision to reach, last decisions and open threads with each attendee, linked docs to read first, what to bring or show (run order for demos); when not organiser, focus on what to know and say. *Reading / blockers:* linked docs with key claims, area affected, deadline and expected format (or numbered blockers). | `meeting End` (or `now + 72h`) |
+````
+**After:**
+````
+| `Prep` | Upcoming meeting (Step 5.3's window), review (work, code, doc, walkthrough), reading/strategic input, catch-up, or multi-blocker checklist | *Review:* what was shared and when, the specific question asked (often narrower than "thoughts?"), what changed, checks against known rules or automated findings (doc gaps vs recent work; walkthrough timestamps if accessible, else note unread), reply skeleton with `[your call]` slots. *Meeting:* see below. *Reading / catch-up / blockers:* linked docs with key claims, area affected, deadline and expected format (catch-up: notes/recording and decision; blockers: numbered). | `meeting End` (or `now + 72h`) |
+````
+**Before:**
+````
+| `Email` | `Personal Sheet` row carries an `email draft` value | Recipient, subject, and draft body copied from the sheet row (`Where = Personal Gmail`). | `now + 48h` |
+````
+**After:**
+````
+| `Email` | `Personal Sheet` row carries an `email draft` value | Recipient, subject, and draft body copied from the sheet row (`Where = Personal Gmail`). | `now + 48h` |
+
+- **Meeting prep:** help the person walk in ready for Step 5.3's meetings. Read the invite and the previous occurrence's `Notes URL` (by series ID), and write only facts you found: no time, no empty parts. **Nothing** when the meeting is a broadcast (a big or hidden guest list where the person has no part), a recurring sync with nothing new, or has no facts beyond its title, join link or an empty "Agenda". **Full** for work the person is assigned (in `Prepared`, on its to-do), and in `Meetings.Prep` for a meeting with outside people or a one-off with a goal, doc, ticket or thread: blank-line sections with the bare headings `About`, `Read first` (`Label | https://…`), `What to know` and `Bring`. **One line** in `Meetings.Prep`, no heading, for a 1:1 (one other person on a complete guest list: the oldest open item with them, else the last agreement) or a recurring sync with news (a decision or ask in the last notes, even if the person missed it, or a change linked to the meeting). Leave an unchanged `Meetings.Prep` as written, which keeps its read state; clear it at `End`, when declined, or when superseded or obsolete.
+````
+**Before:**
+````
+**Done when:** every `Ready` draft's source has been checked for freshness and every stale or overtaken draft is `Expired`; each qualifying to-do has at most one `Ready` draft per `Kind` (replaced, never duplicated) and no `Used` or `Dismissed` twin for the same `Source version`; every `Ready` draft carries its facts inline with no invented promises, dates, roles, or link placeholders, and has `Headline`, `To`, a specific `Where`, and a bare `Target URL`.
+````
+**After:**
+````
+**Done when:** every `Ready` draft's source has been checked for freshness and every stale or overtaken draft is `Expired`; each qualifying to-do has at most one `Ready` draft per `Kind` (replaced, never duplicated) and no `Used` or `Dismissed` twin for the same `Source version`; every `Ready` draft carries its facts inline with no invented promises, dates, roles, or link placeholders, and has `Headline`, `To`, a specific `Where`, and a bare `Target URL`; and Step 5.3's meetings have current prep (stale `Meetings.Prep` cleared).
+````
+
+### 8-3 · page · Calendar shows meeting prep beside the week (and above the day on a phone), with Mark read and Undo kept per occurrence and text version in page preferences
+**Files:** `app.css`, `app.js`
+
+### 8-4 · record · Adds Impact to Person-locked fields on To-dos, so an impact rating you set stays yours during the 14-day re-rating window
+Add the option `Impact` (default colour) to the `Person-locked fields` multi-select on the To-dos database (list every existing option too in `ALTER COLUMN … SET MULTI_SELECT(…)`, because options left out are deleted).
+
+### 8-5 · automation · Rates finished work's Impact by what changed for others instead of kind of work, re-rates for 14 days on new evidence, and drops the impact: Settings block
+Needs `8-4` (`Impact` in `To-dos.Person-locked fields`). Also remove any existing `impact:` block (`high:`, `low:`, and its trailing blank line) from `Settings` in both the task and the hub, whatever lists the person had there.
+**Before:**
+````
+- **Earn the Urgent flag.** Set `Urgent = true` only when the person must break off their current work for it: a live incident, a same-day escalation, or a deadline that falls within the next four working hours counted from this run inside `working_hours` (a run at 16:00 with working hours to 18:00 reaches 11:00 the next working day). A due date without a time counts as due at the end of `working_hours` that day, and a meeting prep is due when its meeting starts. A deadline that has already passed is not urgent unless one of these also holds; it makes the to-do `High`. Always write a one-sentence `Urgent reason` naming the deadline or the incident. Clear `Urgent` and `Urgent reason` as soon as none of these holds.
+````
+**After:**
+````
+- **Earn the Urgent flag.** Set `Urgent = true` only when the person must break off their current work for it: a live incident, a same-day escalation, or a deadline that falls within the next four working hours counted from this run inside `working_hours` (a run at 16:00 with working hours to 18:00 reaches 11:00 the next working day). A due date without a time counts as due at the end of `working_hours` that day, and a meeting prep is due when its meeting starts. A deadline that has already passed is not urgent unless one of these also holds; it makes the to-do `High`. Always write a one-sentence `Urgent reason` naming the deadline or the incident. Clear `Urgent` and `Urgent reason` as soon as none of these holds.
+- **Rate impact by what changed for others.** A quick estimate: make your best call and move on. `High`: someone else moved because of it on something that matters (unblocked, decided, shipped, reused, for a goal, customer or deadline), it removed recurring work, or it lands an effort that ran across several to-dos (whose slices take its rating). `Medium`: it helped a few people, or is a real step toward something not landed yet. `Low`: nobody else's work changed. Size and hours do not count; a 20-minute reply can be `High`. Write `Impact: <what changed>` in `Field reasons`; for 14 days after `Done at`, change it when new evidence shows, unless `Impact` is locked.
+````
+**Before:**
+````
+Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to 9, then every to-do closed in the last 14 days against rule 10 and (for any merged pull request the person wrote) rule 6, honoring `Person-locked fields` on every write:
+````
+**After:**
+````
+Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to 9, then every to-do closed in the last 14 days against rules 10 and 11 and (for any merged pull request the person wrote) rule 6, honoring `Person-locked fields` on every write:
+````
+**Before:**
+````
+5. **Close completed work:** if Step 2 proves the work is finished (PR merged, ticket closed, the person's own message that they shipped, sent or decided it, explicit confirmation), move `Status` → `Done` (skip if `Status` is locked), set `Done at` to the time the source shows it finished (the message, merge or close, not the time of the run), write `Outcome`, clear `Urgent`, set `Impact` when it is empty (`High` when the work is one of the kinds under **Settings** `impact.high`, `Low` when it is one of `impact.low`, otherwise `Medium`) with its reason in `Field reasons` (`Impact: <the kind it matched, or none>`), and append a `Status change` row in `Events`. When the deliverable is finished but work of another `Type` remains, close it with its `Outcome` and create a to-do for the rest by Step 5, linked in `Follows`.
+````
+**After:**
+````
+5. **Close completed work:** if Step 2 proves the work is finished (PR merged, ticket closed, the person's own message that they shipped, sent or decided it, explicit confirmation), move `Status` → `Done` (skip if `Status` is locked), set `Done at` to the time the source shows it finished (the message, merge or close, not the time of the run), write `Outcome`, clear `Urgent`, set `Impact` by **Rate impact by what changed for others**, and append a `Status change` row in `Events`. When the deliverable is finished but work of another `Type` remains, close it with its `Outcome` and create a to-do for the rest by Step 5, linked in `Follows`.
+````
+**Before:**
+````
+11. **Rate what the person closed:** every to-do with an empty `Impact` whose `Done at` is after `since` (the person closed it on the page, so no run rated it) gets `Impact` by rule 5's test, with its reason in `Field reasons`. Skip to-dos done before the record had `Impact`.
+````
+**After:**
+````
+11. **Rate and re-rate Impact:** apply **Rate impact by what changed for others** to unrated to-dos closed after `since`, and re-rate 14-day closed to-dos on new evidence.
+````
+**Before:**
+````
+**Done when:** every open to-do has been checked against rules 1 to 9 and every to-do closed in the last 14 days against rule 10, every open to-do with `Related work` lines that are all `done` is closed or has a `Next step` that names what remains, every reopened to-do is `In flight` with an empty `Done at` and a `Reopened:` `Status change` row, no woken to-do keeps `Snooze until` or `State before snooze`, every ticket and pull request an open to-do depends on, and every merged pull request the person wrote that belongs to an open or `Done` to-do, is a `Related work` line with today's state and none is left in `Links`, no field listed in `Person-locked fields` changed (the three exceptions in the operating rules aside), no `Maybe` to-do is `High` for a deadline alone, every open to-do with a `Due` has a `Do on` unless the person locked it empty, every to-do the run closed has a `Done at` taken from its source and an `Impact` with its reason in `Field reasons`, no `Done at` or `Last updated` in the window is a bare date, and each material change has one `Events` row.
+````
+**After:**
+````
+**Done when:** every open to-do has been checked against rules 1 to 9 and every to-do closed in the last 14 days against rules 10 and 11, every open to-do with `Related work` lines that are all `done` is closed or has a `Next step` that names what remains, every reopened to-do is `In flight` with an empty `Done at` and a `Reopened:` `Status change` row, no woken to-do keeps `Snooze until` or `State before snooze`, every ticket and pull request an open to-do depends on, and every merged pull request the person wrote that belongs to an open or `Done` to-do, is a `Related work` line with today's state and none is left in `Links`, no field listed in `Person-locked fields` changed (the three exceptions in the operating rules aside), no `Maybe` to-do is `High` for a deadline alone, every open to-do with a `Due` has a `Do on` unless the person locked it empty, every to-do the run closed has a `Done at` taken from its source and an `Impact` with its reason in `Field reasons`, no `Done at` or `Last updated` in the window is a bare date, and each material change has one `Events` row.
+````
+**Before:**
+````
+6. **Log what the person finished:** take each piece of work Step 2 shows the person finished since `since`: their own message that they shipped, published, fixed, sent, reviewed, approved or decided something (work an agent did at their request in a channel included), a ticket they own or created that reached done, a pull request they wrote or approved that merged. Work that belongs to an open or `Done` to-do is handled there by Step 4 rules 5 and 6 (including a merged pull request the person wrote, without creating a second to-do). Only when finished work belongs to no to-do and `options.log_own_work` is `true`, create one to-do with `Status = Done`, `Done at` and `Created at` the time the source shows, `Origin = Self-started` (`Asked` when it answered a request), `Outcome`, `Context`, `Type`, `Area`, `Area sticker`, `Impact` by Step 4 rule 5 with its reason in `Field reasons`, `Source`, `External key`, any ticket or pull request in `Related work` and other permalinks in `Links`, and a `Source activity` row with `Who = person.name`. Everything done on one deliverable goes into one to-do. A direct ask the person settled with their reply counts, however short the reply: the test is that the asker needs nothing more from them. A decision that settles something counts too; skip chatter, acknowledgements and opinions that settle nothing.
+````
+**After:**
+````
+6. **Log what the person finished:** take each piece of work Step 2 shows the person finished since `since`: their own message that they shipped, published, fixed, sent, reviewed, approved or decided something (work an agent did at their request in a channel included), a ticket they own or created that reached done, a pull request they wrote or approved that merged. Work that belongs to an open or `Done` to-do is handled there by Step 4 rules 5 and 6 (including a merged pull request the person wrote, without creating a second to-do). Only when finished work belongs to no to-do and `options.log_own_work` is `true`, create one to-do with `Status = Done`, `Done at` and `Created at` the time the source shows, `Origin = Self-started` (`Asked` when it answered a request), `Outcome`, `Context`, `Type`, `Area`, `Area sticker`, `Impact` by **Rate impact by what changed for others**, `Source`, `External key`, any ticket or pull request in `Related work` and other permalinks in `Links`, and a `Source activity` row with `Who = person.name`. Everything done on one deliverable goes into one to-do. A direct ask the person settled with their reply counts, however short the reply: the test is that the asker needs nothing more from them. A decision that settles something counts too; skip chatter, acknowledgements and opinions that settle nothing.
+````
+
 ## Version 7 (draft, alpha)
 
 ### 7-1 · record · Adds Impact to your to-dos, so Track progress can weigh what you finished by how much it mattered
