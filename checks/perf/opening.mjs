@@ -148,7 +148,7 @@ async function measureOne(browser, baseUrl, profile, { throttle, notionDelay, ne
 function summarizeRuns(runs) {
   const keys = [
     'fpMs', 'fcpMs', 'loadingSceneMs', 'adoptedMs', 'firstTodosMs', 'idleMs',
-    'appJsCompileMs', 'appJsEvalMs', 'kitAssetsEvalMs', 'appCssParseMs', 'totalCompileMs',
+    'appJsCompileMs', 'appJsEvalMs', 'kitAssetsCompileMs', 'kitAssetsEvalMs', 'appCssParseMs', 'totalCompileMs',
     'totalScriptMs', 'styleMs', 'styleElements', 'layoutMs', 'layoutCount', 'forcedLayouts', 'paintMs', 'gcMs',
     'longTaskCount', 'longTaskMaxMs', 'tbtMs', 'cls', 'domNodes', 'viewNodes', 'svgCount', 'useCount', 'rowCount',
     'notionCalls', 'notionTookMs', 'stubStorageMs',

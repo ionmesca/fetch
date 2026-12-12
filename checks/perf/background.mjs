@@ -135,13 +135,13 @@ async function measureRereads(browser, baseUrl, { runs, throttle }) {
 /* ---------- 4. Memory and leaks ---------- */
 async function measureMemory(browser, baseUrl) {
   const out = {};
-  for (const data of [null, 'many']) {
-    const id = data ? 'desktop-many' : 'desktop-normal';
+  for (const p of PROFILES) {
+    const id = p.id;
     const { ctx, page, cdp, url, errors } = await openApp(browser, {
       baseUrl,
-      data,
-      width: 1440,
-      height: 900,
+      data: p.data,
+      width: p.width,
+      height: p.height,
       throttle: 1, // GC/memory doesn't depend on CPU throttle; 1x runs 50 switches + 20 rereads cleanly
       notionDelay: 0,
     });
@@ -163,6 +163,8 @@ async function measureMemory(browser, baseUrl) {
         intervals: window.__perf.timers.intervals.size,
         timeouts: window.__perf.timers.timeouts.size,
         rafs: window.__perf.timers.rafs.size,
+        idleAnims: document.getAnimations().filter((a) => a.playState === 'running').length,
+        notionCallsLogged: (window.__notionCalls || []).length,
       }));
       return {
         label,
@@ -176,6 +178,8 @@ async function measureMemory(browser, baseUrl) {
         intervals: inPage.intervals,
         timeouts: inPage.timeouts,
         rafs: inPage.rafs,
+        idleAnims: inPage.idleAnims,
+        notionCallsLogged: inPage.notionCallsLogged,
       };
     }
 
@@ -271,11 +275,11 @@ function auditCssAnimations() {
     ...readdirSync(kitCompDir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `vendor/kit/components/${d.name}/structure.css`),
   ];
   const files = ['app/page.css', 'pup/marks.html', 'pup/scenes.html', ...kitFiles];
-  const LAYOUT_PROPS = new Set(['width', 'height', 'inline-size', 'block-size', 'top', 'left', 'right', 'bottom', 'inset', 'margin', 'padding', 'border-width', 'font-size', 'flex', 'gap', 'grid-template-columns', 'grid-template-rows']);
+  const LAYOUT_PROPS = new Set(['width', 'height', 'inline-size', 'block-size', 'top', 'left', 'right', 'bottom', 'inset', 'inset-inline-start', 'inset-inline-end', 'inset-block-start', 'inset-block-end', 'margin', 'padding', 'border-width', 'font-size', 'flex', 'gap', 'grid-template-columns', 'grid-template-rows']);
   const PAINT_PROPS = new Set(['background', 'background-color', 'color', 'box-shadow', 'border-color', 'filter', 'backdrop-filter', 'clip-path', 'text-decoration-color', 'outline', 'stroke', 'fill']);
   const COMPOSITOR_PROPS = new Set(['transform', 'translate', 'scale', 'rotate', 'opacity']);
 
-  const findings = { layoutAnimated: [], paintAnimated: [], compositorOnly: [] };
+  const findings = { layoutAnimated: [], paintAnimated: [], compositorOnly: [], keyframesLayout: [] };
 
   for (const rel of files) {
     const text = readFileSync(join(ROOT, rel), 'utf8');
@@ -294,6 +298,13 @@ function auditCssAnimations() {
         }
       }
     });
+    for (const km of text.matchAll(/@keyframes\s+([\w-]+)\s*\{((?:[^{}]|\{[^{}]*\})*)\}/g)) {
+      const name = km[1], body = km[2];
+      const line = text.slice(0, km.index).split('\n').length;
+      const props = [...new Set([...body.matchAll(/([a-z-]+)\s*:/gi)].map((x) => x[1].toLowerCase()))];
+      const bad = props.filter((p) => LAYOUT_PROPS.has(p));
+      if (bad.length) findings.keyframesLayout.push({ file: rel, line, name, props: bad });
+    }
   }
   return findings;
 }
@@ -401,6 +412,28 @@ async function measureAnimations(browser, baseUrl, { throttle }) {
     await ctx.close();
   }
 
+  // Phone (390x844, many)
+  {
+    const { ctx, page, cdp, url } = await openApp(browser, { baseUrl, data: 'many', width: 390, height: 844, throttle, notionDelay: 0 });
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#view .bands .row', { state: 'visible', timeout: 60_000 });
+    await waitIdle(page, 300);
+
+    phone['tray-pill-switch-many'] = await measureAnimWindow(page, cdp, 'tray-pill-switch-many', async () => {
+      await page.locator('.views .nav-i[data-arg="calendar"]').click();
+      await page.waitForTimeout(350);
+      await page.locator('.views .nav-i[data-arg="work"]').click();
+    }, 350);
+
+    phone['sheet-open-close-many'] = await measureAnimWindow(page, cdp, 'sheet-open-close-many', async () => {
+      await page.locator('.bands .row .row-t').first().click();
+      await page.waitForTimeout(420);
+      await page.locator('.scrim').click({ position: { x: 20, y: 20 } });
+    }, 320);
+
+    await ctx.close();
+  }
+
   return { desktop, desktopDark, phone, cssAudit: auditCssAnimations() };
 }
 
@@ -446,9 +479,12 @@ function printReport(res) {
       console.log(`| ${grp} | ${k} | ${a.frames} | ${a.dropped} | ${a.severe} | ${a.worstMs} | ${a.fps} | ${a.scriptMs} / ${a.styleMs} / ${a.layoutMs} / ${a.paintMs} |`);
     }
   }
-  console.log(`CSS transition audit: ${res.animations.cssAudit.layoutAnimated.length} layout-animated, ${res.animations.cssAudit.paintAnimated.length} paint-animated, ${res.animations.cssAudit.compositorOnly.length} compositor-only.`);
+  console.log(`CSS transition audit: ${res.animations.cssAudit.layoutAnimated.length} layout-animated, ${res.animations.cssAudit.paintAnimated.length} paint-animated, ${res.animations.cssAudit.compositorOnly.length} compositor-only, ${res.animations.cssAudit.keyframesLayout?.length || 0} layout-@keyframes.`);
   for (const x of res.animations.cssAudit.layoutAnimated) {
     console.log(`  LAYOUT-ANIMATED: ${x.file}:${x.line} (${x.prop}): ${x.rule}`);
+  }
+  for (const x of res.animations.cssAudit.keyframesLayout || []) {
+    console.log(`  LAYOUT-KEYFRAME: ${x.file}:${x.line} (@keyframes ${x.name}): ${x.props.join(', ')}`);
   }
 }
 
