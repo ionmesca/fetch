@@ -11,6 +11,7 @@ import { DAY_END, DAY_START, addDays, busyMinutes, dayLong, dayShort, daysApart,
 import { IMPACT, LEVELS, SHELF, UNITS, ageColumns, bestDay, breakdown, cleared, focusOf, levelOf, median, pile, shelfFit, streak, waited, weightOf } from './signals.mjs';
 import { palette, DOODLES, MOTIF_NAMES, THEMES, doodle, doodleAt, folder, folderOf, hash } from './sets.mjs';
 import { playPup } from './play.mjs';
+import { fetchedOf, isOpeningDay, lookOf, nothingFetched, toolsOf } from './fetched.mjs';
 import { PUP_ICON, MARK_DEFS, SCENE_DEFS } from '../pup/scene-defs.gen.mjs';
 
 /** The page, started on `SRC`, the source (app/record/index.mjs). Called once. (The body is not indented: it holds
@@ -1286,13 +1287,8 @@ function recordStart() {
   for (const k of [...DB.items.filter((t) => !t.ended).map((t) => t.seen), ...closedAll().flatMap((x) => [x.seen, x.day])]) if (k && (!first || k < first)) first = k;
   return first;
 }
-// A first run can import work done yesterday. Its source dates still belong on the shelf,
-// but the batch itself is no measure of how much came in today.
-function openingDay(start) {
-  if (start === D.today) return true;
-  if (D.run?.day !== D.today || D.run.prev || !DB.items.length) return false;
-  return DB.items.every((t) => t.fx?.came && dayKey(t.fx.came) === D.today) && D.closed.every((x) => item(x.id));
-}
+/** The record's first day (fetched.mjs): its first run's batch is no measure of how much came in today. */
+const openingDay = (start) => isOpeningDay({ start, today: D.today, run: D.run, items: DB.items, closed: D.closed });
 function progress() {
   // `all` is everything the record has seen, whatever became of it, so what came in stays put when the person snoozes
   // a to-do or says it is not theirs. The pile is counted at the end of each column, from the day before the range: a done
@@ -1725,32 +1721,15 @@ document.addEventListener('keydown', (e) => {
 });
 
 /* ---------- what the pup brings: what the automation fetched since the person last looked ---------- */
-/* The record's rows carry when they were written (shape.mjs, `fx` and a closed one's `at`): a to-do that came in, one
-   with new activity, one the automation closed. They are counted from the last time the person looked (the source's
-   `looked`). Before any look it is what the last run brought: counted from the run before it (the page's data, `run.prev`),
-   or from the source's `since` (the page's first open, a day back) when that is later or the record has one run: `since`
-   never moves, so alone it would count the whole record as new. While something is newer than that look, the pup holds its
-   ball, and Work carries the same ball beside its title as a sticker with the count: the ball is the sticker.
+/* What counts as fetched, and from when, is fetched.mjs's to say; here the page's data is bound to it. While something
+   is newer than the last look, the pup holds its ball, and Work carries the same ball beside its title as a sticker
+   with the count: the ball is the sticker.
    Pressing it is looking: Work sorts into what happened (new, with news, done for you), the pup lets the ball go
    and is glad for a moment, and the look is remembered. The count stays for the sitting, since it is still what that
    look found, until a run brings more. The phone pup opens the list summary. */
 const FETCHED = [['new', 'New'], ['news', 'With news'], ['done', 'Done for you']];
-const later = (iso, ref) => !!iso && !!ref && Date.parse(iso) > Date.parse(ref);
-const looked = () => { const at = SRC.pref('looked'); if (at) return at; const since = SRC.pref('since') || null, prev = D?.run?.prev; return since && later(prev, since) ? prev : since; };
-function fetched() {
-  const at = looked(), from = S.took ? S.fromKept : at, out = { new: [], news: [], done: [], ball: false, n: 0 };
-  if (!D || !from) return out;
-  // With only today's first run, there was no previous delivery to compare against.
-  if (!D.run?.prev && !SRC.pref('looked') && openingDay(recordStart())) return out;
-  for (const t of DB.items) {
-    if (!live(t) || !t.fx) continue;
-    const k = later(t.fx.came, from) ? 'new' : later(t.fx.news, from) ? 'news' : '';
-    if (k) { out[k].push(t); out.ball ||= later(k === 'new' ? t.fx.came : t.fx.news, at); }
-  }
-  for (const [i, x] of D.closed.entries()) if (later(x.at, from)) { out.done.push({ key: x.id || `c${i}`, ...x }); out.ball ||= later(x.at, at); }
-  out.n = out.new.length + out.news.length + out.done.length;
-  return out;
-}
+const looked = () => lookOf({ looked: SRC.pref('looked'), since: SRC.pref('since'), prev: D?.run?.prev });
+const fetched = () => (D ? fetchedOf({ items: DB.items, closed: D.closed, run: D.run, today: D.today, start: recordStart, looked: SRC.pref('looked'), since: SRC.pref('since'), took: S.took, fromKept: S.fromKept }) : nothingFetched());
 /** The pup's ball as a sticker's mark, drawn from the same part the pup holds. */
 const BALL_MARK = '<span class="fetch-ball" aria-hidden="true"><svg class="pup" viewBox="12.2 17.8 7.8 7.8" focusable="false"><use href="#p-ball"/></svg></span>';
 function fetchedButton(f) {
@@ -1759,13 +1738,6 @@ function fetchedButton(f) {
   const n = kind ? f[S.fetched].length : f.n, word = kind ? kind[1].toLowerCase() : 'fetched';
   const label = on ? 'Clear fetched filter' : `${num(f.new.length)} new · ${num(f.news.length)} with news · ${num(f.done.length)} done for you`;
   return `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="fetched" title="${label}" aria-label="${num(n)} ${word}${on ? ', clear fetched filter' : ''}" aria-pressed="${on}">${BALL_MARK}<span>${num(n)}<span class="fetch-word"> ${word}</span></span>${on ? icon('xmark') : ''}</button>`;
-}
-/** Where each kind of what was fetched came from, by tool: a new to-do by the tool it came in from, news by the tool of
- * its latest activity, a closing by the tool the automation closed it in. Most first: [logo or '', count]. */
-function toolsOf(f, k) {
-  const m = new Map();
-  for (const x of f[k]) { const t = (k === 'new' ? x.fx?.entry : k === 'news' ? x.fx?.tool : x.tool) || ''; m.set(t, (m.get(t) || 0) + 1); }
-  return [...m].sort((a, b) => b[1] - a[1] || (a[0] ? 0 : 1) - (b[0] ? 0 : 1));
 }
 const toolName = (t) => (t ? logoLabel(t) : 'Other');
 /** The delivery, in the side beside the list (sideMoment): how many were fetched, three chips that show each kind in
