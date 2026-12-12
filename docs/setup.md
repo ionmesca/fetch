@@ -11,9 +11,11 @@ ask, and what to do by hand when a tool is missing.
   artifacts, artifact connectors and scheduled tasks turned on).
 - **Connectors, on the account Fetch runs on:** **Notion** is required as the record store for now (a **free Notion
   account** works; other stores such as the artifact's own database, Google Sheets or Airtable are not supported yet).
-  Every other source is optional — Slack or another chat, Google or another calendar, meeting notes, Linear, Jira
-  (through the Atlassian connector), GitHub, email, or any other connector in your session. Set-up works end to end
-  with Notion alone, and each connected tool makes the list more complete.
+  Connect Notion under **Settings → Connectors** on the same Claude account Claude Code uses, then in an interactive
+  Claude Code terminal run `/mcp`, choose **`claude.ai Notion`**, and sign in (`claude mcp list` should show
+  `claude.ai Notion` as `✔ Connected`). Every other source is optional — Slack or another chat, Google or another
+  calendar, meeting notes, Linear, Jira (through the Atlassian connector), GitHub, email, or any other connector in
+  your session. Set-up works end to end with Notion alone, and each connected tool makes the list more complete.
 - **A strong model for the set-up chat:** Claude Opus 5.5 or a model of that tier. The skill asks you to switch
   before it starts if the chat runs a smaller one.
 - **Time:** the interview takes a few minutes; the proving run at the end took 15 to 20 minutes in measured set-ups.
@@ -59,8 +61,8 @@ Once the repository is public, `/plugin marketplace add <owner>/<repo>` will wor
 5. **Creates the automation:** fills the template's Settings with your answers, saves the Settings block on the hub
    page, and creates the scheduled task `Fetch — Work Sync` with that text.
 6. **Publishes your page:** fills its config block with your values, checks the app's files against the released
-   hashes, publishes it as a private artifact, and checks again what it serves. One approval prompt is expected: the
-   page's access to your Notion.
+   hashes, publishes it as a private artifact, and checks again what it serves. Depending on your session's permission
+   mode, declaring the page's Notion access may show one approval prompt (or none).
 7. **Runs once and checks:** starts the task (or runs its text in the chat), reads the run's heartbeat, checks the
    record, and asks you to open the page. It closes with a card: your hub, your task and its times, your page.
 

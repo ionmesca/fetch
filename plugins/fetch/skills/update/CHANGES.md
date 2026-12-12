@@ -176,6 +176,32 @@ Needs `7-1` (`To-dos.Impact`).
 ### 7-12 · page · Calendar keeps more hours in view, long names and phone actions fit, and Put back restores a closed to-do. Track progress treats your first fetch as a starting point and copies the same focused days it shows. The updated pup arrives on existing pages too.
 **Files:** `app.css`, `app.js`
 
+### 7-13 · automation · Works cleanly on free Notion plans: keeps SQL queries few (skipping unused tables and batching older-key deduplication) and stops retrying the Business-only meeting-notes tool on entitlement errors
+**Before:**
+````
+Query the Notion databases in **Settings** (`query-data-sources` in SQL mode where supported):
+````
+**After:**
+````
+Query the Notion databases in **Settings** (`query-data-sources` in SQL mode where supported). Keep SQL queries few (Notion plans below Business share a workspace SQL limit): use one query per database, skip `Meetings` when no calendar source is enabled, and skip `Sessions` when Step 1 finds no open to-dos:
+````
+**Before:**
+````
+- **Meeting transcripts (if enabled):** read each meeting note created or updated since `since` (not only today's) to its end for meetings that `person.name` attended or whose notes name them (prefer `notion-query-meeting-notes` for `notion_ai_meeting_notes`; otherwise query `location_url`). Extract commitments the person made, asks directed at them or at their team, decisions reached, and open questions, plus the meeting note URL. An ask settled, answered, withdrawn, or handed off to someone else later in the same meeting is not an open ask: report it as settled so it never becomes an open to-do.
+````
+**After:**
+````
+- **Meeting transcripts (if enabled):** read each meeting note created or updated since `since` (not only today's) to its end for meetings that `person.name` attended or whose notes name them (prefer `notion-query-meeting-notes` for `notion_ai_meeting_notes`; otherwise query `location_url`). If `notion-query-meeting-notes` fails with a Notion plan/entitlement error, do not retry it: record it once in the run's errors (so the person knows their plan does not include Notion AI Meeting Notes) and continue. Extract commitments the person made, asks directed at them or at their team, decisions reached, and open questions, plus the meeting note URL. An ask settled, answered, withdrawn, or handed off to someone else later in the same meeting is not an open ask: report it as settled so it never becomes an open to-do.
+````
+**Before:**
+````
+1. **Deduplicate first:** match against open and 14-day-closed to-dos by `External key` or thread/issue URL, then by subject: a signal about the same deliverable as an open to-do extends it, so update that to-do by the Step 4 rules and add the new thread to `Links`. With no match in the window, query `To-dos` for the `External key` among older rows before creating one. For a signal about a `Done` to-do, apply **One to-do, one deliverable**: Step 4 rule 10 handles reopens; create a new to-do linked in `Follows` for follow-ups.
+````
+**After:**
+````
+1. **Deduplicate first:** match against open and 14-day-closed to-dos by `External key` or thread/issue URL, then by subject: a signal about the same deliverable as an open to-do extends it, so update that to-do by the Step 4 rules and add the new thread to `Links`. With no match in the window, check older `To-dos` rows for every candidate `External key` in one batched SQL `IN (…)` query (not one query per candidate) before creating new rows. For a signal about a `Done` to-do, apply **One to-do, one deliverable**: Step 4 rule 10 handles reopens; create a new to-do linked in `Follows` for follow-ups.
+````
+
 ## Version 6 (draft, alpha)
 
 ### 6-1 · automation · Opens every to-do closer to done: sharper Who can do it and Next step, self-contained agent briefs, decision sheets, review/reading/meeting preps, and fresher drafts with at most one ready draft per kind per to-do

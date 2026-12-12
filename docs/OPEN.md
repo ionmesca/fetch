@@ -20,7 +20,7 @@ known, and what would close it. Decisions already taken are in [adr/](adr/); how
    public page so people can see Fetch before installing.
 6. **Release version 7.** Version 7 is the first release from this repository (versions 5 and 6 never left draft) and is still a draft (`7.0.0-alpha`).
    Before it leaves draft: a read of the wording of changes 5-1 and 5-2, a second-model review of the instruction
-   text, what is left of security findings 2 and 3 (item 18), and one set-up in a fresh chat through the installed
+   text, what is left of security findings 2 and 3 (item 19), and one set-up in a fresh chat through the installed
    command (item 8). The template's Settings already say `template_version: "5"`; until the release, a set-up made
    from this source claims a version that is not out.
 7. **Who the commits say wrote them.** Every commit's author and committer is the maintainer's GitHub no-reply
@@ -63,47 +63,50 @@ known, and what would close it. Decisions already taken are in [adr/](adr/); how
     lighter redraws (about fifty web-component nodes per card). Not to build: drawing to-dos before their drafts and
     sessions arrive (it shows wrong buttons), and refreshing part of the to-dos (it mixes a fresh and an old list inside
     the save guard).
+18. **SQL quota on free Notion plans.** Below Notion's Business plan, `query-data-sources` in SQL mode shares a
+    workspace query limit. Verified to work at low volume in an install test; unmeasured under daily page opens and
+    scheduled runs.
 
 ## To build
 
-18. **Security findings 2 and 3** ([SECURITY.md](../SECURITY.md)). (2) Set-up connects whole services without asking
+19. **Security findings 2 and 3** ([SECURITY.md](../SECURITY.md)). (2) Set-up connects whole services without asking
     for send and write tools to be off. (3) Set-up accepts a hub as the person's own on the strength of an email written
     inside it.
-19. **The interview does not ask the remaining optional settings:** `prep_lookahead_working_days`, `open_todo_target`,
+20. **The interview does not ask the remaining optional settings:** `prep_lookahead_working_days`, `open_todo_target`,
     `team_pulse_people`. They take their defaults unless asked.
-20. **Two Slack searches the template words loosely.** The direct-message search names nothing to search for, and the
+21. **Two Slack searches the template words loosely.** The direct-message search names nothing to search for, and the
     tool refuses that, so runs add a stand-in of their own; the person's own messages over seven days are often asked
     for with a day-level `after:`, which leaves out the first day. Both want exact wording in Step 2 and a proving run.
-21. **Review findings carried from an earlier second-model review:** attendees of large meetings, the personal Sheet's
+22. **Review findings carried from an earlier second-model review:** attendees of large meetings, the personal Sheet's
     meetings tab, transcripts read from Google Drive, and wording.
-22. **An alert for a failed run.** None is sent today; a failed run shows only in `Events` and the page's footer.
-23. **The phone.** (a) Not yet felt on a real phone inside claude.ai: the home bar and notch, a pull at the top of a
+23. **An alert for a failed run.** None is sent today; a failed run shows only in `Events` and the page's footer.
+24. **The phone.** (a) Not yet felt on a real phone inside claude.ai: the home bar and notch, a pull at the top of a
     list, the swipe and the sheet. (b) Lines of what was acted on in a walk show only once the walk is done. (c) Swiping
     a row to tick or snooze is not built. (d) The weakest drawings are the sniffing pup's front paws and the gallop's
     mid-stride.
-24. **Deepen the page bundle into one module.** File names, config markers, placeholders, the split and the hash list
+25. **Deepen the page bundle into one module.** File names, config markers, placeholders, the split and the hash list
     are spread over `build/page.mjs`, `build/plugin.mjs`, `scripts/fill-page.py`, `scripts/check-files.py` (which keeps
     its own list of the four files) and `references/publish-page.md`. Proposed: `build/bundle.mjs` owns them,
     `check-files.py` reads its names from `SHA256SUMS`, and a test builds a bundle and runs both scripts on it.
-25. **A stale-build guard in `pnpm check`.** The gate now runs the open-source guard, checks `vendor/kit/` against
+26. **A stale-build guard in `pnpm check`.** The gate now runs the open-source guard, checks `vendor/kit/` against
     `VENDOR.json` and runs `pnpm validate`. Not checked: that the committed page files match a fresh build. Two builds
     on one machine are byte for byte the same; across machines it is unconfirmed. Close by building on a second
     machine, then adding a compare against a build in a temporary folder.
-26. **Upstream the brand seam and the wording to the kit.** `vendor/kit/lib/brand-source.mjs`, the patches to
+27. **Upstream the brand seam and the wording to the kit.** `vendor/kit/lib/brand-source.mjs`, the patches to
     `lib/kit.mjs` and `lib/theme.mjs`, and the data changes to the theme and `logos.json` should become the kit's own
     seam, and the kit should drop the names `WORDS` rewords here (its company, private repositories, maintainer and
     licensed font and icons), so Fetch can vendor the kit unchanged.
-27. **Kit gaps the phone added:** a phone shell with tabs, a sheet that pulls down, a row of cards to swipe;
+28. **Kit gaps the phone added:** a phone shell with tabs, a sheet that pulls down, a row of cards to swipe;
     `lib/assign.mjs` writes hover rules without `(pointer:fine)`, the kit's base has no touch layer, and
     `--ls-text-input` switches by width only. They belong to the kit.
-28. **Faces.** No colleague directory ships, so faces are initials. A per-person directory built at set-up, outside
+29. **Faces.** No colleague directory ships, so faces are initials. A per-person directory built at set-up, outside
     the hash list, is possible; nothing is built ([adr/0013-no-colleague-directory-ships.md](adr/0013-no-colleague-directory-ships.md)).
-29. **The landing page.** The public page that introduces Fetch stayed in the kit's repository: its markup, script,
+30. **The landing page.** The public page that introduces Fetch stayed in the kit's repository: its markup, script,
     styles, its hand-lettering font (Gochi Hand, SIL OFL 1.1) and its build, which takes the pup from `pup/marks.html`
     and product shots of the stand-in page. Its install section names the old command and steps, so carrying it waits
     on the marketplace's name (item 3). Close by carrying it as `landing/` with `build/landing.mjs`, a shot script over
     the stand-in (no colleague directory, invented data), a check of its own, and a route in `AGENTS.md`.
-30. **Worst-case check.** The stand-in now has worst, empty, one, first and many records
+31. **Worst-case check.** The stand-in now has worst, empty, one, first and many records
     ([design.md](design.md), worst-case data). Close by adding a repeatable
     check that fails on what a machine can see (sideways scroll, text cut with no way to read it, "NaN", wrong
     plurals, markup from data).
@@ -112,22 +115,22 @@ known, and what would close it. Decisions already taken are in [adr/](adr/); how
 
 Recorded, not resolved: behaviour is unchanged until each is decided.
 
-31. **The page's window.** `notion-schema.md` says the page loads to-dos closed in the last 14 days and the Daily
+32. **The page's window.** `notion-schema.md` says the page loads to-dos closed in the last 14 days and the Daily
     Roll-up. The code reads no roll-up, reads done to-dos 15 to 35 days back as a separate `past` read, and reads the
     last week's runs.
-32. **Urgent against late.** The automation's rule: a passed deadline is `High`, not urgent. The page marks every to-do
+33. **Urgent against late.** The automation's rule: a passed deadline is `High`, not urgent. The page marks every to-do
     whose due day has passed as urgent (`app/record/shape.mjs`, `toPage`).
-33. **Fields the schema says the page uses.** `notion-schema.md` says the page needs `Who can do it` and `Effort` for
+34. **Fields the schema says the page uses.** `notion-schema.md` says the page needs `Who can do it` and `Effort` for
     lenses, and names surfaces such as "Fix my calendar". The page reads neither field and has no such surface; its
     "for agents" is "has a brief".
-34. **"Came in" counts two times.** Track progress counts a to-do as come in when its row was written; the Daily
+35. **"Came in" counts two times.** Track progress counts a to-do as come in when its row was written; the Daily
     Roll-up counts from `Created at`, the source's time. Charts that join the two disagree at the seam.
-35. **Kinds read and never written.** The page reads a `Decision` draft and a `doc` line in `Related work`; no step of
+36. **Kinds read and never written.** The page reads a `Decision` draft and a `doc` line in `Related work`; no step of
     the automation writes either.
-36. **The colleague directory.** `notion-schema.md` says names and avatars live in a kit file refreshed weekly from
-    Slack. No directory ships here (item 28).
-37. **Default areas differ.** `notion-schema.md` gives `Product, Design system, Operations, Other`; `notion-setup.md`
+37. **The colleague directory.** `notion-schema.md` says names and avatars live in a kit file refreshed weekly from
+    Slack. No directory ships here (item 29).
+38. **Default areas differ.** `notion-schema.md` gives `Product, Design system, Operations, Other`; `notion-setup.md`
     and the template give `Product, Operations, Team, Other`.
-38. **Tool names differ by store.** `To-dos.Source` says `Calendar`; `Events.Tool` says `Google Calendar`.
-39. **"Twice a day."** The set-up skill's default schedule is twice a day, while each owner sets their own and the page
+39. **Tool names differ by store.** `To-dos.Source` says `Calendar`; `Events.Tool` says `Google Calendar`.
+40. **"Twice a day."** The set-up skill's default schedule is twice a day, while each owner sets their own and the page
     promises no next run. Keep wording that names twice a day as the default, not a promise.

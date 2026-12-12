@@ -3,7 +3,7 @@
 //   node build/page.mjs [--template] [--stub]
 // Writes to dist/ (git-ignored):
 //   fetch.html                  the whole page, for reading; it only works inside a Claude artifact
-//   fetch-artifact.html         the same as Claude's Artifact tool takes it (no doctype, head or body, no CSP of its own)
+//   fetch-artifact.html         the same as Claude's Artifact tool takes it (starts with <!DOCTYPE html>, no head/body wrapper or CSP of its own)
 //   fetch-template/             with --template: the same page bound to nobody, its config slots left as __PLACEHOLDER__
 //                               tokens, as a small index.html and four files beside it; build/plugin.mjs copies it
 //                               into the plugin (plugins/fetch/skills/setup/assets/fetch-page/)
@@ -67,15 +67,17 @@ function writeSplit(dir, fragment, wrap = (x) => x) {
   return `${dir.replace('../', '')}: index.html ${(index.length / 1024).toFixed(0)} KB + ${Object.entries(files).map(([n, t]) => `${n} ${(t.length / 1024).toFixed(0)} KB`).join(', ')}`;
 }
 mkdirSync(here('../dist/'), { recursive: true });
+const artifact = (x) => `<!DOCTYPE html>\n${x}`;
 const config = configOf(set), live = await page(config, '../app/entry.mjs', 'Fetch');
+const liveArtifact = artifact(live.fragment);
 writeFileSync(here('../dist/fetch.html'), live.html);
-writeFileSync(here('../dist/fetch-artifact.html'), live.fragment);
+writeFileSync(here('../dist/fetch-artifact.html'), liveArtifact);
 const open = JSON.stringify(config).match(/__[A-Z_]+__/g) || [];
-console.log(`dist/fetch-artifact.html ${(live.fragment.length / 1024).toFixed(0)} KB · ${Object.keys(people).length} faces · ${set ? `bound to ${set.personName}'s record` : `not bound: ${open.length} placeholders for the setup to fill`}`);
+console.log(`dist/fetch-artifact.html ${(liveArtifact.length / 1024).toFixed(0)} KB · ${Object.keys(people).length} faces · ${set ? `bound to ${set.personName}'s record` : `not bound: ${open.length} placeholders for the setup to fill`}`);
 
 if (process.argv.includes('--template')) { // the page with every slot left open, for /fetch:setup to fill and publish for one person
   const t = await page(configOf(null), '../app/entry.mjs', 'Fetch');
-  console.log(`${writeSplit('../dist/fetch-template/', t.fragment)} · the template: ${(JSON.stringify(configOf(null)).match(/__[A-Z_]+__/g) || []).length} placeholders for the setup to fill`);
+  console.log(`${writeSplit('../dist/fetch-template/', t.fragment, artifact)} · the template: ${(JSON.stringify(configOf(null)).match(/__[A-Z_]+__/g) || []).length} placeholders for the setup to fill`);
 }
 
 if (process.argv.includes('--stub')) {

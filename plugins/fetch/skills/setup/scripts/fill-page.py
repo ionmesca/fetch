@@ -6,7 +6,7 @@
 <json> holds: personName, timezone, workingHours, hubPageUrl, todosDsId, preparedDsId, sessionsDsId,
 eventsDsId, meetingsDsId, rollupDsId. Prints "ok" with the output's size, or the reason it stopped.
 """
-import json, re, sys
+import json, os, re, sys
 
 SLOTS = {
     "personName": "__PERSON_NAME__", "timezone": "__TIMEZONE__", "workingHours": "__WORKING_HOURS__",
@@ -38,6 +38,9 @@ def main():
     if left:
         sys.exit("stopped: slots left open: " + ", ".join(left))
     json.loads(re.search(r"<script[^>]*>(.*?)</script>", block, re.S).group(1))  # the block must still be JSON
+    parent = os.path.dirname(out)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
     open(out, "w", encoding="utf-8").write(page[:a] + block + page[b:])
     print("ok", out, len(page[:a] + block + page[b:]), "characters")
 
