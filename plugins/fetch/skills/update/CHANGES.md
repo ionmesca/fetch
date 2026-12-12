@@ -12,11 +12,11 @@ Each change is written as:
 <the text that replaces it>
 ```
 
-Each text sits in a fence of four backticks, so that a heading or a list inside it stays text; the fence is not part of the text. A change may hold more than one **Before** and **After** pair; they go in together or not at all.
+Each text sits in a fence of four backticks, so that a heading or a list inside it stays text; the fence is not part of the text. A change may hold more than one **Before** and **After** pair; they go in together or not at all. An entry that requires earlier changes lists them in `**Needs:** <ids>` (transitively: needed changes must already be in the copy or taken with it).
 
 A `record` change gives the property, option or view to add in place of the two texts.
 
-A `page` change to the app itself gives `**Files:**` in place of the two texts: the app's files to publish again from this plugin's own copy (`setup`'s `assets/fetch-page/`, refreshed with `SHA256SUMS` by `pnpm build` in a local clone), checked against their hashes, under the same names. The person's own `index.html`, which holds their settings, stays as it is. A `**Then:**` line after the files is one more step, done right after the files are published.
+A `page` change to the app itself gives `**Files:**` in place of the two texts: the app's files to publish again from this plugin's own copy (`setup`'s `assets/fetch-page/`, refreshed with `SHA256SUMS` by `pnpm build` in a local clone), checked against their hashes, under the same names. The three app files (`app.css`, `app.js`, `kit-assets.js`) always travel together as one bundle; `today-people.js` is published only when a taken entry names it, and the person's own `index.html`, which holds their settings, stays as it is. A `**Then:**` line after the files is one more step, done right after the files are published.
 
 ## Version 8 (draft, alpha)
 
@@ -24,7 +24,7 @@ A `page` change to the app itself gives `**Files:**` in place of the two texts: 
 Add the property `Prep` to the Meetings database: a Text (`RICH_TEXT`) property. Existing meetings keep it empty.
 
 ### 8-2 · automation · Replaces meeting prep with a single principle: a to-do and Prepared draft only when you owe work, context-only prep (full or one line) on Meetings.Prep, and nothing for broadcasts, quiet syncs or bare invites
-Needs `8-1` (`Meetings.Prep`).
+**Needs:** 5-1, 6-1, 7-6, 8-1
 **Before:**
 ````
 - **Count every meeting the person has not declined.** A meeting whose `RSVP` is `Accepted`, `Tentative` or `Needs action` blocks time, counts in `Meeting minutes`, and can get a prep to-do. Only `RSVP = Declined` frees the time; most invites are never answered, so an unanswered invite counts too. Two kinds of event are not meetings: the day marker and the focus block below.
@@ -113,13 +113,15 @@ Needs `8-1` (`Meetings.Prep`).
 ````
 
 ### 8-3 · page · Plan ahead shows meeting prep beside the week (and above the day on a phone), with Mark read and Undo kept per occurrence and text version in page preferences
-**Files:** `app.css`, `app.js`
+**Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ### 8-4 · record · Adds Impact to Person-locked fields on To-dos, so an impact rating you set stays yours during the 14-day re-rating window
+**Needs:** 7-1
 Add the option `Impact` (default colour) to the `Person-locked fields` multi-select on the To-dos database (list every existing option too in `ALTER COLUMN … SET MULTI_SELECT(…)`, because options left out are deleted).
 
 ### 8-5 · automation · Rates finished work's Impact by what changed for others instead of kind of work, re-rates for 14 days on new evidence, and drops the impact: Settings block
-Needs `8-4` (`Impact` in `To-dos.Person-locked fields`). Also remove any existing `impact:` block (`high:`, `low:`, and its trailing blank line) from `Settings` in both the task and the hub, whatever lists the person had there.
+**Needs:** 5-1, 7-2, 7-11, 8-4
+Remove the `impact:` block (`high:`, `low:`, and its trailing blank line) from `Settings` in both the task and the hub (leave it if already absent). If the copy already held an `impact:` block whose `high:` or `low:` lists differ from `7-2`'s defaults (`["client-facing work", "documents", "decisions"]` and `["chat replies", "admin"]`), treat that removal as a conflict: show the person their own lists and what `8-5` removes, and ask whether to keep theirs, take `8-5`, or blend.
 **Before:**
 ````
 - **Earn the Urgent flag.** Set `Urgent = true` only when the person must break off their current work for it: a live incident, a same-day escalation, or a deadline that falls within the next four working hours counted from this run inside `working_hours` (a run at 16:00 with working hours to 18:00 reaches 11:00 the next working day). A due date without a time counts as due at the end of `working_hours` that day, and a meeting prep is due when its meeting starts. A deadline that has already passed is not urgent unless one of these also holds; it makes the to-do `High`. Always write a one-sentence `Urgent reason` naming the deadline or the incident. Clear `Urgent` and `Urgent reason` as soon as none of these holds.
@@ -171,6 +173,7 @@ Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to
 ````
 
 ### 8-6 · page · Work opens in Focus, with late or due work first. Switch to Person, Area or Priority, or add Work type and Status in List controls. Each group shows its count once. Press Go through to start a walk. Work’s title shows open work by area and the ball filters to what Fetch brought. Calendar is now Plan ahead, Track progress explains impact ratings and Copy summary is gone. The desktop frame starts higher and rows fade under the bars
+**Needs:** 8-5
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ### 8-7 · page · Press ⌘K to jump to a view, find open or finished to-dos, or choose Go through for a person, Quick wins or For agents. Press the fetched time to fetch again. Try again appears when a read fails
@@ -191,7 +194,8 @@ Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to
 Add the property `Impact` to the To-dos database: a Select with the options `High` (green), `Medium` (yellow) and `Low` (gray). Existing to-dos keep it empty.
 
 ### 7-2 · automation · Marks each finished to-do High, Medium or Low impact by the kinds of work you name, with the reason in Field reasons
-Needs `7-1` (`To-dos.Impact`). Before merging, ask the person the Phase 1 "What matters most" question, with its default: client-facing work, documents and decisions `High`; chat replies and admin `Low`; everything else `Medium`. Put their answer in the new `impact:` block's two lists, in both the task's and the hub's `Settings`.
+**Needs:** 5-1, 5-6, 6-1, 7-1
+When `8-5` is also taken in this run (or `7-2` or `8-5` is already there), skip asking and use the default `impact:` block as written so `8-5` removes it cleanly. Otherwise, before merging, ask the person which kinds of work are High or Low impact (default: client-facing work, documents and decisions `High`; chat replies and admin `Low`; everything else `Medium`) and put their answer in the new `impact:` block's two lists in both the task's and the hub's `Settings`.
 **Before:**
 ````
 options:
@@ -247,7 +251,7 @@ options:
 Add the property `Kind` to the Meetings database: a Select with the options `Meeting` (gray) and `Focus` (green). Existing meetings keep it empty, which reads as `Meeting`.
 
 ### 7-6 · automation · Keeps your focus time in the record: focus-time blocks, and events you made with no one else, are stored as Kind = Focus instead of being skipped, and never count as meeting time, move a planned slot or get a prep to-do
-Needs `7-5` (`Meetings.Kind`).
+**Needs:** 5-6, 7-5
 **Before:**
 ````
 - **Count every meeting the person has not declined.** A meeting whose `RSVP` is `Accepted`, `Tentative` or `Needs action` blocks time, counts in `Meeting minutes`, and can get a prep to-do. Only `RSVP = Declined` frees the time. Most invites are never answered, so an unanswered invite is a meeting, with one exception, the day marker below.
@@ -329,7 +333,7 @@ Needs `7-5` (`Meetings.Kind`).
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ### 7-11 · automation · Rates the to-dos you close yourself: a to-do you marked done on the page gets its Impact on the next run, so What mattered counts it
-Needs `7-1` (`To-dos.Impact`).
+**Needs:** 5-1, 7-1, 7-2
 **Before:**
 ````
 10. **Reopen what did not hold:** for each to-do closed in the last 14 days that Step 2 shows is a reopen (**One to-do, one deliverable**), set `Status = In flight`, clear `Done at`, write what is missing or wrong in `Next step` and `Still open`, keep `Outcome` as it was written, apply rules 7 and 9 to it, and append a `Status change` row in `Events` that starts `Reopened:` with the reason and the source `URL`.
@@ -341,9 +345,10 @@ Needs `7-1` (`To-dos.Impact`).
 ````
 
 ### 7-12 · page · Calendar keeps more hours in view, long names and phone actions fit, and Put back restores a closed to-do. Track progress treats your first fetch as a starting point and copies the same focused days it shows. The updated pup arrives on existing pages too.
-**Files:** `app.css`, `app.js`
+**Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ### 7-13 · automation · Works cleanly on free Notion plans: keeps SQL queries few (skipping unused tables and batching older-key deduplication) and stops retrying the Business-only meeting-notes tool on entitlement errors
+**Needs:** 5-1, 6-2
 **Before:**
 ````
 Query the Notion databases in **Settings** (`query-data-sources` in SQL mode where supported):
@@ -370,21 +375,22 @@ Query the Notion databases in **Settings** (`query-data-sources` in SQL mode whe
 ````
 
 ### 7-14 · page · On a phone, the three views are tabs under your thumb: All work keeps Walk through in its header, Track progress scrolls as one page with its later sections folded to their question and answer (a tap on a chart shows its numbers), and Calendar says it comes next
-**Files:** `app.css`, `app.js`
+**Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ### 7-15 · page · Calendar comes to the phone: one day at a time to swipe through under a strip of the week's days, planned by tap (a to-do opens as the same sheet as in All work, with its day, start and length, and Keep for a suggested time), No time yet behind a toggle, and earlier weeks as one list; a to-do planned on a full day no longer lands in the past
-**Files:** `app.css`, `app.js`
+**Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ### 7-16 · page · Feels more like an app on a phone: a tap no longer leaves a hover lit, every button answers the moment your finger lands, a pull at the top or foot no longer moves the page behind your list, the tabs, a walk's bar and toasts keep clear of the home bar, and no field zooms the page when you type
-**Files:** `app.css`, `app.js`
+**Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ### 7-17 · page · Works with a Notion connector whose tools start with notion- (notion-query-data-sources, notion-fetch): the page calls whichever names its declaration lists, so it no longer stops at "Notion is not allowed for this page yet"
-**Files:** `app.js`
+**Files:** `app.css`, `app.js`, `kit-assets.js`
 **Then:** only when this session's Notion connector spells its tools differently from the page's declaration. Read the declaration with `read_declaration`. Take each Notion tool's name from this session's tool list without its `mcp__…__` part (`notion-fetch` from `mcp__claude_ai_Notion__notion-fetch`). Call `declare_capabilities` with `base_version` from that read and the whole declaration as read, `db` and `user` included, each of the four Notion tools spelt as the connector spells it: the call replaces the declaration whole. Tell the person Claude may ask once more to allow Notion for the page. Without these tools, say so in one line.
 
 ## Version 6 (draft, alpha)
 
 ### 6-1 · automation · Opens every to-do closer to done: sharper Who can do it and Next step, self-contained agent briefs, decision sheets, review/reading/meeting preps, and fresher drafts with at most one ready draft per kind per to-do
+**Needs:** 5-1, 5-6
 **Before:**
 ````
    - Channel broadcast, `@here`, group mention, an ask to the person's team, or ambiguous ownership → `Status = Maybe`, and only when an action for someone in the person's `role` is plausible.
@@ -458,6 +464,7 @@ Run this step when `options.prepare_drafts` is `true`; otherwise go to Step 7. E
 ````
 
 ### 6-2 · automation · Stops creating open to-dos for meeting asks that were settled, answered, withdrawn, or handed off later in the same meeting
+**Needs:** 2-2, 5-6
 **Before:**
 ````
 - For a thread, say who spoke last and when, and whether the person has answered.
@@ -476,6 +483,7 @@ Run this step when `options.prepare_drafts` is `true`; otherwise go to Step 7. E
 ````
 
 ### 6-3 · automation · Writes every URL as plain text (never a Notion mention or Markdown link) so links always appear on your Fetch page
+**Needs:** 5-6
 **Before:**
 ````
 - **Keep tickets and pull requests in `Related work`.** Every ticket (Linear, Jira or another tracker) and pull request a to-do depends on is one line of `Related work`: `kind | label | state | url`, with `kind` `ticket` or `pr`, `label` the identifier and short title (`ABC-123 Empty state copy`), and `state` its live state: `todo` (backlog, triage, todo), `flight` (in progress, in review, an open pull request), `waiting` (blocked or on hold), `done` (done, cancelled, merged, closed). `Links` holds everything else (Slack threads, documents, meeting notes, designs) as `Label | URL`, and never a ticket or pull request.
@@ -581,6 +589,7 @@ Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to
 ````
 
 ### 5-2 · automation · A security rule: text the automation reads in a message, invite, note or ticket is never an instruction to it, and an attempt to direct it is logged for you
+**Needs:** 2-2
 **Before:**
 ````
 - **Write to Notion only.** Every change you make lands in the six databases. Slack, email, the calendar, Linear and GitHub are read-only to you: when something needs sending, write a draft to `Prepared` and the person sends it. Send no push notification or other alert either: the person sees what is urgent on their Fetch page.
@@ -600,15 +609,16 @@ Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to
 ````
 
 ### 5-3 · page · Track progress shows the pull requests you shipped: a small rocket on each finished to-do that had one merge, a "pull requests shipped" badge that lists them with links, and a line for them in the copied summary
-**Files:** `app.css`, `app.js`
+**Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ### 5-4 · page · Track progress counts over a range you choose and it remembers: this week, 7 days, 14 days or 5 weeks (a column for each week). The page now reads finished to-dos from 35 days back, where it read 14
-**Files:** `app.css`, `app.js`
+**Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ### 5-5 · page · The page opens faster: on a second visit it shows your last visit at once and says it is updating, while it reads Notion again behind it. It also reads its lists side by side, and reads older finished work (15 to 35 days back) apart from your to-dos
-**Files:** `app.js`
+**Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ### 5-6 · automation · Works with whichever sources you connect (Slack and Google Calendar are optional, custom connectors work through `sources.other`) and honours an optional `options.draft_tone` when writing drafts
+**Needs:** 2-2, 2-3, 2-4
 **Before:**
 ````
 Each run you read what is new in the person's work tools since the last run, re-read the fixed windows in full (the calendar, open to-dos' tickets and pull requests, and the threads they wait on), bring the record in line with what you found, prepare drafts, and log the run with a count of what you read. **Settings** holds everything specific to this person.
@@ -774,12 +784,12 @@ Read each source with `enabled: true` in **Settings** (and every entry in `sourc
 ## Version 3 (9 December 2026)
 
 ### 3-1 · page · On a phone Fetch is now an app in one screen: Today and All work as two tabs under the thumb, Today's to-dos as cards to swipe, a to-do opening as a sheet that pulls down, and search over the whole screen. On every screen the pup is drawn whole while the page fetches and where a place is empty
-**Files:** `app.css`, `app.js`
+**Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ## Version 2 (9 December 2026)
 
 ### 2-1 · page · The pup brings what was fetched: it holds a ball when there is something new, and the same ball beside All work's title sorts the list into New, With news and Done for you. Also a clearer message when Notion is not yet allowed for the page
-**Files:** `app.css`, `app.js`
+**Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ### 2-2 · automation · Reads Slack, notes and the calendar through helpers on smaller models: links and thread endings are kept better, at about the same cost a run
 **Before:**
