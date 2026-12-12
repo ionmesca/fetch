@@ -173,7 +173,6 @@ Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to
 ````
 
 ### 8-6 · page · Work opens in Focus, with late or due work first. Switch to Person, Area or Priority, or add Work type and Status in List controls. Each group shows its count once. Press Go through to start a walk. Work’s title shows open work by area and the ball filters to what Fetch brought. Calendar is now Plan ahead, Track progress explains impact ratings and Copy summary is gone. The desktop frame starts higher and rows fade under the bars
-**Needs:** 8-5
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ### 8-7 · page · Press ⌘K to jump to a view, find open or finished to-dos, or choose Go through for a person, Quick wins or For agents. Press the fetched time to fetch again. Try again appears when a read fails
