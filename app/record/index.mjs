@@ -117,9 +117,27 @@ function bounded(p, ms) {
   let t;
   return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(late()), ms); })]).finally(() => clearTimeout(t));
 }
+// The Notion connector names its tools differently on different accounts: `query-data-sources` and `fetch` on some,
+// `notion-query-data-sources` and `notion-fetch` on others (the same goes for every tool). The page's declaration
+// names the ones the person's connector has (publish-page.md), so the names the page calls are the ones listTools
+// gives for Notion (it lists the declaration before the person is asked, and never asks). Each tool below is called
+// by its name as written here, or by the same name with `notion-` added or taken away, whichever is listed; with no
+// list (an older runtime, the stand-in, a failed listing), by its name as written.
+let named = null;
+const toolNames = () => (named ??= (async () => {
+  try { const r = mcp.listTools ? await bounded(mcp.listTools(SERVER), LIMIT.read) : null; return new Set((r?.servers || []).filter((s) => s.server === SERVER).flatMap((s) => (s.tools || []).map((t) => t.name))); }
+  catch { return new Set(); }
+})());
+const PREFIX = 'notion-';
+async function nameOf(tool) {
+  const have = await toolNames();
+  const other = tool.startsWith(PREFIX) ? tool.slice(PREFIX.length) : PREFIX + tool;
+  return !have.has(tool) && have.has(other) ? other : tool;
+}
 /** One call to a Notion tool. A read that failed in a way that may pass is tried once more, after a short wait. */
 async function call(tool, input, { write = false, cache = false } = {}) {
-  const once = () => bounded(mcp.callTool(SERVER, tool, input, { cache }), write ? LIMIT.write : LIMIT.read);
+  const name = await nameOf(tool);
+  const once = () => bounded(mcp.callTool(SERVER, name, input, { cache }), write ? LIMIT.write : LIMIT.read);
   try { return await once(); }
   catch (e) {
     if (write || !e?.retryable) throw e;

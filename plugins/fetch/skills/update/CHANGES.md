@@ -211,6 +211,10 @@ Query the Notion databases in **Settings** (`query-data-sources` in SQL mode whe
 ### 7-16 · page · Feels more like an app on a phone: a tap no longer leaves a hover lit, every button answers the moment your finger lands, a pull at the top or foot no longer moves the page behind your list, the tabs, a walk's bar and toasts keep clear of the home bar, and no field zooms the page when you type
 **Files:** `app.css`, `app.js`
 
+### 7-17 · page · Works with a Notion connector whose tools start with notion- (notion-query-data-sources, notion-fetch): the page calls whichever names its declaration lists, so it no longer stops at "Notion is not allowed for this page yet"
+**Files:** `app.js`
+Then read the page's declaration (`read_declaration`) and compare its Notion tools with the names this session's Notion connector lists. Where the connector lists `notion-query-data-sources` and `notion-fetch` and the declaration has `query-data-sources` and `fetch` (or the other way round), declare the connector's names, keeping the rest of the declaration as it is.
+
 ## Version 6 (draft, alpha)
 
 ### 6-1 · automation · Opens every to-do closer to done: sharper Who can do it and Next step, self-contained agent briefs, decision sheets, review/reading/meeting preps, and fresher drafts with at most one ready draft per kind per to-do
