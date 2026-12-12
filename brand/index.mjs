@@ -14,11 +14,26 @@
 //   logos                      [{ name, label, source, tone, dark, provenance }]: the tool marks it adds to the kit's own
 //                              (kit/logos/); a name it has no mark for is left out, and the page shows no mark there
 //   logo(source)               the SVG text of one of those marks, by its `source`
+// Two more members are optional, for an edition (a build of this code with another brand, a colleague directory and
+// its own mark on the pup); the open adapter has neither:
+//   pup(sheet, text)           the pup's drawings before they are packed (pup/pup.mjs): `sheet` is 'marks'
+//                              (pup/marks.html), 'scenes' (pup/scenes.html) or 'peek' (pup/peek-16.svg) and `text` that
+//                              file's text; it returns the text to use in its place, for a bandana in another colour or
+//                              a mark drawn on it. Every id, class and marker pup.mjs reads must still be there
+//   css                        CSS that goes after the page's own (app/page.css), for what another font or icon set
+//                              needs moved
+// What else an edition gives a build is not the adapter's: FETCH_PEOPLE=<path> names its colleague directory
+// (build/people.mjs). An edition builds with `node build/page.mjs --template` in a copy of the repository made by
+// `git archive`, never in a checkout: build/plugin.mjs refuses to run with FETCH_BRAND or FETCH_PEOPLE set, and
+// build/page.mjs refuses to write a redrawn pup into a checkout, so that nothing an edition is licensed to read can
+// reach a tracked file (the committed template, pup/scene-defs.gen.mjs).
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const where = process.env.FETCH_BRAND ? pathToFileURL(resolve(process.env.FETCH_BRAND)).href : new URL('./open/index.mjs', import.meta.url).href;
 const brand = (await import(where)).default;
 for (const k of ['name', 'font', 'colours', 'glyph', 'logos', 'logo']) if (brand?.[k] === undefined) throw new Error(`The brand adapter at ${where} has no "${k}".`);
+if (brand.pup !== undefined && typeof brand.pup !== 'function') throw new Error(`The brand adapter at ${where} has a "pup" that is not a function.`);
+if (brand.css !== undefined && typeof brand.css !== 'string') throw new Error(`The brand adapter at ${where} has a "css" that is not text.`);
 
 export default brand;

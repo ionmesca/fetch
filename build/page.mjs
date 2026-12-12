@@ -11,14 +11,17 @@
 //   fetch-stand-in.html         with --stub: the page over a stand-in for Notion (host/stand-in.mjs) holding made-up
 //                               rows, for the browser checks (checks/look.mjs, checks/writes.mjs)
 // Fonts, icons, colour values and tool marks come through the brand seam (brand/index.mjs): the open adapter unless
-// FETCH_BRAND names another.
+// FETCH_BRAND names another, which may also redraw the pup and add CSS after the page's own.
 // The record's six data sources come from private/settings.json when it exists (git-ignored, never committed). Without
 // it, the config block keeps the __PLACEHOLDER__ tokens, for /fetch:setup to fill (publish-page.md).
 // It holds no to-dos: the page reads them when it opens. No colleague directory ships: today-people.js is an empty
-// directory, so faces fall back to initials (the page reads the directory when it is there).
+// directory, so faces fall back to initials (the page reads the directory when it is there). FETCH_PEOPLE=<path> names
+// a directory for an edition's build (build/people.mjs).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import brand from '../brand/index.mjs';
 import { pack } from '../vendor/kit/lib/pack.mjs';
 import { pup } from '../pup/pup.mjs';
+import { directory } from './people.mjs';
 
 const here = (p) => new URL(p, import.meta.url);
 const local = (p) => readFileSync(here(p), 'utf8');
@@ -31,15 +34,19 @@ const configOf = (s) => ({
   personName: s?.personName ?? '__PERSON_NAME__', timezone: s?.timezone ?? '__TIMEZONE__', workingHours: s?.workingHours ?? '__WORKING_HOURS__',
   notion: Object.fromEntries(KEYS.map((k) => [k, s?.[k] ?? holder(k)])),
 });
-const people = {}; // no directory ships: faces are initials
+const people = directory(); // {} unless FETCH_PEOPLE names one: no directory ships, faces are initials
 // The pup's drawings: scene-defs.gen.mjs (imported by app/main.js) is written here, before any bundle, when the sheet
-// changed it; defs and css go into each page below.
-const PUP = pup(), GEN = here('../pup/scene-defs.gen.mjs');
-if (!existsSync(GEN) || readFileSync(GEN, 'utf8') !== PUP.scenes) writeFileSync(GEN, PUP.scenes);
+// changed it; defs and css go into each page below. The file is tracked, so drawings a brand adapter changed are
+// written only into a copy of the repository, never into a checkout.
+const PUP = pup(brand.pup), GEN = here('../pup/scene-defs.gen.mjs');
+if (!existsSync(GEN) || readFileSync(GEN, 'utf8') !== PUP.scenes) {
+  if (brand.pup && existsSync(here('../.git'))) throw new Error('build/page.mjs: this brand adapter redraws the pup, and its drawings would go into the tracked pup/scene-defs.gen.mjs. Build it in a copy of the repository (git archive HEAD), not in a checkout.');
+  writeFileSync(GEN, PUP.scenes);
+}
 const configBlock = (c) => `\n<!-- TODAY_CONFIG_START -->${json('today-config', c).trimEnd()}\n<!-- TODAY_CONFIG_END -->\n`;
 
 async function page(config, entry, title) {
-  const html = await pack({ title: 'Fetch', lang: 'en-GB', body: PUP.defs + '\n' + local('../app/body.html') + configBlock(config) + json('today-people', people), css: PUP.css + local('../app/page.css'), script: here(entry).pathname });
+  const html = await pack({ title: 'Fetch', lang: 'en-GB', body: PUP.defs + '\n' + local('../app/body.html') + configBlock(config) + json('today-people', people), css: PUP.css + local('../app/page.css') + (brand.css ? `\n${brand.css}` : ''), script: here(entry).pathname });
   const style = html.match(/<style>([\s\S]*?)<\/style>\n<\/head>/)[1], body = html.match(/<body>\n([\s\S]*)\n<\/body><\/html>/)[1];
   return { html, fragment: `<title>${title}</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n<meta property="csp-nonce">\n<style>${style}</style>\n${body}\n` };
 }

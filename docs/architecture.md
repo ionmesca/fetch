@@ -34,7 +34,7 @@ pup/                               the pup: marks.html, scenes.html (the drawing
                                    pictures), pup.mjs, scene-defs.gen.mjs (generated, committed)
 host/                              the stand-in for Claude's artifact runtime: stand-in.mjs, stand-in-entry.mjs, fixtures.mjs (invented)
 brand/                             the brand seam: index.mjs picks the adapter; open/ is the only one here
-build/                             page.mjs (one build, writes dist/), plugin.mjs (the template into the plugin)
+build/                             page.mjs (one build, writes dist/), plugin.mjs (the template into the plugin), people.mjs (an edition's directory)
 vendor/kit/                        the design kit's slice, copied by scripts/vendor-kit.mjs; VENDOR.json; vendor/kit.patch
 test/                              node --test: days, signals, fetched, changes, groups, text, shape, the save checks
 checks/                            browser checks over the stand-in: look, writes, phone shots, phone board, detail shots
@@ -73,6 +73,20 @@ top of `brand/index.mjs`: `name`, `font { family, stack, file(weight) }`, `colou
 - **Another adapter** is chosen with `FETCH_BRAND=<path>` and lives outside this repository with whatever it is
   licensed to read.
 
+**An edition** is a build of this code with another adapter, for a group that has its own font, icons and colleague
+directory. Three things make one, none of them used by this repository's own builds:
+
+- **The pup and extra CSS**, two optional members of the adapter: `pup(sheet, text)` is handed each of the pup's
+  drawings (`'marks'`, `'scenes'`, `'peek'`) before `pup/pup.mjs` packs it and returns the text to use, for a bandana
+  in another colour or a mark drawn on it; `css` goes after `app/page.css`, for what another font or icon set needs
+  moved.
+- **The colleague directory**: `FETCH_PEOPLE=<path>` names a JSON file, first name → `{ name, title, img }`
+  (`build/people.mjs`), which becomes `today-people.js`. Unset, the directory is `{}`.
+- **Nothing licensed in a tracked file.** An edition builds with `node build/page.mjs --template` in a copy of the
+  repository made by `git archive`. `build/plugin.mjs`, which writes the committed template, stops when `FETCH_BRAND`
+  or `FETCH_PEOPLE` is set, and `build/page.mjs` stops rather than write drawings an adapter changed into a
+  checkout's `pup/scene-defs.gen.mjs`.
+
 The kit reaches the seam through one module, `vendor/kit/lib/brand-source.mjs`. That file is Fetch's, at the path
 the kit imports its brand from; with the patches to `lib/kit.mjs` and `lib/theme.mjs` it is the only edit to the kit's
 code, and `VENDOR.json` lists each with its reason. All of them should go upstream as the kit's own brand seam.
@@ -80,7 +94,7 @@ code, and `VENDOR.json` lists each with its reason. All of them should go upstre
 ### Not seams
 
 The colleague directory is a parameter, not a seam: `openRecord` takes `{ directory }`, and this repository's builds
-pass `{}`, so faces fall back to doodles (`app/sets.mjs`). The two automation templates are content the skill chooses between. A
+pass `{}`, so faces fall back to doodles (`app/sets.mjs`); an edition's build names its own with `FETCH_PEOPLE`. The two automation templates are content the skill chooses between. A
 record store other than Notion has no second adapter in sight; `shape.mjs` stays Notion-shaped.
 
 ## Modules
@@ -97,7 +111,7 @@ record store other than Notion has no second adapter in sight; `shape.mjs` stays
 | `app/changes.mjs` | the changes `remember`, `done`, `notMine`, `sent`, `started`, `setState`, `mine`, `replied`, `snooze`, `wake`, `plan`, `stretch`, `unplan`, `putBack`; `merge(held, read, first)`, `letGo(id, items, read)` | What each of the owner's changes does to a to-do (one "plan a time" for the sheet, a drop and a kept suggestion), and what the page holds after a read: lines acted on kept, to-dos closed elsewhere held closed. `main.js` adds the toast, Undo and the walk; the save checks and the harness run the same functions |
 | `app/groups.mjs` | the standing `live`, `inWalk`, `stateOf`, `NAME`, `partOf`, `onToday`, `overdue`, `readyOf`, `RS`; the grouping `GROUPS`, `FOCUS`, `PRI`, `focusKey`, `byDay`, `groupsOf`, `scopeOf`; `LISTS`, `listControls` | Where a to-do stands, which Focus group takes it, the groups of a list by Focus, Person, Area, Priority, Work type or Status, their order and the order inside one, and the stored list controls made whole. Pure: a group is plain data, and `main.js` draws its mark |
 | `app/main.js` | `startPage(source)` | The DOM: three views and the walk, state, every control through one click handler, Undo for every change. About 2,700 lines behind one function |
-| `pup/pup.mjs` | `pup()` → `{ defs, css, scenes }` | Extraction from the two drawing sheets, and `stickers/` drawn into `css` as `.art[data-art]`; it writes nothing. `build/page.mjs` writes `scene-defs.gen.mjs` |
+| `pup/pup.mjs` | `pup(edit?)` → `{ defs, css, scenes }` | Extraction from the two drawing sheets, and `stickers/` drawn into `css` as `.art[data-art]`; it writes nothing. `build/page.mjs` writes `scene-defs.gen.mjs` |
 
 Tests reach each module through its interface: `test/shape.test.mjs` through `shape.mjs`'s exports (plus `forTests`
 for row readers), the save checks through `openRecord` over the stand-in, making each change with `changes.mjs`'s own
