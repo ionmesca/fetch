@@ -22,13 +22,16 @@ const shot = async (name, full = false) => { await w(); await page.screenshot({ 
 const title = () => page.locator('#card-title').textContent();
 const text = (sel) => page.locator(sel).first().textContent();
 const wide = width > 1100, phone = width <= 640;
-const fades = (...bars) => page.evaluate(selectors => selectors.every(sel => {
+// A bar's edge: on a phone content scrolls under it and fades in a masked blur; on a computer it keeps its divider
+// and nothing fades under it.
+const fades = (...bars) => page.evaluate(([selectors, phone]) => selectors.every(sel => {
   const bar = document.querySelector(sel);
   if (!bar?.offsetHeight) return false;
   const edge = getComputedStyle(bar, '::after');
+  if (!phone) return edge.content === 'none';
   return getComputedStyle(bar).borderBottomWidth === '0px' && edge.pointerEvents === 'none' &&
     edge.maskImage.includes('linear-gradient') && edge.backdropFilter.includes('blur(');
-}), bars);
+}), [bars, phone]);
 // a to-do's main button: in its card, and on a phone pinned under a walk's row of cards
 const LEAD = '#card [data-lead]';
 const toWork = async () => { if (phone) { if (await page.locator('.back').count()) await page.locator('.back').click(); } else await page.locator('.nav-i', { hasText: 'Work' }).click(); await w(); };
@@ -57,8 +60,9 @@ const readyCount = Number(await text('.bh-fold[data-arg="work:focus:ready"] .sof
 say('Go through has a play icon and leaves the count on the heading', readyCount > 1 && await walks.evaluate(b =>
   b.dataset.variant === 'ghost' && b.textContent.trim() === 'Go through' && !!b.querySelector('.ico[aria-hidden=true]') &&
   b.getAttribute('aria-label') === 'Go through Ready or planned today'));
-say('Work scrolls under a masked blur', await fades('.work-head') && await page.evaluate(() =>
-  document.querySelector('.bands').getBoundingClientRect().top < document.querySelector('.work-head').getBoundingClientRect().bottom));
+say(phone ? 'Work scrolls under a masked blur' : 'Work keeps its divider and its list starts below the bar', await fades('.work-head') && await page.evaluate((phone) => {
+  const list = document.querySelector('.bands').getBoundingClientRect().top, bar = document.querySelector('.work-head').getBoundingClientRect().bottom;
+  return phone ? list < bar : list >= bar - 1; }, phone));
 if (phone) {
   const fetched = await page.locator('.work-head [data-do=fetched]').getAttribute('aria-label');
   say('the larger summary pup fits beside Work', await page.evaluate(() => {
@@ -190,10 +194,10 @@ say('Undo on the line puts it back', (await page.locator('.acted').count()) === 
 /* Plan ahead: not on a phone */
 if (!phone) {
 await page.locator('.nav-i', { hasText: 'Plan ahead' }).click(); await w();
-say('week arrows follow Plan ahead and both columns fade at the top', await fades('.calh', '.pool-h') && await page.evaluate(() => {
+say('week arrows follow Plan ahead and both columns keep their divider, nothing fading under it', await fades('.calh', '.pool-h') && await page.evaluate(() => {
   const title = document.querySelector('.plan-column h1').getBoundingClientRect();
   const gap = document.querySelector('.cal-strip').getBoundingClientRect().left - title.right;
-  return (!title.width || (gap >= 0 && gap <= 16)) && getComputedStyle(document.querySelector('.plan-column .vh')).borderBottomWidth === '0px';
+  return (!title.width || (gap >= 0 && gap <= 16)) && getComputedStyle(document.querySelector('.plan-column .vh')).borderBottomWidth !== '0px';
 }));
 say('the five day headers sit on one line', (await page.evaluate(() => new Set([...document.querySelectorAll('.calh')].map((h) => Math.round(h.getBoundingClientRect().top))).size)) === 1);
 say('Plan ahead: five days by the hour', (await page.locator('.calh').count()) === 5 && (await page.locator('.col .blk[data-kind="meeting"]').count()) > 10);
@@ -402,7 +406,7 @@ say('the stickers are drawn: the level, its ladder and every badge from the stic
 say('no edge on edge: the band over what is stuck past a week stops inside the sheet, clear of its edge', await page.evaluate(() => { const b = document.querySelector('.ages-old').getBoundingClientRect(), s = document.querySelector('.sheet.prog').getBoundingClientRect(); return s.right - b.right >= 16 && b.left - s.left >= 16; }));
 {
   const before = await page.evaluate(() => { const v = document.querySelector('.sheet.prog'); v.scrollTop = 1600; return { header: document.querySelector('.vh').getBoundingClientRect().top, top: v.scrollTop, scrolls: v.scrollHeight > v.clientHeight + 400 }; }); await w();
-  say('the Progress card scrolls inside the frame and the header stays put', await fades('.vh') && before.scrolls && before.top > 0 && await page.evaluate((top) => { const h = document.querySelector('.vh').getBoundingClientRect(), v = document.getElementById('view'), s = document.querySelector('.sheet.prog'); return h.top === top && h.bottom > s.getBoundingClientRect().top && h.bottom - s.getBoundingClientRect().top <= 12 && !v.scrollTop && s.scrollTop > 0 && getComputedStyle(s).overflowY === 'auto'; }, before.header) && (await page.locator('[data-menu=ranges]').isVisible()));
+  say('the Progress card scrolls inside the frame and the header stays put', await fades('.vh') && before.scrolls && before.top > 0 && await page.evaluate((top) => { const h = document.querySelector('.vh').getBoundingClientRect(), v = document.getElementById('view'), s = document.querySelector('.sheet.prog'); return h.top === top && h.bottom >= s.getBoundingClientRect().top && h.bottom - s.getBoundingClientRect().top <= 12 && !v.scrollTop && s.scrollTop > 0 && getComputedStyle(s).overflowY === 'auto'; }, before.header) && (await page.locator('[data-menu=ranges]').isVisible()));
   await page.evaluate(() => { document.querySelector('.sheet.prog').scrollTop = 0; }); await w();
 }
 { const stops = await page.evaluate(() => [...document.querySelectorAll('#view :is(a[href],button,[tabindex])')].filter((el) => el.tabIndex >= 0 && !el.disabled && !el.closest('[hidden],[inert]') && el.offsetParent).length);

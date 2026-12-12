@@ -2762,3 +2762,10 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
   .walk .track>.focus{box-shadow:none;padding-inline:var(--ls-space-xs);padding-block-end:0}
   .behind .sheet.listwrap{margin:0}
 }
+/* On a computer the bars keep their divider and the content does not fade under them; the fade is the phone's. */
+@media not (max-width: 640px){
+  .main{--under:0px;--fade:var(--ls-space-xs)}
+  .main .panel>.f-body{padding-block-start:var(--ls-space-s)}
+  .main .vh.merged,.pool-h,.listwrap .panel>.f-top,.calwrap .panel>.f-top,.walk-head{border-block-end:var(--ls-border-s) solid var(--hairline)}
+  :is(.work-head,.pool-h,.panel>.f-top,.main>.merged:has(+ .prog,+ .history),.cal-line,.walk-head,.plan-column>.cal>:is(.calh,span:first-child))::after{content:none}
+}
