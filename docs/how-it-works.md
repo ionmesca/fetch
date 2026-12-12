@@ -28,7 +28,7 @@ copy before Thursday's release?"
    the thread's link, and the teammate under `People`. A `Source activity` line goes into `Events`.
 3. **It drafts a reply.** A short `Reply` in `Prepared`, in your tone, saying only what the thread says, with where it
    goes and a link to the message it answers.
-4. **Wednesday morning, you open the page.** The day's sentence counts it among today's quick wins; its walk leads with the to-do and the drafted reply. You do the review, copy
+4. **Wednesday morning, you open the page.** Search for Quick wins to walk through short tasks, including this review and drafted reply. You do the review, copy
    the reply, send it in Slack yourself, and mark the to-do sent: it now waits on your teammate.
 5. **The next run reads the thread again.** Every waiting thread is read in full on every run. Your teammate's
    "thanks, shipped" closes the to-do as `Done`, with the outcome and the time it finished. Had they asked for a second
@@ -39,26 +39,28 @@ the day) is kept: later runs leave it as you set it.
 
 ## The page
 
-Three views behind a side navigation that folds to its icons (`[`), with search under the pup (⌘K):
+Move to the left edge to see the sidebar. Press `[` or Pin sidebar to keep it open.
 
-- **All work:** every open to-do in folding bands. The page opens here.
-- **Calendar:** five working days by the hour, with earlier and later weeks a press away.
-- **Track progress:** what was done, what came in, what is stuck, over a range you choose; a streak, a level for the
-  week and the pull requests you shipped.
+Press ⌘K to open the command bar. Jump to a view with 1, 2 or 3, open one of the next to-dos or walk through
+today. Type to find a to-do, including finished work, or pick a person to walk through open work together.
 
-All work and Calendar open under the day's sentence, led by the date: what is on today, each part a sticker (quick
-wins, for agents, to do, waiting on others, and the person of a meeting about to start). A sticker starts a **walk**:
-one to-do in focus, the rest beside it. Any band, area, day or person can become a walk too.
+- **Work** opens with Focus. Switch to Person, Area or Priority, or turn on Work type and Status in List controls.
+  Drag a grip or use its arrow keys to move a pill. Choose a starting group, sort within groups or turn on latest activity.
+  Hover over Work or tap it to see open work by area. Find Waiting on others in Focus or Status.
+  Search for Quick wins or For agents to walk through those to-dos.
+- **Plan ahead** shows five working days by the hour, with earlier and later weeks a press away.
+  No time yet groups to-dos by Area, Status or Work type. Open a to-do and press its plan to pick a day, start
+  and length together. Tap a crossed-out time to see what’s there.
+- **Track progress** shows what came in, what got done and what is stuck over a range you choose.
+  Group completions by Area or Work type.
 
-**The pup** brings what was fetched. When a run found something since you last looked, it holds a ball, and the same
-ball beside All work's title sorts the list into New, With news and Done for you. While the page reads, and where a
-list is empty, the pup is drawn whole, doing something.
+**Walk** takes you through the remaining actions in one Work group. Its count tells you how many.
+The pup beside the list gives you one suggestion or update for the grouping you chose. Press the ball to
+filter Work to what Fetch brought since your last look. Press × to clear it. New and With news can be regrouped together. Done for you stays separate.
 
-**On a phone** the three views are tabs under the thumb. All work is one list, with Walk through in its header that
-walks today's to-dos as cards to swipe, and a to-do opening as a sheet. Track progress is one page to scroll, its later
-sections folded to their question and answer. Calendar shows one day at a time to swipe through, with a strip of the
-week's days on top; you plan by tapping a to-do and choosing its day and time, and No time yet sits behind a toggle.
-Grouping waits for a wider screen.
+**On a phone** Search sits beside the tabs under your thumb. Work’s badge counts new to-dos. In Work, tap the pup for the summary or swipe sideways through the pills.
+Open a to-do or walk a group in a sheet. In Plan ahead, swipe between days and tap to plan. Track progress
+keeps the first two sections open and folds the rest.
 
 **Every change has Undo.** The page saves each change to Notion behind you and says when it is saved. If a part of a
 change does not land, it reads what Notion holds, shows that, and offers Retry.

@@ -709,11 +709,24 @@ function adoptPrivate(snap) {
   if (!v.since || touched.size || Object.keys(mine).length) keep();
   app.prefs();
 }
+// List choices belong to this person on this device. Wait for the host's user
+// before reading them, and keep only presentation choices in this local copy.
+const listKeys = ['workList', 'poolList'];
+let listStore;
+function loadLists(id) {
+  listStore = `${MIRROR}:lists:${id}`;
+  try {
+    const saved = JSON.parse(localStorage.getItem(listStore) || '{}');
+    for (const key of listKeys) if (saved[key] && !touched.has(key)) priv[key] = saved[key];
+  } catch { /* local storage unavailable */ }
+  app.prefs();
+}
 async function loadPrivate() {
   try {
     const [db, user] = await Promise.all([host.use('db'), host.use('user')]);
     const id = db && user ? await user.id() : null;
     if (!id) { priv.since = dayBack(); return; }
+    loadLists(id);
     doc = db.collection(`data/users/${id}`).doc('today');
     const got = doc.get();
     const snap = await Promise.race([got, sleep(10e3).then(() => 'slow')]);
@@ -740,7 +753,14 @@ return {
   initial: () => null,
   now: () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); },
   pref: (key) => priv[key] ?? undefined,
-  setPref(key, value) { priv[key] = value ?? undefined; touched.add(key); keep(); },
+  setPref(key, value) {
+    priv[key] = value ?? undefined;
+    touched.add(key);
+    if (!listKeys.includes(key)) return keep();
+    try {
+      if (listStore) localStorage.setItem(listStore, JSON.stringify({ workList: priv.workList, poolList: priv.poolList }));
+    } catch { /* the choice still lasts for this sitting */ }
+  },
   seen(id) {
     priv.seen[id] = new Date().toISOString(); keep();
     const t = latest.find((x) => x.id === id);

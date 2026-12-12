@@ -211,6 +211,18 @@ Query the Notion databases in **Settings** (`query-data-sources` in SQL mode whe
 ### 7-16 · page · Feels more like an app on a phone: a tap no longer leaves a hover lit, every button answers the moment your finger lands, a pull at the top or foot no longer moves the page behind your list, the tabs, a walk's bar and toasts keep clear of the home bar, and no field zooms the page when you type
 **Files:** `app.css`, `app.js`
 
+### 7-17 · page · Each view has one fixed header row. Choose a list from the All work title, group it from the first heading and open Walk through for today’s stickers. Pick Calendar dates between the arrows. Track progress puts dates in the range picker and explains impact beside What mattered? Its card scrolls inside the frame. Calendar opens completed work from earlier weeks, keeps your place in No time yet and lets you plan across all 15 working days. The bar shows meeting time and the count shows planned to-dos.
+**Files:** `app.css`, `app.js`
+
+### 7-18 · page · Work opens with Focus. Choose and reorder grouping pills, walk one group at a time and open the ball to see what Fetch brought. Replies and nudges show who and where. Plan ahead groups unscheduled work, and Track progress groups completions by area or work type.
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+
+### 7-19 · page · Press ⌘K to jump to a view, find open or finished to-dos, or walk through work with someone. Plan a day, start and length together around meetings. On a phone, Search sits beside Work, Plan ahead and Track progress. Work shows how many to-dos are new.
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+
+### 7-20 · page · Hover over Work or tap it for open counts by area. Press the ball to filter Work and × to clear it. Drag the grips in List controls or use their arrow keys. Search for Quick wins or For agents to start a walk. Point at the left edge for the sidebar and pin it to keep it open.
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+
 ## Version 6 (draft, alpha)
 
 ### 6-1 · automation · Opens every to-do closer to done: sharper Who can do it and Next step, self-contained agent briefs, decision sheets, review/reading/meeting preps, and fresher drafts with at most one ready draft per kind per to-do

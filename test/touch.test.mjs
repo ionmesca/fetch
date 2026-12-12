@@ -68,7 +68,7 @@ test('the page itself never pulls or bounces; whatever scrolls holds its own pul
 
 test('what sits on a phone\'s foot keeps clear of the home bar', () => {
   const phone = page.filter((r) => r.at.some((a) => a.includes('--phone')));
-  for (const sel of ['.side .nav-g.views', '.stage>.bar', '.panel .f-foot', 'ui-toast-region.k-toasts']) {
+  for (const sel of ['.tray', 'dialog.planner', '.stage>.bar', '.panel .f-foot', 'ui-toast-region.k-toasts']) {
     const r = phone.find((x) => x.sel === sel);
     assert.ok(r, sel);
     assert.match(r.body, /env\(safe-area-inset-bottom,0px\)/, sel);
