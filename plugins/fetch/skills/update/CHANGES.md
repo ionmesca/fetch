@@ -202,6 +202,9 @@ Query the Notion databases in **Settings** (`query-data-sources` in SQL mode whe
 1. **Deduplicate first:** match against open and 14-day-closed to-dos by `External key` or thread/issue URL, then by subject: a signal about the same deliverable as an open to-do extends it, so update that to-do by the Step 4 rules and add the new thread to `Links`. With no match in the window, check older `To-dos` rows for every candidate `External key` in one batched SQL `IN (…)` query (not one query per candidate) before creating new rows. For a signal about a `Done` to-do, apply **One to-do, one deliverable**: Step 4 rule 10 handles reopens; create a new to-do linked in `Follows` for follow-ups.
 ````
 
+### 7-14 · page · On a phone, the three views are tabs under your thumb: All work keeps Walk through in its header, Track progress scrolls as one page with its later sections folded to their question and answer (a tap on a chart shows its numbers), and Calendar says it comes next
+**Files:** `app.css`, `app.js`
+
 ## Version 6 (draft, alpha)
 
 ### 6-1 · automation · Opens every to-do closer to done: sharper Who can do it and Next step, self-contained agent briefs, decision sheets, review/reading/meeting preps, and fresher drafts with at most one ready draft per kind per to-do

@@ -83,7 +83,9 @@ known, and what would close it. Decisions already taken are in [adr/](adr/); how
 24. **The phone.** (a) Not yet felt on a real phone inside claude.ai: the home bar and notch, a pull at the top of a
     list, the swipe and the sheet. (b) Lines of what was acted on in a walk show only once the walk is done. (c) Swiping
     a row to tick or snooze is not built. (d) The weakest drawings are the sniffing pup's front paws and the gallop's
-    mid-stride.
+    mid-stride. (e) Calendar has no phone design yet: its tab says it comes next. The review of 12 Dec 2026 lists what
+    it needs: one day to swipe with the hours kept in view, tap to plan from No time yet instead of dragging, earlier
+    weeks as a list per day, and the opened to-do as the same sheet All work uses.
 25. **Deepen the page bundle into one module.** File names, config markers, placeholders, the split and the hash list
     are spread over `build/page.mjs`, `build/plugin.mjs`, `scripts/fill-page.py`, `scripts/check-files.py` (which keeps
     its own list of the four files) and `references/publish-page.md`. Proposed: `build/bundle.mjs` owns them,
@@ -96,7 +98,8 @@ known, and what would close it. Decisions already taken are in [adr/](adr/); how
     `lib/kit.mjs` and `lib/theme.mjs`, and the data changes to the theme and `logos.json` should become the kit's own
     seam, and the kit should drop the names `WORDS` rewords here (its company, private repositories, maintainer and
     licensed font and icons), so Fetch can vendor the kit unchanged.
-28. **Kit gaps the phone added:** a phone shell with tabs, a sheet that pulls down, a row of cards to swipe;
+27. **Kit gaps the phone added:** a phone shell with tabs (built in `app/page.css`), a sheet that pulls down, a row of
+    cards to swipe;
     `lib/assign.mjs` writes hover rules without `(pointer:fine)`, the kit's base has no touch layer, and
     `--ls-text-input` switches by width only. They belong to the kit.
 29. **Faces.** No colleague directory ships, so faces are initials. A per-person directory built at set-up, outside

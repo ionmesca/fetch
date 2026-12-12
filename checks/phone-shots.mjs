@@ -10,8 +10,9 @@ await page.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
 await page.goto(`file://${here('../dist/fetch-stand-in.html')}`);
 const w = (ms = 400) => page.waitForTimeout(ms), shot = async (n) => { await w(); await page.screenshot({ path: here(`../shots/phone/${n}-${tag}.png`) }); console.log('shot', n); };
 await page.waitForSelector('.k-empty-big, .bands', { timeout: 15e3 }); await shot('0-reading');
-await page.waitForSelector('.pin .k-button', { timeout: 15e3 }); await w(600); await shot('1-work');
-await page.locator('.pin .k-button').tap(); await w(600); await shot('2-walk');
+const WALK = '.vh [data-do="today"]';
+await page.waitForSelector(WALK, { timeout: 15e3 }); await w(600); await shot('1-work');
+await page.locator(WALK).tap(); await w(600); await shot('2-walk');
 await page.locator('.track').evaluate((el) => el.scrollTo({ left: el.children[1].offsetLeft - el.children[0].offsetLeft })); await w(500); await shot('3-walk-second');
 await page.locator('.back').tap(); await w(500);
 await page.locator('.bands').evaluate((el) => { el.scrollTop = 500; }); await shot('4-work-scrolled');
@@ -25,10 +26,24 @@ await page.locator('[data-do="fetched"]').tap().catch(() => {}); await w(600); a
 // acted on: a to-do marked done from its sheet (the sheet goes, a toast says so), then today's walk to its end
 await page.locator('[data-do="fetched"]').tap().catch(() => {}); await w(300);
 await page.locator('.bands .row .row-t').first().tap(); await w(700); await page.locator('.panel .f-foot [data-do="done"]').first().tap(); await w(900); await shot('a-done-from-sheet');
-await page.locator('.pin .k-button').tap(); await w(500);
+await page.locator(WALK).tap(); await w(500);
 await page.locator('#card [data-lead]').first().tap(); await w(500); await shot('b-walk-copied');
 for (let i = 0; i < 12 && await page.locator('.track').count(); i++) { const done = page.locator('.bar [data-do="done"], .bar [data-do="gone"]').first(); if (await done.count()) await done.tap(); else await page.locator('.bar [data-do]').last().tap(); await w(450); }
 await w(4500); await shot('c-walk-done');
+if (await page.locator('.back').count()) { await page.locator('.back').tap(); await w(500); }
+// the other tabs: Track progress (its folds, a chart's numbers on a tap), and Calendar until it is built for the phone
+const fails = [], check = (m, c) => { if (!c) fails.push(m); };
+await page.locator('.views .nav-i[data-arg="progress"]').tap(); await w(1500); await shot('g-progress');
+await page.locator('#view').evaluate((el) => { el.scrollTop = el.scrollHeight; }); await shot('h-progress-folded');
+await page.locator('#pr-pile .pr-fold').tap(); await w(500); await page.locator('#pr-pile').evaluate((el) => el.scrollIntoView({ block: 'start' })); await w(300);
+await page.locator('#pr-pile .pc').nth(4).tap(); await shot('i-progress-pile-tapped');
+check('a tap on a chart\'s column shows its numbers', /open at the day’s end, \d+ came in, \d+ done/.test(await page.locator('#tip-text').textContent()) && await page.locator('#tip-text').isVisible());
+await page.locator('#view').evaluate((el) => { el.scrollTop = 0; }); await w(300);
+await page.locator('.head-say a[href="#pr-stuck"]').tap(); await shot('j-progress-stuck');
+check('the sentence\'s link opens a folded section', (await page.locator('#pr-stuck .pr-fold[aria-expanded="true"]').count()) === 1);
+await page.locator('.views .nav-i[data-arg="calendar"]').tap(); await w(500); await shot('k-calendar');
+await page.locator('.views .nav-i[data-arg="work"]').tap(); await w(500);
+if (fails.length) errs.push(...fails.map((f) => `FAIL ${f}`));
 // the states that take the whole view: reading, a read that failed, Notion not allowed
 for (const [name, init] of [['d-reading', () => { window.__notionDelay = { 'query-data-sources': 60e3 }; }], ['e-failed', () => { window.__notionFail = { tool: 'query-data-sources', code: 'timeout' }; }], ['f-not-allowed', () => { window.__notionFail = { tool: 'query-data-sources', code: 'blocked_by_policy' }; }]]) {
   const p2 = await ctx.newPage(); await p2.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') }); await p2.addInitScript(init);

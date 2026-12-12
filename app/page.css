@@ -63,8 +63,6 @@ html,body{overscroll-behavior:contain}
 .app[data-nav="shut"] .find .nav-i.search-f{background:none}
 .app[data-nav="shut"] .sky{--k-size:var(--side)}
 .app[data-nav="shut"] .nav-t{align-self:stretch}
-/* On a phone, the one button under the thumb that walks today's to-dos (the phone block below). */
-.pin{display:none}
 /* A quiet button at a row's end keeps its label, not its box, on the edge. */
 .keyrow>.k-button[data-variant="ghost"]{margin-inline-end:calc(-1 * var(--ls-space-m))}
 .main{min-inline-size:0;padding-block:var(--ls-space-xxl) calc(var(--ls-space-xxl) * 2)}
@@ -328,7 +326,7 @@ ui-collapsible.fold-c,.fold-c ui-collapsible-trigger,.fold-c ui-collapsible-pane
 .pri i:nth-child(3){block-size:100%}
 .pri i:nth-child(1),.pri:is([data-pri="medium"],[data-pri="high"]) i:nth-child(2),.pri[data-pri="high"] i:nth-child(3){background:var(--ls-neutral-9)}
 /* Figures that change keep one width. */
-.vh .soft,.k-chip,.pin,.status,.bh .soft,.sec-l .soft,.ev-t,.agec small,.nav-i .soft{font-variant-numeric:tabular-nums}
+.vh .soft,.k-chip,.status,.bh .soft,.sec-l .soft,.ev-t,.agec small,.nav-i .soft{font-variant-numeric:tabular-nums}
 /* A menu's items each start with a sign, in one column; the current choice of a choosing menu ends with a tick. */
 .mi{display:inline-grid;place-items:center;inline-size:var(--ls-leading-s);margin-inline-end:var(--ls-space-xs);vertical-align:middle;--k-font:var(--ls-text-s)}
 .mi .st{--b:var(--ls-leading-xs);--k-font:var(--ls-text-xxs)}
@@ -860,7 +858,7 @@ button.dl-t{cursor:pointer;text-decoration-line:underline;text-decoration-color:
 .ic-n{font-size:var(--ls-text-xs);color:var(--ls-neutral-9)}
 .ic small{grid-row:3;padding-block:var(--ls-space-xxs);font-size:inherit;white-space:nowrap}
 .ic[data-today] small{color:var(--ls-neutral-10);font-weight:var(--ls-weight-medium)}
-[data-dense] .ic small{inline-size:min-content;white-space:normal;text-align:center}
+[data-dense] .ic small{inline-size:min-content;white-space:normal;overflow-wrap:normal;word-break:normal;text-align:center}
 .ic:focus-visible{background:var(--ls-quiet)}
 
 /* What is stuck: a column a day of age across the width, every open to-do one status mark stacked in its column. Past
@@ -980,6 +978,13 @@ button.dl-t{cursor:pointer;text-decoration-line:underline;text-decoration-color:
   .dl-m{grid-column:2;justify-content:flex-start}
   .ages>small[data-end]{visibility:hidden}
   .pl-x .before span{display:none}
+  /* the pile's line says what it is at both ends, so its key gives way to the ticks; a start label sits under its dot
+     when the line climbs away from it (main.js, data-up), clear of the line */
+  .pl-gl>.key{display:none}
+  .pl-v[data-at="start"][data-up]:not([data-left]){inset-block-end:auto;inset-block-start:calc((1 - var(--y)) * 100% + var(--ls-space-xs))}
+  /* the stuck list's heading and its one action over the list, not in the label column */
+  .stuck-l{grid-template-columns:minmax(0,1fr);row-gap:var(--ls-space-xs)}
+  .stuck-l>.dl-h{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between}
 }
 
 /* ---------- the long page: on a wide screen Progress scrolls as one page under its header, which stays on top; the
@@ -1081,8 +1086,8 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .pool{border-block-start:var(--ls-border-s) solid var(--ls-border-color)}
 }
 /* ---------- a phone: an app in one screen (kit gap: a phone shell, a sheet that pulls down, cards to swipe).
-   The pup and search on top, All work between, and under the thumb the button that walks today's to-dos. Only a list or a card
-   scrolls; the page itself never does, so nothing pulls or bounces behind it. The host's frame pads the page for the
+   The pup and search on top, the view between, and under the thumb its three tabs. Only a list, a card or Track
+   progress scrolls; the page itself never does, so nothing pulls or bounces behind it. The host's frame pads the page for the
    notch and the home bar, so what is in the flow adds nothing for them; what is fixed over the page (the sheet, the
    search) does. ---------- */
 @media (--phone){
@@ -1098,10 +1103,14 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .find{grid-area:find;justify-content:center;padding-inline:var(--ls-space-xs)}
   .find .nav-i{justify-content:center;inline-size:var(--tap);block-size:var(--tap);padding:0;border-radius:calc(var(--tap) * var(--ls-pill-share) / 2);color:var(--ls-neutral-10)}
   .find .nav-i.search-f{background:none}
-  /* under the thumb: the button that walks today's to-dos, while All work shows with nothing open */
-  .views{display:none}
-  .pin{display:block;grid-area:tabs;padding:var(--ls-space-xs) var(--ls-space-m) var(--ls-space-s);background:var(--ls-neutral-1);box-shadow:0 calc(-1 * var(--ls-border-s)) 0 var(--ls-border-color)}
-  .pin .k-button{inline-size:100%;min-block-size:var(--tap)}
+  /* under the thumb: the three views as tabs, each its icon over its name; put away while a walk is under way */
+  .side .nav-g.views{grid-area:tabs;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ls-space-xxs);padding:var(--ls-space-xxs) var(--ls-space-xs);background:var(--ls-neutral-1);box-shadow:0 calc(-1 * var(--ls-border-s)) 0 var(--ls-border-color)}
+  .side .nav-g.views[hidden]{display:none}
+  .views .nav-i{flex-direction:column;justify-content:center;gap:0;min-block-size:var(--tap);padding:var(--ls-space-xxs);border-radius:var(--ls-radius-m);color:var(--ls-neutral-8);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);font-weight:var(--ls-weight-medium);text-align:center}
+  .views .nav-i .ico{--k-icon:var(--ls-text-l)}
+  .views .nav-l{max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .views .nav-i[aria-current="page"]{background:none;color:var(--ls-neutral-10)}
+  .views .nav-i:active{background:var(--ls-quiet)}
   /* between: the view fills what is left, and its list or its card is what scrolls */
   .frame{grid-area:main;min-block-size:0}
   .main{flex:1 1 0;min-block-size:0;display:flex;flex-direction:column;padding-block:0;overflow:hidden}
@@ -1109,6 +1118,9 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .app .main>.sheet{flex:1 1 0;min-block-size:0;margin-block-start:0;border-radius:0;box-shadow:none;backdrop-filter:none}
   .vh{min-block-size:0;padding:var(--ls-space-xxs) var(--ls-space-m) var(--ls-space-s)}
   .main>.hello{margin-inline:var(--ls-space-m)}
+  /* All work's header: the title, what was fetched, and Walk through at its end, on one line where it fits */
+  .main[data-view="work"]>.vh>.grow{display:none}
+  .main[data-view="work"]>.vh>[data-do="today"]{margin-inline-start:auto}
   .app .sheet.parts{padding:var(--ls-space-m);gap:var(--ls-space-xl);overflow-y:auto}
   .part{grid-template-columns:minmax(0,1fr);gap:var(--ls-space-xs)}
 
@@ -1182,8 +1194,54 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .k-command-field kbd{display:none}
   .k-command-field .cmdk-x{display:inline-flex}
 
+  /* Track progress: the page under the header scrolls as one; the header is the title and its range over the switch
+     and Copy summary, two rows at most. A later section is its question and its answer, the question a fold. */
+  .main[data-view="progress"]{overflow-y:auto;overscroll-behavior:contain}
+  .app .main[data-view="progress"]>.sheet.prog{flex:none;overflow:visible}
+  .main[data-view="progress"]>.vh{flex-wrap:wrap;row-gap:var(--ls-space-s)}
+  .main[data-view="progress"]>.vh>.vh-t{flex:1 1 0;flex-wrap:nowrap;min-inline-size:0}
+  .main[data-view="progress"] .vh-t .range-h,.main[data-view="progress"]>.vh>.grow{display:none}
+  .main[data-view="progress"]>.vh>[data-do="summary"]{order:1;margin-inline-end:calc(-1 * var(--ls-space-xs))}
+  .main[data-view="progress"]>.vh>#range{order:2;flex:1 0 100%;display:flex}
+  #range button{flex:1 1 0;justify-content:center;min-block-size:calc(var(--ls-space-xl) + var(--ls-space-xxs));padding-inline:var(--ls-space-xs)}
+  .main[data-view="progress"]>.vh,.pr{padding-inline:var(--ls-space-l)}
+  .pr{padding-block:var(--ls-space-xl)}
+  .pr[data-fold]{padding-block:var(--ls-space-m)}
+  .head-say{padding:var(--ls-space-l)}
+  .pr-sigs{row-gap:var(--ls-space-l)}
+  /* the charts over days take the whole width, as the shelf does, with their keys in a row over them; the pile's line
+     says its numbers at both ends, so its ticks give way */
+  .gut:is(.imp,.pile){grid-template-columns:minmax(0,1fr);row-gap:var(--ls-space-m)}
+  .ic-g,.ic-gk,.ic-gf{display:flex;flex-flow:row wrap;align-items:center;gap:var(--ls-space-xxs) var(--ls-space-m)}
+  .ic-gk,.ic-gf{align-self:auto;padding:0}
+  .pl-g{display:flex;flex-wrap:wrap;gap:var(--ls-space-xxs) var(--ls-space-m)}
+  .pl-gl{display:none}
+  .pl-gu,.pl-gd{align-self:auto;padding:0}
+  .dl-more .soft{white-space:nowrap}
+  /* What is stuck: its key in a row over its chart. A list's day over its rows, so a title and where it came from
+     keep their width. */
+  #pr-stuck figure.gut{grid-template-columns:minmax(0,1fr);row-gap:var(--ls-space-m)}
+  .ag-g{flex-flow:row wrap;align-items:center;column-gap:var(--ls-space-m);padding:0}
+  .dl-d,.dl-more.gut{grid-template-columns:minmax(0,1fr);row-gap:var(--ls-space-xxs)}
+  .dl-more.gut{grid-template-columns:auto auto;column-gap:var(--ls-space-s);align-items:center}
+  .dl-more.gut>span:empty{display:none}
+  .dl-d>.dl-h{padding-block-end:0}
+  .pr-fold{display:flex;align-items:center;justify-content:space-between;gap:var(--ls-space-s);inline-size:100%;min-block-size:var(--tap);margin-block:calc((var(--ls-leading-l) - var(--tap)) / 2);padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .pr-fold .ico{flex:none;color:var(--ls-neutral-8)}
+  .pr-fold[aria-expanded="false"] .ico{rotate:-90deg}
+  .pr-fold:active{color:var(--ls-neutral-9)}
+  .pr-fold:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
+  .pr[data-fold]>.qh>h2{flex:1 0 100%;min-inline-size:0}
+  .pr[data-fold]>.qh>:not(h2){margin-inline-start:0}
+  .sig[data-fold] h3{display:flex}
+
   /* a toast sits over what is pinned to the foot (main.js, liftToasts), never on it */
   ui-toast-region.k-toasts{inset-block-end:calc(var(--lift,var(--bar)) + var(--ls-space-s) + env(safe-area-inset-bottom,0px))}
+}
+@media (max-width:359px){
+  .main[data-view="progress"] .vh-t .range{display:none}
+  #range button{padding-inline:var(--ls-space-xxs);font-size:var(--ls-text-xs)}
+  .lv .ladder{grid-column:1/-1;grid-row:2}
 }
 /* Let the actions keep their words on small phones. Snooze keeps its moon and accessible name. */
 @container actions (width < 356px){

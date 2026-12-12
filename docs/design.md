@@ -113,14 +113,30 @@ since; rules marked *designed* are not built.
 
 ## The phone
 
-A phone is its own layout, not a narrow desktop: the pup and search on top, All work as one list between, and under the
-thumb one button, "Walk through today's N". A walk's to-dos are cards to swipe; a to-do opens as a sheet that pulls down
-to close. Only a list or a card scrolls; the page itself never does, so nothing pulls or bounces behind it. Calendar,
-Track progress, grouping and the day's sentence wait for a wider screen. A field's text is the size a phone does not zoom in on, and every pressable has its own
-pressed state, since a finger gets no hover. What is still open on a real phone is in [OPEN.md](OPEN.md).
+A phone is its own layout, not a narrow desktop: the pup and search on top, the view between, and under the thumb the
+three views as tabs (All work, Calendar, Track progress), each its icon over its name, the current one filled. The tabs
+step aside while a walk is under way, since its own bar is under the thumb then (decided 12 Dec 2026, reopening the
+7 Dec call that the phone was All work alone). Search goes to every view, and the Done band offers See progress.
 
-Check the phone whenever a change touches All work or a walk: `node checks/phone-shots.mjs` (and `--dark`), then
-`node checks/phone-board.mjs` for a contact sheet in `shots/phone/`.
+- **All work** is one list, with "Walk through N" (today's) as a small accent at the end of its header. A walk's
+  to-dos are cards to swipe; a to-do opens as a sheet that pulls down to close. Grouping and the day's sentence wait
+  for a wider screen.
+- **Track progress** is one page that scrolls under its header: the title and Copy summary, then the range switch
+  across the width (the dates give way under 360 px). On the move it keeps short: the first two sections show whole,
+  and each later one is its question and its answer, the question a fold that opens the rest in place; a link in the
+  sentence on top opens its section and goes to it. The done list starts at five rows and the stuck list at five, each
+  with Show more. The charts over days take the whole width on the shelf's day columns, their keys in a row over them;
+  the pile's line says its numbers at both ends, so its ticks give way. A chart's mark that only says its numbers in a
+  tooltip says them when tapped.
+- **Calendar** says "Calendar comes next" until it has a phone design (a day to swipe, tap to plan from No time yet).
+
+Only a list, a card or Track progress scrolls; the page itself never does, so nothing pulls or bounces behind it. A
+field's text is the size a phone does not zoom in on, and every pressable has its own pressed state, since a finger
+gets no hover. What is still open on a real phone is in [OPEN.md](OPEN.md).
+
+Check the phone whenever a change touches All work, Track progress or a walk: `node checks/phone-shots.mjs` (and
+`--dark`), then `node checks/phone-board.mjs` for a contact sheet in `shots/phone/`. `pnpm check` clicks through the
+phone at 390 and 320 px wide.
 
 ## Track progress
 

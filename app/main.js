@@ -33,8 +33,8 @@ const S = { navShut: SRC.pref('navShut') === true, view: 'work', now: SRC.now(),
 // The days ahead (the five the page opens on, then ten more for the Calendar's later weeks), the week behind, and the
 // rest that follows from the data: set by adopt() whenever data arrives.
 let DAYS = [], TODAY = null, H1 = 19, WEEK = [], COLS = [], EARLIER = [], PAGES_BACK = 0, PAGES_AHEAD = 0;
-// On a phone the person is on the move: the page is All work only, with one button under the thumb that walks today's
-// to-dos as cards, and planning (Calendar, Progress, grouping) is left for a wider screen. 640px is the kit's phone.
+// On a phone the person is on the move: the three views are tabs under the thumb, All work is one list with Walk
+// through in its header, and grouping is left for a wider screen. 640px is the kit's phone.
 // Keyboard navigation changes the view in place, including the sheet and the command palette.
 const root = document.documentElement;
 const keyed = () => root.hasAttribute('data-keyboard');
@@ -422,7 +422,7 @@ function daySay() {
   const word = ([k, label, n, sticker], end = '') => chip(sticker, `${num(n)} ${k === 'quick' && n === 1 ? 'quick win' : label}${end}`, { run: 'lens', arg: k });
   return `<div class="summary k-material-tray"><p class="k-lead say k-sentence lens" role="group" aria-label="On today. Press a part to walk through it."><span>${dayLong(D.today)} ${esc(D.dateLine.split(' ').slice(1).join(' '))}:</span> ${sentence(inBar.map((x) => (end) => word(x, end)))} ${sentence(beside.map((x) => (end) => word(x, end)))}</p></div>`;
 }
-/** What is on today and not yet acted on: the phone's one button, and the shelf's empty place, walk through it. */
+/** What is on today and not yet acted on: a phone's Walk through, and the shelf's empty place, walk through it. */
 const todayLeft = () => (D ? lensList('all').filter(inWalk) : []);
 const walkList = () => (S.chunk ? S.chunk.ids.map(item).filter(Boolean) : []);
 /** Under a walk's cards on a phone: the bar of the one in view, then where it is, with a way to step. */
@@ -484,6 +484,8 @@ function poolHTML(pool) {
   return `<aside class="pool" data-pane="pool" data-drop="" aria-label="No time yet"><div class="pool-h"><h2 class="k-section-label">No time yet <span class="soft">${num(pool.length)}</span></h2><ui-menu data-pool><ui-menu-trigger><button type="button" class="k-button" data-variant="ghost" data-size="s" data-icon aria-label="Group: ${POOL_BY.find(([k]) => k === by)[1].toLowerCase()}" title="Group">${icon('list-tree')}</button></ui-menu-trigger><ui-menu-content class="k-menu" hidden>${choices(POOL_BY, by)}</ui-menu-content></ui-menu></div>${pool.length ? (by === 'none' ? pool.map(one).join('') : groups) : empty('done', 'Every open to-do has a time', 'Drag one here to take it off its day.', { cls: 'pool-empty', small: true })}</aside>`;
 }
 function renderCal() {
+  // a phone's Calendar is still to be designed: until then its tab says so
+  if (S.phone) return `<header class="vh"><h1>Calendar</h1></header><div class="k-card sheet"><div class="nothing wait">${empty('wait', 'Calendar comes next', 'Plan your days on a wider screen for now.')}</div></div>`;
   const past = S.page < 0, keys = past ? pastKeys(S.page) : pageDays().map((d) => d.key), on = new Set(keys);
   const pool = DB.items.filter((t) => inWalk(t) && !slotOf(t)), t = S.sel && item(S.sel), sug = DB.items.filter((x) => inWalk(x) && !x.slot?.set && on.has(slotOf(x)?.day)).length;
   const head = `<header class="vh"><div class="vh-t"><h1>Calendar</h1><span class="soft range">${rangeText(keys[0], keys[keys.length - 1])}${past ? ' · completed work' : ''}</span></div><span class="grow"></span>${!past && sug ? btn(`Keep ${plural(sug, 'suggestion')}`, 'keep', '', { variant: 'secondary', size: 's' }) : ''}${S.page ? btn('Today', 'page', '', { variant: 'secondary', size: 's', arg: '0' }) : ''}<span class="pager">${iconBtn('Earlier', 'page', '', icon('chevron-left'), { arg: '-1', off: S.page <= -PAGES_BACK })}${iconBtn('Later', 'page', '', icon('chevron-right'), { arg: '1', off: S.page >= PAGES_AHEAD })}</span></header>`;
@@ -572,9 +574,9 @@ function renderWork() {
   const sign = (b) => (got ? `<span class="bh-s">${emo(stick[b.key])}</span>` : S.group === 'focus' ? pic(b.key) : S.group === 'area' ? `<span class="bh-s">${areaMark(b.label)}</span>` : S.group === 'type' ? `<span class="bh-s">${typeMark(b.label)}</span>` : S.group === 'person' ? `<span class="bh-s">${/^No /.test(b.label) ? '' : face(b.label)}</span>` : '');
   const named = (b) => (!got && S.group === 'person' ? D.people[b.label]?.name || b.label : b.label);
   return `<header class="vh"><h1>${S.area ? areaMark(S.area) : ''}${esc(S.area || 'All work')}</h1>${mixBar(list)}${S.area ? '' : fetchedChip(f)}<span class="grow"></span>
-${S.phone ? '' : `<ui-toggle-group class="k-toggle-group" id="groupby" aria-label="Group by" deselectable="false" value="${got ? '' : S.group}">${GROUP_BY.filter(([k]) => !(S.area && k === 'area')).map(([k, l]) => `<ui-toggle value="${k}"><button type="button"><span class="k-toggle-label" data-label="${l}">${l}</span></button></ui-toggle>`).join('')}</ui-toggle-group><button type="button" class="k-button" data-variant="ghost" data-size="s" data-icon data-do="detail" aria-pressed="${!!S.detail}" aria-label="Latest activity on each row" title="${S.detail ? 'Hide' : 'Show'} the latest activity on each row"${S.detail ? ' data-on' : ''}>${icon('wave-pulse')}</button>`}${S.phone ? '' : btn('Walk through', 'walkall', '', { variant: t ? 'secondary' : 'accent', size: 's' })}</header>${S.phone || S.area ? '' : daySay()}
+${S.phone ? '' : `<ui-toggle-group class="k-toggle-group" id="groupby" aria-label="Group by" deselectable="false" value="${got ? '' : S.group}">${GROUP_BY.filter(([k]) => !(S.area && k === 'area')).map(([k, l]) => `<ui-toggle value="${k}"><button type="button"><span class="k-toggle-label" data-label="${l}">${l}</span></button></ui-toggle>`).join('')}</ui-toggle-group><button type="button" class="k-button" data-variant="ghost" data-size="s" data-icon data-do="detail" aria-pressed="${!!S.detail}" aria-label="Latest activity on each row" title="${S.detail ? 'Hide' : 'Show'} the latest activity on each row"${S.detail ? ' data-on' : ''}>${icon('wave-pulse')}</button>`}${S.phone ? walkTodayHead() : btn('Walk through', 'walkall', '', { variant: t ? 'secondary' : 'accent', size: 's' })}</header>${S.phone || S.area ? '' : daySay()}
 <div class="k-card sheet listwrap"${t ? ' data-open' : ''}${S.listW ? ` style="--list:${S.listW}px"` : ''}><div class="bands" data-pane="list:${esc(S.area || '')}:${got || ''}">${bands.map((b) => `<section class="band"${S.shut[b.key] ? ' data-shut' : ''}>${foldOf('shut', b.key, !S.shut[b.key], `<div class="bh">${foldBtn(`<button type="button" class="bh-fold" data-arg="${esc(b.key)}" aria-expanded="${!S.shut[b.key]}">${icon('chevron-down')}${sign(b)}<span class="bh-n">${esc(named(b))}</span><span class="soft">${num(b.items.length)}</span></button>`)}${!got && !S.phone && b.items.some(inWalk) ? ghost('Walk through', 'walkband', { arg: b.key }) : ''}</div>${foldPanel(!S.shut[b.key], () => `<ul class="rows" role="list">${b.items.slice(0, shown(b.key)).map(row).join('')}</ul>${more(b.key, b.items.length)}`)}`)}</section>`).join('')}
-${done.length ? `<section class="band"${S.shut.done ? ' data-shut' : ''}>${foldOf('shut', 'done', !S.shut.done, `<div class="bh">${foldBtn(`<button type="button" class="bh-fold" data-arg="done" aria-expanded="${!S.shut.done}">${icon('chevron-down')}${got ? `<span class="bh-s">${emo('✅')}</span>` : ''}<span>${got ? 'Done for you' : 'Done in the last 7 days'}</span><span class="soft">${num(done.length)}</span></button>`)}${S.phone ? '' : ghost('See progress', 'view', { arg: 'progress' })}</div>${foldPanel(!S.shut.done, () => `<ul class="rows" role="list">${done.slice(0, shown('done')).map(doneRow).join('')}</ul>${more('done', done.length)}`)}`)}</section>` : ''}${bands.length || done.length ? '' : empty('done', S.area ? 'Nothing open in this area' : 'Nothing open', 'To-dos arrive here from Slack, Notion and your meetings.')}${S.phone ? `<p class="list-foot"><span class="soft">${asOfParts().html}</span>${SRC.refresh ? ghost('Refresh', 'refresh') : ''}</p>` : ''}</div><div class="split-h" role="separator" aria-orientation="vertical" aria-label="Width of the list" aria-valuemin="30" aria-valuemax="64" aria-valuenow="55" tabindex="0" title="Drag to resize. Double-click to reset."></div>${t ? `${S.phone ? '<div class="scrim" data-do="close" aria-hidden="true"></div>' : ''}${card(t, { panel: true })}` : !bands.length && !done.length ? '<div></div>' : `<div class="nothing">${sideMoment(f).replace(' role="status"', '')}</div>`}</div>`;
+${done.length ? `<section class="band"${S.shut.done ? ' data-shut' : ''}>${foldOf('shut', 'done', !S.shut.done, `<div class="bh">${foldBtn(`<button type="button" class="bh-fold" data-arg="done" aria-expanded="${!S.shut.done}">${icon('chevron-down')}${got ? `<span class="bh-s">${emo('✅')}</span>` : ''}<span>${got ? 'Done for you' : 'Done in the last 7 days'}</span><span class="soft">${num(done.length)}</span></button>`)}${ghost('See progress', 'view', { arg: 'progress' })}</div>${foldPanel(!S.shut.done, () => `<ul class="rows" role="list">${done.slice(0, shown('done')).map(doneRow).join('')}</ul>${more('done', done.length)}`)}`)}</section>` : ''}${bands.length || done.length ? '' : empty('done', S.area ? 'Nothing open in this area' : 'Nothing open', 'To-dos arrive here from Slack, Notion and your meetings.')}${S.phone ? `<p class="list-foot"><span class="soft">${asOfParts().html}</span>${SRC.refresh ? ghost('Refresh', 'refresh') : ''}</p>` : ''}</div><div class="split-h" role="separator" aria-orientation="vertical" aria-label="Width of the list" aria-valuemin="30" aria-valuemax="64" aria-valuenow="55" tabindex="0" title="Drag to resize. Double-click to reset."></div>${t ? `${S.phone ? '<div class="scrim" data-do="close" aria-hidden="true"></div>' : ''}${card(t, { panel: true })}` : !bands.length && !done.length ? '<div></div>' : `<div class="nothing">${sideMoment(f).replace(' role="status"', '')}</div>`}</div>`;
 }
 
 /* ---------- Progress: one long page that scrolls under its header (the rest of the app keeps its frame). It opens on
@@ -641,8 +643,15 @@ function progress() {
   return { done, open, all, record, start, opening: openingDay(start), days, came, cameIn, level, from, before, net: open.length - before, cols, unknown, old: cols.filter((c) => c.age > 7).flatMap((c) => c.items).reverse(), win: winOf(done, record, open, days, start) };
 }
 /** A section of the page: its question, the answer in a sentence, then its picture and its list. Its id is where the
- * sentence at the top links to; its heading takes focus when one does. */
-const region = (id, h, side, ans, body) => `<section class="pr" id="${id}" aria-labelledby="${id}-h"><div class="qh"><h2 id="${id}-h" tabindex="-1">${h}</h2>${side}</div>${ans ? `<p class="ans">${ans}</p>` : ''}${body}</section>`;
+ * sentence at the top links to; its heading takes focus when one does. On a phone, on the move, the first two sections
+ * show whole and each later one is its question and its answer, the question a fold that opens the rest (S.open). */
+let regionsDrawn = 0;
+const prOpen = (id) => !S.phone || !!S.open[`pr:${id}`];
+const prFold = (id, h) => `<button type="button" class="pr-fold" data-do="fold" data-arg="pr:${id}" aria-expanded="${prOpen(id)}">${h}${icon('chevron-down')}</button>`;
+const region = (id, h, side, ans, body) => {
+  const fold = S.phone && ++regionsDrawn > 2, open = !fold || prOpen(id);
+  return `<section class="pr" id="${id}" aria-labelledby="${id}-h"${fold ? ' data-fold' : ''}><div class="qh"><h2 id="${id}-h" tabindex="-1">${fold ? prFold(id, h) : h}</h2>${open ? side : ''}</div>${ans ? `<p class="ans">${ans}</p>` : ''}${open ? body : ''}</section>`;
+};
 const keyOf = (part, label, n) => `<span class="key">${NAME[part] ? pic(part) : `<i data-part="${part}"></i>`}${label}${n == null ? '' : ` <b>${n}</b>`}</span>`;
 /** A chart a keyboard enters once: one tab stop, the arrow keys move between its marks (main.js, rove). */
 const ROVE = 'data-rove';
@@ -777,7 +786,7 @@ const placesHTML = (w) => { const by = placesOf(w); return by.length ? `<p class
  * filters it, and a chip at its top says so and lets it go. A to-do the record still has opens in All work. Long lists
  * show the latest days, with the earlier ones a press away. */
 function doneListHTML(w, pick) {
-  const all = (pick ? pick.items : w.done).slice().sort((a, b) => (b.day || '').localeCompare(a.day || '')), items = all.slice(0, S.more.win || 16), days = [...new Set(items.map((x) => x.day))];
+  const all = (pick ? pick.items : w.done).slice().sort((a, b) => (b.day || '').localeCompare(a.day || '')), items = all.slice(0, S.more.win || (S.phone ? 5 : 16)), days = [...new Set(items.map((x) => x.day))];
   let first = true;
   const row = (x) => {
     const p = placeOf(x), prs = prsOf(x), open = !!item(x.key), f = first && open; if (open) first = false;
@@ -786,7 +795,7 @@ function doneListHTML(w, pick) {
     return `<li class="dl-r">${areaArt(x.area)}<div class="dl-b">${title}${prs.length ? `<span class="dl-pr">${prs.slice(0, PR_CAP).map((q) => `<a href="${esc(q.url)}" target="_blank" rel="noopener noreferrer"${markAttrs(false)} title="${esc(q.label || '')}">${esc(prName(q))}</a>`).join('')}${prs.length > PR_CAP ? `<span class="soft">+${num(prs.length - PR_CAP)} more</span>` : ''}</span>` : ''}</div><span class="dl-m">${meta}${p ? `<span class="dl-at" title="${esc(capFirst(whereText(x)))}">${placeMark(p)}</span>` : ''}</span></li>`;
   };
   const chip = pick ? `<div class="dl-f"><button type="button" class="k-chip" data-sticker data-do="win" data-arg="${esc(S.win)}" title="Show every one again">${pick.sticker ? `<span class="k-chip-sticker" aria-hidden="true">${art(pick.sticker)}</span>` : pick.mark ? `<span class="k-chip-sticker" aria-hidden="true">${placeMark(pick.mark)}</span>` : ''}${esc(pick.label)} · ${num(pick.items.length)}${icon('xmark')}</button></div>` : '';
-  // Long lists stop after a number of rows, not of days: one big day never lists all of itself.
+  // Long lists stop after a number of rows, not of days (fewer on a phone): one big day never lists all of itself.
   const left = all.length - items.length;
   return `<div class="dl" role="region" aria-label="${pick ? esc(pick.label) : capFirst(rangeNow().done)}">${chip}<div class="dl-days" ${ROVE}>${days.map((d) => { const list = items.filter((x) => x.day === d), whole = all.filter((x) => x.day === d).length; return `<div class="dl-d gut"><p class="dl-h"><b>${d === D.today ? 'Today' : dayShort(d)}</b> <span class="soft">${num(whole)}</span></p><ul class="dl-l" role="list">${list.map(row).join('')}</ul></div>`; }).join('')}</div>${left > 0 ? `<p class="dl-more gut"><span></span>${ghost('Show more', 'more', { arg: 'win' })}<span class="soft">${num(left)} not shown</span></p>` : ''}</div>`;
 }
@@ -841,7 +850,7 @@ function pileRegion({ open, days, came, done, level, from, before, net, start })
   const col = (x, i) => `<button type="button" class="pc" style="--i:${i + 1}"${x.now ? ' data-today' : ''}${x.before ? ' data-before' : ''}${markAttrs(!i)} title="${esc(x.title)}: ${x.before ? 'before Fetch kept a record' : `${num(level[i + 1])} open at the ${unit}’s end, ${num(x.came)} came in, ${num(x.done)} done`}"><span class="pc-up" aria-hidden="true">${x.came ? `<b>${num(x.came)}</b><i data-part="came" style="--v:${x.came / top}"></i>` : ''}</span><span class="pc-dn" aria-hidden="true">${x.done ? `<i data-part="done" style="--v:${x.done / top}"></i><b>${num(x.done)}</b>` : ''}</span><small>${x.label}</small></button>`;
   return region('pr-pile', 'Is the pile shrinking?', '', ans, `<figure class="pile gut">
 <div class="pl-g" aria-hidden="true"><div class="pl-gl"><span class="key"><i data-part="open"></i>Open at the ${unit}’s end</span><span class="pl-tk" style="--y:.5">${num(step)}</span><span class="pl-tk" style="--y:1">${num(lift)}</span></div><div class="pl-gu">${keyOf('came', 'Came in', num(came))}</div><div class="pl-gd">${done.length ? keyOf('done', 'Done', num(done.length)) : ''}</div></div>
-<div class="pl-x"${n > 7 ? ' data-dense' : ''} style="--n:${n}" ${ROVE} role="group" aria-label="Open to-dos at the end of each ${unit}, what came in and what was done. Arrow keys move between the ${unit}s.">${beforeHTML(days)}<div class="pl-plot" aria-hidden="true"><i class="pl-grid" style="--y:.5"></i><i class="pl-grid" style="--y:1"></i><svg viewBox="0 0 1000 100" preserveAspectRatio="none"><path class="pl-line" d="${d}"/></svg><i class="pl-dot" style="--x:${from / n};--y:${before / lift}"></i><i class="pl-dot" style="--x:1;--y:${open.length / lift}"></i><span class="pl-v" data-at="start" style="--x:${from / n};--y:${before / lift}"${from ? ' data-left' : rise ? ' data-below' : ''}><b>${num(before)}</b> open ${fromWords}</span><span class="pl-v" data-at="end" style="--y:${open.length / lift}"${fall ? ' data-below' : ''}><b>${num(open.length)}</b> open now</span></div>${days.map(col).join('')}</div></figure>`);
+<div class="pl-x"${n > 7 ? ' data-dense' : ''} style="--n:${n}" ${ROVE} role="group" aria-label="Open to-dos at the end of each ${unit}, what came in and what was done. Arrow keys move between the ${unit}s.">${beforeHTML(days)}<div class="pl-plot" aria-hidden="true"><i class="pl-grid" style="--y:.5"></i><i class="pl-grid" style="--y:1"></i><svg viewBox="0 0 1000 100" preserveAspectRatio="none"><path class="pl-line" d="${d}"/></svg><i class="pl-dot" style="--x:${from / n};--y:${before / lift}"></i><i class="pl-dot" style="--x:1;--y:${open.length / lift}"></i><span class="pl-v" data-at="start" style="--x:${from / n};--y:${before / lift}"${from ? ' data-left' : rise ? ' data-below' : ''}${open.length > before ? ' data-up' : ''}><b>${num(before)}</b> open ${fromWords}</span><span class="pl-v" data-at="end" style="--y:${open.length / lift}"${fall ? ' data-below' : ''}><b>${num(open.length)}</b> open now</span></div>${days.map(col).join('')}</div></figure>`);
 }
 
 /** What is stuck: every open to-do as its status mark, in a column for each day it has been open, new on the left,
@@ -870,7 +879,7 @@ function stuckRegion({ open, cols, unknown, old }) {
   const n = cols.length + (unknown.length ? 1 : 0);
   const chart = `<div class="ages" style="--n:${n};--old:${Math.max(0, last - 7)}" ${ROVE} role="group" aria-label="Open to-dos by how long they have been open. Arrow keys move between them; press one to open it.">${last > 7 ? `<div class="ages-old" aria-hidden="true"><span>More than a week <b>${num(old.length)}</b></span></div>` : ''}${cols.map((c, i) => `<span class="agest" style="--i:${i + 1}">${chunks(c.items).map((g) => dot(g, c.age)).join('')}</span><small style="--i:${i + 1}"${c.age === last && last > 8 && c.age % 7 ? ' data-end' : ''}>${tick(c)}</small>`).join('')}${unknown.length ? `<span class="agest" data-unknown style="--i:${n}">${chunks(unknown).map((g) => dot(g, null)).join('')}</span><small style="--i:${n}">Unknown</small>` : ''}</div>`;
   const key = `<div class="ag-g">${states.map(([k, l]) => keyOf(k, l, num(open.filter((t) => partOf(t) === k).length))).join('')}${u > 1 ? `<span class="unit-key">1 mark = ${num(u)} to-dos</span>` : ''}</div>`;
-  const shownOld = S.more.old ? old : old.slice(0, 10);
+  const shownOld = S.more.old ? old : old.slice(0, S.phone ? 5 : 10);
   let f2 = true;
   const row = (t) => { const age = daysApart(t.seen, D.today), who = t.state === 'waiting' && t.people.length ? `waits on ${t.people.map((p) => D.people[p]?.name || p).join(', ')}` : '', f = f2; f2 = false; return `<li class="dl-r">${markOf(t)}<div class="dl-b"><button type="button" class="dl-t" data-do="open" data-id="${esc(t.id)}"${markAttrs(f)}>${esc(t.title)}</button></div><span class="dl-m">${[t.area ? `${areaArt(t.area)}<span class="dl-ma" title="${esc(t.area)}">${esc(t.area)}</span>` : '', `<span>open ${plural(age, 'day')}</span>`, who ? `<span class="dl-ma" title="${esc(who)}">${esc(who)}</span>` : ''].filter(Boolean).join('<span aria-hidden="true">·</span>')}</span></li>`; };
   const list = old.length ? `<div class="dl-d gut stuck-l"><div class="dl-h"><p><b>Open more than a week</b> <span class="soft">${num(old.length)}</span></p>${walkable.length ? btn(`Rescue the oldest ${walkable.length}`, 'walkold', '', { variant: 'secondary', size: 's' }) : ''}</div><div><ul class="dl-l" role="list" ${ROVE}>${shownOld.map(row).join('')}</ul>${old.length > shownOld.length ? `<p class="dl-more">${ghost(`Show all ${num(old.length)}`, 'more', { arg: 'old' })}</p>` : ''}</div></div>` : '';
@@ -904,7 +913,7 @@ function signalsRegion({ cameIn, done }) {
   const src = breakdown([], cameIn, (x) => x.source || 'other'), srcTop = Math.max(1, ...src.map((r) => r.open));
   const leads = done.map(waited).filter((x) => x != null), mid = median(leads), slow = Math.max(0, ...leads), span = Math.max(7, slow);
   const at = new Map(); for (const v of leads) at.set(v, (at.get(v) || 0) + 1);
-  const sig = (h, ans, body) => `<section class="sig" aria-label="${h}"><h3>${h}</h3><p class="ans">${ans}</p>${body}</section>`;
+  const sig = (h, ans, body) => { const id = `sig-${h.split(' ')[0].toLowerCase()}`, fold = S.phone && !!ans; return `<section class="sig" aria-label="${h}"${fold ? ' data-fold' : ''}><h3>${fold ? prFold(id, h) : h}</h3><p class="ans">${ans}</p>${!fold || prOpen(id) ? body : ''}</section>`; };
   const R = rangeNow(), none = `<p class="soft">Nothing came in ${R.in}.</p>`;
   const agenda = cameIn.length ? sig('Who sets the agenda?', `<b>${num(asked)}</b> of ${num(cameIn.length)} asked of you.`, `<div class="split" ${ROVE} role="group" aria-label="Asked of you and started by you">${[['asked', 'Asked of you', asked], ['own', 'You started', own]].filter(([, , v]) => v).map(([k, l, v], i) => `<span class="split-p" data-part="${k}" style="--v:${v}"${markAttrs(!i)} title="${l}: ${num(v)} of ${num(cameIn.length)}"><b>${num(v)}</b></span>`).join('')}</div><p class="keyrow small">${keyOf('asked', 'Asked of you')}${keyOf('own', 'You started')}</p>`) : sig('Who sets the agenda?', '', none);
   const where = src.length ? sig('Where does it come in?', `Most from <b>${esc(SOURCE[src[0].label]?.[0] || 'elsewhere')}</b>: ${num(src[0].open)} of ${num(cameIn.length)}.`, `<div class="srcs" ${ROVE} role="group" aria-label="Where it comes in">${src.sort((a, b) => b.open - a.open).map((r, i) => `<div class="src"${markAttrs(!i)} title="${esc(SOURCE[r.label]?.[0] || 'Elsewhere')}: ${plural(r.open, 'to-do')} came in"><span class="src-m">${SOURCE[r.label] ? placeMark(r.label) : icon('inbox')}</span><span class="src-l">${esc(SOURCE[r.label]?.[0] || 'Elsewhere')}</span><span class="src-t" aria-hidden="true"><i style="--v:${r.open / srcTop}"></i><b>${num(r.open)}</b></span></div>`).join('')}</div>`) : sig('Where does it come in?', '', none);
@@ -924,17 +933,20 @@ function headSay(P) {
   return `<p class="head-say">${R.head}: ${link('pr-win', `${num(n)} done`)}${w.lv.at ? ` <span class="head-lv" title="${esc(w.lv.at.name)} ${w.pace != null ? 'pace' : 'week'}">${art(w.lv.at.sticker)}</span>` : ''}, ${link('pr-pile', `${num(P.came)} came in`)}, ${pile}, and ${stuck}.</p>`;
 }
 
+/** On a phone, All work's one accent: walk through what is on today, as cards, when anything is. Short, so the header
+ * keeps one line; its name says it whole. */
+const walkTodayHead = () => { const n = todayLeft().length; return n ? btn(`Walk through ${num(n)}`, 'today', '', { variant: 'accent', size: 's' }).replace('<button ', `<button aria-label="Walk through today’s ${num(n)}" `) : ''; };
 /** The empty places' one action: walk through what is on today, when anything is. */
 const walkToday = () => { const n = todayLeft().length; return n ? btn(`Walk through today’s ${num(n)}`, 'today', '', { variant: 'secondary', size: 's' }) : ''; };
 /** Before the record has a single day: one place for the whole page, no charts of nothing and no counts from before. */
 const firstDay = () => `<div class="pr-first">${empty('peek', 'Fetch starts counting today', 'Finish a to-do and it lands here as a sticker.', { cls: 'win-empty', small: true, actions: walkToday() })}</div>`;
 function renderProgress() {
-  const P = progress();
+  const P = progress(); regionsDrawn = 0;
   // The first import is the starting pile. Show the first stickers as soon as something is done,
   // but leave day-to-day comparisons until there is an earlier day to compare with.
   if (!P.start || (P.opening && !P.done.length)) return `<header class="vh"><h1>Track progress</h1></header>
 <div class="k-card sheet prog" data-pane="progress">${firstDay()}</div>`;
-  return `<header class="vh"><div class="vh-t"><h1>Track progress</h1><span class="soft range">${rangeNow().head}, ${rangeText(WEEK[0], WEEK[WEEK.length - 1])}</span></div><span class="grow"></span><ui-toggle-group class="k-toggle-group" id="range" aria-label="Count over" deselectable="false" value="${S.range}">${Object.entries(RANGES).sort((a, b) => ['week', '7', '14', 'weeks'].indexOf(a[0]) - ['week', '7', '14', 'weeks'].indexOf(b[0])).map(([k, r]) => `<ui-toggle value="${k}"><button type="button"><span class="k-toggle-label" data-label="${r.label}">${r.label}</span></button></ui-toggle>`).join('')}</ui-toggle-group>${iconBtn('Copy summary', 'summary', '', icon('copy'))}</header>
+  return `<header class="vh"><div class="vh-t"><h1>Track progress</h1><span class="soft range"><span class="range-h">${rangeNow().head}, </span>${rangeText(WEEK[0], WEEK[WEEK.length - 1])}</span></div><span class="grow"></span><ui-toggle-group class="k-toggle-group" id="range" aria-label="Count over" deselectable="false" value="${S.range}">${Object.entries(RANGES).sort((a, b) => ['week', '7', '14', 'weeks'].indexOf(a[0]) - ['week', '7', '14', 'weeks'].indexOf(b[0])).map(([k, r]) => `<ui-toggle value="${k}"><button type="button"><span class="k-toggle-label" data-label="${r.label}">${r.label}</span></button></ui-toggle>`).join('')}</ui-toggle-group>${iconBtn('Copy summary', 'summary', '', icon('copy'))}</header>
 <div class="k-card sheet prog" data-pane="progress">${P.opening ? winRegion(P) + impactRegion(P) : headSay(P) + winRegion(P) + impactRegion(P) + pileRegion(P) + stuckRegion(P) + mixRegion(P) + signalsRegion(P)}</div>`;
 }
 /* The view's one moment, after it is drawn: a sticker lands only the first time it is seen, ever (the stickers seen
@@ -1111,17 +1123,17 @@ const skyArt = (ball, mood) => `<svg class="pup sun" viewBox="0 0 32 32" aria-hi
 const sky = (dark, ball = false) => `<button type="button" class="sky" role="switch" aria-checked="${dark}" aria-label="Dark mode" title="Light or dark" data-do="theme"${ball ? ' data-ball' : ''}>${skyArt(ball, S.mood)}</button>`;
 /* The side: the pup, search as a quiet field right under it, the views, and the button that folds the side at its foot
    (and the [ key). Folded, the side is a column of icons, each naming itself in a tooltip to the right. On a phone: the
-   pup and search on top, All work, and one button under the thumb that walks today's to-dos as cards. */
+   pup and search on top, and the views as three tabs under the thumb, put away while a walk is under way (its own
+   bar is under the thumb then). */
 function renderNav() {
   const ball = fetched().ball, count = D ? { work: DB.items.filter(live).length } : {}, shut = S.navShut && !S.phone;
   const cur = (v) => (S.chunk ? S.chunk.back === v : S.view === v);
-  const left = todayLeft().length;
   $('nav').dataset.tipSide = 'right';
   $('nav').innerHTML = `<div class="brand">${sky(isDark(), ball)}</div>
 <div class="nav-g find"><button type="button" class="nav-i search-f" data-do="search" aria-label="Search, Command K" aria-haspopup="dialog"${shut ? ' title="Search  ⌘K"' : ''}>${icon('magnifying-glass')}<span class="nav-l">Search</span><kbd>⌘K</kbd></button></div>
-<div class="nav-g views">${S.phone ? '' : VIEWS.map(([v, label]) => navItem(v, label, cur(v), count[v])).join('')}</div>
+<div class="nav-g views"${S.phone && S.chunk ? ' hidden' : ''}>${VIEWS.map(([v, label]) => navItem(v, label, cur(v), count[v])).join('')}</div>
 <span class="grow"></span>
-${S.phone ? (left && !S.chunk && S.view === 'work' && !S.sel ? `<div class="pin">${btn(`Walk through today’s ${num(left)}`, 'today', '', { variant: 'accent' })}</div>` : '') : `<div class="nav-g foot">${navToggle()}</div>`}`;
+${S.phone ? '' : `<div class="nav-g foot">${navToggle()}</div>`}`;
   // a run that lands while the page is open: the new ball bounces once
   if (S.bounce) { S.bounce = false; const ms = duration('large') * 2; if (ms) $('nav').querySelector(`.sky svg.${isDark() ? 'moon' : 'sun'} .ball`)?.animate([{ translate: '0 -7px' }, { translate: '0 0' }, { translate: '0 -2.5px' }, { translate: '0 0' }], { duration: ms, easing: easing('large') }); }
 }
@@ -1243,7 +1255,7 @@ ${sec('Tools', `<div class="set-g">${SET_TOOLS.filter((t) => tool(t)).map((t) =>
 function commandItems() {
   const areas = [...new Set(DB.items.filter(live).map((t) => t.area).filter(Boolean))].sort();
   return [
-    { type: 'group', label: 'Go to', items: [...VIEWS.filter(([v]) => !S.phone || v === 'work').map(([v, l]) => ({ value: `view:${v}`, label: l })), ...areas.map((a) => ({ value: `area:${a}`, label: a, keywords: ['area'] }))] },
+    { type: 'group', label: 'Go to', items: [...VIEWS.map(([v, l]) => ({ value: `view:${v}`, label: l })), ...areas.map((a) => ({ value: `area:${a}`, label: a, keywords: ['area'] }))] },
     { type: 'group', label: 'To-dos', items: DB.items.filter((t) => !t.done && !t.gone).map((t) => ({ value: `open:${t.id}`, label: t.title, keywords: [t.area, t.type, NAME[stateOf(t)], ...t.people].filter(Boolean) })) },
     { type: 'group', label: 'Actions', items: [{ value: 'undo:', label: 'Undo the last change', disabled: !changes.canUndo() }, { value: 'theme:', label: 'Switch between light and dark' }, { value: 'keys:', label: 'Show the key' }] },
   ];
@@ -1296,8 +1308,6 @@ function adopt(next) {
   asOf();
 }
 function render() {
-  // a phone has no Calendar or Progress: it shows All work, and the view comes back when the screen is wide again
-  if (S.phone && ['calendar', 'progress'].includes(S.view)) { S.wideView = S.view; S.view = 'work'; }
   if (S.view === 'walk' && !S.chunk) S.view = 'work';
   document.querySelector('.app').dataset.nav = S.navShut && !S.phone ? 'shut' : 'open';
   if (!D) { renderNav(); $('view').dataset.view = S.view; $('view').innerHTML = waitingHTML(); return; }
@@ -1408,10 +1418,10 @@ document.addEventListener('scroll', (e) => {
   const bar = document.querySelector('[data-bar]'); if (bar) bar.innerHTML = barHTML(item(id), i, cards.length);
   liftToasts();
 }, { capture: true, passive: true });
-/** A toast sits over whatever is pinned to the foot of a phone's screen (the walk's button, a sheet's), never on it. */
+/** A toast sits over whatever is pinned to the foot of a phone's screen (the tabs, the walk's button, a sheet's), never on it. */
 function liftToasts() {
   if (!S.phone) { document.documentElement.style.removeProperty('--lift'); return; }
-  const foot = document.querySelector('.panel:not([inert]) .f-foot'), h = foot ? foot.offsetHeight : ($('nav').querySelector('.pin')?.offsetHeight || 0) + (document.querySelector('[data-bar]')?.offsetHeight || 0);
+  const foot = document.querySelector('.panel:not([inert]) .f-foot'), h = foot ? foot.offsetHeight : ($('nav').querySelector('.views:not([hidden])')?.offsetHeight || 0) + (document.querySelector('[data-bar]')?.offsetHeight || 0);
   document.documentElement.style.setProperty('--lift', `${h}px`);
 }
 /* Tooltips: the kit's Tooltip on UI SDK, one for the whole page (body.html, #tip), opened by its controller against
@@ -1453,6 +1463,8 @@ document.addEventListener('pointerover', (e) => { if (!HOVERS.matches) return; c
 document.addEventListener('pointerout', (e) => { const from = e.target.closest?.('[title], [data-tip]'); if (from && !from.contains(e.relatedTarget)) hideTip(); });
 document.addEventListener('focusin', (e) => { const el = e.target.closest?.('[title]'); if (el && e.target.matches(':focus-visible')) showTip(el); });
 document.addEventListener('focusout', hideTip); document.addEventListener('pointerdown', hideTip); document.addEventListener('scroll', hideTip, true);
+// With no pointer to point (a phone), a chart's mark that only says its numbers says them when tapped, until the next tap or scroll.
+document.addEventListener('click', (e) => { if (HOVERS.matches) return; const el = e.target.closest?.('.prog [data-mark][title]:not([data-do])'); if (el) showTip(el); });
 /* A redraw replaces what the pointer is on, and the browser does not call the new row hovered until the pointer
    moves: its hover action and its fill would blink off and fade back in. So the row and the band under the pointer
    are marked as they are drawn, and the mark goes with the pointer's next move, when :hover is true again. */
@@ -1508,7 +1520,7 @@ async function agent(id) {
 }
 const RUN = {
   // a view chosen from inside the key (Every part) puts the key away, so it never covers the view it opened
-  view: (a) => { Object.assign(S, { view: a, wideView: null, page: 0, area: null, chunk: null, sel: null, cur: null, fetched: false }); PANE = {}; if (!$('keys').hidden) showKey(false); render(); scrollTo(0, 0); $('view').scrollTop = 0; },
+  view: (a) => { Object.assign(S, { view: a, page: 0, area: null, chunk: null, sel: null, cur: null, fetched: false }); PANE = {}; if (!$('keys').hidden) showKey(false); render(); scrollTo(0, 0); $('view').scrollTop = 0; },
   page: (a) => { S.page = a === '0' ? 0 : Math.max(-PAGES_BACK, Math.min(PAGES_AHEAD, S.page + Number(a))); S.sel = null; render(); },
   // from Progress: a bar goes to its area, or to All work grouped the same way; a dot opens its to-do there
   go: (a) => { const kind = a.slice(0, a.indexOf(':')), label = a.slice(kind.length + 1); if (kind === 'area' && label !== 'No area') { S.shut.done = false; RUN.area(label); return; } RUN.view('work'); S.group = kind; render(); },
@@ -1597,6 +1609,9 @@ document.addEventListener('pointerup', endGrip); document.addEventListener('poin
 
 const OPENERS = new Set(['show', 'open', 'walk', 'walkband', 'walkall', 'walkold', 'person']);
 document.addEventListener('click', (e) => {
+  // on a phone a later section of Track progress is folded: the sentence's link opens it, then goes to it
+  const to = e.target.closest?.('.head-say a[href^="#"]'), id = to?.getAttribute('href').slice(1);
+  if (to && !prOpen(id) && $(id)?.hasAttribute('data-fold')) { e.preventDefault(); S.open[`pr:${id}`] = true; render(); $(id)?.scrollIntoView({ block: 'start' }); $(`${id}-h`)?.focus({ preventScroll: true }); return; }
   if (Date.now() - gripEnded < 300 && e.target.closest?.('[data-drag]')) return; // the press that ended a stretch or a drag is not a press on that block
   const b = e.target.closest?.('[data-do]'); if (!b || b.disabled) return;
   const d = b.dataset, again = `[data-do="${d.do}"]${d.arg ? `[data-arg="${CSS.escape(d.arg)}"]` : ''}${d.id ? `[data-id="${CSS.escape(d.id)}"]` : ''}`;
@@ -1703,9 +1718,8 @@ document.addEventListener('drop', (e) => {
   const s = Math.max(H0 * 60, Math.min(Math.round((((e.clientY - box.top) / px) * 60 + H0 * 60 - len / 2) / 15) * 15, H1 * 60 - len)), day = DAYS.find((x) => x.key === z.dataset.drop);
   changes.change(`Planned ${day.key === D.today ? 'today' : day.short}, ${hm(s)}`, (db) => { const x = db.items.find((y) => y.id === id); x.slot = { day: day.key, s, e: s + len, set: true }; x.day = day.key; if (day.key !== D.today) x.ready = false; });
 });
-/** What changes with the screen. A phone keeps no filter or grouping it has no control for; a view it lacks comes
- * back when the screen is wide again. */
-function fitScreen() { S.phone = PHONE.matches; if (!S.phone && S.wideView) { S.view = S.wideView; S.wideView = null; } if (S.phone) { S.group = 'focus'; S.detail = false; } }
+/** What changes with the screen. A phone keeps no filter or grouping it has no control for. */
+function fitScreen() { S.phone = PHONE.matches; if (S.phone) { S.group = 'focus'; S.detail = false; } }
 PHONE.addEventListener('change', () => { fitScreen(); render(); });
 fitScreen();
 // The footer, drawn once: the time of the data, Refresh when the source can read again, and the key's trigger, which
@@ -1729,7 +1743,6 @@ RUN.refresh = () => SRC.refresh?.();
 RUN.retry = () => SRC.retry?.();
 const first = SRC.initial();
 if (first) adopt(first); else asOf();
-if (S.phone && S.view !== 'parts') S.view = 'work';
 render();
 // The source's hooks into the page: new data, a message, what stops the first read, preferences that arrived later.
 // Every redraw the page starts on its own (new data, late preferences) goes through renderFree: while the person is

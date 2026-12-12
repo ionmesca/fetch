@@ -54,8 +54,9 @@ one to-do in focus, the rest beside it. Any band, area, day or person can become
 ball beside All work's title sorts the list into New, With news and Done for you. While the page reads, and where a
 list is empty, the pup is drawn whole, doing something.
 
-**On a phone** the page is All work as one list, with one button under the thumb that walks today's to-dos as cards to
-swipe, and a to-do opening as a sheet. Planning (the calendar, Progress, grouping) waits for a wider screen.
+**On a phone** the three views are tabs under the thumb. All work is one list, with Walk through in its header that
+walks today's to-dos as cards to swipe, and a to-do opening as a sheet. Track progress is one page to scroll, its later
+sections folded to their question and answer. Calendar is not on the phone yet, and grouping waits for a wider screen.
 
 **Every change has Undo.** The page saves each change to Notion behind you and says when it is saved. If a part of a
 change does not land, it reads what Notion holds, shows that, and offers Retry.
