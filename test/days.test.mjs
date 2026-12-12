@@ -1,7 +1,7 @@
 // The page's reckoning (app/days.mjs): snooze words, suggested slots, the moment.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { busyMinutes, fit, momentOf, parseSnooze, whenText, earlierPages } from '../app/days.mjs';
+import { busyMinutes, fit, parseSnooze, whenText, earlierPages } from '../app/days.mjs';
 
 const fri = { today: '2026-12-04', now: 9 * 60 + 40 };
 const said = (words, ctx = fri) => { const w = parseSnooze(words, ctx); return w && whenText(w, ctx.today); };
@@ -24,14 +24,6 @@ test('suggested slots fill the gaps in order and leave out what does not fit', (
   const meetings = [{ s: 11 * 60 + 15, e: 12 * 60 }, { s: 12 * 60, e: 17 * 60 + 30 }];
   const got = fit([{ id: 'a', len: 45 }, { id: 'b', len: 60 }, { id: 'c', len: 30 }], meetings, 9 * 60 + 45);
   assert.deepEqual(got, { a: { s: 585, e: 630 }, c: { s: 630, e: 660 } }, 'b (an hour) has no room before 18:00; c takes the gap b left');
-});
-
-test('the moment follows the clock and the meetings', () => {
-  const meetings = [{ s: 11 * 60 + 15, e: 12 * 60 }, { s: 12 * 60 + 30, e: 13 * 60 }, { s: 15 * 60, e: 15 * 60 + 30 }];
-  assert.equal(momentOf(9 * 60 + 40, meetings).kind, 'morning');
-  assert.deepEqual([momentOf(12 * 60 + 18, meetings).kind, momentOf(12 * 60 + 18, meetings).gap], ['meeting', 12]);
-  assert.deepEqual([momentOf(14 * 60 + 5, meetings).kind, momentOf(14 * 60 + 5, meetings).gap], ['gap', 55]);
-  assert.equal(momentOf(17 * 60 + 5, meetings).kind, 'close');
 });
 
 test('busy time counts an overlap once and stays inside the stretch', () => {

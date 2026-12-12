@@ -22,7 +22,11 @@ for (const face of document.fonts) face.load().catch(() => {});
 // when the source reads again (adopt, below). Until the first read, D is null and the page says it is reading.
 let D = null, DB = { items: [] };
 const VIEWS = [['work', 'Work'], ['calendar', 'Plan ahead'], ['progress', 'Track progress']];
-const S = { navShut: SRC.pref('navShut') !== false, view: 'work', now: SRC.now(), page: 0, by: 'area', detail: false, chunk: null, cur: null, sel: null, area: null, group: 'focus', more: {}, open: {}, kids: {}, shut: { done: true, snz: true, ...(SRC.pref('shut') || {}) }, copied: {}, poolBy: 'area', doneBy: 'area', win: null, range: '7', calDay: 0, calPool: false, meeting: null };
+const S = { navShut: SRC.pref('navShut') !== false, view: 'work', now: SRC.now(), page: 0, by: 'area', detail: false, chunk: null, cur: null, sel: null, area: null, group: 'focus', more: {}, open: {}, kids: {}, shut: { done: true, snz: true, ...(SRC.pref('shut') || {}) }, copied: {}, poolBy: 'area', doneBy: 'area', win: null, range: '7', calDay: 0, calPool: false, meeting: null,
+  // set as the page runs: the screen (phone, listW), what was fetched and the look it is counted from (fetched, took,
+  // fromKept, bounce, landed), the pup's mood, the source's status, where focus goes back to (origin), the walk's card
+  // held through a read (keep), a grouping the person chose (groupChosen, poolByChosen), No time yet's order (poolOrder)
+  phone: undefined, listW: undefined, fetched: undefined, took: undefined, fromKept: undefined, bounce: undefined, landed: undefined, mood: undefined, status: undefined, origin: undefined, keep: undefined, groupChosen: undefined, poolByChosen: undefined, poolOrder: undefined };
 // The days ahead (the five the page opens on, then ten more for the Calendar's later weeks), the week behind, and the
 // rest that follows from the data: set by adopt() whenever data arrives.
 let DAYS = [], TODAY = null, H1 = 19, WEEK = [], COLS = [], EARLIER = [], PAGES_BACK = 0, PAGES_AHEAD = 0;
@@ -1948,7 +1952,7 @@ keysPop.addEventListener('openchange', (e) => {
 }, true);
 /* Every part: one page of each thing the page draws, in each of its states, with made-up to-dos. It is drawn by
    the same functions as the page (for the length of the drawing, the specimens stand in for the to-dos), so it shows
-   what the page shows. Nothing on it can be pressed. Reached from the key; build.mjs --parts publishes it alone. */
+   what the page shows. Nothing on it can be pressed. Reached from the key. */
 const PART_DAY = 'parts-day';
 function specimens() {
   const base = { area: 'Design system', type: 'Review', state: 'todo', pri: null, est: 30, waitingOn: null, due: null, people: [], ready: false, unread: false, act: null, start: { kind: 'do', label: 'Next step', act: 'Mark done' }, kids: [], trail: [], links: [], slot: null };
@@ -2029,7 +2033,7 @@ function commandItems(typed) {
   const views = VIEWS.map(([v, label], i) => ({ value: 'view:' + v, label, glyph: VIEW_ICON[v][+(v === S.view)], hint: hints[i], key: i + 1 }));
   const actions = [
     { value: 'today:', label: 'Walk through today', glyph: icon('play'), hint: today.length ? plural(today.length, 'to-do') : 'Nothing left today', disabled: !today.length },
-    ...(SRC.refresh ? [{ value: 'refresh:', label: 'Fetch again', glyph: icon('refresh'), keywords: ['refresh'], hint: D?.run ? 'Fetched ' + D.run.time : D?.asOf }] : []),
+    { value: 'refresh:', label: 'Fetch again', glyph: icon('refresh'), keywords: ['refresh'], hint: D?.run ? 'Fetched ' + D.run.time : D?.asOf },
     { value: 'theme:', label: isDark() ? 'Switch to light' : 'Switch to dark', glyph: isDark() ? icon('sun-bright') : icon('moon'), keywords: ['theme'] },
     { value: 'undo:', label: 'Undo the last change', glyph: icon('undo'), key: '⌘Z', disabled: !changes.canUndo(), hint: changes.canUndo() ? '' : 'Nothing to undo yet' },
   ];
@@ -2667,7 +2671,7 @@ PHONE.addEventListener('change', () => { fitScreen(); render(); });
 fitScreen();
 // Keep the Key trigger mounted. The same time control ends Work on a phone.
 function stamp() {
-  return SRC.refresh ? '<button type="button" class="k-button" data-variant="ghost" data-size="s" data-asof data-do="refresh"></button>' : '<span class="soft" data-asof></span>';
+  return '<button type="button" class="k-button" data-variant="ghost" data-size="s" data-asof data-do="refresh"></button>';
 }
 const grass = `<svg class="grass" viewBox="0 0 48 24" aria-hidden="true" focusable="false">
   <path d="M7 25Q6 21 2 18Q8 19 10 25ZM11 25Q10 19 14 15Q13 21 13 25Z"/>
@@ -2686,21 +2690,18 @@ function asOfParts() {
   return { html: `Fetched ${esc(when)}${lost ? ` · <span class="lost">${esc(lost)}</span>` : ''}`, title: `The automation’s last run. The page read Notion ${D.asOf}${took}.` };
 }
 function asOf() {
-  const a = asOfParts(), failed = D && SRC.readFailed?.();
+  const a = asOfParts(), failed = D && SRC.readFailed();
   for (const el of document.querySelectorAll('[data-asof]')) {
     if (el === tipFor) hideTip();
     el.hidden = !D;
     el.innerHTML = `<span>${a.html}</span>${failed ? ' <strong>Try again</strong>' : ''}`;
-    if (SRC.refresh) {
-      el.title = `Fetch again. ${a.title}`.trim();
-      el.setAttribute('aria-label', `${el.firstChild.textContent}. ${failed ? 'Try again' : 'Fetch again'}`);
-    } else el.title = a.title;
+    el.title = `Fetch again. ${a.title}`.trim();
+    el.setAttribute('aria-label', `${el.firstChild.textContent}. ${failed ? 'Try again' : 'Fetch again'}`);
   }
 }
-RUN.refresh = () => SRC.refresh?.();
-RUN.retry = () => SRC.retry?.();
-const first = SRC.initial();
-if (first) adopt(first); else asOf();
+RUN.refresh = () => SRC.refresh();
+RUN.retry = () => SRC.retry();
+asOf();
 render();
 // The source's hooks into the page: new data, a message, what stops the first read, preferences that arrived later.
 // Every redraw the page starts on its own (new data, late preferences) goes through renderFree: while the person is
@@ -2720,6 +2721,6 @@ SRC.start({
   prefs: () => { readLists(); Object.assign(S.shut, SRC.pref('shut') || {}); keptTheme(); keptRange(); if (SRC.pref('navShut') != null) S.navShut = SRC.pref('navShut') !== false; const w = Number(SRC.pref('listW')); if (w > 0) S.listW = w; if (D) renderFree(); },
   // the data is taken down (the last visit's copy, when Notion's door turns out closed): the page says why, as before a first read
   drop: (s) => { planner.close(); $('cmdk').open = false; D = null; DB = { items: [] }; S.cur = S.sel = null; S.status = s; render(); asOf(); },
-  asOf, render,
+  asOf,
 });
 }

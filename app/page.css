@@ -112,11 +112,11 @@ html,.side,.f-body,.ages,.cal,.ago,.bands,.stage,.pool,.index,.sheet,.keys{scrol
    padding, since a sheet's parts bring their own. It may hold two parts side by side, a hairline between them: a list or
    a grid, and the to-do that was opened from it. */
 .app .sheet{--k-pad:0;--k-pad-top:0;--k-pad-bottom:0;--k-gap:0;padding:0;gap:0;margin-block-start:var(--ls-space-l);min-inline-size:0}
-.f-title,.q h2,.k-display{text-wrap:balance}
+.f-title,.k-display{text-wrap:balance}
 .ctx,.ans,.ev-x,.draft p{text-wrap:pretty}
 @media (hover:hover) and (pointer:fine){
   .blk:hover .grip::after{opacity:1;transition-duration:var(--ls-hover-in)}
-  button.bar-row:hover,.nav-i:hover:not([aria-current="page"]),.ix:hover:not([aria-current="true"]),.upnext:hover,.snz-pick:hover{background:var(--ls-quiet);transition-duration:var(--ls-hover-in)}
+  .nav-i:hover:not([aria-current="page"]),.ix:hover:not([aria-current="true"]),.upnext:hover,.snz-pick:hover{background:var(--ls-quiet);transition-duration:var(--ls-hover-in)}
   .row:hover:not([aria-current="true"]){--fill:var(--row-bg)}
   .row-snz:hover{color:var(--ls-neutral-10);background:var(--ls-quiet-strong)}
   :is(.bands,.bands-x) .bh:hover{background:var(--ls-quiet-strong)}
@@ -141,7 +141,7 @@ html,.side,.f-body,.ages,.cal,.ago,.bands,.stage,.pool,.index,.sheet,.keys{scrol
 /* Pressed: the answer a finger gets the moment it lands, since touch has no hover (and a mouse gets one step more
    than its hover). A fill for what has one, the tick gives a little, a plain word darkens. A row is pressed through
    its title, which covers it, so pressing its tick or its snooze does not light the row. */
-:is(button.bar-row,.nav-i:not([aria-current="page"]),.ix:not([aria-current="true"]),.upnext,.snz-pick,.row-snz,.kb,.poolrow,.dot,.mix-r,.pc,.ic,.bdg:not([aria-pressed="true"]),button.shelf-day:not([aria-pressed="true"]),.place:not([aria-pressed="true"]),.urgent-l,a.rel):active{background:var(--ls-quiet-strong);transition-duration:var(--ls-hover-in)}
+:is(.nav-i:not([aria-current="page"]),.ix:not([aria-current="true"]),.upnext,.snz-pick,.row-snz,.kb,.poolrow,.dot,.mix-r,.pc,.ic,.bdg:not([aria-pressed="true"]),button.shelf-day:not([aria-pressed="true"]),.place:not([aria-pressed="true"]),.urgent-l,a.rel):active{background:var(--ls-quiet-strong);transition-duration:var(--ls-hover-in)}
 .row:not([aria-current="true"]):has(button.row-t:active){--fill:var(--ls-quiet-strong)}
 :is(.bands,.bands-x) .bh:has(button.bh-fold:active){background:var(--ls-quiet-strong)}
 button.k-chip:active{background-color:var(--ls-neutral-5)}
@@ -375,7 +375,7 @@ ui-collapsible.fold-c,.fold-c ui-collapsible-trigger,.fold-c ui-collapsible-pane
 .pri i:nth-child(3){block-size:100%}
 .pri i:nth-child(1),.pri:is([data-pri="medium"],[data-pri="high"]) i:nth-child(2),.pri[data-pri="high"] i:nth-child(3){background:var(--ls-neutral-9)}
 /* Figures that change keep one width. */
-.vh .soft,.k-chip,.status,.bh .soft,.sec-l .soft,.ev-t,.agec small,.nav-i .soft{font-variant-numeric:tabular-nums}
+.vh .soft,.k-chip,.status,.bh .soft,.sec-l .soft,.ev-t,.nav-i .soft{font-variant-numeric:tabular-nums}
 /* A menu's items each start with a sign, in one column; the current choice of a choosing menu ends with a tick. */
 .mi{display:inline-grid;place-items:center;inline-size:var(--ls-leading-s);margin-inline-end:var(--ls-space-xs);vertical-align:middle;--k-font:var(--ls-text-s)}
 .mi .st{--b:var(--ls-leading-xs);--k-font:var(--ls-text-xxs)}

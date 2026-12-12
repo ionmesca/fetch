@@ -1,7 +1,6 @@
 // SIGNALS. What Progress draws, worked out from plain lists so it can be tested without a page. A "thing" is any to-do,
 // open or done, as { seen, day, area, type, origin, source }: `seen` the day it first showed in the record, `day` the
 // day it was done (done ones only). Days are 'YYYY-MM-DD' keys.
-//   flow(days, done, all)        for each day, how many were done and how many came in
 //   pile(days, things)           how many were open at the end of each day; a thing is { seen, left }, `left` the day
 //                                it left the pile (done, or set aside) or null while it is open
 //   breakdown(done, open, key, part)  done and open counted under each key (an area, a type), most done first; with
@@ -22,8 +21,6 @@
 //   SHELF, shelfFit(top, colW)   how the shelf of done stickers holds a lot: the unit, how many abreast, the rows, the
 //                                sticker's size and the shelf's height, for the tallest column and a column's width
 import { addDays, daysApart, isWorkday } from './days.mjs';
-
-export const flow = (days, done, all) => days.map((k) => ({ day: k, done: done.filter((x) => x.day === k).length, came: all.filter((x) => x.seen === k).length }));
 
 /** A thing with no first day was there before the record began: it counts from the first day. */
 export const pile = (days, things) => days.map((k) => things.filter((x) => (x.seen || '') <= k && !(x.left && x.left <= k)).length);

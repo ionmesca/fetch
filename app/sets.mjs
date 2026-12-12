@@ -99,7 +99,7 @@ function drawn(n) {
   // only below the shoulders; the paper fills the square without a line, so no edge shows at the crop.
   return `<rect width="48" height="48" fill="${palette[bg][1]}" stroke="none"/><g transform="translate(24 26) scale(.9) translate(-24 -26)">${back ? path(back, hair) : ''}${path('M4 51Q7 37 24 36Q41 37 44 51', tee)}${path('M19 32L18 38Q24 44 30 38L29 32', skin)}<g transform="rotate(${[-5, 4, -2, 2][n % 4]} 24 26)">${head}</g></g>`;
 }
-export const doodleIndex = (name) => (hash(name) >>> 3) % DOODLES;
+const doodleIndex = (name) => (hash(name) >>> 3) % DOODLES;
 /** One of the 24, by its number. */
 export const doodleAt = (n) => `<svg class="doodle" viewBox="0 0 48 48" aria-hidden="true" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${drawn(n)}</svg>`;
 /** A person's doodle, picked from their name. */

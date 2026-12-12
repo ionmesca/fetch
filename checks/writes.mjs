@@ -7,7 +7,7 @@
 // (findings 1 to 13), the second review (9293b15) and the third (d32d7aa): each check there failed on the build it was
 // found in. (The save path's failures, write by write, are checked in test/save-checks.mjs.)
 import { chromium } from '@playwright/test';
-import { pageId, queries, toPage } from '../app/record/shape.mjs';
+import { queries, toPage } from '../app/record/shape.mjs';
 import { setNow, todayKey } from '../app/days.mjs';
 process.env.TZ = 'Europe/Berlin'; // the page's own time zone, for working out what Notion holds as the page would show it
 const here = (p) => new URL(p, import.meta.url).pathname;
@@ -132,7 +132,6 @@ say('what the person has opened is kept in the artifact\'s own database, under h
 /* ---------- the review of the first live build: each case it got wrong ---------- */
 const adopts = () => page.evaluate(() => window.__adopts);
 const data = () => page.evaluate(() => JSON.parse(document.getElementById('today-data').textContent));
-const rowsIn = (i) => `Object.values(window.__notionRows)[${i}]`; // 0 to-dos, 1 prepared, 2 sessions, 3 events, 4 meetings
 const toasts = () => page.locator('ui-toast').allTextContents().then((a) => a.join(' '));
 /** A read, as when the person comes back to the tab, run through its quiet wait. A read already under way (one after a failed
  * save) is shared, and holds rows from before: so the first read taken in is let go, and a second one is waited for. */

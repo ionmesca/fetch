@@ -6,7 +6,6 @@
 // (the record's data sources under `notion`, or flat), `directory` the colleague directory ({} when none ships).
 //
 // The source, which the page (main.js, startPage) is started on:
-//   initial()            the page's data now, or null while it is still being read (the page shows that it is reading)
 //   now()                minutes since midnight that the page treats as now
 //   pref(key)            a remembered preference (theme, divider width, folded groups, the folded side; `winSeen`, the done
 //                        to-dos Track progress has shown and each range's level then; `looked`, when the pup's ball
@@ -16,9 +15,10 @@
 //   save(before, after)  the to-dos changed from `before` to `after` (each a { items } snapshot); undo is a change too
 //   refresh(), retry()   read Notion again (Fetch again, Try again after a failed first read)
 //   readFailed()         the last read failed in whole or in part
-//   start(app)           called once, with the page's hooks: { adopt(data), status(s), prefs(), render(), asOf(),
-//                        drop(s) }; adopt takes the data in at once and redraws when the person is not typing or
-//                        choosing; drop takes it down again and shows `s` in its place
+//   start(app)           called once, with the page's hooks: { adopt(data), status(s), prefs(), asOf(), drop(s) };
+//                        until the first adopt the page shows that it is reading; adopt takes the data in at once
+//                        and redraws when the person is not typing or choosing; drop takes it down again and shows
+//                        `s` in its place
 //
 // The page reads the person's Notion record through his own Notion connector, inside the Claude artifact (the `mcp`
 // capability), and saves each change behind it. What is private to the page (what he has
@@ -786,7 +786,6 @@ async function boot() {
 }
 
 return {
-  initial: () => null,
   now: () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); },
   pref: (key) => priv[key] ?? undefined,
   setPref(key, value) {

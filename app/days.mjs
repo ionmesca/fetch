@@ -9,7 +9,6 @@
 // treat as now, so the page can be shown at any moment and tested without waiting for one. main.js and signals.mjs
 // use this part.
 //   fit(todos, meetings, from)        the first free stretch for each to-do, in order: the suggested slots
-//   momentOf(now, meetings)           which of the four moments it is: morning, meeting, gap, close
 //   parseSnooze(words, { today, now }) words a person types ("Friday", "4 pm", "2 days") as { day, min }, or null
 //   whenText(when, today)             { day, min } said back: "today, 18:00", "Mon 7 Dec, 9:00"
 //   busyMinutes(blocks, from, to)     how much of a stretch meetings take, overlaps counted once
@@ -111,23 +110,6 @@ export function fit(todos, busyBlocks, from, end = DAY_END) {
     out[t.id] = { s, e: s + t.len }; busy.push([s, s + t.len]); cur = s + t.len;
   }
   return out;
-}
-
-/**
- * The moment the page is opened in, from the clock and today's meetings alone:
- *   meeting  a meeting starts within 15 minutes: lead with what is open with that person
- *   close    17:00 or later: lead with what slipped and what is still running
- *   morning  before the day's first meeting has begun: lead with the day
- *   gap      otherwise: lead with what fits before the next meeting
- * `gap` is the minutes until the next meeting, or until the working day ends.
- */
-export function momentOf(now, meetings) {
-  const next = meetings.filter((m) => m.s > now).sort((a, b) => a.s - b.s)[0] || null;
-  const gap = Math.max(0, (next ? next.s : DAY_END) - now);
-  if (next && gap <= 15) return { kind: 'meeting', next, gap };
-  if (now >= 17 * 60) return { kind: 'close', next, gap };
-  if (!meetings.some((m) => m.s <= now)) return { kind: 'morning', next, gap };
-  return { kind: 'gap', next, gap };
 }
 
 /** Minutes of [from, to) that the blocks cover, an overlap counted once. */

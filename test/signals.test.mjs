@@ -1,17 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, SHELF, ageColumns, bestDay, breakdown, cleared, flow, focusOf, levelOf, median, pile, shelfFit, streak, waited, weightOf } from '../app/signals.mjs';
+import { LEVELS, SHELF, ageColumns, bestDay, breakdown, cleared, focusOf, levelOf, median, pile, shelfFit, streak, waited, weightOf } from '../app/signals.mjs';
 import { daysApart, longestFree } from '../app/days.mjs';
 
 test('daysApart counts whole days, across a month end', () => {
   assert.equal(daysApart('2026-11-27', '2026-12-04'), 7);
   assert.equal(daysApart('2026-12-04', '2026-12-04'), 0);
-});
-
-test('flow counts what was done and what came in on each day, and nothing outside the days', () => {
-  const done = [{ day: '2026-12-01', seen: '2026-11-20' }, { day: '2026-12-01', seen: '2026-12-01' }, { day: '2026-11-01', seen: '2026-11-01' }];
-  const open = [{ seen: '2026-12-02' }, { seen: null }];
-  assert.deepEqual(flow(['2026-12-01', '2026-12-02'], done, [...open, ...done]), [{ day: '2026-12-01', done: 2, came: 1 }, { day: '2026-12-02', done: 0, came: 1 }]);
 });
 
 test('breakdown puts the most done first and keeps a key that only has open work', () => {

@@ -84,13 +84,13 @@ record store other than Notion has no second adapter in sight; `shape.mjs` stays
 
 | Module | Interface | What it hides |
 | --- | --- | --- |
-| `app/record/index.mjs` | `openRecord(host, config, { directory })` → the page's source: `initial()`, `now()`, `person`, `pref`, `setPref`, `seen`, `save(before, after)`, `refresh()`, `retry()`, `readFailed()`, `start(app)` | Reading (paging, the call cache, side-by-side reads, retries), the save queue and its checks, private prefs, Notion's lag |
+| `app/record/index.mjs` | `openRecord(host, config, { directory })` → the page's source: `now()`, `pref`, `setPref`, `seen`, `save(before, after)`, `refresh()`, `retry()`, `readFailed()`, `start(app)` | Reading (paging, the call cache, side-by-side reads, retries), the save queue and its checks, private prefs, Notion's lag |
 | `app/record/shape.mjs` | `queries`, `rowQuery`, `actionQuery`, `inputOf`, `answer`, `toPage`, `toWrites`, `clearWake`, `statusOf`, `STATUS`, `lostLink`, `mendLinks`, and the value writers (`pageId`, `iso`, `list`, `multi`, `dsUrl`, `dsId`) | The schema: which rows the page reads and the SQL for them, rows to page data, a change to the writes that save it. Pure. Its `answer` is what lets the stand-in reply exactly as Notion's SQL would |
-| `app/days.mjs` | day keys, `now()`, `setNow()`, `todayKey()`, and the reckoning (`fit`, `momentOf`, `parseSnooze`, `whenText`, `busyMinutes`, `earlierPages`) | Time zones and the clock; every reckoning takes "now" as an argument so it is tested without waiting |
-| `app/sets.mjs` | `palette`, `hash`, `folderOf`, `folder`, `THEMES`, `MOTIF_NAMES`, `doodle`, `doodleAt`, `doodleIndex`, `DOODLES` | The drawn sets: an area's folder and a person's doodle, picked from names, on one palette. Pure |
+| `app/days.mjs` | day keys, `now()`, `setNow()`, `todayKey()`, and the reckoning (`fit`, `parseSnooze`, `whenText`, `busyMinutes`, `earlierPages`) | Time zones and the clock; every reckoning takes "now" as an argument so it is tested without waiting |
+| `app/sets.mjs` | `palette`, `hash`, `folderOf`, `folder`, `THEMES`, `MOTIF_NAMES`, `doodle`, `doodleAt`, `DOODLES` | The drawn sets: an area's folder and a person's doodle, picked from names, on one palette. Pure |
 | `app/play.mjs` | `playPup()` → `{ react, schedule }` | The big pup of an empty place: following the pointer, the throw and the catch, its answers to a to-do done |
-| `app/signals.mjs` | `flow`, `pile`, `breakdown`, `ageColumns`, `median`, `streak`, `bestDay`, `LEVELS`, `levelOf`, `waited`, `cleared`, `IMPACT`, `weightOf`, `focusOf`, `SHELF`, `shelfFit` | Progress's counts and the game's rules, from plain lists |
-| `app/main.js` | `startPage(source)` | The DOM: three views and the walk, state, every control through one click handler, Undo for every change. 1,300 lines behind one function |
+| `app/signals.mjs` | `pile`, `breakdown`, `ageColumns`, `median`, `streak`, `bestDay`, `LEVELS`, `levelOf`, `waited`, `cleared`, `IMPACT`, `weightOf`, `focusOf`, `SHELF`, `shelfFit` | Progress's counts and the game's rules, from plain lists |
+| `app/main.js` | `startPage(source)` | The DOM: three views and the walk, state, every control through one click handler, Undo for every change. About 2,700 lines behind one function |
 | `pup/pup.mjs` | `pup()` → `{ defs, css, scenes }` | Extraction from the two drawing sheets, and `stickers/` drawn into `css` as `.art[data-art]`; it writes nothing. `build/page.mjs` writes `scene-defs.gen.mjs` |
 
 Tests reach each module through its interface: `test/shape.test.mjs` through `shape.mjs`'s exports (plus `forTests`
