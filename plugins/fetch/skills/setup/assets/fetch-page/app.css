@@ -1471,14 +1471,14 @@ ui-popover-content.options[data-options="impact"]{padding:var(--ls-space-m);gap:
 .calwrap .col{min-inline-size:max(calc(2 * var(--ls-space-xxl)),calc(var(--lanes) * (var(--ls-space-xxl) + var(--ls-space-m))))}
 .calwrap .plan-column>.cal{padding-block:0 var(--ls-space-l);padding-inline:var(--ls-space-xs) var(--ls-space-l)}
 /* With a to-do open the days keep a width a title can be read at, and scroll sideways if they must. */
-.app .sheet.calwrap:has(.panel){grid-template-columns:minmax(0,1fr) calc(var(--ls-space-xxl) * 8.5)}
+.app .sheet.calwrap[data-open]{grid-template-columns:minmax(0,1fr) calc(var(--ls-space-xxl) * 8.5)}
 @media not (max-width: 640px){
   .main[data-view=calendar]{container:calendar / inline-size}
-  .calwrap:has(.panel)>.pool{display:none}
+  .calwrap[data-open]>.pool{display:none}
   .calwrap .panel{border-inline-start:var(--ls-border-s) solid var(--hairline)}
   @container calendar (min-width:1300px){
-    .app .sheet.calwrap:has(.panel){grid-template-columns:calc(var(--ls-space-xxl) * 5.5) minmax(0,1fr) calc(var(--ls-space-xxl) * 8.5)}
-    .calwrap:has(.panel)>.pool{display:flex}
+    .app .sheet.calwrap[data-open]{grid-template-columns:calc(var(--ls-space-xxl) * 5.5) minmax(0,1fr) calc(var(--ls-space-xxl) * 8.5)}
+    .calwrap[data-open]>.pool{display:flex}
   }
 }
 .calh{display:flex;flex-direction:column;align-items:flex-start;gap:var(--ls-space-xs);padding:0 var(--ls-space-xs) var(--ls-space-m);min-inline-size:0}
@@ -2128,7 +2128,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .panel,.index,.nothing{position:static;align-self:stretch;max-block-size:none}
   /* narrower than the two-part layouts: the calendar and "No time yet" stack, and each keeps a share of the height */
   @media (max-width:960px){
-    .app .sheet.calwrap:not(:has(.panel)){grid-template-rows:minmax(0,3fr) minmax(0,2fr)}
+    .app .sheet.calwrap:not([data-open]){grid-template-rows:minmax(0,3fr) minmax(0,2fr)}
   }
 }
 
@@ -2138,28 +2138,28 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .app .sheet.walk{grid-template-columns:minmax(0,1fr)}
   .stage{border-inline-start:0}
   .index{display:none}
-  .app .sheet.listwrap,.app .sheet.calwrap:has(.panel){grid-template-columns:minmax(0,1fr)}
-  .app .sheet.calwrap:not(:has(.panel)){grid-template-columns:calc(var(--ls-space-xxl) * 5) minmax(0,1fr)}
+  .app .sheet.listwrap,.app .sheet.calwrap[data-open]{grid-template-columns:minmax(0,1fr)}
+  .app .sheet.calwrap:not([data-open]){grid-template-columns:calc(var(--ls-space-xxl) * 5) minmax(0,1fr)}
   .calwrap .plan-column>.cal{padding-inline-end:var(--ls-space-s)}
   .split-h,.nothing:not(.wait){display:none}
-  .listwrap[data-open] .work-column,.calwrap:has(.panel) .plan-column{display:none}
+  .listwrap[data-open] .work-column,.calwrap[data-open] .plan-column{display:none}
   .calwrap .panel{border-inline-start:0}
 }
 @media (max-width:960px){
-  .app .sheet.calwrap:not(:has(.panel)){grid-template-columns:minmax(0,1fr)}
+  .app .sheet.calwrap:not([data-open]){grid-template-columns:minmax(0,1fr)}
   .calwrap>.pool{grid-row:2}
   .pool{border-block-start:var(--ls-border-s) solid var(--ls-border-color)}
 }
 /* At high zoom keep the day's hours reachable, even below several all-day labels. */
 @media (min-width:641px) and (max-height:600px){
   .main,.side{padding-block-start:var(--ls-space-s)}
-  .app .main>.sheet.calwrap:not(:has(.panel)){overflow-y:auto;overscroll-behavior:contain}
+  .app .main>.sheet.calwrap:not([data-open]){overflow-y:auto;overscroll-behavior:contain}
   .app .sheet.calwrap .plan-column>.cal>:is(.calh,span:first-child){position:static}
   .app .sheet.calwrap .plan-column>.cal{min-block-size:calc(4 * var(--ls-space-xxl))}
   .calwrap>.pool{min-block-size:calc(3 * var(--ls-space-xxl))}
 }
-@media (min-width:641px) and (max-width:960px) and (max-height:600px){
-  .app .sheet.calwrap:not(:has(.panel)){grid-template-rows:repeat(2,minmax(calc(4 * var(--ls-space-xxl)),1fr))}
+@media (min-width:641px) and (max-height:600px) and (max-width:960px){
+  .app .sheet.calwrap:not([data-open]){grid-template-rows:repeat(2,minmax(calc(4 * var(--ls-space-xxl)),1fr))}
 }
 /* ---------- a phone: an app in one screen (kit gap: a phone shell, a sheet that pulls down, cards to swipe).
    The pup and search on top, the view between, and under the thumb its three tabs. Only a list, a card or Track
@@ -2413,7 +2413,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
      never on it */
   ui-toast-region.k-toasts{inset-block-end:calc(var(--toast-lift,calc(var(--bar) + env(safe-area-inset-bottom,0px))) + var(--ls-space-s) + var(--retry-space,0px))}
   /* Keep the failed read's toast clear of Try again at the foot of Work. */
-  body:has(.list-foot [data-asof] strong):not(:has(.panel,.walk)) ui-toast-region.k-toasts{--retry-space:calc(var(--bar) + var(--ls-leading-s))}
+  ui-toast-region.k-toasts[data-retry-space]{--retry-space:calc(var(--bar) + var(--ls-leading-s))}
 }
 @media (max-width:359px){
   .lv .ladder{grid-column:1/-1;grid-row:2}

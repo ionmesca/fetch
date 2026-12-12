@@ -784,10 +784,10 @@ function calPhone(keys, past, pool, t, meeting) {
   const head = () => viewHead('Plan ahead', weekNav(keys) + backToday(), toggle);
   if (past) return head() + agoHTML(keys);
   const sheet = t ? `<div class="scrim" data-do="close" aria-hidden="true"></div>${card(t, { panel: true })}` : '';
-  if (S.calPool) return `${head()}<div class="k-card sheet calwrap" data-pool>${poolHTML(pool)}${sheet}</div>`;
+  if (S.calPool) return `${head()}<div class="k-card sheet calwrap" data-pool${t ? ' data-open' : ''}>${poolHTML(pool)}${sheet}</div>`;
   const days = pageDays(); S.calDay = Math.min(S.calDay, days.length - 1);
   return `${head()}<div class="cal-line" data-line>${calLine(days[S.calDay])}</div>
-<div class="k-card sheet calwrap">${meeting ? meetingPanel(meeting) : ''}<div class="cal-y" data-pane="caly:${S.page}"><div class="cal-p" style="--hrs:${H1 - H0}">${hours()}<div class="cal-days" role="group" aria-label="One day at a time">${days.map((d) => dayCol(d)).join('')}</div></div><p class="legend" aria-hidden="true"><span><i data-kind="suggested"></i>Suggested</span><span><i data-kind="yours"></i>Yours</span><span><i data-kind="meeting"></i>Meeting</span></p></div>${sheet}</div>`;
+<div class="k-card sheet calwrap"${t ? ' data-open' : ''}>${meeting ? meetingPanel(meeting) : ''}<div class="cal-y" data-pane="caly:${S.page}"><div class="cal-p" style="--hrs:${H1 - H0}">${hours()}<div class="cal-days" role="group" aria-label="One day at a time">${days.map((d) => dayCol(d)).join('')}</div></div><p class="legend" aria-hidden="true"><span><i data-kind="suggested"></i>Suggested</span><span><i data-kind="yours"></i>Yours</span><span><i data-kind="meeting"></i>Meeting</span></p></div>${sheet}</div>`;
 }
 /** The day in view on a phone, said by the date picker and the day's line; a swipe or a press on the date picker changes it in place. */
 function markCalDay() {
@@ -829,7 +829,7 @@ function renderCal() {
   const head = viewHead('Plan ahead', weekNav(keys) + backToday(), keep);
   if (past) return `${head}${agoHTML(keys)}`;
   const days = pageDays();
-  return `<div class="k-card sheet calwrap">${poolHTML(pool)}<div class="plan-column">${head}<div class="cal" data-pane="cal:${S.page}" style="--days:${days.length};--hrs:${H1 - H0}"><span></span>${days.map((d) => `<div class="calh"><span><b>${esc(d.label === d.short ? d.short.split(' ')[0] : d.label)}</b> <span class="soft">${esc(d.short.split(' ').slice(1).join(' '))}</span></span>${dayLoad(d)}${d.allDay.map((a) => `<span class="k-badge" data-variant="outline" title="${esc(a)}">${esc(a)}</span>`).join('')}</div>`).join('')}${hours()}${days.map((d) => dayCol(d)).join('')}<p class="legend" aria-hidden="true"><span><i data-kind="suggested"></i>Suggested</span><span><i data-kind="yours"></i>Yours</span><span><i data-kind="meeting"></i>Meeting</span></p></div></div>
+  return `<div class="k-card sheet calwrap"${t || meeting ? ' data-open' : ''}>${poolHTML(pool)}<div class="plan-column">${head}<div class="cal" data-pane="cal:${S.page}" style="--days:${days.length};--hrs:${H1 - H0}"><span></span>${days.map((d) => `<div class="calh"><span><b>${esc(d.label === d.short ? d.short.split(' ')[0] : d.label)}</b> <span class="soft">${esc(d.short.split(' ').slice(1).join(' '))}</span></span>${dayLoad(d)}${d.allDay.map((a) => `<span class="k-badge" data-variant="outline" title="${esc(a)}">${esc(a)}</span>`).join('')}</div>`).join('')}${hours()}${days.map((d) => dayCol(d)).join('')}<p class="legend" aria-hidden="true"><span><i data-kind="suggested"></i>Suggested</span><span><i data-kind="yours"></i>Yours</span><span><i data-kind="meeting"></i>Meeting</span></p></div></div>
 ${t ? card(t, { panel: true }) : meeting ? meetingPanel(meeting) : ''}</div>`;
 }
 
@@ -2169,7 +2169,8 @@ function closeCard(speed = 0) {
     slide(sheet, false, sheetOffset(sheet), speed).then(() => {
       if (!sheet.isConnected) return;
       sheet.remove(); scrim.remove();
-      document.querySelector('.listwrap')?.removeAttribute('data-open');
+      document.querySelector('.listwrap, .calwrap')?.removeAttribute('data-open');
+      syncRetrySpace();
     });
   } else render();
   focusSoon(`[data-do="show"][data-id="${CSS.escape(id || '')}"]`);
@@ -2213,13 +2214,27 @@ document.addEventListener('scroll', (e) => {
 for (const type of ['touchstart', 'wheel', 'scrollend']) document.addEventListener(type, (e) => { if (e.target.closest?.('.cal-days')) calGoing = null; }, { capture: true, passive: true });
 /** A toast sits over whatever is pinned to the foot of a phone's screen (the tabs, the walk's button, a sheet's), never on it.
  *  Each of those pads itself for the home bar, so the height measured holds it once. */
+let lastToastLift = '';
+function syncRetrySpace() {
+  const region = document.querySelector('ui-toast-region.k-toasts');
+  if (!region) return;
+  const on = !!(S.phone && D && SRC.readFailed() && document.querySelector('.list-foot [data-asof] strong') && !document.querySelector('.panel, .walk'));
+  if (region.hasAttribute('data-retry-space') !== on) region.toggleAttribute('data-retry-space', on);
+}
 function liftToasts() {
-  if (!S.phone) { document.documentElement.style.removeProperty('--toast-lift'); return; }
+  const region = document.querySelector('ui-toast-region.k-toasts');
+  if (!region) return;
+  if (!S.phone) {
+    if (lastToastLift) { region.style.removeProperty('--toast-lift'); lastToastLift = ''; }
+    if (region.hasAttribute('data-retry-space')) region.removeAttribute('data-retry-space');
+    return;
+  }
   const foot = document.querySelector('.panel:not([inert]):not(.walk) .f-foot');
   // During a walk the sheet can still be sliding. Measure the actions, not the tray's moving position.
   const bar = document.querySelector('[data-bar]');
   const lift = foot ? `${foot.offsetHeight}px` : `calc(var(--tray-height) + var(--tray-offset) + ${bar?.offsetHeight || 0}px)`;
-  root.style.setProperty('--toast-lift', lift);
+  if (lift !== lastToastLift) { region.style.setProperty('--toast-lift', lift); lastToastLift = lift; }
+  syncRetrySpace();
 }
 /* Tooltips: the kit's Tooltip on UI SDK, one for the whole page (body.html, #tip), opened by its controller against
    whatever is pointed at. Anything with a title, which is every control that is only an icon, every mark and every
@@ -2608,6 +2623,7 @@ function asOf() {
     el.title = `Fetch again. ${a.title}`.trim();
     el.setAttribute('aria-label', `${el.firstChild.textContent}. ${failed ? 'Try again' : 'Fetch again'}`);
   }
+  if (S.phone) syncRetrySpace();
 }
 RUN.refresh = () => SRC.refresh();
 RUN.retry = () => SRC.retry();
