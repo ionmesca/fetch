@@ -81,10 +81,10 @@ known, and what would close it. Decisions already taken are in [adr/](adr/); how
     meetings tab, transcripts read from Google Drive, and wording.
 23. **An alert for a failed run.** None is sent today; a failed run shows only in `Events` and the page's footer.
 24. **The phone.** (a) Not yet felt on a real phone inside claude.ai: the home bar and notch, a pull at the top of a
-    list, the swipe and the sheet, whether the Claude iOS app's top bar covers the pup and search, and whether a tap
+    list, the swipe and the sheet, whether the Claude iOS app’s frame covers the pup or tab tray, and whether a tap
     leaves a hover lit anywhere (the 12 Dec mobile-native pass is checked from code and emulation only). (b) Lines of what was acted on in a walk show only once the walk is done. (c) Swiping
     a row to tick or snooze is not built. (d) The weakest drawings are the sniffing pup's front paws and the gallop's
-    mid-stride. (e) Calendar's phone design (one day to swipe, planned by tap) is checked in emulation only: whether
+    mid-stride. (e) Plan ahead on a phone (one day to swipe, planned by tap) is checked in emulation only: whether
     the sideways swipe inside the hours' up-and-down scroll feels right on iOS, and whether the day strip should also
     reach the next week by a swipe past its last day.
 25. **Deepen the page bundle into one module.** File names, config markers, placeholders, the split and the hash list
@@ -99,8 +99,12 @@ known, and what would close it. Decisions already taken are in [adr/](adr/); how
     `lib/kit.mjs` and `lib/theme.mjs`, and the data changes to the theme and `logos.json` should become the kit's own
     seam, and the kit should drop the names `WORDS` rewords here (its company, private repositories, maintainer and
     licensed font and icons), so Fetch can vendor the kit unchanged.
-27. **Kit gaps the phone added:** a phone shell with tabs (built in `app/page.css`), a sheet that pulls down, a row of
-    cards to swipe, a day strip over a row of days that snaps (Calendar on a phone);
+28. **Kit gaps in lists and navigation.** Candidate pieces in `app/main.js` and `app/page.css` include animated
+    checkbox and radio states (`choice`), segmented radio groups (`segments`), a reorder handle (`movePill`),
+    a proportional `statsTrack` with artwork and counts, and the sidebar with separate peek and pin states.
+    The delivery count, folders and grouping rules belong to Fetch.
+    **Kit gaps the phone added.** A phone shell with tabs (built in `app/page.css`), a sheet that pulls down, a row of
+    cards to swipe, a day strip over a row of days that snaps (Plan ahead on a phone);
     the kit's base has no touch layer, `--ls-text-input` switches by width only, and several pieces (toggle group,
     tabs, collapsible, checkbox, radio, the date picker's days) have a hover but no pressed state. They belong to the
     kit. Hover for fine pointers only (`lib/assign.mjs`, Button, Chip, List) is carried in `vendor/kit.patch` until the
@@ -128,7 +132,7 @@ Recorded, not resolved: behaviour is unchanged until each is decided.
     whose due day has passed as urgent (`app/record/shape.mjs`, `toPage`).
 34. **Fields the schema says the page uses.** `notion-schema.md` says the page needs `Who can do it` and `Effort` for
     lenses, and names surfaces such as "Fix my calendar". The page reads neither field and has no such surface; its
-    "for agents" is "has a brief".
+    For agents walk uses today’s startable work outside Quick wins.
 35. **"Came in" counts two times.** Track progress counts a to-do as come in when its row was written; the Daily
     Roll-up counts from `Created at`, the source's time. Charts that join the two disagree at the seam.
 36. **Kinds read and never written.** The page reads a `Decision` draft and a `doc` line in `Related work`; no step of

@@ -43,7 +43,7 @@ _Avoid_: config, page config, preferences
 
 **Page preferences**:
 What the **page** remembers for its owner alone and keeps out of the **record**: what they last opened, folded groups,
-theme, layout, the chosen **range**, the last **look**, and which **meeting** preps they marked read.
+theme, sidebar pin, list controls, the chosen **range**, the last **look**, and which **meeting** preps they marked read.
 _Avoid_: settings, private settings, state
 
 **Page**:
@@ -282,8 +282,7 @@ Open past its **do on** day.
 _Avoid_: late (that is past **due**), missed
 
 **Plan**:
-A time slot for a **to-do** on a day, set by the owner (kept) or suggested by the **automation** (moved off
-**meetings**).
+A start and end on a day for a **to-do**. The page suggests a time around **meetings** and confirmed plans. The owner can confirm or change it.
 _Avoid_: block, booking, time box
 
 **Estimate** / **Effort**:
@@ -412,22 +411,24 @@ What a **run** and the **page** hold of the **record**: every open **to-do**, th
 what belongs to them, plus **meetings** from two weeks back to four ahead.
 _Avoid_: active set, scope, view
 
-**The day's sentence**:
-The line at the head of **All work** and **Calendar**, led by the date: what is **on Today**, each **lens** a sticker
-with its count.
-_Avoid_: summary, Today (the view it once headed)
+**Focus**:
+The default **Work** grouping. The first matching group takes the to-do. Late or due today comes first, then
+Ready or planned today, In flight, Up next, Waiting on others and Maybe. A suggestion alone does not count as a plan.
+
+**Pill**:
+A choice of grouping below the list bar. In **Work** the choices are Focus, Person, Area, Priority, Work type and Status.
+Person groups a shared to-do once under the names together. Just me means no other people.
 
 **On Today**:
 A **to-do** whose **do on** or **plan** is today, or that has a Ready **draft**.
 _Avoid_: ready, today's
 
 **Walk**:
-Going through **to-dos** one by one, each with its one thing to press: a **lens**, a band, an area, a day, a person, or
-every open to-do.
+Going through one group's remaining actions in list order. Its heading says Walk and the number left to act on.
 _Avoid_: queue, flow, focus mode
 
 **Detail**:
-One **to-do** opened beside **All work** or **Calendar**, or in a **walk**: its state, title and properties, its
+One **to-do** opened beside **Work** or **Plan ahead**, or in a **walk**: its state, title and properties, its
 **latest activity**, what is ready, related work and links, and a bar of its actions at its foot.
 _Avoid_: card (in prose), panel, drawer, details
 
@@ -440,27 +441,41 @@ _Avoid_: trail, timeline, history
 The **detail**'s action that copies a **to-do** for an agent when no **brief** is ready, then marks it started.
 _Avoid_: hand off, launch, Claude Code (the button wears the Claude mark)
 
-**Lens**:
-A part of **the day's sentence**: all, quick wins, for agents, to do, waiting on others, or what is open with the
-person about to be met. Pressed, it starts a **walk** through that part.
-_Avoid_: filter, tab, view
+**List controls**:
+The sliders beside a list. Choose which grouping **pills** to show, their sequence, which to open with and
+how to order each group. **Work** can also show the latest activity.
+
+**Sidebar**:
+The desktop navigation. Point to its rail or focus it to see the names. Pin it to keep them in view.
 
 **Moment**:
 What the owner's day calls for now: a **meeting** about to start, or a gap between meetings.
 _Avoid_: context, mode
 
-**All work**:
-The view of every open **to-do**, grouped.
+**Command bar**:
+Search (⌘K). It opens a view, a **to-do**, a **walk** with a person, Quick wins, For agents or a page action.
+_Avoid_: command palette
+
+**Plan sheet**:
+One card for choosing a day, start and length for a **to-do**. **No time yet** clears the plan.
+_Avoid_: scheduler
+
+**Tab tray**:
+The phone’s three named views and Search. The badge on **Work** counts new to-dos since the last **look**.
+_Avoid_: dock
+
+**Work**:
+Every open **to-do**, grouped. Snoozed and Done in the last 7 days sit below the open groups.
 _Avoid_: backlog, list, inbox
 
 **Ready sticker**:
-The small drawing after a row's title and over the **detail**'s ready block that says what is prepared for the **to-do**,
+The small drawing after a row's title that says what is prepared for the **to-do**,
 from its **draft**'s **draft kind**.
 _Avoid_: badge, kind icon
 
-**Calendar** (view):
+**Plan ahead** (view):
 The owner's working days by the hour: **meetings**, **plans**, and earlier weeks' closed work.
-_Avoid_: schedule, agenda, Plan ahead (its former name); never the calendar **source**
+_Avoid_: schedule, agenda, Calendar (the source)
 
 **Track progress**:
 The view of what the owner finished and how the pile moved over a chosen **range**.
@@ -489,8 +504,7 @@ to-dos done for you.
 _Avoid_: unread, updates, notifications
 
 **Ball**:
-The sign that something was **fetched** since the last **look**: the **pup** holds it, and **All work** shows it with
-the count.
+The pup’s yellow ball in **Work**. Press the count to filter **Work** to what was **fetched** since the previous **look**. The × clears the filter.
 _Avoid_: badge, sticker, dot, unread marker
 
 **Unread dot**:
@@ -582,7 +596,7 @@ _Avoid_: old name, alias
 - A **daily roll-up** summarises one past working day once and is never recomputed.
 - The **template** has one **template version** at a time; each version holds one or more **template changes**; an
   **update** brings a **copy** from its template version to the newest, minus **skipped changes**.
-- The **page** shows the **window**; **All work**, **Calendar** and **Track progress** are its views, and a **walk**
+- The **page** shows the **window**; **Work**, **Plan ahead** and **Track progress** are its views, and a **walk**
   goes through to-dos one at a time; the
   **pup** and the **ball** report what was **fetched** since the last **look**.
 
@@ -605,7 +619,7 @@ resolved: the behaviour stands until the owner of the repo decides.
 5. **Is the window one thing?** Runs and the page share the **window** above, but the page also reads to-dos closed up
    to five weeks back (for **Track progress** only) and the last week of **heartbeats**, and reads no **daily
    roll-ups** although the record's shape says it does.
-6. **What makes a to-do "for agents"?** The **lens** means "has a **brief**". The record's shape says **who can do
+6. **What makes a to-do "for agents"?** The **walk** takes today’s startable tasks outside Quick wins. The record's shape says **who can do
    it** and **effort** drive the lenses, and names page surfaces the page does not have (fixing the calendar, a
    slipped badge, a meeting moment banner). Which definition holds?
 7. **"Agent" in the record means two parties.** A **plan** set by "Agent" was set by the **automation**; **who can do

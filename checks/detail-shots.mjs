@@ -1,9 +1,8 @@
-// PICTURES OF THE DETAIL. Every kind of to-do the record can hold, opened beside All work (and as a phone's sheet),
+// PICTURES OF THE DETAIL. Every kind of to-do the record can hold, opened beside Work (and as a phone's sheet),
 // into shots/detail/ (never committed), with a contact sheet of each set to compare them side by side.
 //   node build/page.mjs --stub && node checks/detail-shots.mjs [--dark] [--phone]
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { chromium } from '@playwright/test';
-
 const dark = process.argv.includes('--dark'), phone = process.argv.includes('--phone');
 const here = (p) => new URL(p, import.meta.url).pathname, tag = `${phone ? 'phone' : 'desktop'}-${dark ? 'dark' : 'light'}`, dir = here('../shots/detail/');
 mkdirSync(dir, { recursive: true });
@@ -35,7 +34,7 @@ for (const [name, title] of CASES) {
   if (await page.locator('#card [data-do="close"]').count()) { await page.locator('#card [data-do="close"]').click(); await w(phone ? 700 : 200); }
   await page.evaluate((i) => document.querySelector(`.bands [data-do="show"][data-id="${CSS.escape(i)}"]`)?.click(), id); await w(phone ? 800 : 400);
   if (!(await page.locator('#card').count())) { console.log('FAIL', name, 'did not open'); errs.push(`${title} did not open`); continue; }
-  await page.mouse.move(1, 1); await page.evaluate(() => document.activeElement?.blur()); await w(150);
+  await page.mouse.move(310, 1); await page.evaluate(() => document.activeElement?.blur()); await w(150);
   const file = `${name}-${tag}.png`;
   if (phone) await page.screenshot({ path: `${dir}${file}` }); else await page.locator('#card').screenshot({ path: `${dir}${file}` });
   shots.push(file); console.log('shot', name);

@@ -833,25 +833,23 @@ ui-tooltip-content.k-tooltip{margin:0;border:0;max-inline-size:calc(var(--ls-spa
 ui-tooltip-content.k-tooltip:is([data-starting-style],[data-ending-style]){opacity:0;scale:var(--ls-popup-scale)}
 
 
-  /* House line's hand: an even line in the text colour (the app's ink), a white face, caramel ears, a yellow ball,
-     a pink tongue. On a dark page the pup stays a sticker: navy line, white face, and a white die-cut rim around
-     its solid shapes (#p-rim's filters), so the line still shows on navy. What is drawn faint (under half opaque)
-     stays in the text colour and gets no rim. */
-  .pup{display:block;fill:none;stroke:var(--pup-line,currentColor);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;overflow:visible;filter:var(--pup-rim,none);--ear:#E8A867;--ball:#F9D94A;--tongue:#F29AA8}
-  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pup:not(.pup-fixed){color:oklch(95% .025 82);--pup-line:#0F172B;--coat:#fff;--face:#0F172B;--pup-rim:var(--pup-rim-shape,url(#fm-rim));--pup-rim-in:url(#fm-rim-in);--pup-scene-rim:url(#sc-rim)}}
-  :root[data-theme="dark"] .pup:not(.pup-fixed){color:oklch(95% .025 82);--pup-line:#0F172B;--coat:#fff;--face:#0F172B;--pup-rim:var(--pup-rim-shape,url(#fm-rim));--pup-rim-in:url(#fm-rim-in);--pup-scene-rim:url(#sc-rim)}
+  /* Peek keeps navy ink on either background. The rim follows solid paint only. */
+  .pup{display:block;fill:none;stroke:var(--pup-line,currentColor);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;overflow:visible;filter:var(--pup-rim,none);--coat:#FFBA69;--ear:#E28B3D;--pup-line:#10172B;--ball:#FFDA28;--tongue:#F29AA8}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pup:not(.pup-fixed){color:oklch(95% .025 82);--pup-line:#10172B;--face:#10172B;--pup-rim:var(--pup-rim-shape,url(#fm-rim));--pup-rim-in:url(#fm-rim-in);--pup-scene-rim:url(#sc-rim)}}
+  :root[data-theme="dark"] .pup:not(.pup-fixed){color:oklch(95% .025 82);--pup-line:#10172B;--face:#10172B;--pup-rim:var(--pup-rim-shape,url(#fm-rim));--pup-rim-in:url(#fm-rim-in);--pup-scene-rim:url(#sc-rim)}
   /* The rim grows with the pup (#fm-rim: a share of the box, about half the line). Where the pup is small its rim
      is a fixed 1.25 px (#fm-rim-s). Where the box has a background, the rim goes on the drawing inside
      (#fm-rim-in, in the drawing's own units). */
   .sky,.fetch-ball,.score-lv-n,.k-empty-pup{--pup-rim-shape:url(#fm-rim-s)}
   /* a rule reaches a part drawn through a use element only when its selector has no ancestor in it, so these stand alone */
   .fm-coat{fill:var(--coat,#fff)} .fm-ear{fill:var(--ear)} .fm-ball{fill:var(--ball);stroke:var(--face,var(--pup-line,currentColor))} .fm-tongue{fill:var(--tongue);stroke:var(--face,var(--pup-line,currentColor))} .fm-ink{fill:var(--face,var(--pup-line,currentColor));stroke:none} .fm-fine{stroke-width:1.25} .fm-thick{stroke-width:2.5}
-  .fm-face{stroke:var(--face,var(--pup-line,currentColor))} .fm-out{fill:var(--pup-line,currentColor);stroke:none} .fm-pom{fill:var(--tongue);stroke:var(--face,var(--pup-line,currentColor));stroke-width:.8} .fm-patch{fill:var(--ear);stroke:none} .fm-seam{stroke:#fff;stroke-width:1.2;stroke-linecap:round} .fm-letter{fill:var(--ball);stroke:#0F172B} .fm-dark{stroke:#0F172B} .fm-wood{fill:var(--ear);stroke:var(--pup-line,currentColor);stroke-width:1.25} .fm-ring{fill:none} .fm-air{stroke:currentColor;opacity:.45} .fm-bit{stroke:var(--tongue);opacity:1}
+  .fm-face{stroke:var(--face,var(--pup-line,currentColor))} .fm-out{fill:var(--pup-line,currentColor);stroke:none} .fm-pom{fill:var(--tongue);stroke:var(--face,var(--pup-line,currentColor));stroke-width:.8} .fm-patch{fill:var(--ear);stroke:none} .fm-seam{stroke:#fff;stroke-width:1.2;stroke-linecap:round} .fm-letter{fill:var(--ball);stroke:#10172B} .fm-dark{stroke:#10172B} .fm-wood{fill:var(--ear);stroke:var(--pup-line,currentColor);stroke-width:1.25} .fm-ring{fill:none} .fm-air{stroke:currentColor;opacity:.45} .fm-bit{stroke:var(--tongue);opacity:1}
+  .fm-cream{fill:#FFEBC8;stroke:none} .fm-cheek{stroke:#BD642C;stroke-width:.93} .fm-blue{fill:#5396F5}
   
-  /* A scene's coat is white (--scene-coat sets another), and so is a door's panel. On a dark page the pup's own rule
+  /* The door panel stays white. On a dark page the pup's own rule
      keeps the navy line, and the whole picture gets a rim (#sc-rim, sized for the 96 by 72 box) around what is
      solid. What is drawn faint (the ground, dust, shadows, sparkles, sniffs) is chalk in the text colour, with no rim. */
-  .scene{container:fetch-scene / inline-size;stroke-width:2.1;--coat:var(--scene-coat,#fff);aspect-ratio:4/3;filter:var(--pup-scene-rim,none)}
+  .scene{container:fetch-scene / inline-size;stroke-width:2.1;--coat:var(--scene-coat,#FFBA69);aspect-ratio:4/3;filter:var(--pup-scene-rim,none)}
   .sc-ground{stroke-width:1.55;opacity:.3;stroke:currentColor} .sc-soft{opacity:.45} .sc-air{stroke:currentColor} .sc-shadow{fill:currentColor;stroke:none;opacity:.13} .sc-fill{fill:currentColor;stroke:none}
   .sc-dots{stroke-width:3.45;opacity:.49;stroke:currentColor}
   .sc-moon{stroke-width:1.85;fill:var(--ball);stroke:var(--pup-line,currentColor)} .sc-panel{fill:#fff}
@@ -954,9 +952,9 @@ ui-tooltip-content.k-tooltip:is([data-starting-style],[data-ending-style]){opaci
 /* TODAY, POLISHED: what the page adds to the kit. Theme names only (kit/custom-components.md): no literal colour, size,
    corner, shadow or easing; 1px hairlines and percentages are the kit's own exceptions. Each block names the piece the
    kit lacks; REPORT-BUILD.md lists them as pieces to add.
-   Space does the grouping: xxs to xs inside a group, m to l between groups in a surface, xl to xxl between regions.
-   Surfaces: the page is slate; each view's heading sits on it, and its content on one white sheet below. */
+   Menu and list stacks use xxs inside, xs around, s between groups. Each column has its own bar. */
 [hidden]{display:none!important}
+:root{--hairline:color-mix(in srgb,var(--ls-neutral-10) 9%,transparent)}
 .grow{flex:1 1 0}
 .soft{color:var(--ls-neutral-8);font-weight:var(--ls-weight-regular)}
 body{background:var(--ls-neutral-3);color:var(--ls-neutral-10);font-family:var(--ls-font-sans);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
@@ -988,10 +986,11 @@ html,body{overscroll-behavior:none}
    rules (pup.mjs). Kit gap: the theme has no caramel; the pup is a drawing, and those are its colours. */
 .sky[aria-checked="true"] .sun{opacity:0;scale:60%;rotate:12deg}
 .sky[aria-checked="false"] .moon{opacity:0;scale:60%;rotate:-12deg}
+.sky .tilt{transform-origin:16px 22px;transition:rotate var(--ls-duration) var(--ls-ease)}
 .sky:active svg{scale:97%}
 .sky:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
-@media (prefers-reduced-motion:reduce){.sky svg{transition-duration:0s}}
-/* What the pup brings (main.js, fetched): beside All work's title, the pup's ball as a sticker with the count, its
+@media (prefers-reduced-motion:reduce){.sky svg,.sky .tilt{transition-duration:0s}}
+/* What the pup brings (main.js, fetched): beside Work's title, the pup's ball as a sticker with the count, its
    line thinned to the stickers' weight at that size; in the footer, room kept for the run's time so that Refresh stays
    put while the page reads, and a source the run could not read, in the warning colour. */
 .fetch-ball .pup{inline-size:100%;block-size:100%;stroke-width:.4}
@@ -1001,7 +1000,7 @@ html,body{overscroll-behavior:none}
 .nav-g{display:flex;flex-direction:column;gap:var(--ls-space-xxs)}
 .nav-i{--k-font:var(--ls-text-s);--k-line:var(--ls-leading-s);display:flex;align-items:center;gap:var(--ls-space-xs);padding:var(--ls-space-xs) var(--ls-space-s);border:0;border-radius:calc((var(--ls-leading-s) + 2 * var(--ls-space-xs)) * var(--ls-pill-share) / 2);background:none;color:var(--ls-neutral-9);font-weight:var(--ls-weight-medium);text-align:start;cursor:pointer;min-inline-size:0;transition:background-color var(--ls-hover-out)}
 .nav-l{flex:1 1 0;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nav-i .soft{font-size:var(--ls-text-xs);font-variant-numeric:tabular-nums}
+.nav-i .soft{white-space:nowrap;font-size:var(--ls-text-xs);font-variant-numeric:tabular-nums}
 .nav-i .ico{flex:none}
 .nav-i[aria-current="page"]{background:var(--ls-quiet-strong);color:var(--ls-neutral-10)}
 /* Search: a quiet field under the pup, the first thing in the side and never in a view's way. At the side's foot, the
@@ -1010,15 +1009,28 @@ html,body{overscroll-behavior:none}
 .find .nav-i.search-f{background:var(--ls-quiet);font-weight:var(--ls-weight-regular)}
 @media (hover:hover) and (pointer:fine){.find .nav-i.search-f:hover{background:var(--ls-quiet-strong)}}
 .nav-t{align-self:flex-start;color:var(--ls-neutral-8)}
-/* Folded: one column of icons as wide as an icon button; the names go to tooltips, to the right. */
-.app[data-nav="shut"]{--side:calc(var(--ls-space-xl) + var(--ls-space-xs))}
-.app[data-nav="shut"] .side{align-items:center}
-.app[data-nav="shut"] .side :is(.nav-l,.nav-i .soft,kbd){display:none}
-.app[data-nav="shut"] .nav-g{align-self:stretch}
-.app[data-nav="shut"] .nav-i{justify-content:center;padding-inline:0}
-.app[data-nav="shut"] .find .nav-i.search-f{background:none}
-.app[data-nav="shut"] .sky{--k-size:var(--side)}
-.app[data-nav="shut"] .nav-t{align-self:stretch}
+/* Peeking shell. The grid holds the rail width. The icons never leave their targets. */
+@media not (max-width: 640px){
+  .app{--rail:calc(var(--ls-space-xl) + var(--ls-space-xs));--edge:max(var(--ls-space-l),env(safe-area-inset-left,0px))}
+  .app[data-nav=shut]{grid-template-columns:var(--rail) minmax(0,1fr)}
+  .side{z-index:5;inline-size:calc(var(--side) + 2 * var(--edge));margin-inline-start:calc(-1 * var(--edge));padding-inline:var(--edge)}
+  .side .sky{--k-size:var(--rail)}
+  .side .nav-i{inline-size:100%;padding-inline:var(--ls-space-s);flex:none}
+  .side .nav-t{align-self:stretch}
+  .side .nav-i:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
+  .app[data-nav=shut] .side{background:var(--ls-neutral-3);clip-path:inset(0 calc(100% - var(--rail) - var(--edge) - var(--ls-space-xs)) 0 0)}
+  .app[data-nav=shut] .side:dir(rtl){clip-path:inset(0 0 0 calc(100% - var(--rail) - var(--edge) - var(--ls-space-xs)))}
+  .app[data-nav=shut] .side:not([data-peek]) .nav-i{inline-size:var(--rail)}
+  .app[data-nav=shut] .side:not([data-peek]) .search-f{background:none}
+  .app[data-nav=shut] .side:not([data-peek]) :is(.nav-l,.soft,kbd){opacity:0;transform:translateX(calc(-1 * var(--ls-space-s)))}
+  .app[data-nav=shut] .side[data-peek]{clip-path:inset(0 calc(-1 * var(--ls-space-xxl)) 0 0);box-shadow:var(--ls-shadow-l)}
+  .app[data-nav=shut] .side[data-peek]:dir(rtl){clip-path:inset(0 0 0 calc(-1 * var(--ls-space-xxl)))}
+  @media (prefers-reduced-motion:no-preference){
+    :root:not([data-keyboard]) .app[data-nav=shut] .side{transition:clip-path var(--ls-duration) var(--ls-ease-large)}
+    :root:not([data-keyboard]) .app[data-nav=shut] .side[data-peek]{transition-duration:var(--ls-duration-large)}
+    :root:not([data-keyboard]) .app[data-nav=shut] .side :is(.nav-l,.soft,kbd){transition:opacity var(--ls-hover-in),transform var(--ls-duration) var(--ls-ease-large)}
+  }
+}
 /* A quiet button at a row's end keeps its label, not its box, on the edge. */
 .keyrow>.k-button[data-variant="ghost"]{margin-inline-end:calc(-1 * var(--ls-space-m))}
 .main{min-inline-size:0;padding-block:var(--ls-space-xxl) calc(var(--ls-space-xxl) * 2)}
@@ -1047,21 +1059,19 @@ html,.side,.f-body,.ages,.cal,.ago,.bands,.stage,.pool,.index,.sheet,.keys{scrol
   .row-snz:hover{color:var(--ls-neutral-10);background:var(--ls-quiet-strong)}
   :is(.bands,.bands-x) .bh:hover{background:var(--ls-quiet-strong)}
   :is(.side,.f-body,.ages,.bands,.stage,.pool,.index,.cal,.sheet):hover{scrollbar-color:var(--ls-neutral-7) transparent}
-  /* What is not needed until the pointer is there: a row's snooze, a band's walk, the tick a mark would become. */
+  /* What is not needed until the pointer is there: a row's snooze, the tick a mark would become. */
   .row .row-acts{display:flex;opacity:0;transition:opacity var(--ls-hover-out)}
   .row:hover .row-acts,.row-acts:focus-within{opacity:1;transition-duration:var(--ls-hover-in)}
   /* Drawn under the pointer (main.js, keepHot): lit at once, with nothing to fade in. */
   .nav-i[data-hot]:not([aria-current]){background:var(--ls-quiet);transition:none}
   .row[data-hot]:not([aria-current]){--fill:var(--ls-quiet)}
   .poolrow[data-hot]{background:var(--ls-quiet-strong);transition:none}
-  .row[data-hot] .row-acts,.band[data-hot] .bh .k-button{opacity:1;transition:none}
-  .bh .k-button{opacity:0;transition:opacity var(--ls-hover-out)}
-  .band:hover .bh .k-button,.bh .k-button:focus-visible{opacity:1;transition-duration:var(--ls-hover-in)}
+  .row[data-hot] .row-acts{opacity:1;transition:none}
   button.st:hover{box-shadow:inset 0 0 0 var(--ls-border-m) var(--ls-success);border-color:transparent;background:var(--ls-success-soft);color:var(--ls-success)}
   button.st:hover .ico{opacity:1}
   button.st[data-state="maybe"]:hover .maybe-q{visibility:hidden}
   :is(.bh-fold,.back,button.agob):hover{color:var(--ls-neutral-10)}
-  @media (prefers-reduced-motion:no-preference){.sky[aria-checked="false"]:hover .sun,.sky[aria-checked="true"]:hover .moon{rotate:-8deg}}
+  @media (prefers-reduced-motion:no-preference){.sky[aria-checked="false"]:hover .sun .tilt,.sky[aria-checked="true"]:hover .moon .tilt{rotate:-8deg}}
   .split-h:hover::after{inset-inline-start:calc(50% - var(--ls-border-l) / 2);inline-size:var(--ls-border-l);background:var(--ls-neutral-7);transition-duration:var(--ls-hover-in)}
   :is(.kb,.poolrow):hover{background:var(--ls-quiet-strong)}
   .dot:hover{background:var(--ls-quiet-strong)}
@@ -1069,7 +1079,7 @@ html,.side,.f-body,.ages,.cal,.ago,.bands,.stage,.pool,.index,.sheet,.keys{scrol
 /* Pressed: the answer a finger gets the moment it lands, since touch has no hover (and a mouse gets one step more
    than its hover). A fill for what has one, the tick gives a little, a plain word darkens. A row is pressed through
    its title, which covers it, so pressing its tick or its snooze does not light the row. */
-:is(button.bar-row,.nav-i:not([aria-current="page"]),.ix:not([aria-current="true"]),.upnext,.snz-pick,.row-snz,.kb,.poolrow,.dot,.mix-r,.pc,.ic,.bdg:not([aria-pressed="true"]),button.shelf-day:not([aria-pressed="true"]),.place:not([aria-pressed="true"]),.urgent-l,.meta .k-select-trigger,a.rel):active{background:var(--ls-quiet-strong);transition-duration:var(--ls-hover-in)}
+:is(button.bar-row,.nav-i:not([aria-current="page"]),.ix:not([aria-current="true"]),.upnext,.snz-pick,.row-snz,.kb,.poolrow,.dot,.mix-r,.pc,.ic,.bdg:not([aria-pressed="true"]),button.shelf-day:not([aria-pressed="true"]),.place:not([aria-pressed="true"]),.urgent-l,a.rel):active{background:var(--ls-quiet-strong);transition-duration:var(--ls-hover-in)}
 .row:not([aria-current="true"]):has(button.row-t:active){--fill:var(--ls-quiet-strong)}
 :is(.bands,.bands-x) .bh:has(button.bh-fold:active){background:var(--ls-quiet-strong)}
 button.k-chip:active{background-color:var(--ls-neutral-5)}
@@ -1114,20 +1124,6 @@ button.st .ico{opacity:0;transition:opacity var(--ls-hover-out)}
 .key{display:inline-flex;align-items:center;gap:var(--ls-space-xs);padding:0;border:0;background:none;color:inherit;white-space:nowrap;font-variant-numeric:tabular-nums}
 .key b{font-weight:var(--ls-weight-medium);color:var(--ls-neutral-10)}
 .key i{flex:none;inline-size:var(--ls-space-s);block-size:var(--ls-space-s);border-radius:var(--ls-radius-xs)}
-/* The sentence (kit gap; the kit's Chip carries the stickers): one grey band that says in words what is here, with
-   each thing you can count or press as a sticker. Where it is used: at the head of a view, to say what is on today
-   (All work and Calendar, led by the date); at the head of a block, to say what the block holds (a prepared message: to whom, and where). One to a view
-   and one to a block. A single label is a chip, not a sentence; a warning is a toned block. */
-.say{margin:0;font-size:var(--ls-text-m);color:var(--ls-neutral-9);text-wrap:pretty}
-.say>span:first-child:not(.k-chip){color:var(--ls-neutral-10)}
-/* The day's sentence sits in the kit's tray, under the view's heading: the tray's surface, the sentence's padding. */
-.main>.summary + .sheet{margin-block-start:var(--ls-space-m)}
-.summary{margin-block-start:var(--ls-space-s);padding:var(--ls-space-xs) var(--ls-space-m);border-radius:var(--ls-radius-xl)}
-.summary .say{max-inline-size:none;font-size:var(--ls-text-m)}
-.part .summary{margin:0}
-.say .k-chip{vertical-align:baseline}
-
-.say button.k-chip{cursor:pointer}
 .keyrow .k-button,.keyrow .more{margin-inline-start:auto}
 .hello.chunk{gap:var(--ls-space-xs)}
 .back{align-self:flex-start;display:inline-flex;align-items:center;gap:var(--ls-space-xs);padding:0;border:0;background:none;color:var(--ls-neutral-9);font-weight:var(--ls-weight-medium);cursor:pointer}
@@ -1160,20 +1156,52 @@ button.st .ico{opacity:0;transition:opacity var(--ls-hover-out)}
 span.st-pick{padding:var(--ls-space-xxs) var(--ls-space-s)}
 .st-pick .ico{color:var(--ls-neutral-8)}
 .focus .f-title{margin:0;font-size:var(--ls-text-l);line-height:var(--ls-leading-l);font-weight:var(--ls-weight-heavy);letter-spacing:var(--ls-tracking-tight);overflow-wrap:anywhere;text-wrap:balance;outline:none}
-/* The properties: one line of what it is, one of when (its plan as three quiet choices, then its due day). */
+/* The properties: one line of what it is, one of when (its plan, then its due day). */
 .meta{--k-font:var(--ls-text-s);display:flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-xxs) var(--ls-space-m);margin:0;font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9)}
 .f-title+.meta{margin-block-start:calc(var(--ls-space-s) - var(--k-gap))}
 .meta+.meta{margin-block-start:calc(var(--ls-space-xxs) - var(--k-gap))}
 .meta>span{display:inline-flex;align-items:center;gap:var(--ls-space-xs);min-inline-size:0}
 .meta .ico{color:var(--ls-neutral-8)}
 .meta .emo{inline-size:auto;font-size:var(--ls-text-s)}
-.meta.plan{gap:0}
-.meta.plan>.ico{margin-inline-end:var(--ls-space-xxs)}
-.meta.plan .due{margin-inline-start:var(--ls-space-m)}
+.card-state{align-self:flex-start;margin-block-end:calc(var(--ls-space-xs) - var(--k-gap))}
+.card-state .st-pick{margin-inline-start:calc(-1 * var(--ls-space-s))}
+.meta.plan{column-gap:var(--ls-space-s)}
+.meta [data-do=plan]{white-space:normal;text-align:start;padding-inline:var(--ls-space-xxs)}
+.meta>span{overflow-wrap:anywhere;max-inline-size:100%}
 .due[data-over],.due[data-over] .ico{color:var(--ls-danger)}
-.meta .k-select-trigger{min-inline-size:0;gap:var(--ls-space-xxs);padding:var(--ls-space-xxs) var(--ls-space-xs);border-radius:var(--ls-radius-control,var(--ls-radius-s));background:none;box-shadow:none;font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-regular);color:var(--ls-neutral-10)}
-@media (hover:hover) and (pointer:fine){.meta .k-select-trigger:hover{background:var(--ls-quiet)}}
-.meta .k-select-trigger .ico{color:var(--ls-neutral-8)}
+/* One plan surface, anchored to the row on a wide screen and to the foot on a phone. */
+dialog.planner{--gap:var(--ls-space-m);--width:calc(9 * var(--ls-space-xxl));position:fixed;inset:auto;left:clamp(var(--ls-space-xs),var(--anchor-x),calc(100vw - var(--width) - var(--ls-space-xs)));top:min(calc(var(--anchor-y) + var(--ls-space-xxs)),calc(100dvh - var(--ls-space-xs) - var(--height)));margin:0;padding:0;inline-size:var(--width);max-block-size:calc(100dvh - 2 * var(--ls-space-xs));border:0;border-radius:var(--ls-radius-xl);color:var(--ls-neutral-10);font:inherit;overflow:hidden}
+.planner[open]{display:flex;flex-direction:column}
+.planner::backdrop{background:transparent}
+.plan-body{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ls-space-s);padding:var(--gap);overflow:auto;overscroll-behavior:contain}
+.plan-head,.plan-caption,.plan-actions{display:flex;gap:var(--ls-space-xxs);align-items:center}
+.plan-head{align-items:flex-start;justify-content:space-between}
+.plan-head h2{margin:0;font-size:var(--ls-text-m);line-height:var(--ls-leading-m);overflow-wrap:anywhere}
+.plan-head .k-button{flex:none}
+.plan-body .soft,.slot-pill span{font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
+.slots{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--ls-space-xxs);margin-block-start:var(--ls-space-xxs)}
+.plan-days .slots{grid-template-columns:repeat(5,minmax(0,1fr))}
+.plan-times .slots{max-block-size:calc(3 * var(--tap,var(--ls-space-xl)) + 2 * var(--ls-space-xxs));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.slot-pill{display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;cursor:pointer;min-block-size:var(--tap,var(--ls-space-xl));padding:var(--ls-space-xxs) 0;color:var(--ls-neutral-10);background:var(--ls-quiet);border:var(--ls-border-s) solid transparent;border-radius:var(--ls-radius-full);font-weight:var(--ls-weight-medium);font-variant-numeric:tabular-nums}
+.plan-days .slot-pill{border-radius:var(--ls-radius-l);padding-block:var(--ls-space-xs)}
+.slot-pill b{font-size:var(--ls-text-l);line-height:var(--ls-leading-l)}
+.slot-pill[data-taken]{background:none;border-color:var(--ls-border-color);color:var(--ls-neutral-8);text-decoration:line-through}
+.slot-pill[data-suggested]{border-style:dashed;border-color:currentColor}
+.slot-pill:has(:checked),.plan-actions [data-confirm]:enabled{background:var(--ls-neutral-10);color:var(--ls-neutral-1)}
+.slot-pill[data-suggested]:has(:checked){background-clip:padding-box;outline:var(--ls-border-s) dashed var(--ls-neutral-1);outline-offset:calc(-1 * var(--ls-space-xxs))}
+:root[data-keyboard] .slot-pill:has(:focus-visible),:root[data-keyboard] .slot-pill:focus-visible{outline:var(--ls-focus-ring);outline-offset:calc(-1 * var(--ls-border-m))}
+.slot-pill:active{box-shadow:inset 0 0 0 var(--ls-border-m) var(--ls-neutral-6)}
+@media (hover:hover) and (pointer:fine){.slot-pill:hover{border-color:var(--ls-neutral-7)}}
+.plan-result{font-weight:var(--ls-weight-medium);overflow-wrap:anywhere}
+.plan-actions{flex:none;padding:0 var(--gap) var(--gap);gap:var(--ls-space-xs)}
+.plan-actions .k-button{min-block-size:var(--tap,var(--ls-space-xl));border-radius:var(--ls-radius-full)}
+.plan-actions [data-confirm]{flex:auto}
+@media (max-width: 640px){
+  dialog.planner{inset:auto 0 0;inline-size:100%;max-inline-size:none;max-block-size:calc(100dvh - var(--ls-space-m) - env(safe-area-inset-top,0px));border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0;padding-block-end:env(safe-area-inset-bottom,0px)}
+  .planner::backdrop{background:var(--ls-scrim)}
+  .plan-caption .k-button,.plan-head .k-button{min-inline-size:var(--tap);min-block-size:var(--tap)}
+  .plan-actions .k-button{padding-inline:var(--ls-space-s)}
+}
 /* A section under a small heading; a heading with an action keeps it at the line's end. */
 .sec{display:flex;flex-direction:column;gap:var(--ls-space-s);min-inline-size:0}
 .sec-h{display:flex;align-items:center;justify-content:space-between;gap:var(--ls-space-s);min-block-size:var(--ls-space-xl);margin-block:calc(-1 * var(--ls-space-xxs))}
@@ -1269,7 +1297,7 @@ span.st-pick{padding:var(--ls-space-xxs) var(--ls-space-s)}
    row with a turning chevron and a height that animates: these keep the page's look.) */
 ui-collapsible.fold-c,.fold-c ui-collapsible-trigger,.fold-c ui-collapsible-panel{display:contents}
 .fold-c ui-collapsible-panel[hidden]{display:none}
-:is(.bh-fold,.kb)[aria-expanded="false"] .ico{rotate:-90deg}
+:is(.bh-fold,.kb)[aria-expanded="false"]>.ico{rotate:-90deg}
 :is(.sec,.pool)>.k-button[data-variant="ghost"]{align-self:flex-start;margin-inline-start:calc(-1 * var(--ls-space-m))}
 /* At a row's end, what is not a state: on today, high priority, due. Each a small sign; only lateness is red. */
 /* Each sign has its own slot, kept when empty, so the signs line up in columns down the list. */
@@ -1308,7 +1336,7 @@ ui-tooltip-content.tip:is([data-starting-style],[data-ending-style]){opacity:1;s
 .acted .soft{white-space:nowrap}
 
 /* ---------- snooze (kit gap: a snooze popover: words said back as a time, then the usual choices) ---------- */
-ui-popover-content.snz{gap:var(--ls-space-xs)}
+ui-popover-content.snz{padding:var(--ls-space-xs);gap:var(--ls-space-xxs)}
 .snz-says{margin:0;min-block-size:calc(2 * var(--ls-leading-xs));font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-9)}
 .snz-says[data-bad]{color:var(--ls-danger)}
 .snz{inline-size:min(calc(var(--ls-space-xxl) * 6),calc(100vw - var(--ls-space-xl)))}
@@ -1320,7 +1348,7 @@ ui-popover-content.snz{gap:var(--ls-space-xs)}
 .cal{--h:calc(var(--ls-space-xl) + var(--ls-space-s));display:grid;grid-template-columns:var(--ls-space-xxl) repeat(var(--days),minmax(0,1fr));padding-block:var(--ls-space-xs)}
 .hours,.col{position:relative;block-size:calc(var(--h) * var(--hrs))}
 .hours span{position:absolute;inset-inline-end:var(--ls-space-xs);inset-block-start:calc(var(--h) * var(--s));translate:0 -50%;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8);font-variant-numeric:tabular-nums}
-.col{border-inline-start:var(--ls-border-s) solid var(--ls-border-color);background:repeating-linear-gradient(var(--ls-border-color) 0 1px,transparent 1px var(--h))}
+.col{border-inline-start:var(--ls-border-s) solid var(--hairline);background:repeating-linear-gradient(var(--hairline) 0 1px,transparent 1px var(--h))}
 .col[data-over],.pool[data-over]{background-color:var(--ls-quiet)}
 .past{position:absolute;inset-inline:0;inset-block-start:0;block-size:calc(var(--h) * var(--l));background:var(--ls-quiet)}
 .nowl{position:absolute;inset-inline:0;inset-block-start:calc(var(--h) * var(--s));block-size:var(--ls-border-m);background:var(--ls-danger);z-index:2}
@@ -1347,19 +1375,74 @@ ui-popover-content.snz{gap:var(--ls-space-xs)}
 .vh{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-s) var(--ls-space-m);min-block-size:var(--ls-space-xxl)}
 .vh h1,.hello.chunk h1{overflow-wrap:anywhere;min-inline-size:0}
 .vh h1{letter-spacing:var(--ls-tracking-tight)}
-/* A view's heading and the small words beside it share one baseline; the pair is centred among the header's controls. */
-.vh-t{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:var(--ls-space-m);min-inline-size:0}
+/* A single shared line, including on the first day before there is a record. */
+.vh.merged,.vh-actions,.cal-strip,.pick,.option{display:flex;align-items:center;gap:var(--ls-space-s);flex-wrap:nowrap;white-space:nowrap;font-variant-numeric:tabular-nums}
+.vh.merged{gap:var(--ls-space-m)}
+.merged h1{white-space:nowrap}
+.merged .k-button[hidden],.pool-icon{display:none}
+.vh-actions{margin-inline-start:auto;flex:none}
+.picker,.picker ui-popover-trigger{display:block;min-inline-size:0;max-inline-size:100%}
+.pick:not(.k-button),.option{border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-align:start;padding:var(--ls-space-xs);border-radius:var(--ls-radius-m);-webkit-tap-highlight-color:transparent;transition:background-color var(--ls-hover-out)}
+.pick:not(.k-button){min-block-size:var(--ls-space-xl)}
+.pick .ico,.option .ico{flex:none;color:var(--ls-neutral-8)}
+.pick>.ico:last-child{inline-size:var(--ls-text-s)}
+.set-name{min-inline-size:0;overflow:hidden;text-overflow:ellipsis}
+.set-count{font-size:var(--ls-text-s);font-weight:var(--ls-weight-medium);letter-spacing:normal;color:var(--ls-neutral-8)}
+.pick.period{padding-inline:var(--ls-space-s);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
+.period>span{display:flex;align-items:center;gap:var(--ls-space-s)}
+.cal-strip .period{justify-content:center;min-inline-size:16ch}
+.cal-strip .range{font-weight:var(--ls-weight-heavy)}
+
+.merged .pick.period[aria-expanded=true]{background:var(--ls-quiet-strong)}
+.merged .period>.ico:last-child{color:var(--ls-neutral-8)}
+ui-popover-content.k-popover.options[data-starting-style]{opacity:var(--from-opacity,0);scale:var(--from-scale,var(--ls-popup-scale))}
+ui-popover-content.options{padding:var(--ls-space-xs);gap:var(--ls-space-xxs);inline-size:min(calc(5 * var(--ls-space-xxl) + var(--ls-space-xl)),100vw - var(--ls-space-l));overscroll-behavior:contain;color:var(--ls-neutral-10);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
+.options hr{margin:var(--ls-space-xs) 0;border:0;border-block-start:var(--ls-border-s) solid var(--hairline)}
+.option{min-block-size:calc(var(--ls-space-xl) + var(--ls-space-xxs));width:100%;padding-inline:var(--ls-space-s);flex:none;font-weight:var(--ls-weight-medium)}
+.option>span:not(.k-chip-sticker){white-space:normal;overflow-wrap:anywhere}
+.option>:is(.ico,.area-m,.emo):first-child{inline-size:var(--ls-space-l);flex:none}
+.option :is(b,small),.option>.ico:last-child{margin-inline-start:auto;font-size:inherit;color:var(--ls-neutral-8)}
+.option>:is(b,small)+.ico{margin-inline-start:0}
+
+
+.option:is([aria-pressed=true],[aria-current=true]){background:color-mix(in srgb,var(--ls-cat-2) 12%,transparent);font-weight:var(--ls-weight-heavy)}
+.option[aria-pressed=true]>.ico:last-child{color:var(--ls-cat-2)}
+.week-list{display:grid;gap:var(--ls-space-xxs);max-block-size:calc(4 * var(--ls-space-xxl));overflow:auto;overscroll-behavior:contain;flex:none}
+.pick:focus-visible,.option:focus-visible{outline:var(--ls-focus-ring);outline-offset:calc(-1 * var(--ls-border-m))}
+@media (hover:hover) and (pointer:fine){
+  .pick:not(.k-button):hover,.option:hover{background:var(--ls-quiet-strong)}
+}
+.pick:not(.k-button):active,.picker[data-open] .pick:not(.k-button),.option:active{background:var(--ls-quiet-strong)}
+#pr-imp .qh{gap:var(--ls-space-xxs)}
+#pr-imp .picker{margin:0}
+.pick.impact-help{justify-content:center;inline-size:var(--ls-space-xl);padding:0}
+.impact-help span{display:grid;place-items:center;inline-size:var(--ls-leading-s);block-size:var(--ls-leading-s);border:var(--ls-border-m) solid currentColor;border-radius:var(--ls-radius-full);color:var(--ls-neutral-8);font-size:var(--ls-text-xs);font-weight:var(--ls-weight-heavy)}
+ui-popover-content.options[data-options="impact"]{padding:var(--ls-space-m);gap:var(--ls-space-s);inline-size:min(calc(7 * var(--ls-space-xxl)),100vw - var(--ls-space-m))}
+.impact-row{display:grid;grid-template-columns:auto 8ch 1fr;gap:var(--ls-space-s)}
+.impact-row span:first-child{display:flex;gap:var(--ls-space-xxs);align-items:center;block-size:var(--ls-leading-s)}
+.impact-row i{inline-size:var(--ls-space-s);block-size:var(--ls-space-s);border-radius:var(--ls-radius-full);box-shadow:inset 0 0 0 var(--ls-border-s) var(--ls-neutral-7)}
+.impact-row i[data-imp="high"]{box-shadow:none}
+.options p{margin:0;color:var(--ls-neutral-9)}
+@media (min-width:641px) and (max-width:900px){
+  .merged [data-do="keep"] span,.main[data-view="calendar"] .merged h1{display:none}
+  .vh.merged{gap:var(--ls-space-xs)}
+  .period>span:has(strong){flex-direction:column;gap:0}
+  .merged .pick.period{padding-block:0;line-height:var(--ls-leading-s)}
+  .merged .k-button{padding-inline:var(--ls-space-xs)}
+  .cal-strip .period{min-inline-size:0}
+  .cal-strip{gap:0}
+}
 .app .sheet.calwrap{display:grid;grid-template-columns:minmax(0,1fr) calc(var(--ls-space-xxl) * 6.5);align-items:start}
-.calwrap>.cal>:is(.calh,span:first-child){position:sticky;inset-block-start:0;z-index:3;padding-block-start:var(--ls-space-l);background:var(--ls-material-frost-fill)}
+.calwrap .plan-column>.cal>:is(.calh,span:first-child){position:sticky;inset-block-start:0;z-index:3;padding-block-start:var(--ls-space-l);background:var(--ls-material-frost-fill)}
 /* room for the first hour's label, which sits on the grid's top line */
-.calwrap>.cal>:is(.hours,.col){margin-block-start:var(--ls-space-s)}
+.calwrap .plan-column>.cal>:is(.hours,.col){margin-block-start:var(--ls-space-s)}
 /* An unusually busy day gets enough width for the times in its overlapping lanes. */
-.calwrap>.cal{grid-template-columns:var(--ls-space-xxl) repeat(var(--days),minmax(auto,1fr));overflow-x:auto;overscroll-behavior-x:contain}
+.calwrap .plan-column>.cal{grid-template-columns:var(--ls-space-xxl) repeat(var(--days),minmax(auto,1fr));overflow-x:auto;overscroll-behavior-x:contain}
 .calwrap .col{min-inline-size:max(calc(2 * var(--ls-space-xxl)),calc(var(--lanes) * (var(--ls-space-xxl) + var(--ls-space-m))))}
-.calwrap>.cal{padding-block:0 var(--ls-space-l);padding-inline:var(--ls-space-xs) var(--ls-space-l);border-inline-end:var(--ls-border-s) solid var(--ls-border-color)}
+.calwrap .plan-column>.cal{padding-block:0 var(--ls-space-l);padding-inline:var(--ls-space-xs) var(--ls-space-l);border-inline-end:var(--ls-border-s) solid var(--hairline)}
 /* With a to-do open the days keep a width a title can be read at, and scroll sideways if they must. */
 .app .sheet.calwrap:has(.panel){grid-template-columns:minmax(0,1fr) calc(var(--ls-space-xxl) * 8.5)}
-.calwrap:has(.panel)>.cal .col{min-inline-size:max(calc(var(--ls-space-xxl) * 2.75),calc(var(--lanes) * (var(--ls-space-xxl) + var(--ls-space-m))))}
+.calwrap:has(.panel) .cal .col{min-inline-size:max(calc(var(--ls-space-xxl) * 2.75),calc(var(--lanes) * (var(--ls-space-xxl) + var(--ls-space-m))))}
 .calh{display:flex;flex-direction:column;align-items:flex-start;gap:var(--ls-space-xs);padding:0 var(--ls-space-xs) var(--ls-space-m);min-inline-size:0}
 .calh .k-badge{max-inline-size:100%;overflow:hidden;text-overflow:ellipsis}
 /* Calendar's hours are tall enough that half an hour holds a line with room. */
@@ -1377,90 +1460,63 @@ ui-popover-content.snz{gap:var(--ls-space-xs)}
 .legend i[data-kind="yours"]{border:var(--ls-border-s) solid var(--ls-neutral-6);background:var(--ls-neutral-1)}
 .legend i[data-kind="meeting"]{background:var(--ls-quiet-strong)}
 .range{font-variant-numeric:tabular-nums}
-/* Track progress: Copy summary keeps the header's far end, also when the header wraps */
-.vh>[data-do="summary"]{margin-inline-start:auto}
 .pager{display:inline-flex}
 .dayload[data-done] .bar i{background:var(--ls-success)}
 /* An earlier week: what was done on each day, as a list under the day. No hours: the record keeps none for them. */
-.app .sheet.agos{padding:var(--ls-space-l)}
+.app .sheet.history{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.agos{min-inline-size:0;overflow:auto;overscroll-behavior:contain;padding:var(--ls-space-l)}
+@media (min-width:1101px){
+  .app .sheet.history:has(.panel){grid-template-columns:minmax(0,1fr) calc(var(--ls-space-xxl) * 8.5)}
+  .history .panel{border-inline-start:var(--ls-border-s) solid var(--hairline)}
+}
+@media (min-width:641px) and (max-width:1100px){
+  .history:has(.panel) .agos{display:none}
+}
+
 .ago{display:grid;grid-template-columns:repeat(var(--days),minmax(0,1fr));column-gap:var(--ls-space-m)}
 .agod{min-inline-size:0}
-.agol{list-style:none;margin:0;padding:var(--ls-space-xs) 0 0;display:flex;flex-direction:column;gap:var(--ls-space-xs);border-block-start:var(--ls-border-s) solid var(--ls-border-color)}
-.agol li{display:flex;flex-direction:column;gap:var(--ls-space-xxs);padding:var(--ls-space-xs);border-radius:calc((var(--ls-leading-s) + 2 * var(--ls-space-xs)) * var(--ls-pill-share) / 2);background:var(--ls-quiet);font-size:var(--ls-text-xs);line-height:var(--ls-leading-s);color:var(--ls-neutral-9)}
+.agol{list-style:none;margin:0;padding:var(--ls-space-xs) 0 0;display:flex;flex-direction:column;gap:var(--ls-space-xxs);border-block-start:var(--ls-border-s) solid var(--ls-border-color)}
+.agol li{display:flex;flex-direction:column;border-radius:calc((var(--ls-leading-s) + 2 * var(--ls-space-xs)) * var(--ls-pill-share) / 2);background:var(--ls-quiet);font-size:var(--ls-text-xs);line-height:var(--ls-leading-s);color:var(--ls-neutral-9)}
 .agob{display:flex;align-items:flex-start;gap:var(--ls-space-xs);padding:0;border:0;background:none;color:inherit;font:inherit;text-align:start;min-inline-size:0}
-button.agob{cursor:pointer}
-.agoo{color:var(--ls-neutral-8);padding-inline-start:calc(var(--ls-leading-xs) + var(--ls-space-xs));text-wrap:pretty}
+button.agob{cursor:pointer;padding:var(--ls-space-xs);border-radius:inherit}
+button.agob:is(:active,[aria-current]){background:var(--ls-quiet-strong);color:var(--ls-neutral-10)}
+@media (hover:hover) and (pointer:fine){button.agob:hover{background:var(--ls-quiet-strong)}}
 .agob>span{min-inline-size:0;overflow-wrap:anywhere}
 .agol .st{--b:var(--ls-leading-xs);--k-font:var(--ls-text-xxs)}
 /* A block's lower edge, to drag it longer or shorter. */
 .grip{position:absolute;inset-inline:0;inset-block-end:0;block-size:var(--ls-space-xs);cursor:ns-resize;touch-action:none}
 .grip::after{content:"";position:absolute;inset-inline:calc(50% - var(--ls-space-xs));inset-block-end:calc(var(--ls-border-l));block-size:var(--ls-border-l);border-radius:var(--ls-radius-full);background:var(--ls-neutral-7);opacity:0;transition:opacity var(--ls-hover-out)}
-.pool{display:flex;flex-direction:column;gap:var(--ls-space-xs);padding:var(--ls-space-l)}
+.pool{display:flex;flex-direction:column;min-inline-size:0}
 .pool>*{flex:none}
 .pool-h{display:flex;align-items:center;justify-content:space-between;gap:var(--ls-space-s);min-block-size:var(--ls-space-xl)}
-.pool-h .k-section-label{margin:0}
-.pool-h .k-button{margin-inline-end:calc(-1 * var(--ls-space-xs))}
-.poolg{display:flex;flex-direction:column;gap:var(--ls-space-xs)}
-.poolg+.poolg{margin-block-start:var(--ls-space-s)}
-.poolg .bh-fold{align-self:flex-start;max-inline-size:100%;min-block-size:var(--ls-space-xl);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
+.poolg{display:flex;flex-direction:column;gap:var(--ls-space-xxs)}
 ui-menu-item[aria-current="true"]>.ico{margin-inline-start:auto}
 .dl-t{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 var(--ls-space-xs)}
 .poolrow{display:flex;align-items:center;gap:var(--ls-space-xs);inline-size:100%;padding:var(--ls-space-xs) var(--ls-space-s);border:0;border-radius:calc((var(--ls-leading-s) + 2 * var(--ls-space-xs)) * var(--ls-pill-share) / 2);background:var(--ls-quiet);text-align:start;cursor:grab}
 
 .poolrow span{min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* ---------- All work: bands that fold, a row pressed as a whole, related work nested ---------- */
+/* ---------- Work: bands that fold, a row pressed as a whole, related work nested ---------- */
 /* The list keeps one width, with the opened to-do (or nothing yet) beside it. The line between them drags
    (kit gap: a splitter); main.js keeps the width as --list. */
-.app .sheet.listwrap{display:grid;grid-template-columns:clamp(30%,var(--list,55%),64%) 0 minmax(0,1fr);align-items:start}
+.app .sheet.listwrap{display:grid;grid-template-columns:clamp(max(30%,min(100%,calc(7 * var(--ls-space-xxl)))),var(--list,55%),64%) 0 minmax(0,1fr);align-items:start}
 .split-h{position:relative;z-index:2;align-self:stretch;inline-size:var(--ls-space-m);margin-inline-start:calc(var(--ls-space-m) / -2);cursor:col-resize;touch-action:none;outline:none}
-.split-h::after{content:"";position:absolute;inset-block:0;inset-inline-start:calc(50% - var(--ls-border-s) / 2);inline-size:var(--ls-border-s);background:var(--ls-border-color);transition:background-color var(--ls-hover-out),inline-size var(--ls-hover-out)}
+.split-h::after{content:"";position:absolute;inset-block:0;inset-inline-start:calc(50% - var(--ls-border-s) / 2);inline-size:var(--ls-border-s);background:var(--hairline);transition:background-color var(--ls-hover-out),inline-size var(--ls-hover-out)}
 .split-h:is([data-drag],:focus-visible)::after{inset-inline-start:calc(50% - var(--ls-border-l) / 2);inline-size:var(--ls-border-l);background:var(--ls-neutral-8)}
 .nothing{align-self:start;position:sticky;inset-block-start:0;display:grid;place-items:center;min-block-size:calc(var(--ls-space-xxl) * 7);padding:var(--ls-space-xl);color:var(--ls-neutral-8)}
-.bands{container:list / inline-size;display:flex;flex-direction:column;gap:var(--ls-space-l);min-inline-size:0;padding:var(--ls-space-l)}
+.bands,.pool-body{container:list / inline-size;display:flex;flex-direction:column;gap:var(--ls-space-s);min-inline-size:0;min-block-size:0;overflow-y:auto;overscroll-behavior:contain;padding:var(--ls-space-xs);flex:1 1 0}
 .bh{display:flex;align-items:center;gap:var(--ls-space-s);min-block-size:var(--ls-space-xl)}
 .bh-fold{--k-font:var(--ls-text-s);display:inline-flex;align-items:center;gap:var(--ls-space-s);padding:0;border:0;background:none;font-weight:var(--ls-weight-heavy);cursor:pointer}
-.bh-fold .ico{margin-inline:calc((var(--ls-leading-s) - var(--k-icon)) / 2)}
-.bh-fold .soft{margin-inline-start:calc(-1 * var(--ls-space-xxs))}
-/* A band's heading is one line of a bar chart (version G): its name and count in fixed columns, then a bar as long
-   as its count against the longest band's. Every bar starts on one edge, so the folded list reads as a chart. */
+.bh-fold>.ico{margin-inline:calc((var(--ls-leading-s) - var(--k-icon)) / 2)}
+.bh-fold .soft{flex:none;white-space:nowrap;margin-inline-start:calc(-1 * var(--ls-space-xxs))}
 /* A band's heading is a quiet grey divider across the list (as Linear's are), so the groups read apart at a glance:
    the group's sign (its state's box, its area's sticker, its person's face), its name and its count. */
-:is(.bands,.bands-x) .bh{position:relative;margin-inline:calc(-1 * var(--ls-space-s));margin-block-end:calc(var(--ls-space-xxs) / 2);padding-inline:var(--ls-space-s);border-radius:calc((var(--ls-space-xl) + var(--ls-space-xxs)) * var(--ls-pill-share) / 2);background:var(--ls-quiet)}
+:is(.bands,.bands-x) .bh{position:relative;margin-inline:0;margin-block-end:calc(var(--ls-space-xxs) / 2);padding-inline:var(--ls-space-s);border-radius:calc((var(--ls-space-xl) + var(--ls-space-xxs)) * var(--ls-pill-share) / 2);background:var(--ls-quiet)}
 :is(.bands,.bands-x) .bh-fold{flex:1 1 0;min-inline-size:0;min-block-size:calc(var(--ls-space-xl) + var(--ls-space-xxs));text-align:start}
 .bh-n{flex:0 1 auto;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bh-s{flex:none;display:inline-grid;place-items:center;inline-size:var(--ls-leading-m)}
-/* No edge on edge: an action inside a filled bar or row is a small quiet action, as the row's Snooze is (text xs, l
-   tall, no fill at rest), inset from the bar's end as far as from its top and bottom, its corner the pill of its
-   height, and lit one fill step above the bar's own hover. Never a full-height button flush with the bar's edge. */
-.bands .bh .k-button[data-variant="ghost"]{position:absolute;inset-inline-end:calc((var(--ls-space-xl) + var(--ls-space-xxs) - var(--ls-space-l)) / 2);--k-font:var(--ls-text-xs);--k-line:var(--ls-leading-xs);min-block-size:var(--ls-space-l);block-size:var(--ls-space-l);padding:0 var(--ls-space-xs);border-radius:calc(var(--ls-space-l) * var(--ls-pill-share) / 2);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
-@media (hover:hover) and (pointer:fine){.bands .bh .k-button[data-variant="ghost"]:hover{background-color:var(--ls-neutral-5)}}
-.bands .bh .k-button[data-variant="ghost"]:active{background-color:var(--ls-neutral-5)}
 .bands-x .bh{margin-inline:0}
 .bands-x{display:flex;flex-direction:column;gap:var(--ls-space-xs)}
-/* The open work at a glance, beside the title (as Google Calendar sums a week): one short bar, a part per state as
-   wide as its count; the counts show under it while it is pointed at or focused, in UI SDK's Hover Card (main.js). */
-ui-hover-card.glance-hc,.glance-hc ui-hover-card-trigger{display:contents}
-.glance{position:relative;display:inline-flex;align-items:center;gap:var(--ls-space-s);padding:var(--ls-space-xs);border-radius:calc((var(--ls-leading-s) + 2 * var(--ls-space-xs)) * var(--ls-pill-share) / 2);outline:none;cursor:default}
-.glance:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
-/* Drawn as Track progress draws its bars: solid parts a border apart, square where they meet, and the track's corner
-   (the pill of its height) only at its two ends. */
-.glance-bar{--k-radius:calc(var(--ls-space-s) * var(--ls-pill-share) / 2);display:flex;gap:var(--ls-space-xxs);inline-size:calc(var(--ls-space-xxl) * 3.5);block-size:var(--ls-space-s)}
-.glance .soft{min-inline-size:2ch;text-align:end}
-.glance-bar i{flex:var(--v) 1 0;min-inline-size:var(--ls-border-l)}
-.glance-bar i:first-child{border-start-start-radius:var(--k-radius);border-end-start-radius:var(--k-radius)}
-.glance-bar i:last-child{border-start-end-radius:var(--k-radius);border-end-end-radius:var(--k-radius)}
-.glance-bar i[data-part="todo"]{background:var(--ls-neutral-1)}
-.glance-bar i[data-part="maybe"]{border:0;background:repeating-linear-gradient(135deg,var(--ls-neutral-7) 0 var(--ls-border-s),transparent var(--ls-border-s) var(--ls-space-xxs))}
-.glance-card{margin:0;border:0;flex-direction:column;gap:var(--ls-space-xs);min-inline-size:calc(var(--ls-space-xxl) * 4.5);padding:var(--ls-space-m);border-radius:var(--ls-radius-l);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-10)}
-.glance-card:not([hidden]){display:flex}
-.glance-card b{font-weight:var(--ls-weight-heavy);padding-block-end:var(--ls-space-xxs)}
-.glance-l{display:flex;align-items:center;gap:var(--ls-space-s)}
-.glance-l .soft{margin-inline-start:auto;font-variant-numeric:tabular-nums}
-/* The bar over a list (kit gap: a bar that filters): parts sized by their count, each named inside with its mark
-   and its number, each a button that shows only its part. It is the boxes, stretched: an empty part for not
-   started, a dashed one for maybe, blue in flight, amber waiting. Beside it, the quiet controls for the same list. */
-.vh .k-button[data-on]{color:var(--ls-neutral-10);background:var(--ls-quiet-strong)}
 [data-part="flight"]{background:var(--ls-cat-2)}
 [data-part="todo"]{box-shadow:inset 0 0 0 var(--ls-border-m) var(--ls-neutral-7)}
 [data-part="waiting"]{background:var(--ls-warning)}
@@ -1490,7 +1546,7 @@ ui-hover-card.glance-hc,.glance-hc ui-hover-card-trigger{display:contents}
 /* Search is a shortcut. Keyboard navigation never waits for a popup or a selection. */
 #cmdk :is(.k-dialog,.k-dialog-backdrop){transition:none;scale:none}
 :root[data-keyboard] :is(.k-toast,.k-toast-icon,.k-toast-icon .ico){animation:none;transition:none}
-:root[data-keyboard] :is(.k-menu,.k-popover,ui-select-content,.k-toggle-thumb,.k-toggle-group button,.sky svg,.k-button,.k-chip,.st){transition:none}
+:root[data-keyboard] :is(.k-menu,.k-popover,ui-select-content,.k-toggle-thumb,.k-toggle-group button,.sky svg,.sky .tilt,.k-button,.k-chip,.st){transition:none}
 :is(.k-menu,.k-popover,ui-select-content)[data-ending-style]{pointer-events:none}
 @media (prefers-reduced-motion:reduce){
   :is(.sky:active svg,button.st:active){rotate:none;scale:none}
@@ -1503,9 +1559,30 @@ ui-command-empty .k-empty-scene{inline-size:min(calc(var(--ls-space-xxl) * 5),26
 ui-command-empty b{font-weight:var(--ls-weight-heavy)}
 .k-command[data-empty] ui-command-empty,.k-command ui-command-empty[data-empty]{padding-block:var(--ls-space-l)}
 .cmdk-x{display:none}
+#cmdk .k-dialog{max-block-size:calc(100dvh - var(--ls-space-xxl) * 3);overflow:hidden}
+#cmdk ui-command-list{min-block-size:0;max-block-size:none;overscroll-behavior:contain}
+#cmdk .k-command{min-block-size:0}
+#cmdk .k-command-field,.cmd-foot{flex:none}
+#cmdk ui-command-item{gap:var(--ls-space-s);font-weight:var(--ls-weight-medium);min-block-size:var(--tap,var(--ls-space-xl))}
+#cmdk ui-command-item-icon{display:grid;place-items:center;flex:none;inline-size:var(--ls-leading-m)}
+#cmdk ui-command-item-text{min-inline-size:0;overflow-wrap:anywhere}
+#cmdk ui-command-item[data-highlighted]{background:var(--ls-quiet-strong)}
+.cmd-tail,.cmd-foot{display:flex;align-items:center;gap:var(--ls-space-s);color:var(--ls-neutral-8);font-size:var(--ls-text-xs);font-weight:var(--ls-weight-regular)}
+.cmd-tail .art{font-size:var(--ls-text-l);rotate:-5deg;filter:var(--lift)}
+.cmd-tail{margin-inline-start:auto;flex:none;max-inline-size:45%;text-align:end}
+.cmd-hint{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.cmd-hint[data-late]{color:var(--ls-danger)}
+.cmd-foot{justify-content:space-between;padding:var(--ls-space-s);border-block-start:var(--ls-border-s) solid var(--hairline)}
+#command ui-command-empty{overflow:auto;overscroll-behavior:contain}
+@media (max-width: 640px){
+  #cmdk .k-dialog{max-block-size:100dvh}
+  #cmdk ui-command-item{gap:var(--ls-space-xs)}
+  .cmd-tail{gap:var(--ls-space-xxs);max-inline-size:36%}
+  #command .cmd-tail kbd,#command .k-command-field kbd,.cmd-foot [aria-hidden]{display:none}
+}
 /* Search's rows sit xxs inside the dialog's xl corner: concentric with it (kit gap: Command fixes xs whatever holds it). */
 @media not (max-width: 640px){#cmdk .k-command [data-slot="command-item"]{--k-radius:calc(var(--ls-radius-xl) - var(--ls-space-xxs))}}
-.rows{list-style:none;margin:0 calc(-1 * var(--ls-space-s));padding:0}
+.rows{list-style:none;margin:0;padding:0}
 .row{--k-font:var(--ls-text-s);--k-line:var(--ls-leading-s);position:relative;display:flex;align-items:center;gap:var(--ls-space-s);min-block-size:var(--ls-space-xxl);padding-inline:var(--ls-space-s);border-radius:calc(var(--ls-space-xxl) * var(--ls-pill-share) / 2)}
 /* A row's fill (hover, pressed, open) is drawn 2 px in from its top and bottom, so it never meets the band heading's
    fill or a neighbour's: two filled shapes stay at least 4 px apart. The row keeps its place. */
@@ -1538,7 +1615,7 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .row-w{flex:none;inline-size:var(--ls-space-xxl);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8);font-variant-numeric:tabular-nums;text-align:end;white-space:nowrap}
 .faces{flex:none;display:inline-flex;align-items:center}
 .faces-n{margin-inline-start:var(--ls-space-xxs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-9);font-variant-numeric:tabular-nums}
-.faces .k-avatar+.k-avatar{margin-inline-start:var(--ls-space-xxs)}
+.faces .k-avatar+.k-avatar{margin-inline-start:calc(-1 * var(--ls-space-xs))}
 .row-kids{--up:calc((var(--ls-space-xxl) - var(--ls-leading-s)) / 2);padding-block:0 var(--ls-space-xs);padding-inline-start:calc(var(--ls-space-s) + var(--ls-leading-s) / 2 - var(--ls-border-s) / 2)}
 .row[data-act]+.row-kids{--up:calc((var(--ls-space-xxl) - var(--ls-leading-s)) / 2 + var(--ls-space-l))}
 /* Related work hangs from the to-do's box as a tree (as Linear draws sub-issues): a trunk from the box's lower edge
@@ -1587,7 +1664,7 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .pr figure{margin:var(--ls-space-l) 0 0;min-inline-size:0}
 .keyrow.small{font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
 .pr .keyrow{gap:var(--ls-space-xs) var(--ls-space-m)}
-/* What a part means, the same names as All work's bar: done is green, what came in a grey, the pile itself ink. */
+/* What a part means, the same names as Work's bar: done is green, what came in a grey, the pile itself ink. */
 [data-part="done"]{background:var(--ls-success)}
 [data-part="came"]{background:var(--ls-neutral-6)}
 [data-part="asked"]{background:var(--ls-neutral-9);color:var(--ls-neutral-1)}
@@ -1704,7 +1781,7 @@ button.shelf-day:not(:disabled){cursor:pointer;transition:background-color var(-
 .bdg-w{font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-8);font-variant-numeric:tabular-nums}
 .bdg[aria-pressed="true"]{background:var(--ls-quiet-strong);box-shadow:inset 0 0 0 var(--ls-border-l) var(--ls-neutral-10)}
 .bdgs:has([aria-pressed="true"]) .bdg[aria-pressed="false"]{opacity:.55}
-/* Every one done, by day: the day's name and count in the label column, its to-dos beside it; a chip says what a press
+/* Every one done, by area or work type: the day's name and count in the label column, its to-dos beside it; a chip says what a press
    filtered it to, and lets it go. */
 .dl{margin-block-start:var(--ls-space-xxl)}
 .dl-f{margin-block-end:var(--ls-space-m)}
@@ -1945,13 +2022,8 @@ button.dl-t{cursor:pointer;text-decoration-line:underline;text-decoration-color:
   .stuck-l>.dl-h{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between}
 }
 
-/* ---------- the long page: on a wide screen Progress scrolls as one page under its header, which stays on top; the
-   navigation and the footer keep their places. Every other view keeps the frame. ---------- */
-@media not (max-width: 640px){
-  .main[data-view="progress"]{overflow-y:auto;overscroll-behavior:contain;margin-inline:calc(-1 * var(--ls-space-l));padding:calc(var(--ls-space-xxl) - var(--ls-space-s)) var(--ls-space-l) var(--ls-space-xxl);scroll-padding-block-start:calc(var(--ls-space-xxl) * 2)}
-  .main[data-view="progress"]>.vh{position:sticky;inset-block-start:calc(var(--ls-space-s) - var(--ls-space-xxl));z-index:4;margin-inline:calc(-1 * var(--ls-space-l));padding:var(--ls-space-s) var(--ls-space-l);background:var(--ls-neutral-3)}
-  .main[data-view="progress"]>.sheet.prog{flex:none;overflow:visible;margin-block-start:var(--ls-space-xs)}
-}
+.app .sheet.prog{overflow-y:auto;overscroll-behavior:contain}
+.prog>*{flex:none}
 
 /* ---------- toasts (kit gap: a stack). The newest is in front; up to two older ones show as edges behind it, and
    anything older is out of sight. One width for all, so the stack is one object. ---------- */
@@ -1979,7 +2051,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
 .key-s .kb{margin-block:calc((var(--ls-leading-s) - var(--ls-space-l)) / 2)}
 
 /* A key's name (kit gap: the kit's kbd has no look of its own). */
-:is(.keys,.side,.status,.keys-x,.nav-x) kbd{display:inline-grid;place-items:center;min-inline-size:var(--ls-leading-s);min-block-size:var(--ls-leading-s);padding:0 var(--ls-space-xxs);border-radius:var(--ls-radius-xs);background:var(--ls-quiet-strong);color:var(--ls-neutral-9);font-family:inherit;font-size:var(--ls-text-xxs);line-height:var(--ls-leading-xxs);font-weight:var(--ls-weight-medium)}
+:is(.keys,.side,.status,.keys-x,.nav-x,#command) kbd{display:inline-grid;place-items:center;min-inline-size:var(--ls-leading-s);min-block-size:var(--ls-leading-s);padding:0 var(--ls-space-xxs);border-radius:var(--ls-radius-xs);background:var(--ls-quiet-strong);color:var(--ls-neutral-9);font-family:inherit;font-size:var(--ls-text-xxs);line-height:var(--ls-leading-xxs);font-weight:var(--ls-weight-medium)}
 
 /* ---------- every part: the specimen page (main.js, renderParts) ---------- */
 .key-f{margin:0}
@@ -2013,7 +2085,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .app .main>.sheet{flex:1 1 0;min-block-size:0;overflow:hidden}
   .app .sheet:is(.listwrap,.walk,.calwrap){grid-template-rows:minmax(0,1fr);align-items:stretch}
   .app .sheet:is(.prog,.agos,.parts){overflow-y:auto;overscroll-behavior:contain}
-  .bands,.stage,.calwrap>.cal,.pool,.index{min-block-size:0;overflow-y:auto;overscroll-behavior:contain}
+  .bands,.stage,.calwrap .plan-column>.cal,.pool,.index{min-block-size:0;overflow-y:auto;overscroll-behavior:contain}
   .panel,.index,.nothing{position:static;align-self:stretch;max-block-size:none}
   /* narrower than the two-part layouts: the calendar and "No time yet" stack, and each keeps a share of the height */
   @media (max-width:960px){
@@ -2024,24 +2096,30 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
 /* ---------- narrower: the walk's index steps aside, a panel takes the list's place ---------- */
 @media (max-width:1100px){
   .app{--side:calc(var(--ls-space-xxl) * 4);column-gap:var(--ls-space-xl)}
-  /* the list's one line stays one line: the count gives way (the navigation carries it) */
-  .main[data-view="work"] .vh{column-gap:var(--ls-space-s)}
-  .main[data-view="work"] .glance .soft{display:none}
-  .main[data-view="work"] .glance-bar{inline-size:calc(var(--ls-space-xxl) * 2)}
   .app .sheet.walk{grid-template-columns:minmax(0,1fr)}
   .stage{border-inline-start:0}
   .index{display:none}
   .app .sheet.listwrap,.app .sheet.calwrap:has(.panel){grid-template-columns:minmax(0,1fr)}
   .app .sheet.calwrap:not(:has(.panel)){grid-template-columns:minmax(0,1fr) calc(var(--ls-space-xxl) * 4.5)}
-  .pool{padding-inline:var(--ls-space-m)}
-  .calwrap>.cal{padding-inline-end:var(--ls-space-s)}
+  .calwrap .plan-column>.cal{padding-inline-end:var(--ls-space-s)}
   .split-h,.nothing:not(.wait){display:none}
-  .listwrap[data-open] .bands,.calwrap:has(.panel) .cal{display:none}
+  .listwrap[data-open] .work-column,.calwrap:has(.panel) .plan-column{display:none}
 }
 @media (max-width:960px){
   .app .sheet.calwrap:not(:has(.panel)){grid-template-columns:minmax(0,1fr)}
-  .calwrap>.cal{border-inline-end:0}
+  .calwrap .plan-column>.cal{border-inline-end:0}
   .pool{border-block-start:var(--ls-border-s) solid var(--ls-border-color)}
+}
+/* At high zoom keep the day's hours reachable, even below several all-day labels. */
+@media (min-width:641px) and (max-height:600px){
+  .main,.side{padding-block-start:var(--ls-space-s)}
+  .app .main>.sheet.calwrap:not(:has(.panel)){overflow-y:auto;overscroll-behavior:contain}
+  .app .sheet.calwrap .plan-column>.cal>:is(.calh,span:first-child){position:static}
+  .app .sheet.calwrap .plan-column>.cal{min-block-size:calc(4 * var(--ls-space-xxl))}
+  .calwrap>.pool{min-block-size:calc(3 * var(--ls-space-xxl))}
+}
+@media (min-width:641px) and (max-width:960px) and (max-height:600px){
+  .app .sheet.calwrap:not(:has(.panel)){grid-template-rows:repeat(2,minmax(calc(4 * var(--ls-space-xxl)),1fr))}
 }
 /* ---------- a phone: an app in one screen (kit gap: a phone shell, a sheet that pulls down, cards to swipe).
    The pup and search on top, the view between, and under the thumb its three tabs. Only a list, a card or Track
@@ -2054,49 +2132,106 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   :root{--bar:calc(var(--ls-space-xxl) + var(--ls-space-xs));--tap:calc(var(--ls-space-xxl) - var(--ls-space-xxs))}
   html{box-sizing:border-box}
   html,body{block-size:100dvh;overflow:hidden}
-  .app{display:grid;grid-template:"brand find" auto "main main" minmax(0,1fr) "tabs tabs" auto / minmax(0,1fr) auto;column-gap:0;block-size:100%;padding:0}
+  :root{
+    --tray-height:calc(var(--tap) + 2 * var(--ls-space-xxs));
+    --tray-offset:max(var(--ls-space-m),env(safe-area-inset-bottom,0px));
+    --tray-clear:calc(var(--tray-height) + var(--tray-offset) + var(--ls-space-xl));
+  }
+  .app{position:relative;display:grid;grid-template:"main" minmax(0,1fr) / minmax(0,1fr);block-size:100%;padding:0}
   .side{display:contents}
-  .side .grow,.status,.keys,.glance,.side .nav-i .soft,.find :is(.nav-l,kbd){display:none}
-  /* on top: the pup (light and dark, and it holds the ball) and search */
-  .brand{grid-area:brand;min-block-size:var(--bar);padding-inline:var(--ls-space-s) 0}
+  .status,.keys,.side .nav-i .soft{display:none}
   .sky{--k-size:var(--tap)}
-  .find{grid-area:find;justify-content:center;padding-inline:var(--ls-space-xs)}
-  .find .nav-i{justify-content:center;inline-size:var(--tap);block-size:var(--tap);padding:0;border-radius:calc(var(--tap) * var(--ls-pill-share) / 2);color:var(--ls-neutral-10)}
-  .find .nav-i.search-f{background:none}
-  /* under the thumb: the three views as tabs, each its icon over its name; put away while a walk is under way */
-  .side .nav-g.views{grid-area:tabs;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ls-space-xxs);padding:var(--ls-space-xxs) var(--ls-space-xs) calc(var(--ls-space-xxs) + env(safe-area-inset-bottom,0px));background:var(--ls-neutral-1);box-shadow:0 calc(-1 * var(--ls-border-s)) 0 var(--ls-border-color)}
-  .side .nav-g.views[hidden]{display:none}
-  .views .nav-i{flex-direction:column;justify-content:center;gap:0;min-block-size:var(--tap);padding:var(--ls-space-xxs);border-radius:var(--ls-radius-m);color:var(--ls-neutral-8);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);font-weight:var(--ls-weight-medium);text-align:center}
-  .views .nav-i .ico{--k-icon:var(--ls-text-l)}
-  .views .nav-l{max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .views .nav-i[aria-current="page"]{background:none;color:var(--ls-neutral-10)}
-  .views .nav-i:active{background:var(--ls-quiet)}
+  /* Kit gap: float over the scrollport. Only the controls take taps. Fade the backdrop itself,
+     so text stays sharp above the tray and the bottom still fades without backdrop-filter. */
+  .side::before,.side::after{
+    content:"";position:absolute;inset:auto 0 0;z-index:3;pointer-events:none;
+    block-size:calc(var(--tray-clear) + var(--walk-actions,0px));
+  }
+  /* The tint starts first. Keeping its mask separate also softens the edge in software rendering. */
+  .side::before{
+    block-size:calc(var(--tray-clear) + var(--walk-actions,0px) - var(--ls-space-s));
+    -webkit-backdrop-filter:blur(var(--ls-space-xs)) opacity(.55);
+    backdrop-filter:blur(var(--ls-space-xs)) opacity(.55);
+    mask-image:linear-gradient(transparent,currentColor var(--ls-space-xl));
+  }
+  .side::after{
+    background:var(--ls-neutral-3);
+    mask-image:linear-gradient(transparent,currentColor calc(var(--ls-space-xxl) + var(--ls-space-xs)));
+  }
+  .tray{
+    position:absolute;inset-inline:0;inset-block-end:max(var(--ls-space-m),env(safe-area-inset-bottom,0px));z-index:4;
+    display:flex;align-items:center;margin-inline:auto;padding:var(--ls-space-xxs);border-radius:var(--ls-space-xxl);
+    inline-size:min(calc(100% - 2 * var(--ls-space-xs)),calc(10 * var(--ls-space-xl)));
+  }
+  .tray .views{isolation:isolate;flex:auto;min-inline-size:0;display:flex;gap:var(--ls-space-xxs)}
+  .tray .nav-i,.tray-search{position:relative;display:flex;align-items:center;justify-content:center;min-block-size:var(--tap);border-radius:var(--ls-space-xxl);color:var(--ls-neutral-9);border:0;background:none;cursor:pointer}
+  .tray .nav-i{flex:1 0 var(--tap);gap:var(--ls-space-xs);padding:var(--ls-space-xs) 0;font-weight:var(--ls-weight-heavy)}
+  .tray .nav-i[aria-current]{flex:0 1 auto;padding-inline:var(--ls-space-m);color:var(--ls-neutral-1)}
+  .tray-ink{position:absolute;inset:0;z-index:-1;background:var(--ls-neutral-10);border-radius:inherit;pointer-events:none}
+  .tray .nav-l{flex:0 1 auto}
+  .tray .nav-i>.ico,.tray-count{z-index:1}
+  .tray .ico{--k-icon:var(--ls-text-l)}
+  .tray .nav-i[aria-current] .tray-count{position:relative;inset:auto}
+  @media (max-width:335px){
+    .tray .nav-i[aria-current]{padding-inline:var(--ls-space-s);gap:calc(var(--ls-space-s) / 2)}
+  }
+  @media (prefers-reduced-motion:no-preference){
+    :root:not([data-keyboard]) .tray button{transition:scale var(--ls-duration) var(--ls-ease),background-color var(--ls-hover-out)}
+    :root:not([data-keyboard]) .tray button:active{scale:97%}
+  }
+  .tray-search{flex:none;inline-size:var(--tap);margin-inline:var(--ls-space-xxs);padding:0}
+  .tray-search::before{content:"";position:absolute;inset-inline-start:calc(-1 * var(--ls-border-m));block-size:var(--ls-leading-m);border-inline-start:var(--ls-border-s) solid var(--ls-border-color)}
+  .tray-search:active,.tray .nav-i:not([aria-current]):active{background:var(--ls-quiet)}
+  .tray-count{position:absolute;inset-block-start:var(--ls-space-xxs);inset-inline-end:max(0px,calc(50% - var(--ls-space-l)));font-size:var(--ls-text-xxs);font-weight:var(--ls-weight-heavy);line-height:var(--ls-leading-xs);min-inline-size:var(--ls-leading-xs);border-radius:var(--ls-leading-xs);padding-inline:var(--ls-border-m);isolation:isolate;color:var(--ls-neutral-10)}
+  .tray-count .pup{position:absolute;inset:0;inline-size:100%;block-size:100%;z-index:-1;filter:none}
+  :root[data-theme=dark] .tray-count{color:var(--ls-neutral-1)}
+  @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .tray-count{color:var(--ls-neutral-1)}}
   /* between: the view fills what is left, and its list or its card is what scrolls */
   .frame{grid-area:main;min-block-size:0}
   .main{flex:1 1 0;min-block-size:0;display:flex;flex-direction:column;padding-block:0;overflow:hidden}
   .main>*{flex:none}
   .app .main>.sheet{flex:1 1 0;min-block-size:0;margin-block-start:0;border-radius:0;box-shadow:none;backdrop-filter:none}
   .vh{min-block-size:0;padding:var(--ls-space-xxs) var(--ls-space-m) var(--ls-space-s)}
+  .vh.merged{min-block-size:calc(var(--bar) + var(--ls-space-s));gap:var(--ls-space-xs)}
+  .merged .k-button{padding-inline:var(--ls-space-s)}
+  .main[data-view="calendar"] .merged h1{display:none}
+  .merged .period>span{flex-direction:column;gap:0}
+  .merged .period .range{font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
+  .merged .pick.period{padding-block:0;gap:var(--ls-space-xxs);padding-inline:var(--ls-space-xs);min-block-size:var(--tap);min-inline-size:0}
+  .cal-strip .period .range{font-weight:var(--ls-weight-medium);color:var(--ls-neutral-8)}
+  .cal-strip .pick.period{min-inline-size:14ch}
+  .cal-strip .k-button[data-icon]{padding-inline:var(--ls-space-xs)}
+  .cal-strip{gap:0}
+  .vh:has([data-arg="0"][data-do="page"]:not([hidden])) .pool-word{display:none}
+  .vh:has([data-arg="0"][data-do="page"]:not([hidden])) .pool-icon{display:flex}
+  .vh-actions .cal-pool{gap:var(--ls-space-xxs)}
+  .options .option{min-block-size:var(--tap)}
+  .vh.merged .pick,.vh.merged .k-button{min-block-size:var(--tap)}
+  .merged .period>span{line-height:var(--ls-leading-s)}
+  @media (max-width:370px){
+    .pool-word{display:none}
+    .main[data-view="calendar"] .vh{padding-inline:var(--ls-space-xs);gap:var(--ls-space-xxs)}
+    .main[data-view="calendar"] .merged .k-button{padding-inline:var(--ls-space-xxs)}
+    .main[data-view="calendar"] .period{font-size:var(--ls-text-xs)}
+    .main[data-view="calendar"] .cal-pool{padding-inline:var(--ls-space-xs)}
+    .main[data-view="progress"] .vh{padding-inline:var(--ls-space-s);gap:var(--ls-space-xxs)}
+    .pool-icon{display:flex}
+    .main .merged h1{font-size:var(--ls-text-m)}
+    .merged .k-button{padding-inline:var(--ls-space-xs)}
+    .cal-strip .pick.period{min-inline-size:0}
+  }
   .main>.hello{margin-inline:var(--ls-space-m)}
-  /* All work's header: the title, what was fetched, and Walk through at its end, on one line where it fits */
-  .main[data-view="work"]>.vh>.grow{display:none}
-  .main[data-view="work"]>.vh>[data-do="today"]{margin-inline-start:auto}
   .app .sheet.parts{padding:var(--ls-space-m);gap:var(--ls-space-xl);overflow-y:auto;overscroll-behavior:contain}
   .part{grid-template-columns:minmax(0,1fr);gap:var(--ls-space-xs)}
 
-  /* All work: one list from edge to edge. A group's heading stays at the top while its rows pass under it; a row is as
+  /* Work: one list from edge to edge. A group's heading stays at the top while its rows pass under it; a row is as
      tall as a thumb, and so is what its tick answers to. */
   .app .sheet.listwrap{display:block;overflow:hidden;background:var(--ls-neutral-1);border-block-start:var(--ls-border-s) solid var(--ls-border-color)}
-  .app .listwrap[data-open] .bands{display:flex}
   .listwrap>:is(.split-h,.nothing){display:none}
-  .bands{block-size:100%;overflow-y:auto;overscroll-behavior:contain;gap:0;padding:0 0 var(--ls-space-l)}
-  .bands .bh{position:sticky;inset-block-start:0;z-index:2;margin-inline:0;padding-inline:var(--ls-space-m);border-radius:0;background:var(--ls-neutral-2);box-shadow:0 var(--ls-border-s) 0 var(--ls-neutral-4)}
-  .bands .band+.band .bh{box-shadow:0 var(--ls-border-s) 0 var(--ls-neutral-4),0 calc(-1 * var(--ls-border-s)) 0 var(--ls-neutral-4)}
   .bands .rows{margin:0}
   .bands .row{align-items:center;gap:var(--ls-space-s);min-block-size:var(--bar);padding:var(--ls-space-xs) var(--ls-space-m);border-radius:0}
-  .bands .row+.row{box-shadow:inset 0 var(--ls-border-s) 0 var(--ls-neutral-3)}
   .bands .row button.st::before{inset:calc(-1 * var(--ls-space-m))}
-  .row .row-a,.row-acts,.kb,.row-m,.row-due:empty{display:none}
+  .row .row-a,.row-acts,.kb,.row-m:empty,.row-due:empty{display:none}
   .row-due{inline-size:auto}
   .row-t{flex:1 1 0;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   .band-more,.list-foot{padding-inline:var(--ls-space-m)}
@@ -2109,7 +2244,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
      Its top line and its button stay; what is between them scrolls. Fixed over the page, so it keeps clear of the
      home bar itself. */
   .scrim{position:fixed;inset:0;z-index:40;background:var(--ls-scrim)}
-  .app :is(.listwrap,.calwrap) .panel{position:fixed;z-index:41;inset-inline:0;inset-block:auto 0;align-self:auto;display:flex;flex-direction:column;gap:0;min-block-size:60dvh;max-block-size:calc(100dvh - var(--ls-space-xxl) - env(safe-area-inset-top,0px));padding:0;overflow:visible;border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0;background:var(--ls-neutral-1);box-shadow:var(--ls-shadow-xl)}
+  .app :is(.listwrap,.calwrap,.history) .panel{position:fixed;z-index:41;inset-inline:0;inset-block:auto 0;align-self:auto;display:flex;flex-direction:column;gap:0;min-block-size:60dvh;max-block-size:calc(100dvh - var(--ls-space-xxl) - env(safe-area-inset-top,0px));padding:0;overflow:visible;border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0;background:var(--ls-neutral-1);box-shadow:var(--ls-shadow-xl)}
   .panel .grab{flex:none;display:grid;place-items:center;block-size:var(--ls-space-l);touch-action:none;cursor:grab}
   .panel .grab i{inline-size:calc(var(--ls-space-xl) + var(--ls-space-xs));block-size:var(--ls-space-xxs);border-radius:var(--ls-radius-full);background:var(--ls-neutral-5)}
   .panel>.f-top{flex:none;padding-inline:var(--ls-space-m) var(--ls-space-xs);touch-action:none}
@@ -2118,7 +2253,6 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
 
   /* A walk: its to-dos as a row of cards to swipe, one in view and the edge of the next beside it. Each card scrolls on
      its own when it is long. Under the row, what stays put: the main button of the card in view, and where it is. */
-  .app .sheet.walk{display:flex;flex-direction:column;background:none}
   .stage{flex:1 1 0;min-block-size:0;gap:0;padding:0;border:0;overflow-y:auto;overscroll-behavior:contain}
   .track{flex:1 1 0;min-block-size:0;display:flex;gap:var(--ls-space-xs);overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-padding-inline:var(--ls-space-m);overscroll-behavior-x:contain;scrollbar-width:none;padding:var(--ls-space-xxs) var(--ls-space-m) var(--ls-space-xs)}
   .track::-webkit-scrollbar{display:none}
@@ -2126,16 +2260,17 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .track>.focus{flex:0 0 calc(100% - var(--ls-space-l));scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;overscroll-behavior-y:contain;--k-gap:var(--ls-space-m)}
   .track[data-n="1"]>.focus{flex-basis:100%}
   .track[data-n="1"]::after{display:none}
-  .stage>.bar{flex:none;display:flex;flex-direction:column;gap:var(--ls-space-xxs);padding:var(--ls-space-xs) var(--ls-space-m) calc(var(--ls-space-xs) + env(safe-area-inset-bottom,0px))}
-  .stage>.bar>.pager{display:flex;align-items:center;justify-content:center;gap:var(--ls-space-s)}
-  .stage>.bar .count{min-inline-size:calc(var(--ls-space-xxl) + var(--ls-space-xs));text-align:center}
+  .walk:has([data-bar]){--walk-actions:calc(var(--tap) + 2 * var(--ls-space-xs))}
+  .stage>.bar{position:absolute;inset-inline:0;inset-block-end:calc(var(--tray-height) + max(var(--ls-space-m),env(safe-area-inset-bottom,0px)));z-index:5}
+  .walk .stage>.bar>.f-foot{padding:var(--ls-space-xs) var(--ls-space-m);border:0}
+  .walk-head .pager{display:flex;align-items:center;justify-content:center;gap:var(--ls-space-s)}
+  .walk-head .count{min-inline-size:calc(var(--ls-space-xxl) + var(--ls-space-xs));text-align:center}
   .stage>.k-empty-big{flex:1 1 auto;justify-content:center;padding-inline:var(--ls-space-l)}
   .acteds{margin-block:0 var(--ls-space-m)}
   .upnext,.acted{padding-inline:var(--ls-space-m)}
   /* the bar at a to-do's foot, under the thumb: each action as tall as a thumb */
   .f-bar{min-block-size:var(--tap)}
   .f-bar .k-button{min-block-size:var(--tap)}
-  .stage>.bar>.f-foot{border:0}
 
   /* reading, and what stops it: the picture and its words take the whole view */
   .app .main>.sheet:has(>.wait){background:none}
@@ -2147,35 +2282,22 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .k-empty:has(>.k-empty-pup) .k-empty-body{padding-block-start:calc((var(--ls-space-xl) - var(--ls-leading-s)) / 2)}
 
   /* search takes the screen, with a way out a thumb can find */
-  #cmdk .k-dialog{inset:0;translate:none;inline-size:100%;max-inline-size:none;block-size:100%;border-radius:0;padding:max(var(--ls-space-xs),env(safe-area-inset-top,0px)) 0 env(safe-area-inset-bottom,0px)}
+  #cmdk .k-dialog{inset:0;translate:none;inline-size:100%;max-inline-size:none;block-size:100%;border-radius:0;padding:max(var(--ls-space-xs),env(safe-area-inset-top,0px)) 0 0}
   #cmdk .k-command{flex:1 1 0;min-block-size:0}
   #cmdk ui-command-list{flex:1 1 0;min-block-size:0;max-block-size:none;overflow-y:auto;overscroll-behavior:contain}
   #cmdk ui-command-list{padding-inline:var(--ls-space-xxs)}
-  .k-command-field kbd{display:none}
+  #cmdk .k-command-field{order:-2}
+  #cmdk .cmd-foot{order:-1;border:0;padding-block:var(--ls-space-xxs)}
   .k-command-field .cmdk-x{display:inline-flex}
 
   /* Calendar: one day at a time. The week's days as a strip on top (the one in view inked, a press brings another), the
      day's line under it, then the days: a row that swipes sideways and comes to rest on one, beside hours that stay
      put; what scrolls up and down is the hours, never the page (the row of days pans sideways itself and lets an
      up-and-down pan through to the hours). No time yet takes the days' place behind its toggle.
-     A to-do opens as All work's sheet. An earlier week is one list, a day's heading over what was done. */
-  .main[data-view="calendar"]>.vh{justify-content:flex-end;row-gap:var(--ls-space-xs)}
-  .main[data-view="calendar"]>.vh>h1{flex:1 0 auto}
-  .main[data-view="calendar"]>.vh>.vh-a{display:flex;gap:var(--ls-space-xs)}
+     A to-do opens as Work's sheet. An earlier week is one list, a day's heading over what was done. */
   .cal-pool{flex:none;gap:var(--ls-space-xs)}
   .app .cal-pool[aria-pressed="true"]{background:var(--ls-neutral-10);color:var(--ls-neutral-1);box-shadow:none}
   .cal-pool[aria-pressed="true"] .soft{color:inherit;opacity:.7}
-  .cal-strip{display:flex;align-items:center;gap:var(--ls-space-xxs);padding:0 var(--ls-space-xs) var(--ls-space-xxs)}
-  .cal-strip>.k-button{flex:none}
-  .cal-strip>.range{flex:1 1 0;text-align:center;font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
-  .cal-s{flex:1 1 0;min-inline-size:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--ls-space-xxs)}
-  .cal-day{display:flex;flex-direction:column;align-items:center;gap:var(--ls-space-xxs);min-inline-size:0;min-block-size:var(--tap);padding:var(--ls-space-xxs) 0;border:0;border-radius:var(--ls-radius-m);background:none;color:var(--ls-neutral-8);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
-  .cal-dw{max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
-  .cal-dn{display:grid;place-items:center;inline-size:calc(var(--ls-space-xl) - var(--ls-space-xxs));block-size:calc(var(--ls-space-xl) - var(--ls-space-xxs));border-radius:var(--ls-radius-full);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-medium);color:var(--ls-neutral-10);font-variant-numeric:tabular-nums;transition:background-color var(--ls-hover-out),color var(--ls-hover-out)}
-  .cal-day[data-today] .cal-dw{color:var(--ls-neutral-10);font-weight:var(--ls-weight-medium)}
-  .cal-day[aria-current="true"] .cal-dn{background:var(--ls-neutral-10);color:var(--ls-neutral-1)}
-  .cal-day:active{background:var(--ls-quiet)}
-  .cal-day:focus-visible{outline:var(--ls-focus-ring);outline-offset:calc(-1 * var(--ls-border-l))}
   .cal-line{display:flex;align-items:center;gap:var(--ls-space-s);min-block-size:var(--ls-space-xl);padding:0 var(--ls-space-m) var(--ls-space-xs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
   .cal-line .dayload{flex:0 1 auto;flex-direction:row;align-items:center;gap:var(--ls-space-s);inline-size:auto;min-inline-size:0}
   .cal-line .dayload .bar{flex:none;inline-size:var(--ls-space-xl)}
@@ -2190,39 +2312,24 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .cal-days>.col{min-inline-size:0;margin-inline-end:var(--ls-space-s);scroll-snap-align:start;scroll-snap-stop:always}
   .cal-p .blk{font-size:var(--ls-text-xs)}
   .cal-y>.legend{justify-content:center;padding:var(--ls-space-m) var(--ls-space-m) 0}
-  .calwrap[data-pool]>.pool{flex:1 1 0;min-block-size:0;overflow-y:auto;overscroll-behavior:contain;padding:var(--ls-space-xs) 0 var(--ls-space-l);border:0}
-  .calwrap[data-pool] .pool-h{padding-inline:var(--ls-space-m)}
-  .calwrap[data-pool] .pool-h .k-button{margin-inline-end:calc(-1 * var(--ls-space-xs))}
-  .calwrap[data-pool] .poolg .bh-fold{margin-inline:var(--ls-space-m)}
-  .calwrap[data-pool] .poolg{gap:0}
   .calwrap .poolrow{min-block-size:var(--bar);padding:var(--ls-space-xs) var(--ls-space-m);border-radius:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
-  .calwrap .poolrow+.poolrow{box-shadow:inset 0 var(--ls-border-s) 0 var(--ls-neutral-3)}
   .calwrap .poolrow span{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   .calwrap .poolrow[aria-current="true"],.calwrap .poolrow:active{background:var(--ls-quiet)}
   .calwrap[data-pool] .pool-empty{margin:var(--ls-space-s) var(--ls-space-m)}
-  .app .sheet.agos{overflow-y:auto;overscroll-behavior:contain;padding:0 0 var(--ls-space-l);background:var(--ls-neutral-1);border-block-start:var(--ls-border-s) solid var(--ls-border-color)}
+  .history .agos{overflow-y:auto;overscroll-behavior:contain;padding:0 0 var(--ls-space-l);background:var(--ls-neutral-1);border-block-start:var(--ls-border-s) solid var(--ls-border-color)}
   .ago{display:flex;flex-direction:column;gap:0}
   .agod>.calh{position:sticky;inset-block-start:0;z-index:2;flex-direction:row;align-items:baseline;justify-content:space-between;gap:var(--ls-space-s);padding:var(--ls-space-xs) var(--ls-space-m);background:var(--ls-neutral-2);box-shadow:0 var(--ls-border-s) 0 var(--ls-neutral-4)}
   .agod>.calh .dayload{flex-direction:row;inline-size:auto}
   .agod>.calh .dayload .bar{display:none}
   .agol{gap:0;padding:0;border:0}
-  .agol li{justify-content:center;min-block-size:var(--bar);padding:var(--ls-space-xs) var(--ls-space-m);border-radius:0;background:none;font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
+  .agol li{justify-content:center;border-radius:0;background:none;font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
   .agol li+li{box-shadow:inset 0 var(--ls-border-s) 0 var(--ls-neutral-3)}
   .agol .st{--b:var(--ls-leading-s);--k-font:var(--ls-text-xs)}
-  .agob{align-items:center}
-  .agoo{padding-inline-start:calc(var(--ls-leading-s) + var(--ls-space-xs))}
+  button.agob{align-items:center;min-block-size:var(--bar);padding:var(--ls-space-xs) var(--ls-space-m)}
 
-  /* Track progress: the page under the header scrolls as one; the header is the title and its range over the switch
-     and Copy summary, two rows at most. A later section is its question and its answer, the question a fold. */
-  .main[data-view="progress"]{overflow-y:auto;overscroll-behavior:contain}
-  .app .main[data-view="progress"]>.sheet.prog{flex:none;overflow:visible}
-  .main[data-view="progress"]>.vh{flex-wrap:wrap;row-gap:var(--ls-space-s)}
-  .main[data-view="progress"]>.vh>.vh-t{flex:1 1 0;flex-wrap:nowrap;min-inline-size:0}
-  .main[data-view="progress"] .vh-t .range-h,.main[data-view="progress"]>.vh>.grow{display:none}
-  .main[data-view="progress"]>.vh>[data-do="summary"]{order:1;margin-inline-end:calc(-1 * var(--ls-space-xs))}
-  .main[data-view="progress"]>.vh>#range{order:2;flex:1 0 100%;display:flex}
-  #range button{flex:1 1 0;justify-content:center;min-block-size:calc(var(--ls-space-xl) + var(--ls-space-xxs));padding-inline:var(--ls-space-xs)}
-  .main[data-view="progress"]>.vh,.pr{padding-inline:var(--ls-space-l)}
+  /* The Progress card owns its scroll, including links to folded sections. */
+  .app .main>.sheet.prog{overflow-y:auto;overscroll-behavior:contain}
+  .pr{padding-inline:var(--ls-space-l)}
   .pr{padding-block:var(--ls-space-xl)}
   .pr[data-fold]{padding-block:var(--ls-space-m)}
   .head-say{padding:var(--ls-space-l)}
@@ -2246,20 +2353,23 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .dl-d>.dl-h{padding-block-end:0}
   .pr-fold{display:flex;align-items:center;justify-content:space-between;gap:var(--ls-space-s);inline-size:100%;min-block-size:var(--tap);margin-block:calc((var(--ls-leading-l) - var(--tap)) / 2);padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .pr-fold .ico{flex:none;color:var(--ls-neutral-8)}
-  .pr-fold[aria-expanded="false"] .ico{rotate:-90deg}
+  .pr-fold[aria-expanded="false"]>.ico{rotate:-90deg}
   .pr-fold:active{color:var(--ls-neutral-9)}
   .pr-fold:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
   .pr[data-fold]>.qh>h2{flex:1 0 100%;min-inline-size:0}
   .pr[data-fold]>.qh>:not(h2){margin-inline-start:0}
   .sig[data-fold] h3{display:flex}
 
+  /* Leave room only at the end, including when a focused row scrolls into view. */
+  .app :is(.bands,.pool-body,.cal-y,.agos,.sheet.prog,.sheet.parts,.track .f-body,.walk>.stage:not(:has(.track))),#cmdk ui-command-list{
+    padding-block-end:calc(var(--tray-clear) + var(--walk-actions,0px));
+    scroll-padding-block-end:calc(var(--tray-clear) + var(--walk-actions,0px));
+  }
   /* a toast sits over what is pinned to the foot (main.js, liftToasts, which measures it with its home-bar inset),
      never on it */
-  ui-toast-region.k-toasts{inset-block-end:calc(var(--lift,calc(var(--bar) + env(safe-area-inset-bottom,0px))) + var(--ls-space-s))}
+  ui-toast-region.k-toasts{inset-block-end:calc(var(--toast-lift,calc(var(--bar) + env(safe-area-inset-bottom,0px))) + var(--ls-space-s))}
 }
 @media (max-width:359px){
-  .main[data-view="progress"] .vh-t .range{display:none}
-  #range button{padding-inline:var(--ls-space-xxs);font-size:var(--ls-text-xs)}
   .lv .ladder{grid-column:1/-1;grid-row:2}
 }
 /* Let the actions keep their words on small phones. Snooze keeps its moon and accessible name. */
@@ -2302,10 +2412,6 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .slot>.art-f{rotate:-5deg}
 .slot .type-m{--art:100%;inline-size:100%;block-size:100%}
 .slot .type-m .ico{--k-icon:var(--ls-leading-s)}
-
-/* A comma or full stop after a sticker's pill: outside the pill, tucked into its end, so it follows the last word as
-   it would in a sentence (kit gap: the chip's end padding left a gap before it). */
-.say-p{margin-inline-start:calc(round(1em * .625, 1px) * -1 + var(--ls-border-l))}
 
 /* ---------- the big pup (play.mjs): a button the size of the picture, nothing round it ---------- */
 .play{position:relative;display:block;padding:0;border:0;border-radius:var(--ls-radius-l);background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -2353,3 +2459,223 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .set-p{display:grid;grid-template-columns:repeat(12,var(--ls-space-xl));gap:var(--ls-space-s)}
 .set-p .doodle{inline-size:var(--ls-space-xl);block-size:var(--ls-space-xl)}
 @media not (max-width: 640px){.app .sheet.sets{overflow-y:auto;overscroll-behavior:contain}}
+
+/* Prep opens from the meeting. The count beside it still walks the open to-dos. */
+.prep-open{display:flex;gap:var(--ls-space-xs);min-inline-size:0;flex:1;align-self:stretch;align-items:flex-start;padding:0;border:0;background:none;color:inherit;text-align:start;font:inherit;cursor:pointer}
+.prep-open::after{content:"";position:absolute;inset:0}
+.prep-open .art{flex:none;font-size:var(--ls-text-m);rotate:-5deg;filter:var(--lift)}
+.prep-open+.with{position:relative}
+.cal>.col .prep-open[data-tall] .blk-n{display:block;overflow:hidden;text-overflow:ellipsis}
+.blk:has(.prep-open:focus-visible){outline:var(--ls-focus-ring);outline-offset:calc(-1 * var(--ls-border-m))}
+.blk[data-kind="meeting"][aria-current="true"]{box-shadow:inset 0 0 0 var(--ls-border-m) var(--ls-neutral-9);border:0;color:var(--ls-neutral-10)}
+@media (hover:hover) and (pointer:fine){.blk:has(.prep-open:hover){background:var(--ls-neutral-5);color:var(--ls-neutral-10)}}
+.cal-prep .draft{gap:var(--ls-space-m);font-size:var(--ls-text-m);line-height:var(--ls-leading-m)}
+.cal-prep .draft p{margin:0}
+.cal-prep .part-p b{margin-block-end:var(--ls-space-xxs);font-size:var(--ls-text-m);line-height:var(--ls-leading-m);font-weight:var(--ls-weight-heavy)}
+.cal-prep .meta-who{overflow-wrap:anywhere}
+.cal-prep .f-top{gap:var(--ls-space-s);flex:none}
+.cal-prep .f-title{max-block-size:calc(2 * var(--ls-leading-l));overflow-y:auto;overscroll-behavior:contain}
+.cal-prep .prep-h .art{font-size:var(--ls-text-l)}
+.prep-link{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-m)}
+.cal-prep .prep-link b{margin:0}
+.prep-link>.k-button{margin-inline-start:calc(-1 * var(--ls-space-s));max-inline-size:100%;white-space:normal;text-align:start}
+.cal-prep .poolrow{cursor:pointer}
+.cal-prep .poolrow>.ico{margin-inline-start:auto}
+.cal-prep .f-acts{border-block-start:var(--ls-border-s) solid var(--ls-border-color);padding-block-start:var(--ls-space-s)}
+@media (max-width: 640px){
+  .cal-prep{flex:none;min-block-size:0;max-block-size:88%;gap:var(--ls-space-xxs);padding:var(--ls-space-xs) var(--ls-space-m) var(--ls-space-s);border-block-end:var(--ls-border-s) solid var(--ls-border-color)}
+  .cal-prep .f-body{--k-gap:var(--ls-space-s);min-block-size:0;overflow-y:auto;overscroll-behavior:contain}
+  .cal-prep .draft{gap:var(--ls-space-s)}
+  .cal-prep .meta{margin-block-end:var(--ls-space-xs)}
+  .cal-prep .f-acts{padding-block-start:var(--ls-space-xs)}
+  .cal-prep .k-button{min-block-size:var(--tap)}
+  .cal-prep .poolrow{min-block-size:var(--tap);padding-inline:var(--ls-space-s);border-radius:var(--ls-radius-m);background:var(--ls-quiet)}
+}
+
+/* Each column owns its bar. The list and the hours scroll underneath. */
+.app .main>.sheet:is(.listwrap,.calwrap){margin-block-start:0}
+.listwrap:has(.bands>.k-empty)>.nothing{display:none}
+.work-column,.plan-column{display:flex;flex-direction:column;min-inline-size:0;min-block-size:0}
+.work-column{container:work / inline-size}
+.plan-column{container:plan / inline-size}
+.vh.merged,.pool-h,.work-head .vh-actions{gap:var(--ls-space-xs)}
+.main .vh.merged,.pool-h,.listwrap .panel>.f-top,.calwrap .panel>.f-top{
+  flex:none;min-block-size:calc(var(--ls-space-xxl) + var(--ls-space-m));padding:var(--ls-space-xs) var(--ls-space-m);border-block-end:var(--ls-border-s) solid var(--hairline)
+}
+.main .merged h1,.pool-h h2,.walk-head{margin:0;font-size:var(--ls-text-m);line-height:var(--ls-leading-m);font-weight:var(--ls-weight-heavy);letter-spacing:normal}
+.work-head h1,.glance-trigger{display:flex;align-items:baseline;gap:var(--ls-space-xs);min-inline-size:0}
+.work-head h1 .area-m{align-self:center}
+.glance-trigger{background:none;border:0;color:inherit;padding:var(--ls-space-xs);margin-inline:calc(-1 * var(--ls-space-xs));font:inherit;border-radius:var(--ls-radius-m);cursor:pointer}
+.work-head .set-count,.pool-h .soft{flex:none;font-size:var(--ls-text-s);font-weight:var(--ls-weight-medium)}
+.work-head .picker,.plan-column>.vh .picker{flex:none}
+.pick:is(.sliders,.moment){min-block-size:calc(var(--ls-space-xl) + var(--ls-space-xxs));inline-size:calc(var(--ls-space-xl) + var(--ls-space-xxs));justify-content:center;padding:0}
+.pick.moment .pup{inline-size:var(--ls-space-xl)}
+.pick.sliders .ico{color:currentColor}
+.picker[data-open] .pick.sliders,.glance-trigger[aria-expanded=true]{background:var(--ls-quiet-strong);color:var(--ls-neutral-10)}
+.work-head [data-do=fetched]{padding-inline:var(--ls-space-xs);gap:var(--ls-space-xs)}
+.work-head [data-do=fetched][aria-pressed=true]{background:var(--ls-quiet-strong);color:var(--ls-neutral-10);font-weight:var(--ls-weight-heavy)}
+.work-head .fetch-ball{display:flex;inline-size:var(--ls-leading-s);block-size:var(--ls-leading-s);flex:none}
+.work-head .fetch-ball .pup{filter:none}
+.glance-card{margin:0;border:0;border-radius:var(--ls-radius-l);padding:var(--ls-space-m);inline-size:min(calc(8 * var(--ls-space-xxl)),100vw - var(--ls-space-m));max-block-size:70dvh;overflow:auto;overscroll-behavior:contain;color:var(--ls-neutral-10);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-variant-numeric:tabular-nums;transform-origin:top left}
+.stats-track{display:flex;gap:var(--ls-border-m);height:var(--ls-space-s);margin-block:var(--ls-space-s) var(--ls-space-m);border-radius:var(--ls-radius-full);overflow:hidden}
+.stats-track i{min-width:var(--ls-border-m);border-radius:var(--ls-radius-xs)}
+.stats-key{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ls-space-s) var(--ls-space-l)}
+.stats-key>span{display:flex;align-items:center;gap:var(--ls-space-xs);min-inline-size:0;color:var(--ls-neutral-9)}
+.stats-key>span>span:not(.area-m){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats-key .area-m{flex:none;--art:var(--ls-leading-m)}
+.stats-key b{margin-inline-start:auto;color:var(--ls-neutral-10)}
+@media (max-width:360px){
+  .stats-key{font-size:var(--ls-text-xs);column-gap:var(--ls-space-s)}
+  .stats-key>span{gap:var(--ls-space-xxs)}
+  .stats-key .area-m{--art:var(--ls-leading-s)}
+}
+@media (prefers-reduced-motion:no-preference){
+  :root:not([data-keyboard]) .glance-card:popover-open{transition:opacity var(--ls-hover-in),scale var(--ls-hover-in) var(--ls-ease-large)}
+  @starting-style{ :root:not([data-keyboard]) .glance-card:popover-open{opacity:0;scale:97%} }
+}
+@container work (max-width:400px){
+  .vh.work-head,.work-head .vh-actions{gap:var(--ls-space-xxs)}
+  .main .vh.work-head{padding-inline:var(--ls-space-xs)}
+  .work-head .set-count{font-size:var(--ls-text-xs)}
+}
+@container work (max-width:365px){
+  .work-head .fetch-word{display:none}
+  .work-head [data-do=fetched]{gap:var(--ls-space-xxs)}
+}
+.plan-column .cal-strip{margin-inline-start:auto}
+.plan-column>.vh{border-inline-end:var(--ls-border-s) solid var(--hairline)}
+@container plan (max-width:465px){.plan-column>.vh h1{display:none}}
+.calwrap .plan-column>.cal{flex:1 1 0}
+@media (min-width:641px) and (max-width:1100px){
+  .pool-h{padding-inline:var(--ls-space-xs)}
+  .pool-h h2{font-size:var(--ls-text-m)}
+}
+@media (max-width: 640px){
+  .main[data-view=calendar]>.merged{padding-block:var(--ls-space-xxs)}
+  .main[data-view=progress]>.merged{border-radius:0}
+}
+.main[data-view="progress"] .merged{background:var(--ls-neutral-1);border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0}
+.app .main>.sheet.prog{margin-block-start:0;border-start-start-radius:0;border-start-end-radius:0}
+.pills{flex:none;display:flex;gap:var(--ls-space-xxs);align-items:center;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none;min-inline-size:0}
+.pills .k-button{flex:none;min-block-size:var(--ls-space-xl);padding-inline:var(--ls-space-s);border-radius:var(--ls-radius-full);box-shadow:inset 0 0 0 var(--ls-border-s) var(--ls-border-color);color:var(--ls-neutral-9);font-weight:var(--ls-weight-medium);outline-offset:calc(-1 * var(--ls-border-m))}
+.pills .k-button[aria-pressed=true]{background:var(--ls-quiet-strong);color:var(--ls-neutral-10);font-weight:var(--ls-weight-heavy)}
+.archive{display:grid;gap:var(--ls-space-s);border-block-start:var(--ls-border-s) solid var(--hairline);padding-block-start:var(--ls-space-s)}
+.archive .bh{color:var(--ls-neutral-9);background:color-mix(in srgb,var(--ls-quiet) 60%,transparent)}
+.bands .bh{padding-inline:var(--ls-space-xs);gap:var(--ls-space-xxs)}
+.bands .bh .k-button{font-weight:var(--ls-weight-heavy);flex:none;color:var(--ls-neutral-8);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);min-block-size:var(--ls-space-l);padding:var(--ls-space-xxs) var(--ls-space-xs);margin-inline-end:calc(-1 * var(--ls-space-xxs))}
+.bh-fold,.poolg .bh-fold{gap:var(--ls-space-xs);font-size:var(--ls-text-s)}
+.poolg .bh-fold{background:var(--ls-quiet);border-radius:var(--ls-radius-m);min-block-size:calc(var(--ls-space-xl) + var(--ls-space-xxs));padding-inline:var(--ls-space-xs);text-align:start}
+.pool .poolrow{background:none}
+.bh-fold>:is(.area-m,.type-m){flex:none}
+.bands .bh-fold .soft{margin-inline-start:0}
+.bands .bh-fold>.ico,.poolg .bh-fold>.ico{flex:none}
+.bands .bh-fold .faces-n{display:none}
+.bands .bh-fold .faces{max-inline-size:calc(var(--ls-space-xxl) + var(--ls-space-xs))}
+.bands .bh-fold .faces .k-avatar{flex:none}
+@container list (max-width:350px){
+  .bh .bh-fold{gap:var(--ls-space-xxs)}
+  .bh .bh-fold .faces .k-avatar+.k-avatar{margin-inline-start:calc(-1 * var(--ls-space-s))}
+}
+.suggest .k-empty-body{display:flex;flex-direction:column;align-items:center;gap:var(--ls-space-xs)}
+.suggest .k-empty-body,.fetched-side{max-inline-size:100%;overflow-wrap:anywhere}
+.suggest .k-empty-title,.fetched-side .k-empty-title{font-size:var(--ls-text-l);line-height:var(--ls-leading-l);text-wrap:balance;color:var(--ls-neutral-10);max-inline-size:28ch}
+.finished{display:flex;justify-content:center;flex-wrap:wrap;gap:var(--ls-space-s)}
+.finished span{display:inline-flex;align-items:center;gap:var(--ls-space-xxs);font-size:var(--ls-text-s)}
+.nothing:not(.wait){overflow-y:auto;overscroll-behavior:contain;min-block-size:0}
+.destination{margin:0;font-size:var(--ls-text-s)}
+.destination .k-chip{max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;background:var(--ls-neutral-1)}
+.destination .k-avatar{inline-size:100%;block-size:100%}
+.dl .pills{margin-block-end:var(--ls-space-s)}
+.dl .dl-l{display:grid;gap:var(--ls-space-xxs)}
+.dl-days .dl-h{flex-wrap:wrap;overflow-wrap:anywhere}
+/* Kit gaps: reorderable checks and compact segmented radios. */
+ui-popover-content.options:has(.settings),ui-popover-content.options[data-options=moment]{inline-size:min(calc(7 * var(--ls-space-xxl)),100vw - var(--ls-space-m));max-block-size:min(var(--available-height),100dvh - var(--ls-space-l));overflow-y:auto;overscroll-behavior:contain}
+.k-menu,.k-popover,.k-command{--ls-border-color:var(--hairline);overscroll-behavior:contain}
+.settings{display:flex;flex-direction:column;gap:var(--ls-space-s);padding:var(--ls-space-xs)}
+.settings strong,.segments legend{font-weight:var(--ls-weight-heavy);padding:0}
+.settings hr{margin:0}
+.pill-rows{display:grid;gap:var(--ls-space-xxs);margin-inline:calc(-1 * var(--ls-space-xs))}
+.pref,.choice,.reorder{display:flex;align-items:center;gap:var(--ls-space-xs);min-block-size:var(--tap,var(--ls-space-xl));cursor:pointer}
+.pref{border-radius:var(--ls-radius-m);padding-inline-start:var(--ls-space-xs)}
+.pref .choice{flex:1}
+.pref .choice span{border-radius:var(--ls-radius-full);padding:var(--ls-space-xxs) var(--ls-space-s);font-weight:var(--ls-weight-medium);color:var(--ls-neutral-8);box-shadow:inset 0 0 0 var(--ls-border-s) var(--hairline)}
+.pref .choice:has(:checked) span{background:var(--ls-quiet);color:var(--ls-neutral-10);box-shadow:none}
+.reorder{justify-content:center;inline-size:var(--tap,var(--ls-space-xl));padding:0;touch-action:none;border:0;background:none;color:var(--ls-neutral-7);border-radius:var(--ls-radius-s);cursor:grab}
+.reorder .ico{--k-icon:var(--ls-leading-s)}
+.pref:has([aria-pressed=true]),.pref[data-moving]{background:var(--ls-neutral-1);box-shadow:var(--ls-shadow-m);z-index:1}
+.pref[data-moving] .reorder{cursor:grabbing}
+.choice-tree>div{padding-inline-start:calc(var(--ls-leading-s) + var(--ls-space-xs))}
+.choice{position:relative;user-select:none;isolation:isolate}
+.choice input,.slot-pill input{font-size:var(--ls-text-m);position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:inherit}
+.choice i{display:grid;place-items:center;flex:none;inline-size:var(--ls-leading-s);block-size:var(--ls-leading-s);background:var(--ls-quiet);border-radius:var(--ls-radius-s);box-shadow:inset 0 0 0 var(--ls-border-s) var(--ls-neutral-7);color:var(--ls-neutral-1);pointer-events:none}
+.choice i .ico path{stroke:currentColor;stroke-width:calc(2 * var(--ls-space-xxs))}
+.choice i .ico{--k-icon:var(--ls-text-s);clip-path:inset(0 100% 0 0)}
+.choice input:is(:checked,[type=checkbox]:indeterminate)+i{background:var(--ls-neutral-10);box-shadow:none}
+.choice input:checked+i .ico{clip-path:inset(0)}
+.choice input[type=checkbox]:indeterminate+i .ico{display:none}
+.choice input[type=checkbox]:indeterminate+i::after{content:"";width:55%;height:var(--ls-border-m);background:currentColor}
+.choice input[type=radio]+i{border-radius:var(--ls-radius-full);inline-size:var(--ls-text-m);block-size:var(--ls-text-m)}
+.choice input[type=radio]+i::after{content:"";width:50%;height:50%;background:currentColor;border-radius:inherit;opacity:0}
+.choice input[type=radio]:checked+i::after{opacity:1}
+.choice:has(:disabled){opacity:.5;cursor:default}
+.segments{border:0;margin:0;padding:0;min-inline-size:0}
+.segments>div{display:flex;flex-wrap:wrap;background:var(--ls-quiet);border-radius:var(--ls-radius-m);padding:var(--ls-space-xxs);margin-block-start:var(--ls-space-xs)}
+.segments .choice{flex:1 1 0;justify-content:center;white-space:nowrap;border-radius:var(--ls-radius-s);font-size:var(--ls-text-s);color:var(--ls-neutral-9)}
+.segments :is([data-count="5"],[data-count="6"]) .choice{flex-basis:33%}
+.segments .choice:has(:checked){background:var(--ls-neutral-1);color:var(--ls-neutral-10);box-shadow:var(--ls-shadow-s);font-weight:var(--ls-weight-heavy)}
+.segments i{display:none}
+@media (hover:hover) and (pointer:fine){
+  .reorder:hover,.segments .choice:hover{color:var(--ls-neutral-10);background:var(--ls-quiet-strong)}
+}
+@media (prefers-reduced-motion:no-preference){
+  :root:not([data-keyboard]) .choice i{transition:background-color var(--ls-hover-in),box-shadow var(--ls-hover-in),scale var(--ls-hover-in) var(--ls-ease)}
+  :root:not([data-keyboard]) .choice i .ico{transition:clip-path var(--ls-hover-in) var(--ls-ease-large)}
+  :root:not([data-keyboard]) .choice i::after{transition:opacity var(--ls-hover-in),scale var(--ls-hover-in) var(--ls-ease-large)}
+  .choice input[type=radio]:not(:checked)+i::after{scale:60%}
+  .choice:active input:enabled+i{scale:92%}
+  .pill-rows:has([data-moving]) .pref:not([data-moving]){transition:transform var(--ls-hover-in) var(--ls-ease-large)}
+  :root:not([data-keyboard]) .slot-pill{transition:background-color var(--ls-hover-in),color var(--ls-hover-in)}
+}
+:root[data-keyboard] :is(.choice:has(:focus-visible) i,.segments .choice:has(:focus-visible),.reorder:focus-visible,.glance-trigger:focus-visible){outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
+:root[data-keyboard] .segments .choice:has(:focus-visible) i{outline:none}
+.options[data-options=calendar] .legend{padding:var(--ls-space-xs)}
+:root:not([data-keyboard]) :is(.pick,.option,.pref button,.pills button,.poolrow,.bh-fold):active{scale:97%}
+@media (prefers-reduced-motion:reduce){
+  :root:not([data-keyboard]) :is(.pick,.option,.pref button,.pills button,.poolrow,.bh-fold):active{scale:none}
+}
+@media (hover:hover) and (pointer:fine){
+  .pref:hover,.pool .poolrow:hover,.glance-trigger:hover{background:var(--ls-quiet)}
+  .bands .bh .k-button:hover{background:var(--ls-neutral-1);color:var(--ls-neutral-10)}
+}
+:root:not([data-keyboard]) :is(button,input,select,a,h1,h2,[tabindex]):focus,:root:not([data-keyboard]) .row:has(.row-t:focus){outline:none}
+:root[data-keyboard] :is(.pick,.option,.bh-fold):focus-visible{outline:var(--ls-focus-ring);outline-offset:calc(-1 * var(--ls-border-m))}
+@media (max-width: 640px){
+  .work-column,.behind,.behind .listwrap{block-size:100%;min-block-size:0}
+  .app .listwrap[data-open] .work-column{display:flex}
+  .app .listwrap .bands{display:flex;padding-block-start:0}
+  .bands>.pills{margin-block-start:var(--ls-space-xs)}
+  .app .sheet.listwrap{border:0}
+  .main .vh.merged{min-block-size:calc(var(--bar) + var(--ls-space-xs));padding:var(--ls-space-xs)}
+  .vh.work-head .pick{inline-size:var(--tap)}
+  @media (max-width:360px){
+    .vh.work-head .pick{inline-size:calc(var(--tap) - var(--ls-space-xs))}
+    .vh.work-head{padding-inline:var(--ls-space-xxs)}
+  }
+  .pills .k-button{min-block-size:calc(var(--tap) - var(--ls-space-xxs))}
+  .bands .bh{position:sticky;inset-block-start:0;z-index:2;background:var(--ls-neutral-2)}
+  .bands .bh-fold{min-block-size:var(--tap)}
+  .bands .bh .k-button{min-block-size:var(--ls-space-xl)}
+  .bands .row{padding-inline:var(--ls-space-xs);gap:var(--ls-space-xs);border-radius:var(--ls-radius-m)}
+  .bands .row[data-act]{padding-block-end:calc(var(--ls-space-s) + var(--ls-leading-xs) + var(--ls-space-xxs));min-block-size:calc(var(--bar) + var(--ls-leading-xs))}
+  .bands .row-act{inset-inline:calc(var(--ls-space-xs) * 2 + var(--ls-leading-s)) var(--ls-space-xs)}
+  .calwrap[data-pool]>.pool{flex:1 1 0;min-block-size:0;border:0}
+  .app .main>.sheet.walk{position:fixed;inset:auto 0 0;block-size:90dvh;z-index:41;display:flex;flex-direction:column;background:var(--ls-neutral-1);border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0}
+  .walk-head{display:flex;flex:none;align-items:center;gap:var(--ls-space-xxs);padding:var(--ls-space-xs);border-block-end:var(--ls-border-s) solid var(--ls-border-color);touch-action:none;font-size:var(--ls-text-s)}
+  .walk-head strong{flex:1;min-inline-size:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+  .walk-head .back{align-self:center}
+  .walk-head .pager{gap:0;white-space:nowrap;font-size:var(--ls-text-xs)}
+  .walk-head .count{order:-1}
+  .walk-head .k-button{padding:var(--ls-space-xs)}
+  .walk .track>.focus{box-shadow:none;padding-inline:var(--ls-space-xs);padding-block-end:0}
+  .behind .sheet.listwrap{margin:0}
+}

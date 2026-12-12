@@ -6,77 +6,133 @@ For contributors changing what the page shows and how it behaves. How it is buil
 
 ## What the page is for
 
-Three jobs: plan my day; start my work, and the agents' work, easily; see how the work is progressing. Three views
-follow them, behind a side navigation that folds to its icons: **All work** (every open to-do, grouped), **Calendar**
-(the week's meetings and slots) and **Track progress** (what came in and what got done). The day itself is a sentence at
-the head of All work and Calendar, and a **walk** takes its to-dos one at a time.
+**Work** is where you choose what to do next. **Plan ahead** puts work around meetings.
+**Track progress** shows what came in, what got done and what is stuck. Each has one fixed bar.
+Work keeps its bar over the list, with a separate top for the open to-do.
 
-The frame is quiet: the pup alone in the corner (it is the light and dark switch), search as a field under it (⌘K), the
-three views, and at the side's foot the button that folds it (or `[`). Folded, each icon names itself in a tooltip. The
-open view's icon is filled; every other icon is drawn in line, a little heavier than the icon set's Regular.
+Desktop starts with an icon rail. Move to the left edge or tab into the rail to see the names over the page.
+The foot button and `[` pin or unpin it. Only pinning changes the space available to the page. The page remembers
+that choice. The pup switches themes, Search opens the command bar, and the current view has a filled icon.
 
 The page says only what it knows. A number, a time or a promise on screen comes from the record or the clock; where the
 record cannot say (a run that has not happened, a list it could not read), the page says that instead.
 
-## The day's sentence, and the walk
+## Work
 
-All work and Calendar open under one sentence, led by the date: what is on today, each part a sticker with its count
-(quick wins, for agents, to do, waiting on others). When a meeting starts within 15 minutes and something is open with
-that person, the sentence names them too (`momentOf` in `app/days.mjs`). A sticker starts a walk through its part.
+All three bars use a small title, quiet actions and a soft divider. Work and its open count share a baseline.
+Hover, focus or tap Work for a track of all open to-dos by area. Segment width shows the count, its colour
+matches the folder, and the key names every area, including work with no area. Escape dismisses the card.
+The count stays the same when the ball filters the list. An area opened from Search or Track progress
+keeps its own name, folder, count and clear button.
 
-A walk shows one to-do in focus, the walk's list beside it, and what was acted on folded to lines with Undo. Any sticker,
-band, area, day or person can become one, and All work's Walk through walks every open to-do. Esc leaves it for where
-it began.
+The sliders appear with the grouping pills. Focus, Person, Area and Priority start visible. Work type and Status
+are optional. In **List controls**, check a pill to show it. At least one stays on. Drag a grip, use Up and Down
+on it, or press two grips in turn. Home and End move to the ends. Open with picks the starting group. Order
+sorts within each group by Smart or Priority. Latest activity is optional. The page keeps these choices per
+person on this device. No time yet has independent choices.
 
-## All work and Calendar
+The first two groups start expanded, three for Person. A filtered list starts expanded.
 
-A row of All work is its state's box (Maybe's dashed box holds a small question mark), the title, one sticker for what
+**Focus** takes each open to-do once, in this order.
+
+1. Late or due today takes every deadline through today.
+2. Ready or planned today takes a prepared item or a confirmed slot today. A suggested time alone does not qualify.
+3. In flight, Up next, Waiting on others and Maybe take the remainder by status.
+
+**Person** groups by the complete set of people. Ana + Mo has one row with stacked faces on the heading,
+outside both solo groups. One-off contacts get their own group. Just me means nobody else.
+Every grouping adds up to the open count. Snoozed and Done in the last 7 days start folded below a divider.
+The seven days include today and are independent of Track progress. Not mine stays out.
+
+**Walk** on a heading opens only that group's remaining actions in list order, including rows beyond Show more.
+The number excludes work already acted on in this sitting. At zero the button goes away. The walk keeps its
+index, the current to-do and the lines with Undo. Escape returns to the same group.
+
+**Spacing** in Fetch menus and lists uses xxs (4 px) between items, one xs (8 px) inset and s (12 px)
+between groups. The inset fills already give neighbouring task rows their gap. Only keyboard focus draws a ring.
+
+A row of Work is its state's box (Maybe's dashed box holds a small question mark), the title, one sticker for what
 is ready, the time mark (Late, Due today or Today), and high priority. The sticker comes from the Prepared row's kind: a
 reply, nudge or email drafted, a brief for an agent, a prep sheet (To review on a review), a decision sheet. They are
 line drawings in the stickers' ink on a paper rim (`pup/stickers/ready-*.svg`), small and a little askew; nothing ready,
-no sticker. Inside a band the order is the day's: Late, Due today, Today, then the rest; inside each, what has a time in
-Calendar by that time, then high priority. There is no dragging in All work; a to-do is ordered by hand by placing it
-in Calendar. The bar beside the title sums the open work by state. Done lists, here and in Track progress, put the
-newest first, by the instant each was done.
+no sticker. Smart sorts Late, Due today, Today, then the rest. Within each, planned times come first in time order,
+then high priority. Priority puts the priority levels first and uses Smart to break ties. Dragging belongs in Plan ahead.
 
 A row carries no type, area, person or tool (decided 12 Dec 2026): "On <name>" while it waits is the only name on it.
 Grouped by area, type or person, the group's heading wears the area's folder, the type's icon or the person's face;
-the opened to-do shows them all. With the latest activity on (the pulse button), a line under the title says who spoke
+the opened to-do shows them all. With the latest activity on, a line under the title says who spoke
 (their face, or the pup for Fetch) and where (the tool's mark), what was said, and how long ago.
 
-**What was fetched.** While nothing is open, the side beside the list is the big pup (Catch, below). With something
-fetched, it holds the ball, and under it stand the count ("15 fetched"), three chips (new, with news, done for you)
-that each show that kind alone in the list (pressed again, the list is as it was; each chip's tooltip shows the tools
-that kind came from), and one Urgent line, the automation's own urgent mark, that opens its to-do. Nothing else: no
-sentence, no tool counts. The ball's chip beside the title shows every kind at once. Without anything fetched the side
-says where the day stands: No to-do open, Done for today, or Nothing due today (the pup asleep), with the next meeting.
+**The pup** beside the list suggests a starting point for Focus, a topic to ask someone about for Person, today's
+completions with folders for Area, the highest priority, one batch of the same work type, or what is in flight for
+Status. Use neutral completion counts when authorship is unknown. The pup still plays Catch.
 
-Calendar draws meetings grey and the person's focus blocks (`Meetings.Kind = Focus`: focus-time events and events they
+**Fetched** counts New, With news and Done for you since the previous look. At zero the ball button is absent.
+Press it to filter Work in place. The button stays pressed with a × to clear the filter. Regroup the open rows and keep
+Done for you separate. The pup shows the split, time and shortcuts to the individual lists. Press a shortcut
+again to return to the whole delivery. The urgent line opens the specific to-do.
+
+## Command bar
+
+Open Search with ⌘K or the magnifier. **Go to** gives Work, Plan ahead and Track progress a live hint and keys
+1, 2 and 3. **Next today** lists up to three remaining actions in Smart order. Walk through today starts with
+that same list and continues through the rest of Today. Fetch again refreshes the page from the record.
+The theme action names the other theme. Undo explains when there is nothing to undo.
+
+Typing brings in the full index. A to-do carries its state, ready sticker and timing when available. Matching
+also looks at people, area, work type and state. A person opens a walk through the remaining actions with them.
+Areas, views and actions remain searchable. Type Quick wins or For agents for walks through those
+parts of today's remaining work. Waiting on others lives in Focus and Status. Done comes last and opens the stored card or its earlier summary.
+Arrows wrap past disabled rows, Enter opens the selection and Escape dismisses the bar. The result count is announced.
+
+## Plan ahead
+
+The date picker sits between the arrows, with Today when away. Plan ahead controls appear when there are suggestions to keep.
+No time yet has independent Area, Status and Work type pills and sliders for their order, visibility, opening
+group and sort. Opening a to-do keeps the pool's order and scroll position.
+
+Plan ahead draws meetings grey and the person's focus blocks (`Meetings.Kind = Focus`: focus-time events and events they
 made alone) in a calm teal under the to-dos that share their time. A focus block is never a meeting: it frees the day
-for Track progress's focused days and takes suggested slots. Each day's head says how much of 9:00 to 18:00 is free of meetings; today's counts from now, and says
-nothing once the day is over. Above 960 px, No time yet stays beside the grid. A to-do planned on a day with no free
-stretch left takes the day's start, or on today the next quarter hour, never a time already past. A day with many meetings at the
-same time can grow wider, with sideways scrolling inside Calendar.
+for Track progress's focused days and takes suggested slots. Each day shows its planned count. The bar shows the share of 9:00 to 18:00 taken by meetings.
+Hover or tap for minutes and the planned count. An unread day says Not read yet. Every earlier Done row opens,
+with a read-only summary when the full to-do has left the two-week window. Above 960 px, No time yet stays beside the grid. A day with many meetings at the
+same time can grow wider, with sideways scrolling inside Plan ahead.
+
+### Plan sheet
+
+Press Plan or the time beside the estimate in Work, Plan ahead or a walk. One draft opens under that row
+on desktop and from the foot on a phone. The arrows move through fifteen working days, five at a time.
+Each day shows time free between 9:00 and 18:00 after meetings and other confirmed plans, counting overlaps once.
+Unread dates say so. Focus time remains available.
+
+Start lists quarter hours that hold the selected length. Today begins at least five minutes from now.
+A crossed-out time names the meeting or confirmed to-do when pressed. A dashed edge marks Fetch’s suggestion.
+Changing the length keeps the start if it fits. The choices include the estimate and the current length.
+A sentence gives the resulting interval. When nothing fits, choose a shorter length or another day.
+**Plan for** confirms the time in one undoable change. **No time yet** removes the day and time.
+Closing the card discards the draft. The grid still lets you keep several suggestions at once.
 
 ## A to-do, opened
 
-A to-do opens beside All work or Calendar (on a phone, as a sheet from the foot), and a walk shows the same card. It
+A to-do opens beside Work or Plan ahead (on a phone, as a sheet from the foot), and a walk shows the same card. It
 reads top to bottom as the story so far (the Briefing, chosen on 12 Dec 2026 from the second round of designs):
 
 - **A bar on top:** its state as words with its box (the menu that sets it, Not mine, Open in Notion), where it is in
-  the list beside it (`4 / 49`), up and down (also J and K), and Close.
-- **The title, then its properties:** area (its folder), type (its icon), the people on it (their faces), estimate,
-  high priority; while it is open, its plan as three quiet
-  choices (day, start, length) and its due day, red only when late.
+  the list beside it (`4 / 49`), up and down (also J and K), and Close. In Plan ahead the state scrolls with the title. Plan sits beside the estimate and offers the same
+  fifteen working days as the grid. Previous and Next follow the visible order in No time yet, even while the detail
+  takes its place. Close restores that list at its previous position.
+- **The title, then its properties:** area (its folder), type (its icon), the people on it (stacked faces beside their names), estimate,
+  high priority; the plan opens the [plan sheet](#plan-sheet). The due day turns red only when late.
 - **Where it stands, said once:** snoozed until when; waiting on whom since when (with They replied), in the waiting
   amber, the same colour as the waiting box everywhere; back for a reason.
 - **Latest activity:** who said what (their face: their picture, else their doodle; the person's own words as
   You; the automation's as Fetch with the pup), where (the tool's mark and the way there), and when. It shows the ask
   that started it and the latest word; Earlier activity opens everything between them, in place and in order.
-- **What is ready**, by its kind, under the same ready sticker as its row, each with its own label and copy button: Reply, Nudge and Email (Copy reply, Copy
-  nudge, Copy email, then Mark sent), a Brief for an agent (Copy brief, then Mark started), a Prep for a meeting, a
-  review or a reading (Copy prep; a meeting's prep names the meeting, its time and the way to it), and a Decision sheet
-  (Copy decision). Copy always takes the whole text, links and all. A long one folds to its first lines, Read full
+- **Decided** and **Still open** show the record's own words when supplied.
+- **What is ready** has its own copy button. Replies and nudges begin with a kit sticker sentence
+  (`k-sentence`) naming the recipient and destination. Messages offer Copy reply, Copy nudge or Copy email,
+  then Mark sent. A brief offers Copy brief and Mark started. Prep for a meeting, review or reading offers Copy prep.
+  Meeting prep names the meeting, time and link. A decision sheet offers Copy decision. Copy always takes the whole text, links and all. A long one folds to its first lines, Read full
   draft opening it. An agent's session shows instead or above, as the record has it (running, started by you, needs
   you, finished with its result, failed in red), with Open session. With nothing ready: Is this yours? on a maybe, else
   the next step.
@@ -104,58 +160,59 @@ since; rules marked *designed* are not built.
 | 4 | The record changes during a walk | The card in focus never moves or disappears; it gets one quiet line. Cards not yet reached may reorder | Built for the card in focus |
 | 5 | Urgent news arrives | One line above the walk, offered between cards: "1 urgent · Look · After this". Only the agent's urgent mark may do this, and it says why | Designed |
 | 6 | A meeting moves | Suggested slots move themselves to the next gap. A slot the person set keeps its time and shows a conflict, with a gap offered. What no longer fits goes to "No time yet" | Built for suggested slots |
-| 7 | Ten minutes, low energy | The Quick wins sticker: messages, decisions, anything of 20 minutes or less | Built |
-| 8 | Two free hours | The For agents sticker first, so they run meanwhile; then the deep to-do | Built |
-| 9 | A one-to-one in ten minutes | The sentence names that person; their sticker walks what is open between you. After the meeting, offer to note outcomes | Built, without the after |
+| 7 | Ten minutes, low energy | Search for Quick wins to walk through today's messages, decisions and work of 20 minutes or less | Built |
+| 8 | Two free hours | Search for For agents to walk through longer work with a prepared handoff | Built |
+| 9 | A one-to-one in ten minutes | Choose Person to see what is open with someone, or use the meeting's count in Plan ahead | Built |
 | 10 | Back after two working days or more | A catch-up walk before the day's: what the agent marked done (to confirm), drafts older than their source (made again first), maybes | Designed |
-| 11 | Nothing prepared, or all done | What is still moving, the next meeting, a walk of Not started | Built |
+| 11 | Nothing prepared | Focus suggests where to start from the remaining open work | Built |
 | 12 | The person disagrees with the agent | Every value the agent set is editable and shows its reason. The record keeps who set it; the agent never overwrites the person's value | Built through person locks ([adr/0006](adr/0006-person-locks-decide-owner-against-automation.md)); reasons shown in part |
 | 13 | A write fails | The page reads what Notion holds, shows it, says the change is not finished and offers Retry ([adr/0010](adr/0010-the-page-saves-by-reading-first.md)) | Built (replaced the first design, which showed both values) |
 
 ## The phone
 
-A phone is its own layout, not a narrow desktop: the pup and search on top, the view between, and under the thumb the
-three views as tabs (All work, Calendar, Track progress), each its icon over its name, the current one filled. The tabs
-step aside while a walk is under way, since its own bar is under the thumb then (decided 12 Dec 2026, reopening the
-7 Dec call that the phone was All work alone). Search goes to every view, and the Done band offers See progress.
+The floating **tab tray** shows the open view’s icon and name together on the ink pill. The other two
+show icons and keep their names for screen readers. Work’s yellow badge follows its name when open and
+sits by its icon otherwise. It counts new to-dos since the last look. Opening the ball clears it.
+Search sits beside the tabs. Left and Right move between tabs, Home and End go to the ends.
+The pill slides on a tap. Keyboard navigation and reduced motion switch instantly.
 
-- **All work** is one list, with "Walk through N" (today's) as a small accent at the end of its header. A walk's
-  to-dos are cards to swipe; a to-do opens as a sheet that pulls down to close. Grouping and the day's sentence wait
-  for a wider screen.
-- **Track progress** is one page that scrolls under its header: the title and Copy summary, then the range switch
-  across the width (the dates give way under 360 px). On the move it keeps short: the first two sections show whole,
+Rows, hours, charts, walk cards and search results scroll under the tray, softening into the page colour.
+The last item scrolls clear of the tray and the home bar. Walk actions sit above the tray. A to-do sheet covers it.
+
+- **Work** puts the pup, title, count, ball and sliders on one line. Tap the pup for the summary, the title
+  for area counts, or Search in the tray for the theme switch. The pills scroll sideways. A to-do opens in a sheet that pulls down to close.
+  Walk opens a sheet with the group, position and arrows above the swipeable cards and actions at the foot.
+- **Track progress** scrolls under a fixed row with the title, range and dates.
+  On the move it keeps short: the first two sections show whole,
   and each later one is its question and its answer, the question a fold that opens the rest in place; a link in the
   sentence on top opens its section and goes to it. The done list starts at five rows and the stuck list at five, each
   with Show more. The charts over days take the whole width on the shelf's day columns, their keys in a row over them;
   the pile's line says its numbers at both ends, so its ticks give way. A chart's mark that only says its numbers in a
   tooltip says them when tapped.
-- **Calendar** is one day at a time (decided 12 Dec 2026). A strip of the week's days sits under the title, between
-  arrows to the weeks before and after; the day in view is inked (today says Today), and a press brings another. Under it, the day's line: how
-  much of it is free, how many to-dos are planned, and Keep N for that day's suggestions in one press. Then the day
+- **Plan ahead** is one day at a time (decided 12 Dec 2026). Press the date between the arrows to choose a week or day.
+  The date follows a swipe. Today returns to the grid from another day or No time yet. Under it, the day's line: the meeting bar, how many to-dos are planned, and Keep N for that day's suggestions in one press. Then the day
   itself, the whole width beside hours that stay put: a row of days that swipes sideways and comes to rest on one,
   opening an hour before now. No time yet is a list behind its toggle in the header ("No time yet 12", inked while
   pressed), never over the days. Planning is by tap, not drag: a to-do from the day or from No time yet opens as the
-  sheet All work uses, and its day, start and length are three choices there; a suggested time offers Keep beside
-  them. Nothing drags or stretches on a phone. A meeting or focus block says its time and whole name when tapped. The
-  day's sentence waits for a wider screen. An earlier week is one list, each day's heading (what was done that day)
+  sheet Work uses. Tap its plan to open the [plan sheet](#plan-sheet). Nothing drags or stretches on a phone. A meeting or focus block says its time and whole name when tapped. An earlier week is one list, each day's heading (what was done that day)
   over its rows.
 
 Only a list, a card, the day's hours or Track progress scrolls; the page itself never does, so nothing pulls or bounces behind it. A
 field's text is the size a phone does not zoom in on, and every pressable has its own pressed state, since a finger
 gets no hover (a hover answers only a pointer that can hover and is fine). What is still open on a real phone is in [OPEN.md](OPEN.md).
 
-Check the phone whenever a change touches All work, Calendar, Track progress or a walk: `node checks/phone-shots.mjs` (and
+Check the phone whenever a change touches Work, Plan ahead, Track progress or a walk: `node checks/phone-shots.mjs` (and
 `--dark`), then `node checks/phone-board.mjs` for a contact sheet in `shots/phone/`. `pnpm check` clicks through the
 phone at 390 and 320 px wide.
 
 ## Track progress
 
-One long page that scrolls under its header: the title and its range, the range switch, and Copy summary at the far
-right. A sentence on top says the range in four facts, each a link to its part. Then the parts, full width, each opening
+The card scrolls inside the same frame as the other views. The range chooser shows each period with its dates. The completion list groups by Area or Work type, newest first in each group. The question mark beside What mattered? explains the three estimates with the same weights as the chart.
+A sentence on top says the range in four facts, each a link to its part. Then the parts, full width, each opening
 the same way (its question, the answer in a sentence, the picture, the list): What got done?, What mattered?, Is the
 pile shrinking?, What is stuck?, Where did the work go?, and three signals. Every picture has a label column and the
 chart beside it, so the charts share one left edge, and the ones that run over the range share one day column each.
-Days before the record began are hatched, never zeros. Copy summary counts the same focused days as What mattered.
+Days before the record began are hatched, never zeros.
 On the first day the initial to-dos form the starting pile. The shelf and What mattered appear with the first
 finished to-do. Comparisons start the next day.
 
@@ -214,7 +271,7 @@ Its rules:
 ## Taste rules
 
 - The accent is rare: the one most important action in a view, and the focus ring. Selected, on and current states are
-  ink; a ticked box is green; status colours mean status, category colours mean a category, and neither is decoration.
+  ink; a completed to-do has a green ticked box; status colours mean status, category colours mean a category, and neither is decoration.
 - Ink is the default action; secondary and ghost for the rest; danger only for what destroys.
 - Dense but calm, one text role per job. A heading is never smaller than the text it heads.
 - Group with space first. Rows of one kind are a list with no box around each and no line between them; a box only
