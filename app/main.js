@@ -13,6 +13,7 @@ import { palette, DOODLES, MOTIF_NAMES, THEMES, doodle, doodleAt, folder, folder
 import { playPup } from './play.mjs';
 import { fetchedOf, isOpeningDay, lookOf, nothingFetched, toolsOf } from './fetched.mjs';
 import * as edit from './changes.mjs';
+import { GROUPS, LISTS, NAME, PRI, RS, byDay as dayOrder, groupsOf, inWalk, listControls, live, onToday as isOnToday, overdue, partOf, readyOf, scopeOf, stateOf } from './groups.mjs';
 import { PUP_ICON, MARK_DEFS, SCENE_DEFS } from '../pup/scene-defs.gen.mjs';
 
 /** The page, started on `SRC`, the source (app/record/index.mjs). Called once. (The body is not indented: it holds
@@ -96,13 +97,8 @@ document.body.insertAdjacentHTML('afterbegin', MARK_DEFS + SCENE_DEFS);
 /** An empty state: the kit's Empty with the pup in place of its round mark. */
 const empty = (state, title, text, { variant = '', actions = '', cls = '', small = false, ball = false, body = '' } = {}) => `<div class="k-empty${(SCENE[state] || POSE[state]) && !small ? ' k-empty-big' : ''}${cls ? ` ${cls}` : ''}"${variant ? ` data-variant="${variant}"` : ''} role="status">${(SCENE[state] || POSE[state]) && !small ? bigPup(state, { ball }) : `<span class="k-empty-mark k-empty-pup" aria-hidden="true">${pup(PUP[state] ? state : 'puzzled')}</span>`}${body || `<div class="k-empty-body">${title ? `<p class="k-empty-title">${title}</p>` : ''}${text ? `<p class="k-empty-text">${text}</p>` : ''}${actions ? `<div class="k-actions">${actions}</div>` : ''}</div>`}</div>`;
 
-/* ---------- a to-do's standing ---------- */
-const live = (t) => !t.done && !t.gone && !t.snz;
-/** Still to be met in a walk: live, and not yet acted on in this sitting (sent, started). */
-const inWalk = (t) => live(t) && !t.acted;
-const stateOf = (t) => (t.done ? 'done' : t.gone ? 'gone' : t.snz ? 'snz' : t.state);
-const NAME = { maybe: 'Maybe', todo: 'Not started', flight: 'In flight', waiting: 'Waiting', snz: 'Snoozed', done: 'Done', gone: 'Not mine' };
-const onToday = (t) => t.ready || (t.slot?.set && t.slot.day === D.today);
+/* ---------- a to-do's standing (groups.mjs: live, inWalk, stateOf, NAME, overdue, partOf, readyOf) ---------- */
+const onToday = (t) => isOnToday(t, D.today);
 const startable = (t) => !!t.start.copy && t.start.kind !== 'message' && (t.state === 'todo' || t.acted);
 const quick = (t) => ['message', 'decision'].includes(t.start.kind) || (t.est && t.est <= 20);
 const lenOf = (t) => (t.start.kind === 'message' ? 30 : Math.max(30, Math.min(t.est || 45, 120)));
@@ -161,16 +157,7 @@ function chip(sticker, words, { run: verb = '', tint = '', tilt = !sticker.start
   const attrs = `class="k-chip"${tilt ? ' data-sticker' : ''}${tint ? ` data-variant="${tint}"` : ''}`, inner = `${sticker ? (sticker.startsWith('<') ? sticker : `<span class="k-chip-sticker" aria-hidden="true">${sticker}</span>`) : ''}${esc(words)}`;
   return verb ? `<button type="button" ${attrs} data-do="${verb}" data-arg="${esc(arg)}"${pressed == null ? '' : ` aria-pressed="${pressed}"`}>${inner}</button>` : `<span ${attrs}>${inner}</span>`;
 }
-/** What is ready for a to-do, from its Prepared row's kind, as the one sticker its row carries after the title: a
- * reply, nudge or email drafted, a brief for an agent, a prep sheet (on a review, the review's), a decision sheet. */
-const RS = { reply: 'Reply drafted', nudge: 'Nudge drafted', email: 'Email drafted', brief: 'Brief for an agent', review: 'To review', prep: 'Prep ready', decision: 'Decision ready' };
-function readyOf(t) {
-  const s = t.start;
-  if (!live(t) || t.acted || s.ask) return null;
-  if (s.kind === 'message') return s.word || (s.nudge ? 'nudge' : 'reply');
-  if (!s.copy) return null;
-  return s.sheet === 'prep' && s.kind === 'review' ? 'review' : RS[s.sheet] ? s.sheet : null;
-}
+/** What is ready for a to-do (groups.mjs, readyOf), as the one sticker its row carries after the title. */
 const readyArt = (k) => `<i class="art" data-art="ready-${k}" role="img" aria-label="${RS[k]}" title="${RS[k]}"></i>`;
 /** A person: their picture when the colleague directory (today-people) has one; with none, or while it loads, or when
  * it fails, their doodle (sets.mjs), picked from their name, so the same person wears the same one everywhere. */
@@ -187,9 +174,6 @@ const out = (label, url, variant = 'secondary') => `<a class="k-button" data-var
    activity folding open between them); the ready item (a draft, a sheet, an agent's session); related work and links.
    Its actions sit in a bar at its foot: Snooze, Start in agent, Mark done. The one thing a ready item asks for (copy
    it, then say it was sent or started) is inside the item. Everything shown is what the record holds. */
-const PRI = { high: 'High', medium: 'Medium', low: 'Low' };
-/** Past its day, not merely due today: the only lateness that is red. */
-const overdue = (t) => !!t.due?.late && !/today/i.test(t.due.text);
 /** A plan is one edit. Meetings and confirmed work occupy time. Focus blocks and suggestions can move. */
 function planned(t) {
   const sl = slotOf(t);
@@ -761,8 +745,8 @@ const rangeText = (a, b) => (a === b ? dm(a) : a.slice(0, 7) === b.slice(0, 7) ?
 const poolItems = () => DB.items.filter(t => inWalk(t) && !slotOf(t));
 function poolRows(pool) {
   const one = x => `<button type="button" class="poolrow"${S.phone ? '' : ` draggable="true" data-drag="${esc(x.id)}"`}${S.sel === x.id ? ' aria-current="true"' : ''} data-do="show" data-id="${esc(x.id)}">${markOf(x)}<span>${esc(x.title)}</span></button>`;
-  const groups = bandsOf(pool, 'pool').map(({ key, label, sign, items }) => {
-    const open = !S.shut[key];
+  const groups = bandsOf(pool, 'pool').map((b) => {
+    const { key, label, items } = b, sign = signOf(b), open = !S.shut[key];
     const toggle = foldBtn(`<button type="button" class="bh-fold" data-arg="${esc(key)}" aria-expanded="${open}">${caret}${sign}<span class="bh-n">${esc(label)}</span><span class="soft">${num(items.length)}</span></button>`);
     return `<section class="poolg">${foldOf('shut', key, open, toggle + foldPanel(open, () => items.map(one).join('')))}</section>`;
   }).join('');
@@ -849,25 +833,14 @@ ${t ? card(t, { panel: true }) : meeting ? meetingPanel(meeting) : ''}</div>`;
 }
 
 /* ---------- Work ---------- */
-/** In a band, the order of a day: Late, then Due today, then on today, then the rest. Inside each, what has a time in
- * Calendar comes by that time, ahead of what has none; then high priority; then as they came. */
-const rank = (t) => (overdue(t) ? 0 : t.due?.late ? 1 : onToday(t) ? 2 : 3);
-const timeOf = (t) => { const sl = slotOf(t); return sl ? `${sl.day} ${String(sl.s).padStart(4, '0')}` : '~'; };
-const byDay = (a, b) => rank(a) - rank(b) || timeOf(a).localeCompare(timeOf(b)) || (a.pri === 'high' ? 0 : 1) - (b.pri === 'high' ? 0 : 1);
-const GROUPS = { focus: 'Focus', person: 'Person', area: 'Area', priority: 'Priority', type: 'Work type', state: 'Status' };
-const FOCUS = { due: 'Late or due today', ready: 'Ready or planned today', flight: 'In flight', todo: 'Up next', waiting: 'Waiting on others', maybe: 'Maybe' };
-const defaults = { work: ['focus', 'person', 'area', 'priority'], pool: ['area', 'state', 'type'] };
+/** The order of a day (groups.mjs, byDay), on today and with the page's slots: the owner's, else the suggested. */
+const byDay = (a, b) => dayOrder(D.today, slotOf)(a, b);
+/** The list controls of Work and of No time yet (`pool`), as stored and made whole (groups.mjs, listControls). A
+ * grouping the person chose in this sitting stays while it is still a pill shown. */
 const lists = {};
 function readLists() {
-  for (const [which, initial] of Object.entries(defaults)) {
-    const saved = SRC.pref(which + 'List') || {};
-    const choices = which === 'work' ? Object.keys(GROUPS) : initial;
-    const kept = Array.isArray(saved.pills) ? [...new Set(saved.pills.filter(k => choices.includes(k)))] : [];
-    const pills = kept.length ? kept : [...initial];
-    const first = pills.includes(saved.first) ? saved.first : pills[0];
-    const savedOrder = Array.isArray(saved.sequence) ? saved.sequence : pills;
-    const sequence = [...new Set([...savedOrder.filter(k => choices.includes(k)), ...choices])];
-    lists[which] = { pills, sequence, first, order: saved.order === 'priority' ? 'priority' : 'smart', activity: !!saved.activity };
+  for (const which of Object.keys(LISTS)) {
+    const { pills, first } = lists[which] = listControls(which, SRC.pref(which + 'List'));
     const field = which === 'work' ? 'group' : 'poolBy';
     if (!S[field + 'Chosen'] || !pills.includes(S[field])) S[field] = first;
   }
@@ -1011,36 +984,10 @@ function revealPill() {
     if (r.right > box.right || r.left < box.left) strip.scrollLeft += r.left - box.left + (r.width - box.width) / 2;
   }
 }
-const priorityRank = t => ({ high: 0, medium: 1, low: 2 }[t.pri] ?? 3);
-const sortFor = which => lists[which].order === 'priority' ? (a,b) => priorityRank(a) - priorityRank(b) || byDay(a,b) : byDay;
-function focusKey(t) {
-  if (t.due?.late) return 'due';
-  if (readyOf(t) || (t.slot?.set && t.slot.day === D.today)) return 'ready';
-  return partOf(t);
-}
-function bandsOf(list, which = 'work') {
-  const by = which === 'work' ? S.group : S.poolBy;
-  const order = { focus: Object.keys(FOCUS), state: ['todo','flight','waiting','maybe'], priority: ['high','medium','low',''] }[by];
-  const groups = new Map();
-  for (const t of list) {
-    if (!live(t)) continue;
-    const names = by === 'person' ? [...new Set(t.people)].sort() : [];
-    const id = by === 'focus' ? focusKey(t) : by === 'state' ? partOf(t) : by === 'priority' ? t.pri || '' :
-      by === 'person' ? JSON.stringify(names) : t[by] || '';
-    if (!groups.has(id)) {
-      const label = by === 'focus' ? FOCUS[id] : by === 'state' ? NAME[id] : by === 'priority' ? PRI[id] || 'No priority' :
-        by === 'person' ? names.join(' + ') || 'Just me' : id || 'No ' + by;
-      const sign = by === 'person' ? avatars({ people: names }) : by === 'state' ? pic(id) :
-        by === 'area' ? areaMark(id) : by === 'type' ? typeMark(id) : '';
-      groups.set(id, { id, key: `${which}:${by}:${id}`, label, sign, items: [], missing: !id || id === '[]' });
-    }
-    groups.get(id).items.push(t);
-  }
-  const bands = [...groups.values()];
-  for (const b of bands) b.items.sort(sortFor(which));
-  return bands.sort((a,b) => order ? order.indexOf(a.id) - order.indexOf(b.id) :
-    a.missing - b.missing || b.items.length - a.items.length || a.label.localeCompare(b.label));
-}
+/** A list as groups (groups.mjs, groupsOf), by the grouping chosen for it, in its list controls' order. */
+const bandsOf = (list, which = 'work') => groupsOf(list, { which, by: which === 'work' ? S.group : S.poolBy, order: lists[which].order, today: D.today, slotOf });
+/** A group's mark beside its name: the faces of its people, its state's box, its area's folder, its kind of work. */
+const signOf = ({ by, id, names }) => (by === 'person' ? avatars({ people: names }) : by === 'state' ? pic(id) : by === 'area' ? areaMark(id) : by === 'type' ? typeMark(id) : '');
 /** A to-do's priority as Linear draws it: three bars, as many filled as the level (the agent sets it; not every
  * to-do has one). */
 const priMark = (level) => (PRI[level] ? `<span class="pri" data-pri="${level}" role="img" aria-label="${PRI[level]} priority" title="${PRI[level]} priority"><i></i><i></i><i></i></span>` : '');
@@ -1067,8 +1014,7 @@ const more = (key, n) => (n > shown(key) ? `<p class="band-more">${ghost(`Show $
 /** A done to-do's row: it opens like any other, when the page holds it (done in the window, or in this sitting). */
 const doneRow = (x) => `<li class="row" data-done${S.sel && S.sel === x.key ? ' aria-current="true"' : ''}>${mark('done')}${item(x.key) ? `<button type="button" class="row-t" data-do="show" data-id="${esc(x.key)}">${esc(x.title)}</button>` : `<span class="row-t">${esc(x.title)}</span>`}<span class="row-a">${esc(x.outcome || '')}</span><span class="row-w">${esc(x.when)}</span></li>`;
 function scope(f = fetched()) {
-  if (S.fetched) return S.fetched === true ? [...f.new, ...f.news] : S.fetched === 'done' ? [] : f[S.fetched];
-  return DB.items.filter(t => live(t) && (!S.area || t.area === S.area));
+  return scopeOf(DB.items, f, S.fetched, S.area);
 }
 function sideMoment(f) {
   if (S.fetched) return empty('watch', '', '', { ball: true, body: fetchedSide(f), cls: 'catch' });
@@ -1181,7 +1127,7 @@ function workRows(f) {
   const sleeping = got ? [] : DB.items.filter(t => stateOf(t) === 'snz' && (!S.area || t.area === S.area));
   const tail = (sleeping.length ? workBand({ key: 'snz', label: NAME.snz, items: sleeping }, true) : '') +
     (done.length ? workBand({ key: got ? 'delivered' : 'done', label: got ? 'Done for you' : 'Done in the last 7 days', items: done, closed: true }, !got) : '');
-  const open = bands.map((b,i) => workBand(b, !got && !S.area && i >= (S.group === 'person' ? 3 : 2))).join('');
+  const open = bands.map((b,i) => workBand({ ...b, sign: signOf(b) }, !got && !S.area && i >= (S.group === 'person' ? 3 : 2))).join('');
   return `${open ? pills(lists.work.pills, S.group, 'group') : ''}${open}${tail ? `<div class="archive">${tail}</div>` : ''}${open || tail ? '' : empty('done', S.area ? 'Nothing open in this area' : 'Nothing open', '')}${S.phone ? `<p class="list-foot">${stamp()}</p>` : ''}`;
 }
 const listPane = () => `list:${S.area || ''}:${S.fetched || ''}:${S.group}`;
@@ -1270,8 +1216,6 @@ function rangeChoices() {
 function setRange() { if (!RANGES[S.range]) S.range = '7'; ({ days: WEEK, cols: COLS } = colsOf(S.range)); }
 const SOURCE = { slack: ['Slack', 'slack'], notion: ['Notion', 'notion'], linear: ['Linear', 'linear'], github: ['GitHub', 'github'], calendar: ['Calendar', 'google-calendar'] };
 const byArea = (x) => x.area || 'No area', byType = (x) => x.type || 'No type';
-/** The part of the pile an open to-do is in, by the names Work's bar uses. */
-const partOf = (t) => (['flight', 'waiting', 'maybe'].includes(t.state) ? t.state : 'todo');
 const PARTS = [['todo', 'Not started'], ['flight', 'In flight'], ['waiting', 'Waiting'], ['maybe', 'Maybe']];
 /** Ages past four weeks share one "older" column on What is stuck, so every age always fits. */
 const AGE_CAP = 28;

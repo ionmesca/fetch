@@ -15,9 +15,8 @@
 // day back) when that is later or the record has one run: `since` never moves, so alone it would count the whole record
 // as new. Two clocks meet here (GLOSSARY.md, flagged ambiguity 3): the run's and the page's.
 import { keyOf } from './days.mjs';
+import { live } from './groups.mjs';
 
-/** Open and awake: not done, not set aside, not snoozed. */
-const live = (t) => !t.done && !t.gone && !t.snz;
 const later = (iso, ref) => !!iso && !!ref && Date.parse(iso) > Date.parse(ref);
 
 /** The moment what was fetched is counted from: the last look, else the run before the newest when the page was first

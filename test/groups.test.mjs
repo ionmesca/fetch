@@ -1,0 +1,139 @@
+// A to-do's standing and Work's grouping (app/groups.mjs). Made-up to-dos only.
+//   node --test test/groups.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { FOCUS, GROUPS, LISTS, byDay, focusKey, groupsOf, inWalk, listControls, live, onToday, overdue, partOf, readyOf, scopeOf, stateOf } from '../app/groups.mjs';
+
+const TODAY = '2026-12-04';
+const todo = (id, over = {}) => ({ id, title: `To-do ${id}`, state: 'todo', pri: null, area: 'Design system', type: 'Review', people: [], due: null, ready: false, slot: null, start: { kind: 'do' }, ...over });
+const late = { late: true, text: 'Due Tue 1 Dec' }, dueToday = { late: true, text: 'Due today' };
+const message = { kind: 'message', to: 'Mo', text: 'Hi Mo' };
+const at = (s, day = TODAY) => ({ day, s, e: s + 30, set: true });
+/** The page's suggested slots stand in as a plain map; a to-do's own time comes first, as on the page. */
+const slots = (sug = {}) => (t) => (t.slot?.set ? t.slot : sug[t.id] || null);
+const group = (list, by, over = {}) => groupsOf(list, { by, today: TODAY, slotOf: slots(), ...over });
+const shape = (groups) => groups.map((g) => [g.label, g.items.map((t) => t.id)]);
+
+test('a to-do’s standing: live, in a walk, its state, its part of the pile', () => {
+  assert.deepEqual([todo('a'), todo('b', { done: 'Done' }), todo('c', { gone: true }), todo('d', { snz: { day: '2026-12-07', min: 540 } })].map(live), [true, false, false, false]);
+  assert.deepEqual([todo('a'), todo('b', { acted: 'Sent · waiting on Mo' })].map(inWalk), [true, false]);
+  assert.deepEqual([todo('a', { state: 'flight' }), todo('b', { state: 'flight', done: 'Done' }), todo('c', { gone: true }), todo('d', { state: 'waiting', snz: { day: '2026-12-07', min: 540 } })].map(stateOf), ['flight', 'done', 'gone', 'snz']);
+  assert.deepEqual(['todo', 'flight', 'waiting', 'maybe', 'anything else'].map((state) => partOf({ state })), ['todo', 'flight', 'waiting', 'maybe', 'todo']);
+});
+
+test('on today: prepared for today, or planned into it by the owner; late is past the day, not due today', () => {
+  assert.equal(onToday(todo('a', { ready: true }), TODAY), true);
+  assert.equal(onToday(todo('b', { slot: at(600) }), TODAY), true);
+  assert.ok(!onToday(todo('c', { slot: at(600, '2026-12-07') }), TODAY));
+  assert.ok(!onToday(todo('d', { slot: { day: TODAY, s: 600, e: 630 } }), TODAY), 'a slot the owner did not set is a suggestion');
+  assert.deepEqual([todo('a', { due: late }), todo('b', { due: dueToday }), todo('c')].map(overdue), [true, false, false]);
+});
+
+test('what is ready follows the draft’s kind, and nothing is ready once it was acted on', () => {
+  const ready = (start, over = {}) => readyOf(todo('a', { start, ...over }));
+  assert.deepEqual([ready(message), ready({ ...message, nudge: true }), ready({ ...message, word: 'email' })], ['reply', 'nudge', 'email']);
+  assert.deepEqual([ready({ kind: 'agent', copy: 'A brief', sheet: 'brief' }), ready({ kind: 'review', copy: 'A sheet', sheet: 'prep' }), ready({ kind: 'do', copy: 'A sheet', sheet: 'prep' }), ready({ kind: 'do', copy: 'A sheet', sheet: 'decision' })], ['brief', 'review', 'prep', 'decision']);
+  assert.deepEqual([ready({ kind: 'do' }), ready({ kind: 'do', copy: 'Words', sheet: 'unknown' }), ready({ ...message, ask: true }), ready(message, { acted: 'Sent · waiting on Mo' }), ready(message, { done: 'Done' })], [null, null, null, null, null]);
+});
+
+test('Focus: the first matching group takes the to-do', () => {
+  const key = (over) => focusKey(todo('a', over), TODAY);
+  assert.equal(key({ due: late, start: message, state: 'flight' }), 'due', 'late comes before ready and in flight');
+  assert.equal(key({ due: dueToday, state: 'waiting' }), 'due', 'due today counts as late or due today');
+  assert.equal(key({ start: message, state: 'flight' }), 'ready', 'a draft comes before in flight');
+  assert.equal(key({ slot: at(600), state: 'waiting' }), 'ready', 'planned today by the owner');
+  assert.equal(key({ slot: at(600, '2026-12-07'), state: 'flight' }), 'flight', 'planned on another day');
+  assert.equal(key({ slot: { day: TODAY, s: 600, e: 630 }, state: 'maybe' }), 'maybe', 'a suggestion alone is no plan');
+  assert.equal(key({ ready: true }), 'todo', 'on today by its day alone, with nothing drafted');
+  assert.equal(key({ start: message, acted: 'Sent · waiting on Mo', state: 'waiting' }), 'waiting', 'its draft was sent');
+  assert.deepEqual(['flight', 'todo', 'waiting', 'maybe'].map((state) => key({ state })), ['flight', 'todo', 'waiting', 'maybe']);
+});
+
+test('Focus: the groups come in Focus’s order, with its names, and only those that hold something', () => {
+  const list = [todo('m', { state: 'maybe' }), todo('w', { state: 'waiting' }), todo('t'), todo('f', { state: 'flight' }), todo('r', { start: message }), todo('d', { due: dueToday }), todo('gone', { gone: true })];
+  const groups = group(list, 'focus');
+  assert.deepEqual(shape(groups), [['Late or due today', ['d']], ['Ready or planned today', ['r']], ['In flight', ['f']], ['Up next', ['t']], ['Waiting on others', ['w']], ['Maybe', ['m']]]);
+  assert.deepEqual(groups.map((g) => g.label), Object.values(FOCUS));
+  assert.deepEqual(groups.map((g) => g.key), ['work:focus:due', 'work:focus:ready', 'work:focus:flight', 'work:focus:todo', 'work:focus:waiting', 'work:focus:maybe']);
+  assert.deepEqual(shape(group([todo('w', { state: 'waiting' }), todo('d', { due: late })], 'focus')), [['Late or due today', ['d']], ['Waiting on others', ['w']]]);
+});
+
+test('the heading sums: every live to-do is in exactly one group, in every grouping', () => {
+  const list = [
+    todo('a', { people: ['Mo', 'Lea'], pri: 'high', due: late }), todo('b', { people: ['Lea', 'Mo'], area: 'Website', type: 'Decision', state: 'flight' }),
+    todo('c', { people: ['Mo'], pri: 'low', area: '', type: '', state: 'waiting' }), todo('d', { state: 'maybe', start: message }), todo('e', { done: 'Done' }), todo('f', { snz: { day: '2026-12-07', min: 540 } }),
+  ];
+  for (const by of Object.keys(GROUPS)) {
+    const groups = group(list, by), ids = groups.flatMap((g) => g.items.map((t) => t.id));
+    assert.equal(groups.reduce((n, g) => n + g.items.length, 0), 4, by);
+    assert.deepEqual([...ids].sort(), ['a', 'b', 'c', 'd'], `${by}: each once, none closed or snoozed`);
+  }
+});
+
+// As it stands, and not as the rule above byDay says it: within late, due today, on today and the rest, a to-do with
+// no time comes ahead of those with one, because the stand-in for "no time" (`~`) collates before digits.
+test('inside a group: late, due today, on today, the rest; no time first, then by time; high priority; then as they came', () => {
+  const list = [
+    todo('rest-2'), todo('rest-high', { pri: 'high' }), todo('today-1100', { slot: at(660) }), todo('today-no-time', { ready: true }), todo('today-0900', { slot: at(540) }),
+    todo('due-today', { due: dueToday }), todo('late', { due: late }), todo('rest-1'), todo('rest-monday', { slot: at(540, '2026-12-07') }), todo('today-suggested', { ready: true }),
+  ];
+  const slotOf = slots({ 'today-suggested': { day: TODAY, s: 600, e: 630 } });
+  assert.deepEqual(group(list, 'area', { slotOf })[0].items.map((t) => t.id), ['late', 'due-today', 'today-no-time', 'today-0900', 'today-suggested', 'today-1100', 'rest-high', 'rest-2', 'rest-1', 'rest-monday']);
+  assert.deepEqual([...list].sort(byDay(TODAY, slotOf)).map((t) => t.id).slice(0, 3), ['late', 'due-today', 'today-no-time'], 'the same order outside a group');
+});
+
+test('inside a group, ordered by priority: high, medium, low, none, each in the day’s order', () => {
+  const list = [todo('none'), todo('low', { pri: 'low' }), todo('medium-late', { pri: 'medium', due: late }), todo('high', { pri: 'high' }), todo('medium', { pri: 'medium' }), todo('none-late', { due: late })];
+  assert.deepEqual(group(list, 'area', { order: 'priority' })[0].items.map((t) => t.id), ['high', 'medium-late', 'medium', 'low', 'none-late', 'none']);
+  assert.deepEqual(group(list, 'area')[0].items.map((t) => t.id), ['medium-late', 'none-late', 'high', 'none', 'low', 'medium'], 'the default order');
+});
+
+test('by Person: a shared to-do once, under the names together; Just me last', () => {
+  const list = [todo('a', { people: ['Mo', 'Lea'] }), todo('b', { people: ['Lea', 'Mo', 'Mo'] }), todo('c', { people: ['Mo'] }), todo('d'), todo('e'), todo('f')];
+  const groups = group(list, 'person');
+  assert.deepEqual(shape(groups), [['Lea + Mo', ['a', 'b']], ['Mo', ['c']], ['Just me', ['d', 'e', 'f']]]);
+  assert.deepEqual(groups.map((g) => [g.names, g.missing, g.by]), [[['Lea', 'Mo'], false, 'person'], [['Mo'], false, 'person'], [[], true, 'person']]);
+  assert.equal(groups[0].key, 'work:person:["Lea","Mo"]');
+});
+
+test('by Area and by Work type: the largest first, a tie by name, what has none last', () => {
+  const list = [todo('a', { area: 'Website' }), todo('b', { area: '' }), todo('c', { area: '' }), todo('d', { area: '' }), todo('e', { area: 'Brand' }), todo('f'), todo('g')];
+  assert.deepEqual(shape(group(list, 'area')), [['Design system', ['f', 'g']], ['Brand', ['e']], ['Website', ['a']], ['No area', ['b', 'c', 'd']]]);
+  const types = [todo('a', { type: 'Decision' }), todo('b', { type: null }), todo('c'), todo('d', { type: 'Decision' })];
+  assert.deepEqual(shape(group(types, 'type')), [['Decision', ['a', 'd']], ['Review', ['c']], ['No type', ['b']]]);
+  assert.equal(group(types, 'type', { which: 'pool' })[0].key, 'pool:type:Decision', 'No time yet keeps its own folds');
+});
+
+test('by Priority and by Status: each in its own order, whatever the sizes', () => {
+  const list = [todo('a'), todo('b'), todo('c', { pri: 'low' }), todo('d', { pri: 'high' }), todo('e', { pri: 'medium' })];
+  assert.deepEqual(shape(group(list, 'priority')), [['High', ['d']], ['Medium', ['e']], ['Low', ['c']], ['No priority', ['a', 'b']]]);
+  const states = [todo('m', { state: 'maybe' }), todo('w1', { state: 'waiting' }), todo('w2', { state: 'waiting' }), todo('f', { state: 'flight' }), todo('t', { due: late }), todo('odd', { state: 'unknown' })];
+  assert.deepEqual(shape(group(states, 'state')), [['Not started', ['t', 'odd']], ['In flight', ['f']], ['Waiting', ['w1', 'w2']], ['Maybe', ['m']]]);
+});
+
+test('what Work lists: the open to-dos, of one area when one is chosen, or what was fetched', () => {
+  const items = [todo('a'), todo('b', { area: 'Website' }), todo('c', { done: 'Done' })];
+  const f = { new: [items[0]], news: [items[1]], done: [{ key: 'c' }] };
+  assert.deepEqual(scopeOf(items, f, false, null).map((t) => t.id), ['a', 'b']);
+  assert.deepEqual(scopeOf(items, f, undefined, 'Website').map((t) => t.id), ['b']);
+  assert.deepEqual(scopeOf(items, f, true, 'Website').map((t) => t.id), ['a', 'b'], 'the fetched filter: new, then with news, whatever the area');
+  assert.deepEqual([scopeOf(items, f, 'new', null), scopeOf(items, f, 'news', null), scopeOf(items, f, 'done', null)].map((l) => l.map((t) => t.id)), [['a'], ['b'], []], 'done for you is listed apart');
+});
+
+test('list controls with nothing stored: the defaults', () => {
+  assert.deepEqual(listControls('work', undefined), { pills: ['focus', 'person', 'area', 'priority'], sequence: ['focus', 'person', 'area', 'priority', 'type', 'state'], first: 'focus', order: 'smart', activity: false });
+  assert.deepEqual(listControls('pool', null), { pills: ['area', 'state', 'type'], sequence: ['area', 'state', 'type'], first: 'area', order: 'smart', activity: false });
+  assert.notEqual(listControls('work').pills, LISTS.work, 'a copy: changing the controls leaves the defaults');
+});
+
+test('stored list controls: unknown keys dropped, missing ones filled in, the stored order kept', () => {
+  const got = listControls('work', { pills: ['state', 'board', 'area', 'state'], sequence: ['state', 'board', 'area'], first: 'area', order: 'priority', activity: 1 });
+  assert.deepEqual(got, { pills: ['state', 'area'], sequence: ['state', 'area', 'focus', 'person', 'priority', 'type'], first: 'area', order: 'priority', activity: true });
+  assert.deepEqual(listControls('work', { pills: ['board'], first: 'board', order: 'newest' }), { pills: ['focus', 'person', 'area', 'priority'], sequence: ['focus', 'person', 'area', 'priority', 'type', 'state'], first: 'focus', order: 'smart', activity: false }, 'no known pill left: the defaults');
+  assert.equal(listControls('work', { pills: ['person', 'area'], first: 'focus' }).first, 'person', 'the grouping to open with must be a pill shown');
+  assert.deepEqual(listControls('work', { pills: 'area', sequence: 'area' }).pills, ['focus', 'person', 'area', 'priority'], 'a stored value of the wrong kind');
+  // No time yet offers three groupings; Work's others are unknown to it
+  assert.deepEqual(listControls('pool', { pills: ['focus', 'type'], sequence: ['type', 'focus'] }), { pills: ['type'], sequence: ['type', 'area', 'state'], first: 'type', order: 'smart', activity: false });
+  // with no stored sequence, the pills shown lead it
+  assert.deepEqual(listControls('work', { pills: ['priority', 'focus'] }).sequence, ['priority', 'focus', 'person', 'area', 'type', 'state']);
+});

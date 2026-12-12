@@ -26,6 +26,7 @@ app/                               the page's source
   signals.mjs                      what Track progress draws, pure
   fetched.mjs                      what counts as fetched since the last look, pure
   changes.mjs                      the owner's changes to a to-do, by name, and a read merged into the sitting
+  groups.mjs                       a to-do's standing, and Work's grouping and order, pure
   text.mjs                         two helpers for a trail line: where, and how long ago
   record/index.mjs                 THE RECORD: openRecord(host, config, { directory })
   record/shape.mjs                 the schema in code: queries, rows to page data, a change to writes
@@ -35,7 +36,7 @@ host/                              the stand-in for Claude's artifact runtime: s
 brand/                             the brand seam: index.mjs picks the adapter; open/ is the only one here
 build/                             page.mjs (one build, writes dist/), plugin.mjs (the template into the plugin)
 vendor/kit/                        the design kit's slice, copied by scripts/vendor-kit.mjs; VENDOR.json; vendor/kit.patch
-test/                              node --test: days, signals, fetched, changes, text, shape, the save checks
+test/                              node --test: days, signals, fetched, changes, groups, text, shape, the save checks
 checks/                            browser checks over the stand-in: look, writes, phone shots, phone board, detail shots
 scripts/                           vendor-kit.mjs (copy the kit, or --verify it), check-open.mjs (the open-source guard)
 private/                           git-ignored; one person's own settings
@@ -94,6 +95,7 @@ record store other than Notion has no second adapter in sight; `shape.mjs` stays
 | `app/signals.mjs` | `pile`, `breakdown`, `ageColumns`, `median`, `streak`, `bestDay`, `LEVELS`, `levelOf`, `waited`, `cleared`, `IMPACT`, `weightOf`, `focusOf`, `SHELF`, `shelfFit` | Progress's counts and the game's rules, from plain lists |
 | `app/fetched.mjs` | `fetchedOf`, `lookOf`, `isOpeningDay`, `nothingFetched`, `toolsOf` | What the automation brought since the last look: which to-dos are new, with news or done for you, from which moment, and when the first run's batch is no delivery. Pure; `main.js` binds the page's data to it |
 | `app/changes.mjs` | the changes `remember`, `done`, `notMine`, `sent`, `started`, `setState`, `mine`, `replied`, `snooze`, `wake`, `plan`, `stretch`, `unplan`, `putBack`; `merge(held, read, first)`, `letGo(id, items, read)` | What each of the owner's changes does to a to-do (one "plan a time" for the sheet, a drop and a kept suggestion), and what the page holds after a read: lines acted on kept, to-dos closed elsewhere held closed. `main.js` adds the toast, Undo and the walk; the save checks and the harness run the same functions |
+| `app/groups.mjs` | the standing `live`, `inWalk`, `stateOf`, `NAME`, `partOf`, `onToday`, `overdue`, `readyOf`, `RS`; the grouping `GROUPS`, `FOCUS`, `PRI`, `focusKey`, `byDay`, `groupsOf`, `scopeOf`; `LISTS`, `listControls` | Where a to-do stands, which Focus group takes it, the groups of a list by Focus, Person, Area, Priority, Work type or Status, their order and the order inside one, and the stored list controls made whole. Pure: a group is plain data, and `main.js` draws its mark |
 | `app/main.js` | `startPage(source)` | The DOM: three views and the walk, state, every control through one click handler, Undo for every change. About 2,700 lines behind one function |
 | `pup/pup.mjs` | `pup()` → `{ defs, css, scenes }` | Extraction from the two drawing sheets, and `stickers/` drawn into `css` as `.art[data-art]`; it writes nothing. `build/page.mjs` writes `scene-defs.gen.mjs` |
 
