@@ -5,7 +5,7 @@
 <title>Fetch scenes</title>
 <!-- FETCH SCENES. The pup, whole, doing something: the bigger pictures for the page's loading and empty states.
      The 2.1 scene outline includes the scaled head, body, legs and ball. Every head uses the marks' own parts.
-     The coat is white, the ears and wood caramel and the ball yellow. Dark mode adds a white rim.
+     The coat is apricot, the ears and wood caramel and the ball yellow. Dark mode adds a white rim.
      Each scene is a <symbol> in one 96 by 72 box; show one with
        <svg class="pup scene" viewBox="0 0 96 72"><use href="#s-fetch"/></svg>
      The page takes them from here (pup.mjs): the rules between the two "scenes" markers below, and the
@@ -16,27 +16,26 @@
      has no ancestor in it, so each class stands alone. -->
 <style>
   body{margin:0;padding:28px;background:#EEF2F7;font:14px/1.45 system-ui,sans-serif;color:#0F172B}
-  /* pup:start (copied from marks.html, unchanged) */
-  /* House line's hand: an even line in the text colour (the app's ink), a white face, caramel ears, a yellow ball,
-     a pink tongue. On a dark page the pup stays a sticker: navy line, white face, and a white die-cut rim around
-     its solid shapes (#p-rim's filters), so the line still shows on navy. What is drawn faint (under half opaque)
-     stays in the text colour and gets no rim. */
-  .pup{display:block;fill:none;stroke:var(--pup-line,currentColor);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;overflow:visible;filter:var(--pup-rim,none);--ear:#E8A867;--ball:#F9D94A;--tongue:#F29AA8}
-  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pup:not(.pup-fixed){color:oklch(95% .025 82);--pup-line:#0F172B;--coat:#fff;--face:#0F172B;--pup-rim:var(--pup-rim-shape,url(#fm-rim));--pup-rim-in:url(#fm-rim-in);--pup-scene-rim:url(#sc-rim)}}
-  :root[data-theme="dark"] .pup:not(.pup-fixed){color:oklch(95% .025 82);--pup-line:#0F172B;--coat:#fff;--face:#0F172B;--pup-rim:var(--pup-rim-shape,url(#fm-rim));--pup-rim-in:url(#fm-rim-in);--pup-scene-rim:url(#sc-rim)}
+  /* pup:start */
+  /* Peek keeps navy ink on either background. The rim follows solid paint only. */
+  .pup{display:block;fill:none;stroke:var(--pup-line,currentColor);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;overflow:visible;filter:var(--pup-rim,none);--coat:#FFBA69;--ear:#E28B3D;--pup-line:#10172B;--ball:#FFDA28;--tongue:#F29AA8}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pup:not(.pup-fixed){color:oklch(95% .025 82);--pup-line:#10172B;--face:#10172B;--pup-rim:var(--pup-rim-shape,url(#fm-rim));--pup-rim-in:url(#fm-rim-in);--pup-scene-rim:url(#sc-rim)}}
+  :root[data-theme="dark"] .pup:not(.pup-fixed){color:oklch(95% .025 82);--pup-line:#10172B;--face:#10172B;--pup-rim:var(--pup-rim-shape,url(#fm-rim));--pup-rim-in:url(#fm-rim-in);--pup-scene-rim:url(#sc-rim)}
   /* The rim grows with the pup (#fm-rim: a share of the box, about half the line). Where the pup is small its rim
      is a fixed 1.25 px (#fm-rim-s). Where the box has a background, the rim goes on the drawing inside
      (#fm-rim-in, in the drawing's own units). */
   .sky,.fetch-ball,.score-lv-n,.k-empty-pup{--pup-rim-shape:url(#fm-rim-s)}
+  /* a rule reaches a part drawn through a use element only when its selector has no ancestor in it, so these stand alone */
   .fm-coat{fill:var(--coat,#fff)} .fm-ear{fill:var(--ear)} .fm-ball{fill:var(--ball);stroke:var(--face,var(--pup-line,currentColor))} .fm-tongue{fill:var(--tongue);stroke:var(--face,var(--pup-line,currentColor))} .fm-ink{fill:var(--face,var(--pup-line,currentColor));stroke:none} .fm-fine{stroke-width:1.25} .fm-thick{stroke-width:2.5}
-  .fm-face{stroke:var(--face,var(--pup-line,currentColor))} .fm-out{fill:var(--pup-line,currentColor);stroke:none} .fm-pom{fill:var(--tongue);stroke:var(--face,var(--pup-line,currentColor));stroke-width:.8} .fm-patch{fill:var(--ear);stroke:none} .fm-seam{stroke:#fff;stroke-width:1.2;stroke-linecap:round} .fm-letter{fill:var(--ball);stroke:#0F172B} .fm-dark{stroke:#0F172B} .fm-wood{fill:var(--ear);stroke:var(--pup-line,currentColor);stroke-width:1.25} .fm-ring{fill:none} .fm-air{stroke:currentColor;opacity:.45} .fm-bit{stroke:var(--tongue);opacity:1}
+  .fm-face{stroke:var(--face,var(--pup-line,currentColor))} .fm-out{fill:var(--pup-line,currentColor);stroke:none} .fm-pom{fill:var(--tongue);stroke:var(--face,var(--pup-line,currentColor));stroke-width:.8} .fm-patch{fill:var(--ear);stroke:none} .fm-seam{stroke:#fff;stroke-width:1.2;stroke-linecap:round} .fm-letter{fill:var(--ball);stroke:#10172B} .fm-dark{stroke:#10172B} .fm-wood{fill:var(--ear);stroke:var(--pup-line,currentColor);stroke-width:1.25} .fm-ring{fill:none} .fm-air{stroke:currentColor;opacity:.45} .fm-bit{stroke:var(--tongue);opacity:1}
+  .fm-cream{fill:#FFEBC8;stroke:none} .fm-cheek{stroke:#BD642C;stroke-width:.93} .fm-blue{fill:#5396F5}
   /* pup:end */
 
   /* scenes:start */
-  /* A scene's coat is white (--scene-coat sets another), and so is a door's panel. On a dark page the pup's own rule
+  /* The door panel stays white. On a dark page the pup's own rule
      keeps the navy line, and the whole picture gets a rim (#sc-rim, sized for the 96 by 72 box) around what is
      solid. What is drawn faint (the ground, dust, shadows, sparkles, sniffs) is chalk in the text colour, with no rim. */
-  .scene{container:fetch-scene / inline-size;stroke-width:2.1;--coat:var(--scene-coat,#fff);aspect-ratio:4/3;filter:var(--pup-scene-rim,none)}
+  .scene{container:fetch-scene / inline-size;stroke-width:2.1;--coat:var(--scene-coat,#FFBA69);aspect-ratio:4/3;filter:var(--pup-scene-rim,none)}
   .sc-ground{stroke-width:1.55;opacity:.3;stroke:currentColor} .sc-soft{opacity:.45} .sc-air{stroke:currentColor} .sc-shadow{fill:currentColor;stroke:none;opacity:.13} .sc-fill{fill:currentColor;stroke:none}
   .sc-dots{stroke-width:3.45;opacity:.49;stroke:currentColor}
   .sc-moon{stroke-width:1.85;fill:var(--ball);stroke:var(--pup-line,currentColor)} .sc-panel{fill:#fff}
@@ -125,7 +124,7 @@
   .pair{display:flex;gap:10px}
   .card{background:#FBFCFE;border:1px solid #E2E8F0;border-radius:14px;padding:14px;color:#0F172B}
   .card.dark{background:#0F172B;border-color:#24324A}
-  .card.dark .pup{color:oklch(95% .025 82);--pup-line:#0F172B;--coat:#fff;--face:#0F172B;--pup-rim:url(#fm-rim);--pup-rim-in:url(#fm-rim-in);--pup-scene-rim:url(#sc-rim)}
+  .card.dark .pup{color:oklch(95% .025 82);--pup-line:#0F172B;--face:#0F172B;--pup-rim:url(#fm-rim);--pup-rim-in:url(#fm-rim-in);--pup-scene-rim:url(#sc-rim)}
   .card .scene{inline-size:240px}
   .sizes{display:flex;gap:14px;align-items:end;margin-block-start:26px}
   .sizes .card{display:grid;justify-items:center;gap:4px;font-size:12px;color:#62748E}
@@ -136,35 +135,49 @@
     <!-- the die-cut rim on a dark page, sized for the 96 by 72 box: about half the line, as on the stickers -->
     <filter id="sc-rim" x="-.15" y="-.2" width="1.3" height="1.4" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB"><feComponentTransfer in="SourceAlpha" result="solid"><feFuncA type="discrete" tableValues="0 0 0 0 0 1 1 1 1 1"/></feComponentTransfer><feMorphology in="solid" operator="dilate" radius=".01146 .00626" result="m1"/><feMorphology in="solid" operator="dilate" radius=".0047 .01528" result="m2"/><feMorphology in="solid" operator="dilate" radius=".00825 .011" result="m3"/><feMerge><feMergeNode in="m1"/><feMergeNode in="m2"/><feMergeNode in="m3"/></feMerge><feGaussianBlur stdDeviation=".00229 .00306"/><feComponentTransfer result="grown"><feFuncA type="linear" slope="4" intercept="-1.5"/></feComponentTransfer><feFlood flood-color="#fff"/><feComposite in2="grown" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     <!-- the marks' parts, copied from marks.html: main.js adds only those a page's markup lacks (p-rim, on a page set up before it) -->
-    <g id="p-rim"><filter id="fm-rim" x="-.25" y="-.25" width="1.5" height="1.5" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB"><feComponentTransfer in="SourceAlpha" result="solid"><feFuncA type="discrete" tableValues="0 0 0 0 0 1 1 1 1 1"/></feComponentTransfer><feMorphology in="solid" operator="dilate" radius=".03125 .01281" result="m1"/><feMorphology in="solid" operator="dilate" radius=".01281 .03125" result="m2"/><feMorphology in="solid" operator="dilate" radius=".0225 .0225" result="m3"/><feMerge><feMergeNode in="m1"/><feMergeNode in="m2"/><feMergeNode in="m3"/></feMerge><feGaussianBlur stdDeviation=".00625 .00625"/><feComponentTransfer result="grown"><feFuncA type="linear" slope="4" intercept="-1.5"/></feComponentTransfer><feFlood flood-color="#fff"/><feComposite in2="grown" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="fm-rim-s" x="-.3" y="-.3" width="1.6" height="1.6" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feComponentTransfer in="SourceAlpha" result="solid"><feFuncA type="discrete" tableValues="0 0 0 0 0 1 1 1 1 1"/></feComponentTransfer><feMorphology in="solid" operator="dilate" radius="1.25" result="grown"/><feFlood flood-color="#fff"/><feComposite in2="grown" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="fm-rim-in" x="-.2" y="-.2" width="1.4" height="1.4" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feComponentTransfer in="SourceAlpha" result="solid"><feFuncA type="discrete" tableValues="0 0 0 0 0 1 1 1 1 1"/></feComponentTransfer><feMorphology in="solid" operator="dilate" radius="1 .41" result="m1"/><feMorphology in="solid" operator="dilate" radius=".41 1" result="m2"/><feMorphology in="solid" operator="dilate" radius=".72 .72" result="m3"/><feMerge><feMergeNode in="m1"/><feMergeNode in="m2"/><feMergeNode in="m3"/></feMerge><feGaussianBlur stdDeviation=".2 .2"/><feComponentTransfer result="grown"><feFuncA type="linear" slope="4" intercept="-1.5"/></feComponentTransfer><feFlood flood-color="#fff"/><feComposite in2="grown" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></g>
-    <path id="p-head" class="fm-coat" d="M16 8.55C14.6 8.55 13.4 8.7 12.3 9C10.6 9.5 9.6 11.2 9.25 13.4C8.9 15.7 8.75 18.3 9 20.4C9.4 22.9 12.2 23.95 16 23.95C19.8 23.95 22.6 22.9 23 20.4C23.25 18.3 23.1 15.7 22.75 13.4C22.4 11.2 21.4 9.5 19.7 9C18.6 8.7 17.4 8.55 16 8.55z"/>
-    <path id="p-ear-l" class="fm-ear" d="M12.3 9C10.8 7.95 7.7 7.9 5.75 10C3.85 12.1 3.55 16.9 4.6 19.6C5.45 21.85 7.85 22.35 9 20.4C8.75 18.3 8.9 15.7 9.25 13.4C9.6 11.2 10.6 9.5 12.3 9z"/>
-    <path id="p-ear-r" class="fm-ear" d="M19.7 9C21.45 7.83 24.35 8.16 26.12 10.1C28.16 12.33 28.53 17.06 27.29 19.95C26.33 22.2 24.02 22.5 23 20.4C23.25 18.3 23.1 15.7 22.75 13.4C22.4 11.2 21.4 9.5 19.7 9z"/>
-    <path id="p-eyes" class="fm-ink" d="M11.3 14.85a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0zM18.5 14.85a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0z"/>
-    <path id="p-glad" class="fm-fine fm-face" d="M11.2 15.45c.5-.95 1.9-.95 2.4 0M18.4 15.45c.5-.95 1.9-.95 2.4 0"/>
-    <path id="p-shut" class="fm-fine fm-face" d="M11.2 14.65c.5.95 1.9.95 2.4 0M18.4 14.65c.5.95 1.9.95 2.4 0"/>
-    <path id="p-nose" class="fm-ink" d="M16 18.1C15.45 18.1 14.25 17.2 14.25 16.55C14.25 16.15 14.75 16.05 16 16.05S17.75 16.15 17.75 16.55C17.75 17.2 16.55 18.1 16 18.1z"/>
-    <path id="p-mouth" class="fm-fine fm-face" d="M16 18.1v.85M16 18.95c-.3.6-.85.9-1.45.9-.65 0-1.15-.4-1.35-1M16 18.95c.3.6.85.9 1.45.9.65 0 1.15-.4 1.35-1"/>
-    <path id="p-tongue" class="fm-tongue fm-fine" d="M14.75 19.55c-.1 1.2.35 1.95 1.25 1.95s1.35-.75 1.25-1.95"/>
-    <g id="p-ball"><path class="fm-ball" d="M16.15 18.3C18 18.26 19.38 19.65 19.4 21.55C19.43 23.5 17.99 24.9 16 24.9C14.03 24.9 12.66 23.55 12.7 21.6C12.73 19.72 14.15 18.34 16.15 18.3Z"/><path class="fm-seam" d="M13.55 20.48C15.02 20.77 16.18 21.96 16.42 23.64"/></g>
-    <path id="p-zzz" class="fm-fine" d="M23.85 5.25l2.57-.14-2.43 3.04 2.59-.1M27.68 2.72l2.1.1-2.1 2.18 2.12.09"/>
-    <g id="p-what"><path d="M25.3 3.6c.1-1.4 1.1-2.3 2.4-2.25 1.3.05 2.2 1.05 2.05 2.25-.15 1.3-1.55 1.6-1.95 2.9"/><path class="fm-thick" d="M27.8 9v.01"/></g>
+      <g id="p-rim"><filter id="fm-rim" x="-.25" y="-.25" width="1.5" height="1.5" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB"><feComponentTransfer in="SourceAlpha" result="solid"><feFuncA type="discrete" tableValues="0 0 0 0 0 1 1 1 1 1"/></feComponentTransfer><feMorphology in="solid" operator="dilate" radius=".03125 .01281" result="m1"/><feMorphology in="solid" operator="dilate" radius=".01281 .03125" result="m2"/><feMorphology in="solid" operator="dilate" radius=".0225 .0225" result="m3"/><feMerge><feMergeNode in="m1"/><feMergeNode in="m2"/><feMergeNode in="m3"/></feMerge><feGaussianBlur stdDeviation=".00625 .00625"/><feComponentTransfer result="grown"><feFuncA type="linear" slope="4" intercept="-1.5"/></feComponentTransfer><feFlood flood-color="#fff"/><feComposite in2="grown" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="fm-rim-s" x="-.3" y="-.3" width="1.6" height="1.6" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feComponentTransfer in="SourceAlpha" result="solid"><feFuncA type="discrete" tableValues="0 0 0 0 0 1 1 1 1 1"/></feComponentTransfer><feMorphology in="solid" operator="dilate" radius="1.25" result="grown"/><feFlood flood-color="#fff"/><feComposite in2="grown" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="fm-rim-in" x="-.2" y="-.2" width="1.4" height="1.4" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feComponentTransfer in="SourceAlpha" result="solid"><feFuncA type="discrete" tableValues="0 0 0 0 0 1 1 1 1 1"/></feComponentTransfer><feMorphology in="solid" operator="dilate" radius="1 .41" result="m1"/><feMorphology in="solid" operator="dilate" radius=".41 1" result="m2"/><feMorphology in="solid" operator="dilate" radius=".72 .72" result="m3"/><feMerge><feMergeNode in="m1"/><feMergeNode in="m2"/><feMergeNode in="m3"/></feMerge><feGaussianBlur stdDeviation=".2 .2"/><feComponentTransfer result="grown"><feFuncA type="linear" slope="4" intercept="-1.5"/></feComponentTransfer><feFlood flood-color="#fff"/><feComposite in2="grown" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></g>
+      <path id="p-ear-l" class="fm-ear" d="M9.6 10C7.2 8.7 4 11 4.1 14.1C2.5 15 1.8 17.4 2.9 19C1.5 22.8 5.2 25.8 8.3 24.5Q12.4 23.3 12.5 18L13 12Z"/>
+      <path id="p-ear-r" class="fm-ear" d="M22.4 10C25 8.9 28.1 11.1 27.9 14.3C29.7 15.6 30 17.7 29.1 19.3C30.4 23.2 26.4 25.9 23.5 24.3Q19.5 23 19.5 18L19 12Z"/>
+      <g id="p-long-l"><use href="#p-ear-l" transform="translate(0 -2.5) scale(1 1.23)"/></g>
+      <g id="p-long-r"><use href="#p-ear-r" transform="translate(0 -2.5) scale(1 1.23)"/></g>
+      <path id="p-up-r" class="fm-ear" d="M20 11C23 8 24 4 27.4 5.1Q29.9 6 29 9.1C31.3 13 27.2 17 23 16Z"/>
+      <g id="p-head"><path class="fm-coat" stroke="none" d="M8 10C8.3 7 11 5.7 13 6.5C14.3 4 18.1 3.9 19.3 6.6C22 5.7 24.1 7.8 24.2 10L23.1 13C24.5 15 22.9 18 23.7 20C24.7 22.1 22.6 24.5 20.5 24C19.2 26.3 13 26 11.5 24C9 24.6 7.2 22.3 8.2 19.5C9.2 17 7.7 15.3 8.9 12.6Z"/><path class="fm-cream" d="M8 20.7C9.5 16.9 12.5 15.4 16.2 15.5C20.3 15.6 23.3 17.9 23.95 20.7C25 23 21 24.5 20.4 24Q16 27 11.5 24C8.3 24.7 7.5 22 8.2 20Z"/><path d="M7.9 9.9C8.3 7 11 5.7 13 6.5C14.3 4 18.1 3.9 19.3 6.6C21.7 5.7 24 7.6 24.2 10M8.1 21.3C8 22.4 9 24.6 11.5 24C12.8 25.9 15 25.4 16 25.2C17.9 25.9 19.4 25 20.5 24C22.7 24.5 24.3 22.4 23.9 21.3"/><path class="fm-cheek" d="M9.8 12Q8 14 8.8 16.5Q9.2 18 8 20.7M22.2 12.1C24.9 15.1 22 16.8 23.95 20.7"/></g>
+      <path id="p-eyes" class="fm-ink" d="M11 13.9C11 12.1 13.8 12.2 13.6 14.1C13.5 15.7 10.9 15.7 11 13.9ZM18.4 14C18.3 12.4 21 12 21.1 13.9C21.2 15.7 18.4 15.9 18.4 14Z"/>
+      <path id="p-glad" class="fm-fine fm-face" d="M10.9 14.4C11.1 12.7 13.2 12.6 13.7 14.2M18.3 14.1C18.9 12.6 20.7 12.8 21.1 14.3"/>
+      <path id="p-shut" class="fm-fine fm-face" d="M10.8 13.7Q12.1 15.9 13.8 13.9M18.3 13.8Q19.9 15.9 21.2 13.6"/>
+      <path id="p-nose" class="fm-ink" d="M13.55 17.4C13.47 15.45 18.4 15.38 18.46 17.26C18.5 18.4 17.08 19.55 16 19.56C14.96 19.56 13.59 18.42 13.55 17.4Z"/>
+      <path id="p-mouth" class="fm-face" stroke-width="1.08" d="M16 19.1L16 19.92M13.1 19.9C13.6 21.48 15.4 21.12 16 19.92C16.58 21.26 18.36 21.42 18.97 19.9"/>
+      <path id="p-tongue" class="fm-tongue" stroke-width="1" d="M14.2 20.9Q16 19.5 17.85 20.9C17.7 24.65 14.1 24.4 14.2 20.9Z"/>
+      <path id="p-patch" class="fm-patch" d="M9.8 13.8C10 10 15.3 10.3 15.1 14C15 17.9 9.4 17.6 9.8 13.8Z"/>
+      <g id="p-ball"><path fill="var(--ball)" stroke="none" d="M16 18.3C20.6 18.2 20.6 24.86 16.2 24.92C11.6 25.02 11.6 18.4 16 18.3Z"/><path class="fm-seam" d="M12.95 20C15.45 19.65 14.86 23.58 19 22.8"/><path class="fm-ring" d="M16 18.3C20.6 18.2 20.6 24.86 16.2 24.92C11.6 25.02 11.6 18.4 16 18.3Z"/></g>
+      <path id="p-ledge" class="fm-ink" d="M2.3 23.6C5.7 23.2 8.7 23.5 11 23.4C16.3 23.2 22 23.9 29.45 23.4C31.1 23.3 31.2 25.4 29.8 25.5C24.2 25.8 19.1 25.45 15.1 25.5C10 25.55 6.3 25.25 2.4 25.6C.8 25.7 .72 23.85 2.3 23.6Z"/>
+      <path id="p-scarf" class="fm-blue" d="M8.3 18.7Q15.8 21 23.8 18.8C23.8 22.7 19.6 26.5 16.4 28.9Q15.8 29.4 15.1 28.9C11.8 26.7 8.1 22 8.3 18.7Z"/>
+      <g id="p-stick"><path class="fm-thick fm-wood" d="M6.2 20.6C12.8 20.4 19.4 20 25.9 19.6C27 19.55 27.1 21.2 26 21.3C19.5 21.75 12.9 22.15 6.3 22.3C5.2 22.33 5.15 20.63 6.2 20.6z"/><path class="fm-wood" d="M21.4 19.95C22 18.95 22.8 18.15 23.7 17.6C24.4 17.2 24.95 18.1 24.35 18.6C23.7 19.1 23.2 19.5 22.9 19.85z"/></g>
+      <path id="p-grip" class="fm-fine fm-face" d="M13.5 19.7c-.5-.05-.95-.35-1.15-.85M18.7 19.7c.5-.05.95-.35 1.15-.85"/>
+      <g id="p-letter"><path class="fm-letter" d="M12 18.76Q16.2 18.52 19.98 18.49Q20.76 18.48 20.8 19.3L20.92 23.44Q20.96 24.24 20.08 24.28L12.1 24.56Q11.28 24.56 11.25 23.78L11.14 19.56Q11.13 18.77 12 18.76Z"/><path class="fm-fine fm-dark" d="M11.82 19.35Q13.96 20.95 16.12 21.96Q18.4 20.69 20.11 19.1"/></g>
+      <g id="p-shades"><path class="fm-fine fm-face" d="M7.92 13.42C12.57 12.66 19.35 12.6 24.12 13.27"/><path class="fm-ink" d="M9.94 13.25Q12.75 12.69 15.58 13.06C15.73 15.61 14.52 17.32 12.84 17.31C10.99 17.3 9.91 15.55 9.94 13.25ZM16.41 13.03Q19.18 12.67 22.05 13.14C22.16 15.54 21.02 17.2 19.23 17.23C17.52 17.26 16.31 15.6 16.41 13.03Z"/></g>
+      <g id="p-hat"><path class="fm-ball" d="M12.7 9.05C13.9 7.1 15.3 5.2 16.8 3.7C18 5.3 19 7.1 19.7 9C17.4 8.45 15 8.45 12.7 9.05z"/><path class="fm-out fm-pom" d="M15.75 2.75a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0-2.3 0z"/></g>
+      <path id="p-confetti" class="fm-fine fm-air fm-bit" d="M5.4 4.3l.9 1.2M24.3 2.4l.9-.9M27.9 6.7h1.4"/>
+      <path id="p-zzz" class="fm-fine" d="M23.8 3.6l2.4-.2-2 2.8 2.6-.25M27.9 1.4l2 .1-1.9 2.2 2 .12"/>
+      <g id="p-what"><path d="M25.3 3.6c.1-1.4 1.1-2.3 2.4-2.25 1.3.05 2.2 1.05 2.05 2.25-.15 1.3-1.55 1.6-1.95 2.9"/><path class="fm-thick" d="M27.8 9v.01"/></g>
 
-    <!-- Paw roots sit on the belly. A gap in its ink lets the near leg turn without a seam. -->
-    <path id="q-leg" class="fm-coat" d="M-3.1-5C-3.25-.3-3.23 3.27-2.92 6.86C-2.58 10.92 3.4 10.87 3.12 6.45Q2.86 1.3 3.1-5"/>
-    <path id="q-leg-long" class="fm-coat" d="M-3.25-5C-3.45 1-3.4 6.8-3.02 10.7C-2.6 14.9 3.1 14.95 3.04 10.6Q2.94 3 3.15-5"/>
+    <!-- Rounded cuffs. The tucked paws on the far side sit behind the belly. -->
+    <path id="q-leg" class="fm-coat" d="M-3.7-5Q-5 0-3.8 4C-6 10-1 13 3.6 10.2C5.7 8.6 5.2 5.6 3.6 4Q4.6 0 3.5-5"/>
+    <path id="q-leg-long" class="fm-coat" d="M-4-4Q-5 2-3.7 7C-6.7 13-2.6 16 3 14C6 13 6 9 3.6 7Q5 3 4-5"/>
     <g id="q-ball" transform="scale(1.55) translate(-16.1 -21.6)" stroke-width="1.35"><use href="#p-ball"/></g>
-    <!-- Seated. The door, shelf and mat show the folded hind paw. Caught up turns front on. -->
+    <path id="q-tail" class="fm-coat" d="M-2 0Q-1-5 4-5C7-5 9-8 9-12C9-14 14-13 15-9Q19-5 15-1Q13 4 8 3Q3 6-2 3Z"/>
+    <g id="q-knot" class="fm-blue"><path d="M0 0Q5-7 12-1Q7 4 0 0Q6 1 5 8Q-1 7 0 0Z"/></g>
     <g id="q-sit">
       <g style="display:var(--sc-side,inline)">
-        <path class="fm-coat" d="M-6.2-24C-7.9-19-10.2-12.6-9.2-6.6C-8.6-3.5-9.3-.2-4.9 0C-2.1.1-.1-.9 0-3.7C.2-.9 1.8.1 4.6 0C6.5 0 7.9-.6 8.6-2.2C15-1.6 17.7-5 15.3-11Q13.4-16.5 6-24"/>
-        <path class="fm-face" d="M0-3.7Q.12-5.8 0-8.6M8.6-2.2Q9-3.5 8.7-5.5"/>
+        <path class="fm-coat" d="M2-27C12-24 13-18 15-15Q20-11 17-7C23-4 19 1 14 0L4-1Z"/>
       </g>
       <g style="display:var(--sc-front,none)">
-        <!-- Front on, the folded foot just shows beyond the two forepaws. -->
-        <path class="fm-coat" d="M-7.5-27C-9.9-20.4-11.48-11.82-10.69-4.9C-10.24-.97-9.12.05-5.64.05C-2.36.05-.35-.79-.29-3.98C-.13-.82 1.7.04 4.93-.04Q9.12-.12 9.73-2.46C13.09-2.45 14.19-5.02 13.26-10.05Q12.19-17.41 7.09-27"/>
-        <path class="fm-face" d="M-.29-3.98Q-.39-7.5-.22-10.82M9.73-2.46Q10.13-3.79 9.92-5.6"/>
+        <path class="fm-coat" d="M-8-21Q-17-16-16-8C-21-5-19 1-12 0L13 0C20 .5 20-6 16-8Q18-15 9-21Z"/>
       </g>
+      <path class="fm-coat" d="M-9-26C-12-22-13-19-11.7-16Q-13-13-11-8C-15-3-12 1-6 .1C-3 1-.2 0 0-3.4Q1 1 6 0C13 1 15-4 11-8Q13-13 11.6-16Q13-20 9-26Z"/>
+      <path stroke-width="1.65" d="M0-3Q-.6-8 .2-12M-8.5 0l.1-2M-5 0v-1.6M5 0l-.1-1.6M8.5 0l-.1-2"/>
+      <use href="#q-knot" transform="translate(11 -23) rotate(12) scale(.8)"/>
+      <path class="fm-blue" d="M-13-27C-12-22-7-16-1-12Q0-11 1-12C7-16 12-21 13-27Z"/>
     </g>
 
     <symbol overflow="visible" id="s-fetch" viewBox="0 0 96 72">
@@ -179,29 +192,25 @@
         <g transform="translate(32 46.35)"><g class="sc-leg-hf"><use href="#q-leg"/></g></g>
         <g transform="translate(45 48)"><g class="sc-leg-fn"><use href="#q-leg"/></g></g>
         <g transform="translate(23 48)"><g class="sc-leg-hn"><use href="#q-leg"/></g></g>
-        <g transform="translate(16 35)"><g class="sc-tail-run"><path class="fm-thick" d="M0 0C-4.9-1.9-7.2-7.8-3.3-12.3"/></g></g>
-        <path class="fm-coat" stroke="none" d="M19.45 47.86C9.9 44.2 12.1 33 22.6 30.8C32 28.8 38.3 34.6 46 26.5L55 29C58.5 38 56.3 45.4 48.55 47.84Q34 50.2 19.45 47.86Z"/>
-        <path d="M19.45 47.86C9.9 44.2 12.1 33 22.6 30.8C32 28.8 38.3 34.6 46 26.5M55 29C58.5 38 56.3 45.4 48.55 47.84M26.55 48.72Q34 49.39 41.45 48.72"/>
-        <g transform="translate(56 24.7) rotate(-5) scale(1.5) translate(-16 -16.1)" stroke-width="1.4">
-          <use href="#p-head"/>
-          <g transform="translate(12.4 9.3)"><g class="sc-ear-l"><use href="#p-ear-l" transform="translate(-12.4 -9.3)"/></g></g>
-          <g transform="translate(19.6 9.3)"><g class="sc-ear-r"><use href="#p-ear-r" transform="translate(-19.6 -9.3)"/></g></g>
-          <use href="#p-head"/><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-mouth"/>
-          <g transform="translate(16 20.2)"><g class="sc-lick"><use href="#p-tongue" transform="translate(-16 -20.2)"/></g></g>
-        </g>
+        <g transform="translate(18 38)"><g class="sc-tail-run"><use href="#q-tail" transform="scale(-.85 .85) rotate(-8)"/></g></g>
+        <path class="fm-coat" stroke="none" d="M19 48C10 45 12 35 20 33Q24 29 30 31C36 27 41 30 47 25L56 28Q61 42 49 48Q37 52 19 48Z"/>
+        <path d="M19 48C10 45 12 35 20 33Q24 29 30 31C36 27 41 30 47 25M56 28Q61 42 49 48M27 49Q30 51 35 49Q38 51 41 49"/>
+        <use href="#q-knot" transform="translate(39 32) scale(-1 1) rotate(25)"/>
+        <path class="fm-blue" d="M36 31Q43 42 54 43L57 31L46 24Z"/>
+        <g transform="translate(55 23) rotate(-7) scale(1.35) translate(-16 -16)" stroke-width="1.74"><g transform="translate(9 10)"><g class="sc-ear-l"><g transform="translate(-9 -10)"><use href="#p-ear-l"/></g></g></g><g transform="translate(23 10)"><g class="sc-ear-r"><g transform="translate(-23 -10)"><use href="#p-ear-r"/></g></g></g><use href="#p-head"/><g transform="translate(.75 0)"><use href="#p-eyes"/><use href="#p-nose"/><g transform="translate(16 20)"><g class="sc-lick"><g transform="translate(-16 -20)"><use href="#p-tongue"/></g></g></g><use href="#p-mouth"/></g></g>
       </g></g></g>
     </symbol>
 
     <symbol overflow="visible" id="s-done" viewBox="0 0 96 72">
       <path class="sc-ground" d="M11 61.5C34 61 63 61.1 86 61.6"/>
       <g transform="translate(51 61)">
-        <g transform="translate(12 -4.5)"><g class="sc-wag"><path class="fm-thick" d="M0 0C6.7.7 11.6-3.1 12.35-9.8"/></g></g>
+        <g transform="translate(12 -4.5)"><g class="sc-wag"><use href="#q-tail"/></g></g>
         <use href="#q-sit" style="--sc-side:none;--sc-front:inline"/>
-        <g transform="translate(0 -37.5) scale(1.625) translate(-16 -16.1)" stroke-width="1.29"><use href="#p-head"/><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-glad"/><use href="#p-nose"/><use href="#p-mouth"/><use href="#p-tongue"/></g>
+        <g transform="translate(0 -37) rotate(-4) scale(1.59) translate(-16 -16)" stroke-width="1.48"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-glad"/><use href="#p-nose"/><use href="#p-tongue"/><use href="#p-mouth"/></g>
       </g>
       <g transform="translate(21.75 55.1)"><use href="#q-ball"/></g>
       <path class="fm-fine sc-soft sc-air" d="M11.5 46.7l-2-1.8M21.6 44.1l.1-2.7M32 46.8l1.8-2"/>
-      <path class="fm-fine sc-soft sc-air" d="M79 42.4q2.5 1.6 3.2 4.7M83 39q3.4 2.4 4.2 6.1"/>
+      <path class="fm-fine sc-soft sc-air" d="M82 42.4q2.5 1.6 3.2 4.7M86 39q3.4 2.4 4.2 6.1"/>
     </symbol>
 
     <symbol overflow="visible" id="s-asleep" viewBox="0 0 96 72">
@@ -209,14 +218,15 @@
       <path class="sc-moon" d="M76 6C65 7 64 22 75.8 23.2Q82 23.6 84.6 18.3C77.3 19.3 72.7 12.5 76 6Z"/>
       <path class="fm-fine sc-soft sc-air" d="M58 10v3m-1.5-1.5h3M86 29v3m-1.5-1.5h3"/>
       <use href="#p-zzz" transform="translate(3 5) scale(1.42)"/>
-      <g transform="translate(49 49)"><g class="sc-breathe"><g transform="translate(-49 -49)">
-        <path class="fm-coat" d="M24 50C26 32 44 24.5 59 26C72 27.3 81 36 77 50Z"/>
-      </g></g></g>
-      <path class="fm-ear" d="M14 47Q47 48.5 81 47C85 47 82 56 74 60Q67 64 48 63.5C28 63.5 17 61 13.2 50Q12.4 47.5 14 47Z"/>
-      <path class="fm-fine fm-face sc-soft" d="M21.7 54.7C34 56.6 60 57.4 74.4 54.9"/>
-      <path class="fm-fine fm-face sc-soft" d="M31 59.72Q49 61.51 63.53 59.91"/>
-      <path class="fm-coat" d="M48 42Q49.6 44.5 49.4 50.4C49.3 55.8 57.6 55.5 57.5 50Q57.5 46.5 56.9 44.6"/>
-      <g transform="translate(32 37.5) rotate(-9) scale(1.6) translate(-16 -16.1)" stroke-width="1.31"><use href="#p-head"/><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-shut"/><use href="#p-nose"/></g>
+      <g transform="translate(58 60)"><g class="sc-breathe">
+        <path class="fm-coat" d="M-28-14C-24-36-14-36-9-36Q-1-44 10-37Q21-37 23-26C33-15 25-2 17 0H-24Z"/>
+      </g></g>
+      <path class="fm-coat" d="M76 37C70 32 60 35 59 42Q53 43 54 51C42 58 54 67 65 62C72 65 78 61 78 58Q90 56 85 43"/>
+      <path class="fm-blue" d="M27 39Q37 63 55 54Q61 48 53 39Z"/>
+      <g transform="translate(31 40) rotate(-11) scale(1.5) translate(-16 -16)" stroke-width="1.57"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-shut"/><use href="#p-nose"/></g>
+      <path class="fm-coat" d="M30 61C25 65 15 64 16 58C16 50 26 48 31 54C36 50 43 53 43 59C43 65 34 65 30 61Z"/>
+      <path d="M30 61Q28 58 31 54"/>
+      <use href="#q-ball" transform="translate(47 57) rotate(-38)"/>
     </symbol>
 
     <symbol overflow="visible" id="s-puzzled" viewBox="0 0 96 72">
@@ -226,9 +236,9 @@
       <g transform="translate(77 11)"><use href="#q-ball"/></g>
       <use href="#p-what" transform="translate(23 1) scale(1.12)"/>
       <g transform="translate(35 62)">
-        <g transform="translate(-14 -6) scale(-1 1)"><path class="fm-thick" d="M0 0C6 .7 11-2.8 11.6-9.1"/></g>
+        <use href="#q-tail" transform="translate(-14 -5) scale(-.8 .8)"/>
         <use href="#q-sit" transform="scale(-1 1)"/>
-        <g transform="translate(0 -23)"><g class="sc-tilt"><g transform="translate(0 -11) scale(1.66) translate(-16 -16.1)" stroke-width="1.265"><use href="#p-head"/><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-eyes" transform="translate(.8 -.7)"/><use href="#p-nose"/><use href="#p-mouth"/></g></g></g>
+        <g transform="translate(0 -23)"><g class="sc-tilt"><g transform="translate(0 -12) rotate(0) scale(1.48) translate(-16 -16)" stroke-width="1.59"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><g transform="translate(.55 -.65)"><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-mouth"/></g></g></g></g>
       </g>
     </symbol>
 
@@ -240,9 +250,9 @@
       <circle class="fm-ball" cx="70" cy="36" r="2.6"/>
       <path class="fm-thick" d="M70 43v.01"/>
       <g transform="translate(32 63)">
-        <g transform="translate(-14 -6) scale(-1 1)"><path class="fm-thick" d="M0 0C6 .7 11-2.8 11.6-9.1"/></g>
+        <use href="#q-tail" transform="translate(-14 -5) scale(-.8 .8)"/>
         <use href="#q-sit" transform="scale(-1 1)"/>
-        <g transform="translate(1 -33.6) rotate(7) scale(1.61) translate(-16 -16.1)" stroke-width="1.305"><use href="#p-head"/><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-eyes" transform="translate(.9 -.6)"/><use href="#p-nose"/><use href="#p-mouth"/></g>
+        <g transform="translate(1 -36) rotate(7) scale(1.48) translate(-16 -16)" stroke-width="1.59"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><g transform="translate(.7 -.45)"><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-mouth"/></g></g>
       </g>
       <g transform="translate(49.4 57.8)"><use href="#q-ball"/></g>
     </symbol>
@@ -255,17 +265,18 @@
         <g transform="translate(28 45.6) rotate(-1)"><use href="#q-leg-long"/></g>
         <g transform="translate(39.2 51) rotate(3)"><use href="#q-leg"/></g>
         <g transform="translate(18.36 47) rotate(3)"><use href="#q-leg-long"/></g>
-        <path class="fm-thick" d="M15 27C8.6 24.7 6.4 19 9.5 13.7"/>
-        <path class="fm-coat" stroke="none" d="M15.26 47C6.27 42.64 8.73 25.18 22 24.2C34 23.3 38 38 57.5 33.7L56 49Q49 52 42.34 51C34.35 50.55 29 47.7 15.26 47Z"/>
-        <path d="M15.26 47C6.27 42.64 8.73 25.18 22 24.2C34 23.3 38 38 57.5 33.7M56 49Q49 52 42.34 51M36.05 50.24C31 49.2 27.5 48.16 21.5 47.45"/>
-        <g class="sc-trail-head" transform="translate(68 46.85) rotate(12) scale(1.63) translate(-16 -16.1)" stroke-width="1.28"><use href="#p-head"/><use href="#p-ear-l" transform="rotate(-15 12.4 9.3)"/><use href="#p-ear-r" transform="rotate(8 19.6 9.3)"/><use href="#p-head"/><use href="#p-eyes" transform="translate(.55 1.25)"/><g class="sc-twitch"><use href="#p-nose" transform="translate(.4 1.96)"/></g></g>
+        <use href="#q-tail" transform="translate(17 31) scale(-.8 1) rotate(-18)"/>
+        <path class="fm-coat" stroke="none" d="M15 47C7 43 9 29 17 27Q20 21 28 25Q34 24 39 29Q45 33 58 33L56 49Q50 52 43 51L15 47Z"/>
+        <path d="M15 47C7 43 9 29 17 27Q20 21 28 25Q34 24 39 29Q45 33 58 33M56 49Q50 52 43 51M22 48Q26 47 30 50Q33 49 36 51"/>
+        <use href="#q-knot" transform="translate(46 32) scale(-1 1) rotate(46)"/>
+        <path class="fm-blue" d="M47 29Q38 36 43 48L57 51L60 37Z"/>
+        <g class="sc-trail-head" transform="translate(66 43) rotate(12) scale(1.48) translate(-16 -16)" stroke-width="1.59"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-eyes" transform="translate(.4 1.55)"/><g class="sc-twitch"><use href="#p-nose" transform="translate(.6 4.1) scale(1 1.02)"/></g></g>
         <path class="fm-fine sc-sniff" d="M89 45q1.8 1.36 2.2 3.8M91.7 41.8q2.7 2.2 3.25 5.52"/>
       </g>
     </symbol>
 
-    <!-- Keep the raised ear and the ball on the mat exactly as in the first pose. -->
-    <path id="q-listening-ear" class="fm-ear" d="M19.7 9C21.2 7.95 24.3 7.9 26.25 10C28.15 12.1 28.45 16.9 27.4 19.6C26.55 21.85 24.15 22.35 23 20.4C23.25 18.3 23.1 15.7 22.75 13.4C22.4 11.2 21.4 9.5 19.7 9z"/>
-    <g id="q-mat-ball" transform="scale(1.55) translate(-16.1 -21.6)" stroke-width="1.35"><path class="fm-ball" d="M16.1 18.35c1.8 0 3.25 1.45 3.25 3.25s-1.45 3.25-3.25 3.25-3.25-1.45-3.25-3.25 1.45-3.25 3.25-3.25z"/><path class="fm-seam" style="stroke-width:1;stroke-linecap:butt" d="M12.95 22.55C14.6 23.3 15.5 22 16.1 21.6S17.6 19.9 19.25 20.65"/><path class="fm-ball fm-ring" d="M16.1 18.35c1.8 0 3.25 1.45 3.25 3.25s-1.45 3.25-3.25 3.25-3.25-1.45-3.25-3.25 1.45-3.25 3.25-3.25z"/></g>
+    <path id="q-listening-ear" class="fm-ear" d="M21 11C24 7 29 9 29 12Q32 15 30 18Q31 22 27 23Q23 24 21 20Z"/>
+    <g id="q-mat-ball"><use href="#q-ball"/></g>
     <!-- Listening at the doorstep. The raised ear rotates about its own root. -->
     <symbol overflow="visible" id="s-wait" viewBox="0 0 96 72">
       <path class="sc-ground" d="M4 64H93"/>
@@ -276,13 +287,9 @@
       </g>
       <path class="fm-ear" d="M31 57H86Q90 57 92 61Q93 64 89 64H27Q24 64 25 61Q27 57 31 57Z"/>
       <g transform="translate(58.5 57.5)">
-        <path class="fm-thick" d="M14-6C21-5 25-8 26-14"/>
+        <use href="#q-tail" transform="translate(14 -6) scale(.86)"/>
         <use href="#q-sit"/>
-        <g transform="translate(-1 -33.5) rotate(-4) scale(1.5) translate(-16 -16.1)" stroke-width="1.4">
-          <use href="#p-head"/><use href="#p-ear-l"/>
-          <g transform="translate(19.6 9.3)"><g class="sc-listen"><use href="#q-listening-ear" transform="translate(-19.6 -9.3)"/></g></g>
-          <use href="#p-head"/><use href="#p-eyes" transform="translate(-1 -.25)"/><use href="#p-nose"/><use href="#p-mouth"/>
-        </g>
+        <g transform="translate(-1 -35) rotate(-5) scale(1.44) translate(-16 -16)" stroke-width="1.63"><use href="#p-ear-l"/><g transform="translate(23 10)"><g class="sc-listen"><g transform="translate(-23 -10)"><use href="#q-listening-ear"/></g></g></g><use href="#p-head"/><g transform="translate(-.65 -.3)"><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-mouth"/></g></g>
       </g>
       <g transform="translate(40 52.3)"><use href="#q-mat-ball"/></g>
     </symbol>
@@ -291,22 +298,19 @@
     <symbol overflow="visible" id="s-watch" viewBox="0 0 96 72">
       <path class="sc-ground" d="M12 61.5C35 61 62 61.1 85 61.6"/>
       <g transform="translate(48 61)">
-        <g transform="translate(12 -4.5)"><g class="sc-tail"><path class="fm-thick" d="M0 0C6.7.7 11.6-3.1 12.35-9.8"/></g></g>
+        <g transform="translate(12 -4.5)"><g class="sc-tail"><use href="#q-tail"/></g></g>
         <g class="sc-seat"><use href="#q-sit" style="--sc-side:none;--sc-front:inline"/></g>
-        <g transform="translate(0 -26)"><g class="sc-look"><g transform="translate(0 -11.5) scale(1.625) translate(-16 -16.1)" stroke-width="1.29">
-          <use href="#p-head"/>
-          <g transform="translate(12.4 9.3)"><g class="sc-flop-l"><use href="#p-ear-l" transform="translate(-12.4 -9.3)"/></g></g>
-          <g transform="translate(19.6 9.3)"><g class="sc-flop-r"><use href="#p-ear-r" transform="translate(-19.6 -9.3)"/></g></g>
-          <use href="#p-head"/>
+        <g transform="translate(0 -26)"><g class="sc-look"><g transform="translate(0 -11) scale(1.59) translate(-16 -16)" stroke-width="1.48">
+          <g transform="translate(9 10)"><g class="sc-flop-l"><g transform="translate(-9 -10)"><use href="#p-ear-l"/></g></g></g><g transform="translate(23 10)"><g class="sc-flop-r"><g transform="translate(-23 -10)"><use href="#p-ear-r"/></g></g></g><use href="#p-head"/>
           <g class="sc-face">
             <g class="sc-gaze"><use href="#p-eyes"/></g><use class="sc-smile" href="#p-glad"/>
             <g class="sc-mouth"><use href="#p-mouth"/><use class="sc-smile" href="#p-tongue"/></g>
             <use href="#p-nose"/>
-            <g transform="translate(16 22.2)"><g class="sc-toy"><use href="#p-ball" transform="translate(-16.05 -21.6)"/></g></g>
+            <g transform="translate(16 23.2)"><g class="sc-toy"><use href="#p-ball" transform="translate(-16.05 -21.6)"/></g></g>
           </g>
         </g></g></g>
       </g>
-      <path class="fm-fine sc-air sc-joy" d="M75 42.4q2.5 1.6 3.2 4.7M79 39q3.4 2.4 4.2 6.1"/>
+      <path class="fm-fine sc-air sc-joy" d="M79 41.4q2.5 1.6 3.2 4.7M83 38q3.4 2.4 4.2 6.1"/>
     </symbol>
   </defs>
 </svg>

@@ -18,7 +18,7 @@ import { DAY_END, DAY_START, addDays, busyMinutes, dayLong, dayShort, daysApart,
 import { IMPACT, LEVELS, SHELF, UNITS, ageColumns, bestDay, breakdown, cleared, focusOf, levelOf, median, pile, shelfFit, streak, waited, weightOf } from './signals.mjs';
 import { DOODLES, MOTIF_NAMES, THEMES, doodle, doodleAt, folder, folderOf, hash } from './sets.mjs';
 import { playPup } from './play.mjs';
-import { MARK_DEFS, SCENE_DEFS } from '../pup/scene-defs.gen.mjs';
+import { PUP_ICON, MARK_DEFS, SCENE_DEFS } from '../pup/scene-defs.gen.mjs';
 
 /** The page, started on `SRC`, the source (app/record/index.mjs). Called once. (The body is not indented: it holds
  * template literals that span lines, whose text indenting would change.) */
@@ -87,6 +87,7 @@ function bigPup(state, { ball = false } = {}) {
 /* What is new since a page was set up arrives in the app's files, never in the page's own markup: a person's page
    keeps the markup it was given (it holds their settings), and an update copies the files only. Refresh the shared parts and symbols together before
    drawing the first pup. The same applies to search's way out on a phone and its empty picture. */
+document.head.append(Object.assign(document.createElement('link'), { rel: 'icon', href: PUP_ICON }));
 document.getElementById('pup-defs')?.remove();
 document.getElementById('scene-defs')?.remove();
 document.body.insertAdjacentHTML('afterbegin', MARK_DEFS + SCENE_DEFS);
@@ -1216,7 +1217,17 @@ const navToggle = () => `<button type="button" class="nav-i nav-t" data-do="nav"
 /* The switch stays put as the record arrives. */
 /* With something fetched and not yet looked at, the pup holds its ball; asleep, the ball lies beside it. */
 const BALL = (at = '') => `<g class="ball"${at}><use href="#p-ball"/></g>`;
-const skyArt = (ball, mood) => `<svg class="pup sun" viewBox="0 0 32 32" aria-hidden="true" focusable="false">${ball ? `<use href="#p-head"/><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-eyes"/><use href="#p-nose" transform="translate(0 -1.2)"/>${BALL()}` : `<use href="#${mood === 'happy' ? 'm-happy' : 'm-pup'}"/>`}</svg><svg class="pup moon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><use href="#p-head"/><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-shut"/><use href="#p-nose"/><use href="#p-zzz" transform="translate(.7 -2)"/>${ball ? BALL(' transform="translate(9.6 3.4)"') : ''}</svg>`;
+// A fixed ledge clips the rising head. Keep the ball as a real group for its arrival bounce.
+function skyArt(ball, mood) {
+  const head = '<use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/>';
+  const day = ball ? head + '<use href="#p-eyes"/><use href="#p-nose" transform="translate(0 -.65)"/>' : `<use href="#${mood === 'happy' ? 'm-happy' : 'm-pup'}"/>`;
+  const night = head + '<use href="#p-shut"/><use href="#p-nose"/><use href="#p-zzz"/>';
+  const peek = (key, face, toy) => `<svg class="pup ${key}" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+    <g clip-path="url(#c-above)"><g class="tilt"><g class="rise"><g transform="translate(0 1.2)">${face}</g></g></g></g>
+    <use href="#p-ledge"/>${ball ? `<g class="tilt">${toy}</g>` : ''}</svg>`;
+  return peek('sun', day, BALL(' transform="translate(0 2.45)"')) + peek('moon', night, BALL(' transform="translate(9.6 3.4)"'));
+}
+let firstPeek;
 const sky = (dark, ball = false) => `<button type="button" class="sky" role="switch" aria-checked="${dark}" aria-label="Dark mode" title="Light or dark" data-do="theme"${ball ? ' data-ball' : ''}>${skyArt(ball, S.mood)}</button>`;
 /* The side: the pup, search as a quiet field right under it, the views, and the button that folds the side at its foot
    (and the [ key). Folded, the side is a column of icons, each naming itself in a tooltip to the right. On a phone: the
@@ -1231,6 +1242,16 @@ function renderNav() {
 <div class="nav-g views"${S.phone && S.chunk ? ' hidden' : ''}>${VIEWS.map(([v, label]) => navItem(v, label, cur(v), count[v])).join('')}</div>
 <span class="grow"></span>
 ${S.phone ? '' : `<div class="nav-g foot">${navToggle()}</div>`}`;
+  // Loading and the first result can redraw navigation in the same half second.
+  firstPeek ??= performance.now();
+  const elapsed = performance.now() - firstPeek;
+  if (elapsed < 520 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    for (const part of $('nav').querySelectorAll('.sky .rise, .sky .ball')) {
+      const frames = part.matches('.rise') ? [{ translate: '0 20px' }, { translate: '0 -1px', offset: .78 }, { translate: '0 0' }]
+        : [{ opacity: 0 }, { opacity: 0, offset: .55 }, { opacity: 1 }];
+      part.animate(frames, { duration: 520, delay: -elapsed, easing: 'ease-out' });
+    }
+  }
   // a run that lands while the page is open: the new ball bounces once
   if (S.bounce) { S.bounce = false; const ms = duration('large') * 2; if (ms) $('nav').querySelector(`.sky svg.${isDark() ? 'moon' : 'sun'} .ball`)?.animate([{ translate: '0 -7px' }, { translate: '0 0' }, { translate: '0 -2.5px' }, { translate: '0 0' }], { duration: ms, easing: easing('large') }); }
 }

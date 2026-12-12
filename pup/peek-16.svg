@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" stroke="#10172B" stroke-linejoin="round" stroke-linecap="round" fill="none">
+  <title>Fetch</title>
+  <path stroke="#fff" stroke-width="2.2" d="M1.9 12.6Q.5 10 1.8 8Q1.8 5.6 4.1 5.3Q4.9 2.4 7.6 3.3Q10.6 1.7 12 5.3Q14.3 5.8 14.2 8.3Q15.4 9.5 14.1 12.6ZM1.3 12.6H14.7"/>
+  <path stroke-width="1.15" id="fur" fill="#E28B3D" d="M1.9 12.6Q.5 10 1.8 8Q1.8 5.6 4.1 5.3Q4.9 2.4 7.6 3.3Q10.6 1.7 12 5.3Q14.3 5.8 14.2 8.3Q15.4 9.5 14.1 12.6Z"/>
+  <path fill="#FFBA69" stroke="none" d="M4.6 12.5L4.9 5.2Q5.5 3.2 7.7 4Q10.2 2.7 11.4 5.5L11.6 12.5Z"/>
+  <path stroke="#BF662B" stroke-width=".58" d="M4.7 6.4Q4 8.4 4.5 11.9M11.4 6.4Q12 8.4 11.6 12"/>
+  <path fill="#FFEBC8" stroke="none" d="M4.6 12.6Q4.8 8.4 8 8.4Q11 8.4 11.5 12.6Z"/>
+  <path fill="#10172B" stroke="none" d="M5.35 7.3C5.35 6.15 7 6.2 7 7.3C7 8.4 5.3 8.4 5.35 7.3ZM9 7.3C9 6.2 10.6 6.1 10.65 7.3C10.7 8.4 9 8.4 9 7.3ZM6.6 9.6C6.5 8.45 9.4 8.4 9.4 9.55C9.4 10.1 8.5 10.7 8 10.7Q6.7 10.4 6.6 9.6Z"/>
+  <path stroke-width="1.25" d="M1.3 12.6C5 12.4 10 12.75 14.7 12.55"/>
+</svg>
