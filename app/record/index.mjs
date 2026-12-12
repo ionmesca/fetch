@@ -122,24 +122,38 @@ function bounded(p, ms) {
 // names the ones the person's connector has (publish-page.md), so the names the page calls are the ones listTools
 // gives for Notion (it lists the declaration before the person is asked, and never asks). Each tool below is called
 // by its name as written here, or by the same name with `notion-` added or taken away, whichever is listed; with no
-// list (an older runtime, the stand-in, a failed listing), by its name as written.
+// list (an older runtime, the stand-in, a failed listing), by its name as written. An empty or failed listing (Notion
+// not chosen yet, a listing that timed out) is asked again after a while rather than kept. A call refused because its
+// name is not declared is tried once by the other spelling, which is kept when it answers: a declaration and a listing
+// can disagree, and the person cannot fix that with Allow.
 let named = null;
 const toolNames = () => (named ??= (async () => {
-  try { const r = mcp.listTools ? await bounded(mcp.listTools(SERVER), LIMIT.read) : null; return new Set((r?.servers || []).filter((s) => s.server === SERVER).flatMap((s) => (s.tools || []).map((t) => t.name))); }
-  catch { return new Set(); }
+  let got = new Set();
+  try { const r = mcp.listTools ? await bounded(mcp.listTools(SERVER), LIMIT.read) : null; got = new Set((r?.servers || []).filter((s) => s.server === SERVER).flatMap((s) => (s.tools || []).map((t) => t.name))); }
+  catch { /* asked again below */ }
+  if (!got.size) setTimeout(() => { named = null; }, 30e3);
+  return got;
 })());
-const PREFIX = 'notion-';
+const PREFIX = 'notion-', REFUSED = new Set(['not_in_manifest', 'blocked_by_policy']);
+const otherOf = (tool) => (tool.startsWith(PREFIX) ? tool.slice(PREFIX.length) : PREFIX + tool);
+const spelt = new Map(); // tool → the spelling that answered after the written one was refused
 async function nameOf(tool) {
-  const have = await toolNames();
-  const other = tool.startsWith(PREFIX) ? tool.slice(PREFIX.length) : PREFIX + tool;
+  if (spelt.has(tool)) return spelt.get(tool);
+  const have = await toolNames(), other = otherOf(tool);
   return !have.has(tool) && have.has(other) ? other : tool;
 }
-/** One call to a Notion tool. A read that failed in a way that may pass is tried once more, after a short wait. */
+/** One call to a Notion tool. A read that failed in a way that may pass is tried once more, after a short wait. A call
+ * refused as not declared is tried once by its other spelling (a refused call did nothing, so a write may be too). */
 async function call(tool, input, { write = false, cache = false } = {}) {
-  const name = await nameOf(tool);
+  let name = await nameOf(tool);
   const once = () => bounded(mcp.callTool(SERVER, name, input, { cache }), write ? LIMIT.write : LIMIT.read);
   try { return await once(); }
   catch (e) {
+    if (REFUSED.has(e?.code) && !spelt.has(tool)) {
+      name = otherOf(name);
+      try { const r = await once(); spelt.set(tool, name); return r; }
+      catch (e2) { throw REFUSED.has(e2?.code) ? e : e2; }
+    }
     if (write || !e?.retryable) throw e;
     await sleep(Math.min(e.retryAfterMs || 0, 10e3) + 400 + Math.random() * 600);
     return once();

@@ -590,6 +590,13 @@ for (const sq of SEQ) {
   ok('tool names: with a connector whose reads are query-data-sources and fetch, the page calls those names', h.current.items.length > 0 && h.named.includes('query-data-sources') && !h.named.some((n) => n === 'notion-query-data-sources' || n === 'notion-fetch'), [...new Set(h.named)].join(', '));
 }
 
+{ // The listing gives no tools while the connector names them notion-: the page learns the spelling from the refusal
+  const h = await harness({ prefixed: true, unlisted: true }), t = h.current?.items.find(plain), row = t && rowOf(h, t.id);
+  if (t) { h.change(t.id, (x) => { x.done = 'Done'; }); await h.tick(MIN); }
+  const tried = [...new Set(h.named)];
+  ok('tool names: with no listing and a connector whose tools start notion-, the page still reads its record and saves a change, after one refused call per tool', !!t && row.Status === 'Done' && h.named.filter((n) => n === 'query-data-sources').length === 1, `${h.current?.items.length ?? 'no'} to-dos, status ${row?.Status}; called ${tried.join(', ')}`);
+}
+
 /* ---------- part 3: every change that writes more than one row, against each failure ---------- */
 const rows = [];
 for (const a of ACTIONS) {

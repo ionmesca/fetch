@@ -23,8 +23,10 @@ export const dsOf = (key) => `collection://00000000-0000-4000-8000-00000000000${
  *   intercept(callTool, tool, input, win) → a promise, for anything else (a read changed between two pages)
  *   prefixed: the connector names every tool with `notion-` in front (`notion-query-data-sources`, `notion-fetch`), as
  *   some accounts' Notion connector does, and lists them with listTools; `named` holds each name the page called
+ *   unlisted: listTools gives Notion no tools (a connector not chosen yet, or a declaration spelt the other way), so
+ *   the page learns the spelling from a refused call
  */
-export async function harness({ intercept, prefixed = false } = {}) {
+export async function harness({ intercept, prefixed = false, unlisted = false } = {}) {
   let time = Date.parse('2026-12-04T08:40:00Z'), serial = 0;
   const tasks = new Map(), logs = [], adopts = [], statuses = [];
   const later = (fn, ms = 0, ...args) => { const id = ++serial; tasks.set(id, { fn: () => fn(...args), at: time + (Number(ms) || 0) }); return id; };
@@ -59,7 +61,7 @@ export async function harness({ intercept, prefixed = false } = {}) {
   const listed = prefixed ? TOOLS.map((t) => (t.startsWith('notion-') ? t : `notion-${t}`)) : TOOLS;
   const own = (t) => (prefixed && READS.has(t.replace(/^notion-/, '')) ? t.replace(/^notion-/, '') : t);
   const call = (a, s, t, i, o) => { named.push(t); if (!listed.includes(t)) return Promise.reject(Object.assign(new Error(`no tool ${t}`), { code: 'blocked_by_policy' })); return route(a, own(t), i, o); };
-  const host = { use: async (name) => { const a = await real.use(name); return name === 'mcp' ? { callTool: (s, t, i, o) => call(a, s, t, i, o), listTools: async () => ({ servers: [{ server: 'Notion', authStatus: 'unknown', tools: listed.map((n) => ({ name: n, description: '' })) }] }) } : a; } };
+  const host = { use: async (name) => { const a = await real.use(name); return name === 'mcp' ? { callTool: (s, t, i, o) => call(a, s, t, i, o), listTools: async () => ({ servers: [{ server: 'Notion', authStatus: 'unknown', tools: unlisted ? [] : listed.map((n) => ({ name: n, description: '' })) }] }) } : a; } };
   const src = record.namespace.openRecord(host, cfg);
   let current;
   const app = { adopt(d) { current = structuredClone(d); adopts.push(current); }, status(s) { statuses.push(s); }, prefs() {} };

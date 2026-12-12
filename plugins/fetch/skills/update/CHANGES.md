@@ -16,7 +16,7 @@ Each text sits in a fence of four backticks, so that a heading or a list inside 
 
 A `record` change gives the property, option or view to add in place of the two texts.
 
-A `page` change to the app itself gives `**Files:**` in place of the two texts: the app's files to publish again from this plugin's own copy (`setup`'s `assets/fetch-page/`, refreshed with `SHA256SUMS` by `pnpm build` in a local clone), checked against their hashes, under the same names. The person's own `index.html`, which holds their settings, stays as it is.
+A `page` change to the app itself gives `**Files:**` in place of the two texts: the app's files to publish again from this plugin's own copy (`setup`'s `assets/fetch-page/`, refreshed with `SHA256SUMS` by `pnpm build` in a local clone), checked against their hashes, under the same names. The person's own `index.html`, which holds their settings, stays as it is. A `**Then:**` line after the files is one more step, done right after the files are published.
 
 ## Version 7 (draft, alpha)
 
@@ -213,7 +213,7 @@ Query the Notion databases in **Settings** (`query-data-sources` in SQL mode whe
 
 ### 7-17 · page · Works with a Notion connector whose tools start with notion- (notion-query-data-sources, notion-fetch): the page calls whichever names its declaration lists, so it no longer stops at "Notion is not allowed for this page yet"
 **Files:** `app.js`
-Then read the page's declaration (`read_declaration`) and compare its Notion tools with the names this session's Notion connector lists. Where the connector lists `notion-query-data-sources` and `notion-fetch` and the declaration has `query-data-sources` and `fetch` (or the other way round), declare the connector's names, keeping the rest of the declaration as it is.
+**Then:** only when this session's Notion connector spells its tools differently from the page's declaration. Read the declaration with `read_declaration`. Take each Notion tool's name from this session's tool list without its `mcp__…__` part (`notion-fetch` from `mcp__claude_ai_Notion__notion-fetch`). Call `declare_capabilities` with `base_version` from that read and the whole declaration as read, `db` and `user` included, each of the four Notion tools spelt as the connector spells it: the call replaces the declaration whole. Tell the person Claude may ask once more to allow Notion for the page. Without these tools, say so in one line.
 
 ## Version 6 (draft, alpha)
 
