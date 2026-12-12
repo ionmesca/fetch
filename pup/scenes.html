@@ -107,6 +107,10 @@
   .sc-toy{transform:translate(var(--tx,0px),var(--ty,0px)) rotate(var(--spin,0deg));opacity:var(--toy,0)}
   .sc-mouth{opacity:var(--mouth,1)}
   .sc-joy{stroke:currentColor;opacity:var(--joy,0)}
+  .sc-toy,.sc-mouth,.sc-joy,.sc-gaze,.sc-smile{transition:opacity var(--sc-fade,0s)}
+  /* The side pane uses Catch's head and floor. Keep the original framing for standalone illustrations. */
+  .sc-head{transform:scale(var(--sc-size,var(--pose-size))) translate(-16px,-16px);stroke-width:var(--sc-weight,inherit)}
+  .sc-frame{transform:translate(calc(var(--sc-align,0) * var(--pose-x)),calc(var(--sc-align,0) * var(--pose-y)))}
   /* On the 24 px search result, leave one pixel of air between scent marks.
      The outer svg supplies the width even when the symbol comes through use. */
   @container fetch-scene (max-width: 32px){
@@ -181,6 +185,7 @@
     </g>
 
     <symbol overflow="visible" id="s-fetch" viewBox="0 0 96 72">
+      <g class="sc-frame" style="--pose-x:4px;--pose-y:1px">
       <path class="sc-dash" d="M54 61h7" style="animation-delay:-.1s"/>
       <path class="sc-dash" d="M43 64h5" style="animation-delay:-.38s"/>
       <path class="sc-dash" d="M84 64h6" style="animation-delay:-.66s"/>
@@ -197,11 +202,13 @@
         <path d="M19 48C10 45 12 35 20 33Q24 29 30 31C36 27 41 30 47 25M56 28Q61 42 49 48M27 49Q30 51 35 49Q38 51 41 49"/>
         <use href="#q-knot" transform="translate(39 32) scale(-1 1) rotate(25)"/>
         <path class="fm-blue" d="M36 31Q43 42 54 43L57 31L46 24Z"/>
-        <g transform="translate(55 23) rotate(-7) scale(1.35) translate(-16 -16)" stroke-width="1.74"><g transform="translate(9 10)"><g class="sc-ear-l"><g transform="translate(-9 -10)"><use href="#p-ear-l"/></g></g></g><g transform="translate(23 10)"><g class="sc-ear-r"><g transform="translate(-23 -10)"><use href="#p-ear-r"/></g></g></g><use href="#p-head"/><g transform="translate(.75 0)"><use href="#p-eyes"/><use href="#p-nose"/><g transform="translate(16 20)"><g class="sc-lick"><g transform="translate(-16 -20)"><use href="#p-tongue"/></g></g></g><use href="#p-mouth"/></g></g>
+        <g transform="translate(55 23) rotate(-7)" stroke-width="1.74"><g class="sc-head" style="--pose-size:1.35"><g transform="translate(9 10)"><g class="sc-ear-l"><g transform="translate(-9 -10)"><use href="#p-ear-l"/></g></g></g><g transform="translate(23 10)"><g class="sc-ear-r"><g transform="translate(-23 -10)"><use href="#p-ear-r"/></g></g></g><use href="#p-head"/><g transform="translate(.75 0)"><use href="#p-eyes"/><use href="#p-nose"/><g transform="translate(16 20)"><g class="sc-lick"><g transform="translate(-16 -20)"><use href="#p-tongue"/></g></g></g><use href="#p-mouth"/></g></g></g>
       </g></g></g>
+      </g>
     </symbol>
 
     <symbol overflow="visible" id="s-done" viewBox="0 0 96 72">
+      <g class="sc-frame" style="--pose-x:-3px;--pose-y:0px">
       <path class="sc-ground" d="M11 61.5C34 61 63 61.1 86 61.6"/>
       <g transform="translate(51 61)">
         <g transform="translate(12 -4.5)"><g class="sc-wag"><use href="#q-tail"/></g></g>
@@ -211,9 +218,11 @@
       <g transform="translate(21.75 55.1)"><use href="#q-ball"/></g>
       <path class="fm-fine sc-soft sc-air" d="M11.5 46.7l-2-1.8M21.6 44.1l.1-2.7M32 46.8l1.8-2"/>
       <path class="fm-fine sc-soft sc-air" d="M82 42.4q2.5 1.6 3.2 4.7M86 39q3.4 2.4 4.2 6.1"/>
+      </g>
     </symbol>
 
     <symbol overflow="visible" id="s-asleep" viewBox="0 0 96 72">
+      <g class="sc-frame" style="--pose-x:0px;--pose-y:-3px">
       <path class="sc-ground" d="M9 64.5Q48 64 87 64.5"/>
       <path class="sc-moon" d="M76 6C65 7 64 22 75.8 23.2Q82 23.6 84.6 18.3C77.3 19.3 72.7 12.5 76 6Z"/>
       <path class="fm-fine sc-soft sc-air" d="M58 10v3m-1.5-1.5h3M86 29v3m-1.5-1.5h3"/>
@@ -223,13 +232,15 @@
       </g></g>
       <path class="fm-coat" d="M76 37C70 32 60 35 59 42Q53 43 54 51C42 58 54 67 65 62C72 65 78 61 78 58Q90 56 85 43"/>
       <path class="fm-blue" d="M27 39Q37 63 55 54Q61 48 53 39Z"/>
-      <g transform="translate(31 40) rotate(-11) scale(1.5) translate(-16 -16)" stroke-width="1.57"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-shut"/><use href="#p-nose"/></g>
+      <g transform="translate(31 40) rotate(-11)" stroke-width="1.57"><g class="sc-head" style="--pose-size:1.5"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-shut"/><use href="#p-nose"/></g></g>
       <path class="fm-coat" d="M30 61C25 65 15 64 16 58C16 50 26 48 31 54C36 50 43 53 43 59C43 65 34 65 30 61Z"/>
       <path d="M30 61Q28 58 31 54"/>
       <use href="#q-ball" transform="translate(47 57) rotate(-38)"/>
+      </g>
     </symbol>
 
     <symbol overflow="visible" id="s-puzzled" viewBox="0 0 96 72">
+      <g class="sc-frame" style="--pose-x:13px;--pose-y:-1.7px">
       <path class="sc-ground" d="M7 63.2Q36 62.7 65 63.2"/>
       <path class="fm-thick fm-wood" d="M63 16.8Q76 16.57 89 16.87C91.3 16.93 91.14 20.21 89 20.23Q75 20.38 63 20.2C60.62 20.16 60.91 16.84 63 16.8Z"/>
       <path class="fm-wood" d="M66 20.2V28Q66 29.5 67.2 28.5L75.5 20.2ZM84.5 20.2V27a1.2 1.2 0 0 0 2.4 0V20.2Z"/>
@@ -238,11 +249,13 @@
       <g transform="translate(35 62)">
         <use href="#q-tail" transform="translate(-14 -5) scale(-.8 .8)"/>
         <use href="#q-sit" transform="scale(-1 1)"/>
-        <g transform="translate(0 -23)"><g class="sc-tilt"><g transform="translate(0 -12) rotate(0) scale(1.48) translate(-16 -16)" stroke-width="1.59"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><g transform="translate(.55 -.65)"><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-mouth"/></g></g></g></g>
+        <g transform="translate(0 -23)"><g class="sc-tilt"><g transform="translate(0 -12) rotate(0)" stroke-width="1.59"><g class="sc-head" style="--pose-size:1.48"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><g transform="translate(.55 -.65)"><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-mouth"/></g></g></g></g></g>
+      </g>
       </g>
     </symbol>
 
     <symbol overflow="visible" id="s-door" viewBox="0 0 96 72">
+      <g class="sc-frame" style="--pose-x:16px;--pose-y:-2.5px">
       <path class="sc-ground" d="M4 64Q33 63.5 59 64"/>
       <path class="sc-panel" d="M59 64Q58.61 35 59 11Q59.08 6.16 64 6Q74.5 5.65 84 6.02Q89 6.24 89.08 11Q89.31 36 89 64"/>
       <path class="fm-fine sc-soft" d="M64 57Q63.72 34 64 13Q64 11 66 11Q74 10.8 82 11Q84 11.06 84 13L84.16 57"/>
@@ -252,12 +265,14 @@
       <g transform="translate(32 63)">
         <use href="#q-tail" transform="translate(-14 -5) scale(-.8 .8)"/>
         <use href="#q-sit" transform="scale(-1 1)"/>
-        <g transform="translate(1 -36) rotate(7) scale(1.48) translate(-16 -16)" stroke-width="1.59"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><g transform="translate(.7 -.45)"><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-mouth"/></g></g>
+        <g transform="translate(1 -36) rotate(7)" stroke-width="1.59"><g class="sc-head" style="--pose-size:1.48"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><g transform="translate(.7 -.45)"><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-mouth"/></g></g></g>
       </g>
       <g transform="translate(49.4 57.8)"><use href="#q-ball"/></g>
+      </g>
     </symbol>
 
     <symbol overflow="visible" id="s-sniff" viewBox="0 0 96 72">
+      <g class="sc-frame" style="--pose-x:0px;--pose-y:-1px">
       <g class="sc-trail">
         <path class="sc-ground sc-trail-floor" d="M5 62.4Q30 61.9 53 62.32"/>
         <path class="sc-dots" d="M66 66h.01M74 66h.01M82 64h.01M90 59h.01"/>
@@ -270,8 +285,9 @@
         <path d="M15 47C7 43 9 29 17 27Q20 21 28 25Q34 24 39 29Q45 33 58 33M56 49Q50 52 43 51M22 48Q26 47 30 50Q33 49 36 51"/>
         <use href="#q-knot" transform="translate(46 32) scale(-1 1) rotate(46)"/>
         <path class="fm-blue" d="M47 29Q38 36 43 48L57 51L60 37Z"/>
-        <g class="sc-trail-head" transform="translate(66 43) rotate(12) scale(1.48) translate(-16 -16)" stroke-width="1.59"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-eyes" transform="translate(.4 1.55)"/><g class="sc-twitch"><use href="#p-nose" transform="translate(.6 4.1) scale(1 1.02)"/></g></g>
+        <g class="sc-trail-head" transform="translate(66 43) rotate(12)" stroke-width="1.59"><g class="sc-head" style="--pose-size:1.48"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-eyes" transform="translate(.4 1.55)"/><g class="sc-twitch"><use href="#p-nose" transform="translate(.6 4.1) scale(1 1.02)"/></g></g></g>
         <path class="fm-fine sc-sniff" d="M89 45q1.8 1.36 2.2 3.8M91.7 41.8q2.7 2.2 3.25 5.52"/>
+      </g>
       </g>
     </symbol>
 
@@ -279,6 +295,7 @@
     <g id="q-mat-ball"><use href="#q-ball"/></g>
     <!-- Listening at the doorstep. The raised ear rotates about its own root. -->
     <symbol overflow="visible" id="s-wait" viewBox="0 0 96 72">
+      <g class="sc-frame" style="--pose-x:-10.5px;--pose-y:3.5px">
       <path class="sc-ground" d="M4 64H93"/>
       <g transform="translate(-3 0)">
         <path class="sc-panel" d="M8 63V12Q8 7 13 7H29Q34 7 34 12V63"/>
@@ -289,9 +306,10 @@
       <g transform="translate(58.5 57.5)">
         <use href="#q-tail" transform="translate(14 -6) scale(.86)"/>
         <use href="#q-sit"/>
-        <g transform="translate(-1 -35) rotate(-5) scale(1.44) translate(-16 -16)" stroke-width="1.63"><use href="#p-ear-l"/><g transform="translate(23 10)"><g class="sc-listen"><g transform="translate(-23 -10)"><use href="#q-listening-ear"/></g></g></g><use href="#p-head"/><g transform="translate(-.65 -.3)"><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-mouth"/></g></g>
+        <g transform="translate(-1 -35) rotate(-5)" stroke-width="1.63"><g class="sc-head" style="--pose-size:1.44"><use href="#p-ear-l"/><g transform="translate(23 10)"><g class="sc-listen"><g transform="translate(-23 -10)"><use href="#q-listening-ear"/></g></g></g><use href="#p-head"/><g transform="translate(-.65 -.3)"><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-mouth"/></g></g></g>
       </g>
       <g transform="translate(40 52.3)"><use href="#q-mat-ball"/></g>
+      </g>
     </symbol>
     <!-- Catch: sitting front on, as Brought back sits, the head on a pivot at the neck. The ball is the marks' own
          (its seam over its outline), held in the mouth; the page shows it, throws it and catches it. -->

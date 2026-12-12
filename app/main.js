@@ -930,7 +930,7 @@ function changeList(input) {
     const moment = document.querySelector('[data-options=moment]');
     if (moment) moment.innerHTML = sideMoment(f);
     const side = document.querySelector('.listwrap .nothing');
-    if (side) side.innerHTML = sideMoment(f);
+    if (side) updateSide(side, f);
     play.schedule();
   } else document.querySelector('.pool-body').innerHTML = poolRows(poolItems());
   revealPill(); placeCard(); nameCut();
@@ -1186,14 +1186,48 @@ function workRows(f) {
   return `${open ? pills(lists.work.pills, S.group, 'group') : ''}${open}${tail ? `<div class="archive">${tail}</div>` : ''}${open || tail ? '' : empty('done', S.area ? 'Nothing open in this area' : 'Nothing open', '')}${S.phone ? `<p class="list-foot">${stamp()}</p>` : ''}`;
 }
 const listPane = () => `list:${S.area || ''}:${S.fetched || ''}:${S.group}`;
-function renderWork() {
+// Keep Catch on screen through list redraws. Its gaze, paws and any wag stay in the same frame.
+function updateSide(side, f) {
+  const template = document.createElement('template');
+  template.innerHTML = sideMoment(f);
+  const next = template.content.firstElementChild, current = side.firstElementChild;
+  const pup = current.querySelector('.k-empty-scene:not([inert])'), pose = next.firstElementChild;
+  current.className = next.className;
+  if (pose.dataset.pose && pup.dataset.pose === pose.dataset.pose) {
+    pup.dataset.state = pose.dataset.state;
+    pup.toggleAttribute('data-ball', pose.hasAttribute('data-ball'));
+  } else if (!pup.isEqualNode(pose)) swap(pup, pose);
+  const words = current.querySelector('.k-empty-body:not([inert])');
+  if (!words.isEqualNode(next.lastElementChild)) swap(words, next.lastElementChild);
+
+  // Both layers occupy the same grid cell. Only the incoming one can be read or pressed.
+  function swap(old, fresh) {
+    if (keyed() || !duration() || !side.clientWidth) { old.replaceWith(fresh); return; }
+    // A quick reversal can bring back the outgoing words from their current opacity.
+    const returning = [...current.querySelectorAll(':scope > [inert]')].find(el =>
+      el.className === fresh.className && el.innerHTML === fresh.innerHTML);
+    if (returning) returning.inert = false;
+    else old.before(fresh);
+    old.inert = true;
+    Promise.allSettled(old.getAnimations().map(a => a.finished)).then(() => {
+      if (old.inert) old.remove();
+    });
+  }
+}
+function renderWork(side) {
   const f = fetched();
   if (S.fetched && !(S.fetched === true ? f.n : f[S.fetched].length)) S.fetched = !!f.n;
   const t = S.sel && item(S.sel);
+  const list = `${workHead(f)}<div class="bands" data-pane="${esc(listPane())}">${workRows(f)}</div>`;
+  if (side && !t && !S.phone) {
+    side.parentElement.querySelector('.work-column').innerHTML = list;
+    updateSide(side, f);
+    return;
+  }
   const detail = t ? `${S.phone ? '<div class="scrim" data-do="close" aria-hidden="true"></div>' : ''}${card(t, { panel: true })}` :
     S.phone ? '' : `<div class="nothing">${sideMoment(f)}</div>`;
   return `<div class="k-card sheet listwrap"${t ? ' data-open' : ''}${S.listW ? ` style="--list:${S.listW}px"` : ''}>
-    <div class="work-column">${workHead(f)}<div class="bands" data-pane="${esc(listPane())}">${workRows(f)}</div></div>
+    <div class="work-column">${list}</div>
     <div class="split-h" role="separator" aria-orientation="vertical" aria-label="Width of the list" aria-valuemin="30" aria-valuemax="64" aria-valuenow="55" tabindex="0" title="Drag to resize. Double-click to reset."></div>${detail}</div>`;
 }
 
@@ -1778,9 +1812,14 @@ function placeTray() {
 new MutationObserver(placeTray).observe(searchDialog, { attributes: true, attributeFilter: ['hidden'] });
 
 // Sample the painted pill and icons before replacing the tabs. A second tap starts where they are now.
+let lastTabs;
 function drawTray(tabs) {
   const current = rail.querySelector('[aria-selected=true]');
-  const ms = current && !S.chunk && current.dataset.arg !== S.view && !keyed() ? duration() : 0;
+  // Taking the ball redraws the navigation twice. Leave an unchanged tray mid-slide.
+  if (current && tabs === lastTabs) return;
+  lastTabs = tabs;
+  const switching = current && current.dataset.arg !== S.view;
+  const ms = current && !S.chunk && !keyed() ? duration() : 0;
   const moving = '.tray-ink, .views .ico, .tray-count';
   const key = el => el.matches('.ico') ? el.parentElement.dataset.arg : el.className;
   const before = ms && new Map([...rail.querySelectorAll(moving)].map(el => [key(el), el.getBoundingClientRect()]));
@@ -1792,12 +1831,16 @@ function drawTray(tabs) {
   const timing = { duration: ms, easing: easing() };
   for (const el of rail.querySelectorAll(moving)) {
     const start = before.get(key(el)), end = el.getBoundingClientRect();
-    if (!start?.width || !end.width) continue;
+    if (!start?.width || !end.width) {
+      if (el.matches('.tray-count')) el.animate([{ opacity: 0 }, { opacity: 1 }], timing);
+      continue;
+    }
     const dx = start.x - end.x + (start.width - end.width) / 2, dy = start.y - end.y;
+    if (!dx && !dy && start.width === end.width) continue;
     el.animate([{ transform: `translate(${dx}px,${dy}px) scaleX(${start.width / end.width})` }, { transform: 'none' }], timing);
   }
   // Let the moving glyph clear the label before revealing its name.
-  rail.querySelector('[aria-selected=true] .nav-l')?.animate([{ opacity: 0 }, { opacity: 1 }],
+  if (switching) rail.querySelector('[aria-selected=true] .nav-l')?.animate([{ opacity: 0 }, { opacity: 1 }],
     { ...timing, delay: ms / 3, duration: ms * 2 / 3, fill: 'backwards' });
 }
 // Peek overlays the view. Only an explicit pin changes the grid or writes a preference.
@@ -2113,7 +2156,7 @@ function adopt(next) {
   S.keep = S.cur; // the card in focus stays where it is in a walk, even if the read moved it out (renderWalk)
   S.now = SRC.now(); S.status = null;
   // more than the last look found: it is counted from that look again, and the new ball bounces once
-  if (fetched().ball) { if (S.took) S.took = false; if (!first && !hadBall) S.bounce = true; if (first || !hadBall) S.landed = true; }
+  if (fetched().ball) { if (S.took) S.took = false; if (!first && !hadBall) S.bounce = S.landed = true; }
   changes.reset();
   asOf();
 }
@@ -2132,8 +2175,8 @@ function render() {
   $('view').dataset.view = S.view;
   const previousSheet = S.phone && document.querySelector('#view .panel');
   const top = previousSheet ? previousSheet.getBoundingClientRect().top : null;
-  const html = S.view === 'walk' ? renderWalk() : S.view === 'calendar' ? renderCal() : S.view === 'progress' ? renderProgress() : S.view === 'parts' ? renderParts() : S.view === 'sets' ? renderSets() : renderWork();
-  $('view').innerHTML = html;
+  const html = S.view === 'walk' ? renderWalk() : S.view === 'calendar' ? renderCal() : S.view === 'progress' ? renderProgress() : S.view === 'parts' ? renderParts() : S.view === 'sets' ? renderSets() : renderWork($('view').querySelector(':scope > .listwrap > .nothing'));
+  if (html != null) $('view').innerHTML = html;
   placeTray();
   if (S.phone) asOf();
   if (S.view === 'parts') $('view').querySelector('[data-mixed]').indeterminate = true;
@@ -2153,7 +2196,8 @@ function render() {
   revealPill(); splitValue(); placeCard(); keepHot(); nameCut(); liftToasts();
   // the big pup follows the pointer from where it now is; a ball that just arrived drops into its mouth
   play.schedule();
-  if (S.landed && document.querySelector('#view .nothing .play[data-ball]')) { S.landed = false; play.react('land'); }
+  if (S.landed && document.querySelector('#view .nothing .play[data-ball]')) play.react('land');
+  S.landed = false;
 }
 /* ---------- a phone's sheet and cards ---------- */
 /* The sheet comes up from the foot and goes back down (the curve a drawer has on a phone); the list behind dims with
@@ -2380,7 +2424,7 @@ const RUN = {
     if (keyed() && typeof a === 'string') focusSoon('[data-menu="dates"]');
   },
   jumpday: jumpDay,
-  calpool: () => { Object.assign(S, { calPool: !S.calPool, sel: null, meeting: null }); render(); focusSoon('.cal-pool'); },
+  calpool: () => { Object.assign(S, { calPool: !S.calPool, sel: null, meeting: null }); render(); if (keyed()) focusSoon('.cal-pool'); },
   // from Progress: a bar goes to its area, or to Work grouped the same way; a dot opens its to-do there
   go: (a) => { const kind = a.slice(0, a.indexOf(':')), label = a.slice(kind.length + 1); if (kind === 'area' && label !== 'No area') { S.shut.done = false; RUN.area(label); return; } RUN.view('work'); if (lists.work.pills.includes(kind)) { S.group = kind; render(); } },
   open: (a, id) => { RUN.view('work'); if (item(id)?.done) S.shut.done = false; for (const b of bandsOf(scope())) { const i = b.items.findIndex((t) => t.id === id); if (i < 0) continue; S.shut[b.key] = false; if (i >= shown(b.key)) S.more[b.key] = Math.ceil((i + 1) / PAGE) * PAGE; } Object.assign(S, { sel: id, cur: id }); render(); focusSoon('#card-title'); },
@@ -2513,7 +2557,10 @@ document.addEventListener('click', (e) => {
     b.closest('.picker').open = false;
     S.origin = `[data-menu="${pickerOrigin.dataset.menu}"]`;
   } else if (OPENERS.has(d.do)) S.origin = again;
+  // A scripted focus after a pointer press can look like keyboard navigation on the replacement bar.
+  const pointerBar = !keyed() && b.closest('header,.pool-h,.pills,.f-top,.f-bar,.walkbar,.tray,.side,.status');
   RUN[d.do]?.(d.arg || '', d.id || '');
+  if (pointerBar) return;
   // A redraw replaces the pressed control: unless the action put focus somewhere, its replacement takes it. When it
   // is gone for good (a row marked done, a button that no longer applies), the row beside it or the view's heading does.
   requestAnimationFrame(() => {
