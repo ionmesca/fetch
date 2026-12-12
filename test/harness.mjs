@@ -27,8 +27,12 @@ export const dsOf = (key) => `collection://00000000-0000-4000-8000-00000000000${
  *   some accounts' Notion connector does, and lists them with listTools; `named` holds each name the page called
  *   unlisted: listTools gives Notion no tools (a connector not chosen yet, or a declaration spelt the other way), so
  *   the page learns the spelling from a refused call
+ *   db: { seed, delay } the page preferences stored for the owner before the page opens, and how long (ms) the
+ *   artifact's database takes to give them; `docs` holds what it stores (by path)
+ *   storage: a Map that stands in for this device's localStorage (none: the device keeps nothing)
+ *   early(src): called with the source before it is started, for a preference set before the owner is known
  */
-export async function harness({ intercept, prefixed = false, unlisted = false } = {}) {
+export async function harness({ intercept, prefixed = false, unlisted = false, db = null, storage = null, early = null } = {}) {
   let time = Date.parse('2026-12-04T08:40:00Z'), serial = 0;
   const tasks = new Map(), logs = [], adopts = [], statuses = [];
   const later = (fn, ms = 0, ...args) => { const id = ++serial; tasks.set(id, { fn: () => fn(...args), at: time + (Number(ms) || 0) }); return id; };
@@ -38,6 +42,8 @@ export async function harness({ intercept, prefixed = false, unlisted = false } 
   const elements = {};
   const doc = Object.assign(new EventTarget(), { getElementById: (id) => elements[id], createElement: () => ({}), body: { append(el) { elements[el.id] = el; } }, hidden: false });
   const win = new EventTarget();
+  if (db?.seed) win.__dbSeed = { 'data/users/u-stand-in/today': db.seed };
+  if (db?.delay) win.__dbGetDelay = db.delay;
   let plan = null, writes = 0;
   const route = (real, tool, input, opts) => {
     if (!READS.has(tool) && plan) {
@@ -48,7 +54,7 @@ export async function harness({ intercept, prefixed = false, unlisted = false } 
     }
     return intercept ? intercept((t, i) => real.callTool('Notion', t, i, opts), tool, input, win) : real.callTool('Notion', tool, input, opts);
   };
-  const ctx = vm.createContext({ window: win, document: doc, console: { info: (...a) => logs.push(a), warn: (...a) => logs.push(a), error: (...a) => logs.push(['ERROR', ...a]) }, Date: ClockDate, Event, CustomEvent: CE, structuredClone, crypto: webcrypto, localStorage: { getItem: () => null, setItem() {} }, setTimeout: later, clearTimeout: (id) => tasks.delete(id), setInterval: () => 0 });
+  const ctx = vm.createContext({ window: win, document: doc, console: { info: (...a) => logs.push(a), warn: (...a) => logs.push(a), error: (...a) => logs.push(['ERROR', ...a]) }, Date: ClockDate, Event, CustomEvent: CE, structuredClone, crypto: webcrypto, localStorage: { getItem: (k) => storage?.get(k) ?? null, setItem(k, v) { storage?.set(k, String(v)); } }, setTimeout: later, clearTimeout: (id) => tasks.delete(id), setInterval: () => 0 });
   const modules = new Map();
   async function load(p) {
     if (modules.has(p)) return modules.get(p);
@@ -82,6 +88,7 @@ export async function harness({ intercept, prefixed = false, unlisted = false } 
     }
     time = end; await flush();
   }
+  early?.(src);
   src.start(app); await tick(2000);
   const tables = () => Object.fromEntries(DS.map((k) => [k, win.__notionRows[dsOf(k)]]));
   /** A change to any of the to-dos the page holds, as main.js makes one: the page shows it, the source is told what it
@@ -93,6 +100,7 @@ export async function harness({ intercept, prefixed = false, unlisted = false } 
   const undo = (c) => { current = hold(current, structuredClone(c.before.items)); src.save(structuredClone(c.after), structuredClone(c.before)); };
   return {
     win, src, app, logs, adopts, statuses, tick, tables, change, changeAll, undo, named,
+    get docs() { return win.__dbDocs; },
     refresh: async (ms = 15000) => { src.refresh(); await tick(ms); },
     arm: (p) => { plan = p; writes = 0; }, disarm: () => { plan = null; },
     get current() { return current; }, get now() { return time; },

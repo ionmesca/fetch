@@ -607,6 +607,33 @@ for (const sq of SEQ) {
   ok('tool names: with no listing and a connector whose tools start notion-, the page still reads its record and saves a change, after one refused call per tool', !!t && row.Status === 'Done' && h.named.filter((n) => n === 'query-data-sources').length === 1, `${h.current?.items.length ?? 'no'} to-dos, status ${row?.Status}; called ${tried.join(', ')}`);
 }
 
+/* ---------- page preferences: what the owner changes before the stored ones arrive ---------- */
+{
+  // the artifact's database takes 12 s to give the stored preferences; the owner marks a prep read, folds a group and
+  // opens Track progress meanwhile. What was stored stays, with the changes over it.
+  const seed = { since: '2026-11-20T08:00:00.000Z', shut: { 'work:area:Website': true, done: false }, prepRead: { 'm1/2026-12-03/11': '2026-12-03T08:00:00.000Z' }, winSeen: { keys: ['a', 'b'], levels: { 7: 2, 14: 3 } } };
+  const h = await harness({ db: { seed, delay: 12e3 } });
+  h.src.setPref('prepRead', { 'm2/2026-12-04/22': '2026-12-04T08:41:00.000Z' });
+  h.src.setPref('shut', { done: true, snz: true, 'work:focus:maybe': true });
+  h.src.setPref('winSeen', { keys: ['b', 'c'], levels: { 7: 3 } });
+  await h.tick(20e3);
+  const doc = h.docs.get('data/users/u-stand-in/today') || {}, same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  const want = { prepRead: { 'm1/2026-12-03/11': '2026-12-03T08:00:00.000Z', 'm2/2026-12-04/22': '2026-12-04T08:41:00.000Z' }, shut: { 'work:area:Website': true, done: true, snz: true, 'work:focus:maybe': true }, winSeen: { keys: ['a', 'b', 'c'], levels: { 7: 3, 14: 3 } } };
+  const keys = Object.keys(want);
+  ok('page preferences slow to arrive: a prep marked read, a fold and Track progress’s shown wins changed meanwhile are merged with the stored ones, on the page and in what is stored', keys.every((k) => same(h.src.pref(k), want[k]) && same(doc[k], want[k])), JSON.stringify(Object.fromEntries(keys.map((k) => [k, [h.src.pref(k), doc[k]]]))));
+  // the same wait with nothing changed meanwhile: the stored ones are taken as they are
+  const q = await harness({ db: { seed, delay: 12e3 } }); await q.tick(20e3);
+  ok('page preferences slow to arrive, nothing changed meanwhile: the stored ones are taken as they are', ['prepRead', 'shut', 'winSeen'].every((k) => same(q.src.pref(k), seed[k])));
+}
+{
+  // list controls are kept on this device under the owner's id: one changed before the id is known is written once it is
+  const store = 'today-private:lists:u-stand-in', storage = new Map([[store, JSON.stringify({ workList: { pills: ['focus'], first: 'focus' }, poolList: { pills: ['type'], first: 'type' } })]]);
+  const mine = { pills: ['area', 'focus'], first: 'area' };
+  const h = await harness({ storage, early: (src) => src.setPref('workList', mine) });
+  const kept = JSON.parse(storage.get(store) || '{}');
+  ok('list controls changed before the owner is known: kept on this device once they are, beside the other list’s stored ones', kept.workList?.first === 'area' && kept.poolList?.first === 'type' && h.src.pref('workList')?.first === 'area' && h.src.pref('poolList')?.first === 'type', JSON.stringify(kept));
+}
+
 /* ---------- part 3: every change that writes more than one row, against each failure ---------- */
 const rows = [];
 for (const a of ACTIONS) {

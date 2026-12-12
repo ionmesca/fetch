@@ -737,6 +737,9 @@ function adoptPrivate(snap) {
   const v = (snap?.exists === false ? null : snap?.data?.()) || {};
   kept = v;
   for (const k of ['theme', 'listW', 'shut', 'range', 'navShut', 'winSeen', 'prepRead']) if (v[k] != null && !touched.has(k)) priv[k] = v[k];
+  // a map the person changed meanwhile holds only what the page knew then: what was stored stays, under the change
+  for (const k of ['shut', 'prepRead']) if (v[k] != null && touched.has(k)) priv[k] = { ...v[k], ...priv[k] };
+  if (v.winSeen != null && touched.has('winSeen')) priv.winSeen = { keys: [...new Set([...(v.winSeen.keys || []), ...(priv.winSeen?.keys || [])])], levels: { ...v.winSeen.levels, ...priv.winSeen?.levels } };
   const mine = priv.seen; priv.seen = { ...(v.seen || {}) };
   for (const [id, at] of Object.entries(mine)) if (!priv.seen[id] || priv.seen[id] < at) priv.seen[id] = at;
   priv.since = v.since || priv.since || dayBack();
@@ -749,12 +752,19 @@ function adoptPrivate(snap) {
 // before reading them, and keep only presentation choices in this local copy.
 const listKeys = ['workList', 'poolList'];
 let listStore;
+function keepLists() {
+  try {
+    if (listStore) localStorage.setItem(listStore, JSON.stringify({ workList: priv.workList, poolList: priv.poolList }));
+  } catch { /* the choice still lasts for this sitting */ }
+}
 function loadLists(id) {
   listStore = `${MIRROR}:lists:${id}`;
   try {
     const saved = JSON.parse(localStorage.getItem(listStore) || '{}');
     for (const key of listKeys) if (saved[key] && !touched.has(key)) priv[key] = saved[key];
   } catch { /* local storage unavailable */ }
+  // a choice made before the user was known is kept now, beside what was stored for the other list
+  if (listKeys.some((key) => touched.has(key))) keepLists();
   app.prefs();
 }
 async function loadPrivate() {
@@ -792,9 +802,7 @@ return {
     priv[key] = value ?? undefined;
     touched.add(key);
     if (!listKeys.includes(key)) return keep();
-    try {
-      if (listStore) localStorage.setItem(listStore, JSON.stringify({ workList: priv.workList, poolList: priv.poolList }));
-    } catch { /* the choice still lasts for this sitting */ }
+    keepLists();
   },
   seen(id) {
     priv.seen[id] = new Date().toISOString(); keep();

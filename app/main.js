@@ -193,7 +193,8 @@ function occupied(day, id) {
 }
 function planStarts(day, id, len) {
   const busy = occupied(day, id);
-  const from = day.key === D.today ? Math.max(SRC.now() + 5, DAY_START) : DAY_START;
+  // from the clock the page is shown at, as the suggested slots are (plan): a suggested start is always among these
+  const from = day.key === D.today ? Math.max(S.now + 5, DAY_START) : DAY_START;
   const times = [];
   for (let s = Math.ceil(from / 15) * 15; s + len <= DAY_END; s += 15) {
     const taken = busy.find(b => b.s < s + len && b.e > s);
@@ -1128,7 +1129,9 @@ function workRows(f) {
   const tail = (sleeping.length ? workBand({ key: 'snz', label: NAME.snz, items: sleeping }, true) : '') +
     (done.length ? workBand({ key: got ? 'delivered' : 'done', label: got ? 'Done for you' : 'Done in the last 7 days', items: done, closed: true }, !got) : '');
   const open = bands.map((b,i) => workBand({ ...b, sign: signOf(b) }, !got && !S.area && i >= (S.group === 'person' ? 3 : 2))).join('');
-  return `${open ? pills(lists.work.pills, S.group, 'group') : ''}${open}${tail ? `<div class="archive">${tail}</div>` : ''}${open || tail ? '' : empty('done', S.area ? 'Nothing open in this area' : 'Nothing open', '')}${S.phone ? `<p class="list-foot">${stamp()}</p>` : ''}`;
+  // the grouping in use is always among the pills: one reached from Track progress joins them until another is chosen
+  const shownPills = lists.work.pills.includes(S.group) ? lists.work.pills : [...lists.work.pills, S.group];
+  return `${open ? pills(shownPills, S.group, 'group') : ''}${open}${tail ? `<div class="archive">${tail}</div>` : ''}${open || tail ? '' : empty('done', S.area ? 'Nothing open in this area' : 'Nothing open', '')}${S.phone ? `<p class="list-foot">${stamp()}</p>` : ''}`;
 }
 const listPane = () => `list:${S.area || ''}:${S.fetched || ''}:${S.group}`;
 // Keep Catch on screen through list redraws. Its gaze, paws and any wag stay in the same frame.
@@ -1580,6 +1583,8 @@ function renderProgress() {
 let winSeen = null, winLevel = null;
 /** The stickers seen and each range's level at the last look, as kept: null before the first look ever. */
 function keptWin() { if (winSeen) return; const k = SRC.pref('winSeen'); winSeen = k ? new Set(k.keys || []) : null; winLevel = { ...(k?.levels || {}) }; }
+/** Preferences that arrived after Progress had shown its win: what earlier visits had shown joins this one's. */
+function lateWin() { const k = SRC.pref('winSeen'); if (!winSeen || !k) return; for (const key of k.keys || []) winSeen.add(key); winLevel = { ...(k.levels || {}), ...winLevel }; }
 const LAND = 22, LAND_MAX = 240, OVERLAP = 80; // between two stickers landing, the most the landing waits for the last, and how far the medal's pop starts before the last settles
 let sessionPeeked = false;
 /** The shelf is drawn for a column width; once it is on the page its real width is known, and if that changes how it
@@ -2059,7 +2064,7 @@ function adopt(next) {
   EARLIER = earlierPages(D.today, D.closed.map((x) => x.day).sort()[0] || null); PAGES_BACK = EARLIER.length;
   // Slots are the page's to suggest (plan), from the clock it is shown at; a slot kept in the data is one the person set.
   DB = { items: edit.merge(DB.items, D, first) };
-  if (S.view === 'calendar' && S.sel && edit.letGo(S.sel, DB.items, D)) S.sel = S.cur = null;
+  if (S.sel && edit.letGo(S.sel, DB.items, D)) S.sel = S.cur = null;
   S.keep = S.cur; // the card in focus stays where it is in a walk, even if the read moved it out (renderWalk)
   S.now = SRC.now(); S.status = null;
   // more than the last look found: it is counted from that look again, and the new ball bounces once
@@ -2289,7 +2294,8 @@ async function copy(text) {
 /** The words of a sheet as a toast says they were copied. */
 const COPIED = { prep: 'Prep copied.', decision: 'Decision copied.' };
 async function main(id) {
-  const t = item(id), s = t.start, text = s.kind === 'message' ? s.text : s.copy;
+  const t = item(id); if (!t) return; // a press on a to-do a read has since taken away
+  const s = t.start, text = s.kind === 'message' ? s.text : s.copy;
   if (S.copied[id] !== copyKey(t) || !s.then) {
     if (!(await copy(text))) { S.open[`p:${id}`] = true; render(); toast('Couldn’t copy from here. Select the text and copy it.', { tone: 'error' }); return; }
     S.copied[id] = copyKey(t); render(); focusSoon(`[data-do="main"][data-id="${CSS.escape(id)}"]`);
@@ -2331,8 +2337,9 @@ const RUN = {
   },
   jumpday: jumpDay,
   calpool: () => { Object.assign(S, { calPool: !S.calPool, sel: null, meeting: null }); render(); if (keyed()) focusSoon('.cal-pool'); },
-  // from Progress: a bar goes to its area, or to Work grouped the same way; a dot opens its to-do there
-  go: (a) => { const kind = a.slice(0, a.indexOf(':')), label = a.slice(kind.length + 1); if (kind === 'area' && label !== 'No area') { S.shut.done = false; RUN.area(label); return; } RUN.view('work'); if (lists.work.pills.includes(kind)) { S.group = kind; render(); } },
+  // from Progress: a bar goes to its area, or to Work grouped the same way; a dot opens its to-do there. A grouping
+  // that is not among the pills shown is a pill for this visit (workRows); the stored list controls stay as they are.
+  go: (a) => { const kind = a.slice(0, a.indexOf(':')), label = a.slice(kind.length + 1); if (kind === 'area' && label !== 'No area') { S.shut.done = false; RUN.area(label); return; } RUN.view('work'); if (GROUPS[kind]) { S.group = kind; render(); } },
   open: (a, id) => { RUN.view('work'); if (item(id)?.done) S.shut.done = false; for (const b of bandsOf(scope())) { const i = b.items.findIndex((t) => t.id === id); if (i < 0) continue; S.shut[b.key] = false; if (i >= shown(b.key)) S.more[b.key] = Math.ceil((i + 1) / PAGE) * PAGE; } Object.assign(S, { sel: id, cur: id }); render(); focusSoon('#card-title'); },
   completed: key => {
     if (item(key)) return RUN.open('', key);
@@ -2362,7 +2369,8 @@ const RUN = {
     if (S.fetched) { S.shut.delivered = false; takeBall(); }
     render();
   },
-  walkband: (a) => { const b = bandsOf(scope()).find((x) => x.key === a); walk(S.area ? `${S.area}: ${b.label}` : b.label, b.items); },
+  // a press on a group a read has since emptied does nothing
+  walkband: (a) => { const b = bandsOf(scope()).find((x) => x.key === a); if (b) walk(S.area ? `${S.area}: ${b.label}` : b.label, b.items); },
   person: (a) => walk(`With ${a}`, withPerson(a)),
   // on a phone a step is a swipe: the row of cards moves, and where it comes to rest is the one in focus
   leave, step: (a) => { const track = S.phone ? document.querySelector('.track') : null, el = track?.querySelector('[aria-current="true"]'), to = Number(a) < 0 ? el?.previousElementSibling : el?.nextElementSibling; if (to) track.scrollTo({ left: to.offsetLeft - track.firstElementChild.offsetLeft, behavior: duration('large') && !keyed() ? 'smooth' : 'auto' }); else if (!track) step(Number(a)); },
@@ -2620,7 +2628,7 @@ SRC.start({
   adopt: (d) => { adopt(d); renderFree(); },
   status: (s) => { if (s?.kind === 'note' || s?.kind === 'ok') { if (D) say(s); return; } S.status = s; if (!D) render(); else if (s?.kind === 'error') say(s); asOf(); },
   // preferences read late: the theme at once; the redraw they need waits while the person types or chooses
-  prefs: () => { readLists(); Object.assign(S.shut, SRC.pref('shut') || {}); keptTheme(); keptRange(); if (SRC.pref('navShut') != null) S.navShut = SRC.pref('navShut') !== false; const w = Number(SRC.pref('listW')); if (w > 0) S.listW = w; if (D) renderFree(); },
+  prefs: () => { readLists(); Object.assign(S.shut, SRC.pref('shut') || {}); keptTheme(); keptRange(); lateWin(); if (SRC.pref('navShut') != null) S.navShut = SRC.pref('navShut') !== false; const w = Number(SRC.pref('listW')); if (w > 0) S.listW = w; if (D) renderFree(); },
   // the data is taken down (the last visit's copy, when Notion's door turns out closed): the page says why, as before a first read
   drop: (s) => { planner.close(); $('cmdk').open = false; D = null; DB = { items: [] }; S.cur = S.sel = null; S.status = s; render(); asOf(); },
   asOf,
