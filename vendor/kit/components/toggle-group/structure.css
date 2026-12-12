@@ -1,0 +1,14 @@
+.k-toggle-group{position:relative;display:inline-flex;align-items:center;max-inline-size:100%;overflow-x:auto;scrollbar-width:none}
+.k-toggle-group ui-toggle{display:contents}
+.k-toggle-group button{position:relative;display:inline-flex;align-items:center;border:0;cursor:pointer;white-space:nowrap;transition-property:color;transition-duration:var(--ls-duration);transition-timing-function:var(--ls-ease)}
+.k-toggle-group button>*{flex:none}
+/* An item's words lay out against a hidden copy of themselves at the heavy weight, so the item is as wide chosen as not
+   and nothing moves when the choice changes. The copy has no height, is not shown, and is not read (no alt text). */
+.k-toggle-group .k-toggle-label{display:inline-flex;flex-direction:column;align-items:center}
+.k-toggle-group .k-toggle-label::after{content:attr(data-label) / "";block-size:0;overflow:hidden;visibility:hidden;pointer-events:none;user-select:none}
+.k-toggle-group .k-count{font-variant-numeric:tabular-nums}
+.k-toggle-group .k-dot{flex:none;border-radius:50%;background:var(--k-dot)}
+.k-toggle-thumb{position:absolute;pointer-events:none;inset-block-start:var(--k-mark-top);block-size:var(--k-mark-height)}
+/* Focus: the ring sits inside the focused item (offset minus its width), so it follows the item's corner and never
+   crosses the track's edge, whatever the track's padding, Roundness or Bold. */
+.k-toggle-group button:focus-visible{outline-offset:calc(-1 * var(--ls-focus-offset))}

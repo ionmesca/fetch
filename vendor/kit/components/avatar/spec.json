@@ -1,0 +1,48 @@
+{
+  "name": "Avatar",
+  "group": "Status",
+  "behaviour": "ui-sdk",
+  "status": "exploring",
+  "root": ".k-avatar",
+  "parts": {
+    "circle": ""
+  },
+  "variants": {},
+  "modifiers": {
+    "s": "[data-size=\"s\"]",
+    "l": "[data-size=\"l\"]"
+  },
+  "assign": {
+    "default": {
+      "circle": {
+        "rest": {
+          "background": "neutral-4",
+          "foreground": "neutral-9",
+          "radius": "full",
+          "textSize": "xs",
+          "weight": "medium",
+          "font": "sans",
+          "controlSize": "xl"
+        }
+      }
+    }
+  },
+  "assignModifiers": {
+    "s": {
+      "circle": {
+        "controlSize": "l",
+        "textSize": "xxs"
+      }
+    },
+    "l": {
+      "circle": {
+        "controlSize": "xxl",
+        "textSize": "s"
+      }
+    }
+  },
+  "anatomy": "A UI SDK avatar: a picture, or initials when there is none.",
+  "layout": "A circle on a spacing step: 32 (s: 24, l: 48). Initials are small print (xs); the small avatar takes xxs, the one place nothing larger fits; the large one takes s. Initials in secondary slate on a slate fill: a person is not a selection, so never the accent.",
+  "states": "Shows the initials until the picture loads, or when it fails.",
+  "completion": "Done. Not yet: a stack of avatars."
+}

@@ -1,0 +1,82 @@
+{
+  "name": "Text field",
+  "group": "Forms",
+  "behaviour": "html",
+  "status": "exploring",
+  "root": ".k-field",
+  "parts": {
+    "field": "",
+    "label": " .k-label",
+    "input": {
+      "sel": ":is(input,textarea)",
+      "own": true
+    },
+    "placeholder": {
+      "sel": ":is(input,textarea)::placeholder",
+      "own": true
+    },
+    "hint": " .k-hint"
+  },
+  "variants": {},
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "field": {
+        "rest": {
+          "gap": "xs"
+        }
+      },
+      "label": {
+        "rest": {
+          "textSize": "s",
+          "weight": "medium",
+          "foreground": "neutral-9"
+        }
+      },
+      "input": {
+        "rest": {
+          "background": "neutral-1",
+          "foreground": "neutral-10",
+          "borderWidth": "s",
+          "borderColor": "field-border",
+          "radius": "control",
+          "paddingX": "m",
+          "paddingTop": "s",
+          "paddingBottom": "s",
+          "textSize": "input",
+          "font": "sans",
+          "shadow": "s"
+        },
+        "hover": {
+          "borderColor": "neutral-8"
+        },
+        "focus": {
+          "borderColor": "accent"
+        },
+        "invalid": {
+          "borderColor": "danger"
+        },
+        "disabled": {
+          "background": "neutral-3",
+          "foreground": "neutral-7",
+          "borderColor": "border"
+        }
+      },
+      "placeholder": {
+        "rest": {
+          "foreground": "neutral-8"
+        }
+      },
+      "hint": {
+        "rest": {
+          "textSize": "xs",
+          "foreground": "neutral-8"
+        }
+      }
+    }
+  },
+  "anatomy": "A label, a native input or textarea, and an optional hint.",
+  "layout": "Stacked, xs apart: the label (text s, medium), the input, the hint (small print, xs). The input fills the width; it is text `input` (s; m on a phone, so iOS does not zoom) with s above and below and m at the sides (44, as tall as a button; 48 on a phone). A textarea grows from its rows.",
+  "states": "Rest (an edge in the field line colour, 3:1 against a card), hover (a darker edge), focus (the kit's focus ring outside, its edge turned to the accent), invalid (danger line; while focused it shows the same focus treatment as any field), disabled (the hairline edge, a sunk fill, faded text). The placeholder is muted slate (neutral-8), never the browser's grey.",
+  "completion": "Done: single line and multi-line. Not yet: prefix and suffix slots."
+}

@@ -1,0 +1,65 @@
+{
+  "name": "Checkbox",
+  "group": "Forms",
+  "behaviour": "ui-sdk",
+  "status": "exploring",
+  "root": ".k-checkbox",
+  "parts": {
+    "control": "",
+    "label": "+ .k-check-label"
+  },
+  "variants": {
+    "high": "[data-variant=\"high\"]"
+  },
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "control": {
+        "rest": {
+          "background": "none",
+          "foreground": "on-success",
+          "radius": "tag",
+          "borderWidth": "m",
+          "borderColor": "neutral-8",
+          "lineHeight": "s"
+        },
+        "hover": {
+          "background": "neutral-3"
+        },
+        "checked": {
+          "background": "success",
+          "borderColor": "success"
+        },
+        "disabled": {
+          "borderColor": "neutral-6",
+          "background": "none"
+        },
+        "disabledChecked": {
+          "background": "neutral-6",
+          "borderColor": "neutral-6",
+          "foreground": "neutral-1"
+        }
+      },
+      "label": {
+        "rest": {
+          "textSize": "s",
+          "foreground": "neutral-10"
+        },
+        "disabled": {
+          "foreground": "neutral-7"
+        }
+      }
+    },
+    "high": {
+      "control": {
+        "rest": {
+          "borderColor": "danger"
+        }
+      }
+    }
+  },
+  "anatomy": "A UI SDK checkbox (the box and its check) followed by its label. A box can carry a task's state before it is done: `data-variant=\"high\"` for high priority.",
+  "layout": "The box sits beside one line of text, so it is that line's height: 20 beside text s (its line height must match the label's step), centred on the label's first line. Its corner is the tag corner, the badge's (a share of its own height: 6 on 20 at the saved Roundness, never rounder than three tenths of it, so it never reads as a radio), plus half its stroke, so the outline reads as round as a filled badge. Its check is 70 % of it, to an even whole pixel (14 in 20); the label sits xs away.",
+  "states": "Rest, hover, focus (the kit's focus ring), checked (filled with the success green; the check is on-success, white in light at 5.2:1 and slate 950 in dark at 10.3:1, where white would give 2.0), disabled (a faint ring and a faded label), disabled and checked (a mid slate fill, never the green, so it reads as fixed). High (a ring in the danger colour) is a task that matters most; done, it fills with the same green, since done is done whatever it was. The words beside the box say the state too; the ring adds the shape, it never carries the state alone. Space toggles it.",
+  "completion": "Done: two-state, high priority. Not yet: indeterminate look; waiting (a half fill) and maybe (a dashed ring), which assignments cannot say (no partial fill, no dashed line), so a page draws them as quirks."
+}

@@ -1,0 +1,63 @@
+{
+  "name": "Tabs",
+  "group": "Navigation",
+  "behaviour": "ui-sdk",
+  "status": "exploring",
+  "root": ".k-tabs",
+  "parts": {
+    "list": " ui-tabs-list",
+    "tab": {
+      "sel": "ui-tabs-tab button",
+      "own": true
+    },
+    "marker": " ui-tabs-indicator",
+    "panel": " ui-tabs-panel"
+  },
+  "variants": {},
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "list": {
+        "rest": {
+          "gap": "l",
+          "borderWidth": "none"
+        }
+      },
+      "tab": {
+        "rest": {
+          "background": "none",
+          "foreground": "neutral-8",
+          "paddingX": "zero",
+          "paddingTop": "s",
+          "paddingBottom": "s",
+          "textSize": "s",
+          "font": "sans",
+          "weight": "medium"
+        },
+        "hover": {
+          "foreground": "neutral-10"
+        },
+        "selected": {
+          "foreground": "neutral-10"
+        }
+      },
+      "marker": {
+        "rest": {
+          "background": "neutral-10",
+          "radius": "full"
+        }
+      },
+      "panel": {
+        "rest": {
+          "paddingTop": "s",
+          "textSize": "s",
+          "foreground": "neutral-9"
+        }
+      }
+    }
+  },
+  "anatomy": "UI SDK tabs: a list of tab buttons, a marker under the chosen one, and one panel per tab.",
+  "layout": "Tabs in a row over a hairline, l apart; each tab is text s with s above and below (44), on one line: a label never wraps, and a list that does not fit scrolls sideways and fades at the edge with more (the scroll cue). The marker sits under the chosen tab. The tabs are an underline, not a shape: they have no corner, so Roundness does not touch them; the marker is round by nature (`full`).",
+  "states": "Arrow keys move between tabs. The marker travels to the chosen tab on the travel motion, stretching on the way; it is placed without motion on first paint and when sizes change. The focused tab shows the kit's focus ring inside its own edge, since the list clips what lies outside it.",
+  "completion": "Done. Not yet: vertical tabs."
+}

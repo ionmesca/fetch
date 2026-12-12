@@ -1,0 +1,6 @@
+.k-field{display:flex;flex-direction:column}
+.k-field :is(input,textarea){inline-size:100%;border:0;transition:box-shadow var(--ls-duration) var(--ls-ease)}
+.k-field textarea{resize:vertical}
+/* Fields in a form: a label sits xs above its field, and one field sits m below the last (the surface's s plus xxs), so
+   each label plainly belongs to the field under it. The same before a check or switch row that follows a field. */
+.k-field+:is(.k-field,.k-check){margin-block-start:var(--ls-space-xxs)}

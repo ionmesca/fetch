@@ -1,0 +1,39 @@
+/* A list is rows grouped by space: no box, no dividers by default. */
+.k-list{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;min-inline-size:0}
+.k-list-row{display:flex;align-items:flex-start;min-inline-size:0}
+/* The lead and the trail keep their size; the main part takes the rest. The lead is one line of the row's text tall, so
+   a checkbox or a time sits on the title's first line however many lines follow. */
+.k-list-lead{flex:none;display:flex;align-items:center;block-size:var(--ls-leading-s)}
+.k-list-main{flex:1 1 auto;min-inline-size:0;display:flex;flex-direction:column}
+.k-list-title{margin:0}
+.k-list-meta{display:flex;flex-wrap:wrap;align-items:center}
+/* An action at the end, on the title's first line as the lead is: its box is that line, and a control up to the small
+   step (36) centres on it, reaching into the row's padding (xs above and below), so a 36 button sits in a 36 row and
+   stays by the title when the meta line wraps. */
+.k-list-trail{flex:none;display:flex;align-items:center;gap:var(--ls-space-xxs);block-size:var(--ls-leading-s)}
+/* A past meeting or a done task: its text takes muted colours (spec.json), its decoration fades as Today's agenda did,
+   and its controls (a checkbox, a menu button) keep their own look, since they still work. */
+.k-list-row[data-muted] :is(.k-list-bar,.k-badge,.logo){opacity:.45}
+/* Dividers, only where space cannot carry the structure: a hairline between rows, inside the row's box. */
+.k-list[data-divided] .k-list-row+.k-list-row{box-shadow:inset 0 var(--ls-border-s) 0 var(--ls-border-color)}
+/* Agenda: the time in a column xxl wide (48; Today's 46), even-width figures; a bar one line tall in the row's colour;
+   the title on one line. */
+.k-list-time{font-variant-numeric:tabular-nums;white-space:nowrap}
+.k-list[data-variant="agenda"] .k-list-time{inline-size:var(--ls-space-xxl)}
+.k-list-bar{flex:none;inline-size:var(--ls-space-xxs);block-size:var(--ls-leading-s);background:var(--k-bar,var(--ls-neutral-6))}
+.k-list[data-variant="agenda"] .k-list-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Now: the time and a line from the bar's column to the end, a dot on the bar's centre. */
+.k-list-row[data-now]{align-items:center}
+.k-list-now-line{position:relative;flex:1 1 auto;block-size:var(--ls-border-l);border-radius:var(--ls-radius-full)}
+.k-list-now-line::before{content:"";position:absolute;inset-inline-start:calc((var(--ls-space-xxs) - var(--ls-space-xs)) / 2);inset-block-start:calc((var(--ls-border-l) - var(--ls-space-xs)) / 2);inline-size:var(--ls-space-xs);block-size:var(--ls-space-xs);border-radius:var(--ls-radius-full);background:inherit}
+/* The word Now, for a screen reader only. */
+.k-list-now-label{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* A title a person opens: a button keeps the title's look (it opens the row's details) and underlines on hover; a link
+   is ink and underlined, as a link in running text is. Both stay one block in the main part, so the agenda's ellipsis
+   still works. */
+.k-list-title:is(button,a){display:block;max-inline-size:100%;color:inherit;font:inherit;text-align:start}
+button.k-list-title{appearance:none;background:none;border:0;padding:0;cursor:pointer}
+a.k-list-title{text-decoration-line:underline;text-decoration-thickness:from-font;text-underline-position:from-font}
+@media (hover:hover){button.k-list-title:hover:not(:where(:disabled,[data-disabled])){text-decoration-line:underline;text-decoration-thickness:from-font;text-underline-position:from-font}}
+/* The selected row (its details are open): a quiet fill that reaches xs past the row's sides, its words where they were. */
+.k-list-row:is([aria-current="true"],[data-selected]){margin-inline:calc(-1 * var(--ls-space-xs));padding-inline:var(--ls-space-xs)}

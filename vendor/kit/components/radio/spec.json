@@ -1,0 +1,123 @@
+{
+  "name": "Radio group",
+  "group": "Forms",
+  "behaviour": "ui-sdk",
+  "status": "exploring",
+  "root": ".k-radios",
+  "parts": {
+    "group": "",
+    "label": " .k-radios-label",
+    "list": " ui-radio-group",
+    "option": " .k-radio",
+    "option-off": {
+      "sel": ".k-radio:has(ui-radio[data-disabled])",
+      "own": true
+    },
+    "box": {
+      "sel": ".k-radio ui-radio",
+      "own": true
+    },
+    "dot": {
+      "sel": ".k-radio ui-radio-indicator",
+      "own": true
+    },
+    "hint": " .k-radios-hint"
+  },
+  "variants": {
+    "invalid": ":has(> ui-radio-group:is([aria-invalid=\"true\"],[data-invalid]))"
+  },
+  "modifiers": {
+    "row": "[data-layout=\"row\"]"
+  },
+  "assign": {
+    "default": {
+      "group": {
+        "rest": {
+          "gap": "xs"
+        }
+      },
+      "label": {
+        "rest": {
+          "textSize": "s",
+          "weight": "medium",
+          "foreground": "neutral-9"
+        }
+      },
+      "list": {
+        "rest": {
+          "gap": "xs"
+        }
+      },
+      "option": {
+        "rest": {
+          "gap": "xs",
+          "textSize": "s",
+          "foreground": "neutral-10"
+        }
+      },
+      "option-off": {
+        "rest": {
+          "foreground": "neutral-7"
+        }
+      },
+      "box": {
+        "rest": {
+          "background": "none",
+          "radius": "full",
+          "borderWidth": "m",
+          "borderColor": "neutral-8",
+          "lineHeight": "s"
+        },
+        "hover": {
+          "background": "neutral-3"
+        },
+        "checked": {
+          "background": "neutral-10",
+          "borderColor": "neutral-10"
+        },
+        "disabled": {
+          "background": "neutral-3",
+          "borderColor": "neutral-6"
+        }
+      },
+      "dot": {
+        "rest": {
+          "background": "neutral-1",
+          "radius": "full"
+        },
+        "disabled": {
+          "background": "neutral-6"
+        }
+      },
+      "hint": {
+        "rest": {
+          "textSize": "xs",
+          "foreground": "neutral-8"
+        }
+      }
+    },
+    "invalid": {
+      "box": {
+        "rest": {
+          "borderColor": "danger"
+        }
+      },
+      "hint": {
+        "rest": {
+          "foreground": "danger"
+        }
+      }
+    }
+  },
+  "assignModifiers": {
+    "row": {
+      "list": {
+        "gap": "l"
+      }
+    }
+  },
+  "anatomy": "A group label, then UI SDK's radio group: each option a label around a round box (ui-radio, with its dot) and its text, and an optional hint under them. Name the group with aria-labelledby on ui-radio-group, pointing at the label. Radio or toggle group: a few short, equal choices side by side are a toggle group; choices with longer labels, or a choice inside a form, are radios.",
+  "layout": "Stacked by default, options xs apart; row (data-layout=\"row\") puts them side by side, l apart, wrapping onto a new row xs below. The box is one line of its label tall (20 beside text s), round by nature (full), on the label's first line, xs from its text; the dot is 40 % of it. Group label text s, medium; hint small print (xs).",
+  "states": "Rest (a slate ring), hover (a light fill), focus (the kit's focus ring, round), selected (filled with ink, a light dot: the same filled-when-on reading as the checkbox, in ink, since selection is never the accent), disabled (a faint fill and ring and faded text; a selected one keeps a faint dot), invalid (aria-invalid on the group: danger rings and a danger hint). One tab stop; arrow keys move the selection and wrap, skipping disabled options.",
+  "completion": "Done: stacked and row, every state. Not yet: options with a description line, choice cards."
+}

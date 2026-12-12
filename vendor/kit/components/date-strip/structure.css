@@ -1,0 +1,20 @@
+.k-date-strip{display:flex;align-items:center;min-inline-size:0;max-inline-size:100%}
+.k-date-strip-days{position:relative;display:flex;align-items:stretch;flex:1 1 auto;min-inline-size:0;overflow-x:auto;scrollbar-width:none}
+.k-date-strip-days::-webkit-scrollbar{display:none}
+.k-date-strip ui-toggle{display:contents}
+.k-date-strip-days button{position:relative;display:inline-flex;flex-direction:column;align-items:center;justify-content:flex-start;flex:none;min-inline-size:var(--ls-space-xxl);border:0;cursor:pointer;white-space:nowrap;font-variant-numeric:tabular-nums;transition-property:color,background-color;transition-duration:var(--ls-duration);transition-timing-function:var(--ls-ease)}
+.k-date-strip-days button.k-date-strip-tab{justify-content:center}
+.k-date-strip-days button:is(:disabled,[data-disabled]){cursor:default}
+.k-date-strip-dots{display:flex;gap:var(--ls-space-xxs);padding-block:calc((var(--ls-leading-xxs) - var(--ls-space-xxs)) / 2)}
+.k-date-strip-dot{flex:none}
+.k-date-strip-nav{display:flex;align-items:center;flex:none}
+.k-date-strip-thumb{position:absolute;pointer-events:none;inset-block-start:var(--k-mark-top);block-size:var(--k-mark-height)}
+/* Focus: the ring sits inside the focused day (offset minus its width), so the scrolling row never clips it. */
+.k-date-strip-days button:focus-visible{outline-offset:calc(-1 * var(--ls-focus-offset))}
+/* The kit's scroll cue (kit/base.css), on the days: they fade at each edge with more beyond. Following the scroll is not
+   motion, so reduced motion keeps its timeline. */
+@supports (animation-timeline:scroll()){
+.k-date-strip-days{--k-cue-to:to right;mask-image:linear-gradient(var(--k-cue-to),transparent,#000 var(--k-cue-start),#000 calc(100% - var(--k-cue-end)),transparent);animation:k-cue linear both;animation-timeline:scroll(self inline)}
+.k-date-strip-days:dir(rtl){--k-cue-to:to left}
+@media (prefers-reduced-motion:reduce){.k-date-strip-days{animation-duration:auto!important}}
+}

@@ -1,0 +1,11 @@
+.k-check{display:inline-flex;align-items:center;gap:var(--ls-space-xs);cursor:pointer}
+/* The box is one line of its label tall and sits on the label's first line, however many lines the label runs to. */
+.k-check:has(>.k-checkbox){align-items:flex-start}
+.k-checkbox{display:inline-grid;place-items:center;flex:none;inline-size:var(--k-line);block-size:var(--k-line);cursor:pointer;transition-property:background-color,box-shadow;transition-duration:var(--ls-duration);transition-timing-function:var(--ls-ease)}
+.k-checkbox ui-checkbox-indicator{display:contents}
+.k-checkbox svg{inline-size:calc(round(var(--k-line) * 0.35, 1px) * 2);block-size:calc(round(var(--k-line) * 0.35, 1px) * 2);opacity:0;transition:opacity var(--ls-duration) var(--ls-ease)}
+.k-checkbox[data-checked] svg{opacity:1}
+.k-checkbox[data-disabled]{cursor:default}
+/* The tag corner (as the badge), plus half the box's stroke: an outlined box reads less round than a filled one of the
+   same corner, so the middle of its stroke takes the tag's curve. Checked, the fill keeps the same outline. */
+.k-checkbox{border-radius:calc(var(--k-radius) + var(--ls-border-m) / 2)}

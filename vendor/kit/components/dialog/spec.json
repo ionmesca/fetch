@@ -1,0 +1,47 @@
+{
+  "name": "Dialog",
+  "group": "Overlays",
+  "behaviour": "ui-sdk",
+  "status": "exploring",
+  "root": ".k-dialog",
+  "parts": {
+    "surface": "",
+    "title": " .k-dialog-title",
+    "text": " .k-dialog-text"
+  },
+  "variants": {},
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "surface": {
+        "rest": {
+          "material": "float",
+          "foreground": "neutral-10",
+          "radius": "xl",
+          "shadow": "xl",
+          "paddingTop": "l",
+          "paddingBottom": "l",
+          "paddingX": "l",
+          "gap": "s",
+          "font": "sans"
+        }
+      },
+      "title": {
+        "rest": {
+          "textSize": "m",
+          "weight": "heavy"
+        }
+      },
+      "text": {
+        "rest": {
+          "textSize": "s",
+          "foreground": "neutral-9"
+        }
+      }
+    }
+  },
+  "anatomy": "A UI SDK dialog: trigger, backdrop, and a surface with a title, text and actions.",
+  "layout": "Centred, at most a reading width (spacing xl × 14); the backdrop dims the page. Padding l, title m over text s, actions xs apart, at the end of the row, wrapping onto a new row when they do not fit.",
+  "states": "Opens and closes over the large duration; focus stays inside, Escape closes, focus returns to the trigger.",
+  "completion": "Done. Not yet: a destructive confirm pattern."
+}

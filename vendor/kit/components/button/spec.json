@@ -1,0 +1,130 @@
+{
+  "name": "Button",
+  "group": "Actions",
+  "behaviour": "ui-sdk",
+  "status": "exploring",
+  "root": ".k-button",
+  "parts": {
+    "control": "",
+    "label": " .k-button-label"
+  },
+  "variants": {
+    "accent": "[data-variant=\"accent\"]",
+    "secondary": "[data-variant=\"secondary\"]",
+    "ghost": "[data-variant=\"ghost\"]",
+    "danger": "[data-variant=\"danger\"]"
+  },
+  "modifiers": {
+    "s": "[data-size=\"s\"]",
+    "l": "[data-size=\"l\"]",
+    "icon": "[data-icon]",
+    "icon-s": "[data-icon][data-size=\"s\"]",
+    "icon-l": "[data-icon][data-size=\"l\"]"
+  },
+  "assign": {
+    "default": {
+      "control": {
+        "rest": {
+          "material": "glass-action",
+          "foreground": "on-action",
+          "radius": "control",
+          "paddingTop": "s",
+          "paddingBottom": "s",
+          "paddingX": "l",
+          "gap": "xs",
+          "textSize": "s",
+          "font": "sans",
+          "weight": "medium"
+        },
+        "hover": {
+          "shadow": "raise"
+        },
+        "disabled": {
+          "material": "tray",
+          "foreground": "neutral-7"
+        }
+      }
+    },
+    "accent": {
+      "control": {
+        "rest": {
+          "material": "glass-accent",
+          "foreground": "on-accent"
+        }
+      }
+    },
+    "secondary": {
+      "control": {
+        "rest": {
+          "material": "glass",
+          "foreground": "neutral-10"
+        }
+      }
+    },
+    "ghost": {
+      "control": {
+        "rest": {
+          "material": "none",
+          "background": "none",
+          "foreground": "neutral-9"
+        },
+        "hover": {
+          "background": "quiet",
+          "foreground": "neutral-10",
+          "shadow": "none"
+        },
+        "pressed": {
+          "background": "quiet-strong"
+        },
+        "disabled": {
+          "material": "none",
+          "background": "none"
+        }
+      }
+    },
+    "danger": {
+      "control": {
+        "rest": {
+          "material": "glass-danger",
+          "foreground": "neutral-1"
+        }
+      }
+    }
+  },
+  "assignModifiers": {
+    "s": {
+      "control": {
+        "paddingTop": "xs",
+        "paddingBottom": "xs",
+        "paddingX": "m"
+      }
+    },
+    "l": {
+      "control": {
+        "paddingTop": "m",
+        "paddingBottom": "m",
+        "paddingX": "xl",
+        "textSize": "m"
+      }
+    },
+    "icon": {
+      "control": {
+        "paddingX": "s"
+      }
+    },
+    "icon-s": {
+      "control": {
+        "paddingX": "xs"
+      }
+    },
+    "icon-l": {
+      "control": {
+        "paddingX": "m"
+      }
+    }
+  },
+  "anatomy": "Two parts: the control (a native button, its surface) and the label (`.k-button-label`, text and icons; icons follow the label). The default is the `glass-action` material, which follows Primary action (ink in the saved theme: dark slate in light, light slate in dark); accent is the purple `glass-accent`, whatever Primary action says, for the one most important action of a view; secondary is plain `glass`, danger is `glass-danger`, ghost is flat. A plain `<button class=\"k-button\">Save</button>` works without the label span or UI SDK; pending needs both: wrap it in `<ui-button>`, put the text in `.k-button-label` and add `<span class=\"k-spinner\" aria-hidden=\"true\">`.",
+  "layout": "Inline, content-sized, centred content, no wrapping. Its height is its text's line plus its padding: text s (20) with s above and below, l at the sides, so 44 tall, the height of a text field and a toggle group. Small: xs above and below, m at the sides (36). Large: text m, m above and below, xl at the sides (56). Icons are one step up from the text (16 beside s, 18 beside m), whole and even. An icon-only button is a square of the same height: its icon is one line tall (20 in the 44 button, 24 in the 56), with the same padding on all four sides; the small one (36) keeps the 16 icon, centred in its line. The corner is the theme's control corner (`settings.controlRadius`): a pill by default, half its height, so it follows Roundness at every size.",
+  "states": "Rest; hover: the glass fills grow stronger and, where the motion profile lifts, the shadow rises one step above its resting height (s to m); ghost gains a quiet fill, a little stronger when pressed; focus: the kit's focus ring, the accent line outside its edge; pressed: moves down by the press distance, layout unchanged; disabled: sunk into the tray material with a muted label, no ring, and it wins over focus and hover; pending (UI SDK's `data-pending`): a spinner over the hidden label, so the width holds, and further presses are ignored. Hover arrives over hover-in and leaves over hover-out; the press uses the small motion.",
+  "completion": "Done: five variants, three sizes, icon-only, pending. Not yet: a link styled as a button."
+}

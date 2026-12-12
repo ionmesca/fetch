@@ -1,0 +1,7 @@
+.k-empty{display:flex;align-items:flex-start;min-inline-size:0}
+/* The mark is a box with no text: its size is a spacing step (controlSize), its icon half of it. */
+.k-empty-mark{flex:none;display:grid;place-items:center}
+.k-empty-mark .ico{--k-icon:calc(var(--k-size) / 2);max-inline-size:none;max-block-size:none}
+.k-empty-body{display:flex;flex-direction:column;min-inline-size:0;padding-block-start:calc((var(--ls-space-xl) - var(--ls-leading-s)) / 2)}
+.k-empty-title,.k-empty-text{margin:0}
+.k-empty .k-actions{justify-content:flex-start;margin-block-start:var(--ls-space-s)}

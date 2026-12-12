@@ -1,0 +1,4 @@
+ui-tooltip,ui-tooltip-trigger{display:contents}
+/* One line while it fits; past eight xl it wraps, its lines balanced. */
+ui-tooltip-content.k-tooltip{margin:0;border:0;max-inline-size:calc(var(--ls-space-xl) * 8);text-wrap:balance;transform-origin:var(--transform-origin);transition-property:opacity,scale;transition-duration:var(--ls-duration);transition-timing-function:var(--ls-ease)}
+ui-tooltip-content.k-tooltip:is([data-starting-style],[data-ending-style]){opacity:0;scale:var(--ls-popup-scale)}

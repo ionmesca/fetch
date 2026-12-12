@@ -1,0 +1,187 @@
+// THE STAND-IN FOR NOTION. Only in dist/fetch-stand-in.html (build/page.mjs --stub), never in the page the person opens.
+// standIn(config) is the host seam's second adapter: a host like the artifact's window.claude, which
+// host/stand-in-entry.mjs (and test/harness.mjs) hand to openRecord (app/record/index.mjs) in its place: `mcp` answers the page's SQL from the made-up record (fixtures.mjs),
+// exactly as the connector would (the query must be one shape.mjs writes, or it fails), and its fetch of one
+// page by id, and applies the page's
+// writes to it; `db` and `user` keep the private state in memory. Every call is kept in window.__notionCalls, so the
+// checks (checks/look.mjs, checks/writes.mjs) can say what the page sent. What the checks can make it do:
+//   window.__notionFail = { tool, code, page?, ds? }  the next call to that tool (on that page, or reading that data
+//                                                     source) fails with that code, once
+//   window.__notionDelay = { <tool>: ms }             each call to that tool takes that long
+//   window.__notionLag = ms                           a row created (by the page, or pushed into a table by a check)
+//                                                     is not in what a query returns until ms after (default 60 s)
+//   window.__notionPropLag = [min, max]               a change to a row's properties shows in what a query returns
+//                                                     only after this long (default 15 to 20 s)
+//   row.__trash = true                                that row is in Notion's trash: no query returns it, and fetch
+//                                                     answers it marked deleted
+// Notion's SQL lags (measured on the real record, 7 and 8 Dec): a property change shows in a query only after 15 to
+// 20 seconds, a new row only after a minute; a fetch of one page by id is current at once. So does the stand-in's:
+// every row keeps its versions, each with when a query first returns it, and a query answers from the newest version
+// it may return, the row as a whole (as Notion's index takes a page in). A change made straight to a row (a check
+// playing another writer) lags the same way as one the page makes.
+//   window.__dbSeed = { <path>: doc }, __dbGetDelay   (set before the page loads) the private state's documents, and
+//                                                     how long reading one takes
+import { fixtures } from './fixtures.mjs';
+import { actionQuery, answer, dsUrl, inputOf, pageId, queries, rowQuery } from '../app/record/shape.mjs';
+import { todayKey } from '../app/days.mjs';
+
+const KEYS = ['todos', 'prepared', 'sessions', 'events', 'meetings', 'rollup'];
+// the record the stand-in answers from, set by standIn(config): its data sources, its tables, every call
+let N = {}, table = {}, calls = [];
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const fail = (code, message = code) => Object.assign(new Error(message), { code, retryable: false });
+let made = 0;
+
+/* ---------- the lag: every row keeps its versions ---------- */
+const VERSIONS = '__versions'; // on the row itself, not enumerable: two tabs over one record share it
+const plainOf = (row) => Object.fromEntries(Object.entries(row));
+/** How long a change made at `at` takes to show in a query: between the two bounds, the same for one row's change in
+ * the same second (a write of several properties lands as one), and never before an earlier change of that row. */
+function lagOf(row, at) {
+  const [lo, hi] = window.__notionPropLag || [15e3, 20e3];
+  let h = 0; for (const c of `${row.url}|${Math.floor(at / 1000)}`) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return lo + (hi > lo ? h % (hi - lo + 1) : 0);
+}
+function remember(row) {
+  const vs = row[VERSIONS], at = Date.now(), prev = vs[vs.length - 1];
+  vs.push({ snap: plainOf(row), shows: Math.max(prev ? prev.shows : -Infinity, at + lagOf(row, at)) });
+}
+/** A row whose every change is kept as a version. `born`: when a query first returns it (-Infinity: always has). */
+function tracked(row, born) {
+  if (Object.getOwnPropertyDescriptor(row, VERSIONS)) return row;
+  Object.defineProperty(row, VERSIONS, { value: [{ snap: plainOf(row), shows: born }], enumerable: false });
+  return new Proxy(row, {
+    set(t, k, v) { const was = t[k]; t[k] = v; if (k !== VERSIONS && was !== v) remember(t); return true; },
+    deleteProperty(t, k) { const had = k in t; delete t[k]; if (had) remember(t); return true; },
+  });
+}
+const newRowLag = () => window.__notionLag ?? 60e3;
+/** A table whose rows are all kept that way: the record's rows, and any row added to it (the page's create, or a check
+ * pushing one in) as new. */
+const tableOf = (rows) => new Proxy(rows.map((r) => tracked(r, -Infinity)), {
+  set(arr, k, v) { arr[k] = /^\d+$/.test(String(k)) && v && typeof v === 'object' && !v[VERSIONS] ? tracked(v, Date.now() + newRowLag()) : v; return true; },
+});
+/** A row as a query may return it now: its newest version that has shown, or nothing yet. */
+function listed(row) {
+  const vs = row[VERSIONS]; if (!vs) return plainOf(row);
+  for (let i = vs.length - 1; i >= 0; i--) if (vs[i].shows <= Date.now()) return vs[i].snap;
+  return null;
+}
+
+
+function query(input) {
+  const d = input?.data || {}, url = d.data_source_urls?.[0], p = d.params || [];
+  // the query must be one the page writes: a window query, one row by id, or a created row by its Action ID
+  // (a window query of today, or of the day the page last read on: its first call of a visit asks with that day)
+  const days = [todayKey(), (() => { try { return localStorage.getItem('today-read-day'); } catch { return null; } })()].filter(Boolean);
+  const asked = [...days.flatMap((day) => queries(N, day)).filter((x) => dsUrl(x.ds) === url), rowQuery(url, p[0]), actionQuery(url, p[0])];
+  const q = asked.find((x) => { const want = inputOf(x, p.at(-1)).data; return d.query === want.query && JSON.stringify(p) === JSON.stringify(want.params); });
+  if (!table[url]) throw fail('tool_error', `No such data source: ${url}`);
+  if (!q) throw fail('tool_error', `Unexpected SQL for ${url}`);
+  // the rows a query may return now (shown, not in the trash), answered as Notion's SQL would (shape.mjs, answer)
+  const { results, has_more } = answer(q, table[url].map(listed).filter((r) => r && !r.__trash), p.at(-1));
+  return { results: structuredClone(results), has_more };
+}
+/** A property as the SQL mode reads it back: relations and multi-selects are JSON text, and a time keeps no seconds
+ * (Notion stores 03:15:11.876 as 03:15, as a write to the real record showed on 8 Dec). */
+const stored = (v, k = '') => (Array.isArray(v) ? JSON.stringify(v) : /^date:.*:start$/.test(k) && typeof v === 'string' && v.length > 10 ? `${new Date(Math.floor(Date.parse(v) / 60e3) * 60e3).toISOString().slice(0, 16)}:00.000Z` : v);
+function update(input) {
+  const id = pageId(input.page_id);
+  const row = Object.values(table).flat().find((r) => pageId(r.url) === id);
+  if (!row) throw fail('tool_error', `Could not find page ${input.page_id}`);
+  if (input.command !== 'update_properties') throw fail('tool_error', 'Only update_properties');
+  for (const [k, v] of Object.entries(input.properties || {})) row[k] = stored(v, k);
+  return { page_id: id };
+}
+function create(input) {
+  const ds = dsUrl(input.parent?.data_source_id), rows = table[ds];
+  if (!rows) throw fail('tool_error', `No such data source: ${ds}`);
+  const pages = (input.pages || []).map((p) => {
+    const url = `https://www.notion.so/${(0xf0000000 + ++made).toString(16)}${'0'.repeat(24)}`;
+    const row = { url, createdTime: new Date().toISOString(), ...Object.fromEntries(Object.entries(p.properties || {}).map(([k, v]) => [k, stored(v, k)])) };
+    rows.push(row); // kept as a new row: a query returns it only after window.__notionLag
+    return { id: pageId(url), url };
+  });
+  return { pages };
+}
+/** A text property as the connector's fetch gives it (seen on the real record, 8 Dec): Notion's markdown, its special
+ * characters escaped and a new line as <br />, where SQL gives the plain words. */
+const markdown = (v) => String(v).replace(/[\\*_[\]<>`]/g, (c) => `\\${c}`).replace(/\r?\n/g, '<br />');
+/** One page by its id, as the connector's fetch answers it: the properties as JSON inside <properties>, a multi-select or
+ * relation as an array, an empty value left out. It sees a row as it is now, a new one too (unlike SQL: __notionLag). */
+function fetchPage(input) {
+  const id = pageId(input?.id), row = Object.values(table).flat().find((r) => pageId(r.url) === id);
+  if (!row) throw Object.assign(new Error(`Could not find page with ID: ${input?.id}. Check that you have access.`), { code: 'object_not_found', retryable: false });
+  const props = {};
+  for (const [k, v] of Object.entries(row)) {
+    if (k === 'createdTime' || k === '__trash' || v == null || v === '') continue;
+    props[k] = typeof v === 'string' && v.startsWith('[') ? (() => { try { return JSON.parse(v); } catch { return v; } })() : k === 'Text' ? markdown(v) : v;
+  }
+  Object.assign(props, row.__md || {}); // a property whose markdown holds what SQL drops (fixtures.mjs: a URL made a mention)
+  return { metadata: { type: 'page' }, title: row.Title || row.Label || '', url: `${row.url}?pvs=204`, text: `Here is the result of "fetch" for the Page with URL ${row.url}:\n<page url="${row.url}"${row.__trash ? ' deleted' : ''}>\n<properties>\n${JSON.stringify(props)}\n</properties>\n</page>` };
+}
+const TOOLS = { 'query-data-sources': query, 'notion-update-page': update, 'notion-create-pages': create, fetch: fetchPage };
+
+// The connector's call cache (mcp.d.ts, CallToolOptions): an answer asked for with `cache` is kept, and answered again
+// without a call while it is younger than `staleTime`, marked with when it was stored; `refresh` always calls. Kept
+// for the tab (sessionStorage), so a reload is a second visit.
+const CASE = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('data');
+const CACHE = 'today-stub-cache' + (CASE || '');
+const cached = (() => { try { return new Map(JSON.parse(sessionStorage.getItem(CACHE) || '[]')); } catch { return new Map(); } })();
+const mcp = Object.freeze({
+  async callTool(server, tool, input, opts) {
+    const c = opts?.cache || null, id = c ? `${tool}|${JSON.stringify(input)}` : null, had = id && !c.refresh ? cached.get(id) : null;
+    if (had && Date.now() - had.at < (c.staleTime || 0)) { calls.push({ server, tool, input: structuredClone(input), at: Date.now(), cached: true }); await wait(1); return { ...structuredClone(had.res), cache: { storedAt: had.at, revalidating: false } }; }
+    const res = await run(server, tool, input);
+    if (id && (c.gcTime ?? 3e5) > 0) { cached.set(id, { at: Date.now(), res: structuredClone(res) }); try { sessionStorage.setItem(CACHE, JSON.stringify([...cached])); } catch { /* kept for this load only */ } }
+    return res;
+  },
+});
+async function run(server, tool, input) {
+  calls.push({ server, tool, input: structuredClone(input), at: Date.now() });
+  await wait(window.__notionDelay?.[tool] ?? (tool === 'query-data-sources' || tool === 'fetch' ? 40 : 60));
+  if (server !== 'Notion') throw fail('server_not_connected');
+  const f = window.__notionFail;
+  if (f && (!f.tool || f.tool === tool) && (!f.page || pageId(input?.page_id ?? input?.id) === pageId(f.page)) && (!f.ds || input?.data?.data_source_urls?.[0] === dsUrl(f.ds))) { window.__notionFail = null; throw fail(f.code || 'upstream_error'); }
+  if (!TOOLS[tool]) throw fail('not_in_manifest');
+  const payload = TOOLS[tool](input);
+  return { payload, content: [{ type: 'text', text: JSON.stringify(payload) }] };
+}
+const docs = (window.__dbDocs = new Map(Object.entries(structuredClone(window.__dbSeed || {}))));
+const db = Object.freeze({
+  collection: (path) => ({ doc: (k) => {
+    const key = `${path}/${k}`;
+    return {
+      get: async () => { await wait(window.__dbGetDelay || 0); return { exists: docs.has(key), data: () => structuredClone(docs.get(key)) }; },
+      set: async (v) => { docs.set(key, structuredClone(v)); },
+      update: async (v) => { docs.set(key, { ...(docs.get(key) || {}), ...structuredClone(v) }); },
+    };
+  } }),
+});
+const user = Object.freeze({ id: async () => 'u-stand-in', isOwner: async () => true });
+/** The stand-in over the made-up record (fixtures.mjs) for the page's `config`: a host with use(name) for mcp, db and
+ * user, as window.claude has. The record is made now, on the page's clock. */
+export function standIn(config) {
+  N = { ...config, ...(config.notion || {}) };
+  const raw = fixtures(new Date(), { data: CASE, person: config.personName, missed: typeof location !== 'undefined' && /[?&]missed\b/.test(location.search) }); // ?missed: the morning's run missed a source
+  // The demo owner has used Fetch for weeks and opened the list's to-dos again three hours ago.
+  // The look at the ball stays independent. A check can supply its own private document.
+  if (typeof location !== 'undefined' && !window.__dbSeed && !['first', 'empty', 'one'].includes(CASE)) {
+    const visit = new Date(Date.now() - 3 * 36e5).toISOString();
+    docs.set('data/users/u-stand-in/today', {
+      since: new Date(Date.now() - 21 * 864e5).toISOString(),
+      seen: Object.fromEntries(raw.todos.map((row) => [pageId(row.url), visit])),
+    });
+  }
+  table = Object.fromEntries(KEYS.map((k) => [dsUrl(N[`${k}DsId`]), tableOf(raw[k] || [])]));
+  calls = (window.__notionCalls = []);
+  window.__notionRows = table;
+  return Object.freeze({ use: async (name) => { await wait(5); return { mcp, db, user }[name] ?? null; } });
+}
+
+// What the page last read, where the checks that count look for it (look.mjs reads #today-data).
+window.addEventListener('fetch:adopted', (e) => {
+  let el = document.getElementById('today-data');
+  if (!el) { el = document.createElement('script'); el.type = 'application/json'; el.id = 'today-data'; document.body.append(el); }
+  el.textContent = JSON.stringify(e.detail);
+});

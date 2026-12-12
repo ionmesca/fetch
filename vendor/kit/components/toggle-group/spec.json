@@ -1,0 +1,87 @@
+{
+  "name": "Toggle group",
+  "group": "Actions",
+  "behaviour": "ui-sdk",
+  "status": "exploring",
+  "root": ".k-toggle-group",
+  "parts": {
+    "track": "",
+    "thumb": " .k-toggle-thumb",
+    "item": {
+      "sel": "button",
+      "own": true
+    },
+    "reserve": " .k-toggle-label::after",
+    "count": " .k-count",
+    "dot": " .k-dot"
+  },
+  "variants": {},
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "track": {
+        "rest": {
+          "background": "quiet",
+          "around": "item",
+          "paddingTop": "xxs",
+          "paddingBottom": "xxs",
+          "paddingX": "xxs",
+          "gap": "xxs"
+        }
+      },
+      "thumb": {
+        "rest": {
+          "background": "raised",
+          "shadow": "s",
+          "around": "item"
+        }
+      },
+      "item": {
+        "rest": {
+          "background": "none",
+          "foreground": "neutral-8",
+          "radius": "control",
+          "paddingX": "s",
+          "paddingTop": "xxs",
+          "paddingBottom": "xxs",
+          "gap": "xs",
+          "textSize": "s",
+          "font": "sans",
+          "weight": "regular"
+        },
+        "hover": {
+          "foreground": "neutral-10"
+        },
+        "on": {
+          "foreground": "neutral-10",
+          "weight": "medium"
+        },
+        "disabled": {
+          "foreground": "neutral-7"
+        }
+      },
+      "reserve": {
+        "rest": {
+          "weight": "medium"
+        }
+      },
+      "count": {
+        "rest": {
+          "font": "sans",
+          "textSize": "xs",
+          "foreground": "neutral-8",
+          "weight": "medium"
+        }
+      },
+      "dot": {
+        "rest": {
+          "controlSize": "xs"
+        }
+      }
+    }
+  },
+  "anatomy": "A quiet slate track holding UI SDK toggles, each around a button, an optional count in each, and one thumb (`.k-toggle-thumb`) that marks the pressed item: white in light and a light slate step in dark (`raised`), lifted one step (s). Put an item's words in `<span class=\"k-toggle-label\" data-label=\"Open\">Open</span>`: they lay out against a hidden medium copy of themselves, so the item keeps its width when chosen. The thumb is added by the behaviour when the markup leaves it out.",
+  "layout": "Inline row, a track with xxs padding around items in the control corner (a pill by default); the track's corner is the items' plus its padding, so the two stay concentric, and the thumb takes the items' corner. The track is a flat quiet fill (the quiet slate tint), no glass and no shadow; the thumb is `raised` (white in light, a slate step lighter than the track in dark) at s on the ladder. It is the small control step, 36 tall, so it sits lighter than a field or a button (44) beside it, as Graphical's does (36 items beside a 44 input; Apple's and Linear's segmented controls also sit at or under their fields' height, from their published kits, not measured here): items of text s with xxs above and below and s at the sides (28), plus the track's xxs. Labels are regular in the secondary ink; each item is as wide as its words at medium, so choosing one moves nothing; counts keep medium. Icons one step above the text (16), dots spacing xs, counts small print (xs, in the sans with even-width figures). When it does not fit it scrolls sideways, the thumb with it, and fades at each edge with more beyond it (the scroll cue). On a phone, a group that does not fit should be a select (kit/interface-judgment.md).",
+  "states": "One tab stop, arrow keys between items; the focused item shows the kit's focus ring inside its own edge, so it never crosses the track. The thumb travels to the pressed item on the travel motion, stretching on the way (its leading edge leaves first); it is placed without motion on first paint and when sizes change. The pressed item's label goes to full ink and one weight up (regular to medium), so the choice reads without colour: a white thumb on a light track is too faint to carry it alone (under 3:1), so the weight and the thumb's lift carry it.",
+  "completion": "Done: single choice, counts, icons. Not yet: vertical."
+}

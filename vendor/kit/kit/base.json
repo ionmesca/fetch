@@ -1,0 +1,21 @@
+{
+  "name": "Page",
+  "root": ":root",
+  "parts": { "page": " body", "h1": " h1", "h2": " h2", "h3": " h3", "display": " .k-display", "lead": " .k-lead", "leadAfterH1": " h1:not(.k-display) + .k-lead", "small": " small", "code": " code", "link": " a:not([class])", "kbd": " kbd" },
+  "variants": {},
+  "assign": {
+    "default": {
+      "page": { "rest": { "background": "neutral-3", "foreground": "neutral-10", "font": "sans", "textSize": "s" } },
+      "h1": { "rest": { "textSize": "l", "weight": "heavy", "letterSpacing": "tight" } },
+      "h2": { "rest": { "textSize": "m", "weight": "heavy" } },
+      "h3": { "rest": { "textSize": "s", "weight": "heavy" } },
+      "display": { "rest": { "textSize": "xl", "weight": "heavy", "letterSpacing": "tight" } },
+      "lead": { "rest": { "textSize": "l", "weight": "regular", "foreground": "neutral-9" } },
+      "leadAfterH1": { "rest": { "textSize": "m" } },
+      "small": { "rest": { "textSize": "xs", "foreground": "neutral-9" } },
+      "code": { "rest": { "font": "mono", "textSize": "xs" } },
+      "link": { "rest": { "foreground": "neutral-10" } },
+      "kbd": { "rest": { "textSize": "xs", "lineHeight": "xs", "font": "sans", "weight": "regular", "foreground": "neutral-9", "radius": "xs", "paddingX": "xxs", "borderWidth": "s", "borderColor": "border" } }
+    }
+  }
+}

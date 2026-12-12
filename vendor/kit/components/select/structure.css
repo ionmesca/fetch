@@ -1,0 +1,11 @@
+.k-select ui-select-trigger{display:contents}
+.k-select-trigger{display:inline-flex;align-items:center;justify-content:space-between;min-inline-size:min(100%,calc(var(--ls-space-xl) * 5));max-inline-size:100%;border:0;cursor:pointer;transition:box-shadow var(--ls-duration) var(--ls-ease)}
+.k-select-trigger .ico{opacity:.6}
+/* A long value is cut short on one line, so the trigger keeps its height; the open list shows it whole. */
+.k-select-trigger ui-select-value{min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.k-select ui-select-content{margin:0;border:0;display:flex;flex-direction:column;min-inline-size:var(--anchor-width);max-block-size:var(--available-height);overflow:auto;transform-origin:var(--transform-origin);transition-property:opacity,scale;transition-duration:var(--ls-duration);transition-timing-function:var(--ls-ease)}
+.k-select ui-select-content[hidden]{display:none}
+.k-select ui-select-content:is([data-starting-style],[data-ending-style]){opacity:0;scale:var(--ls-popup-scale)}
+.k-select ui-select-item{display:flex;align-items:center;justify-content:space-between;cursor:pointer;outline:none}
+.k-select ui-select-item-indicator{display:inline-flex}
+.k-select ui-select-item-indicator:not([data-selected]){visibility:hidden}

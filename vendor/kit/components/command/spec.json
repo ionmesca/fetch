@@ -1,0 +1,100 @@
+{
+  "name": "Command menu",
+  "group": "Overlays",
+  "behaviour": "ui-sdk",
+  "status": "exploring",
+  "root": ".k-command",
+  "parts": {
+    "command": "",
+    "field": " .k-command-field",
+    "input": " .k-command-field input",
+    "list": " ui-command-list",
+    "label": { "sel": "[data-slot=\"command-group-label\"]", "own": true },
+    "item": { "sel": "[data-slot=\"command-item\"]", "own": true },
+    "shortcut": { "sel": "[data-slot=\"command-shortcut\"]", "own": true },
+    "empty": { "sel": "ui-command-empty", "own": true }
+  },
+  "variants": {},
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "command": {
+        "rest": {
+          "foreground": "neutral-10",
+          "font": "sans",
+          "textSize": "s"
+        }
+      },
+      "field": {
+        "rest": {
+          "foreground": "neutral-9",
+          "paddingX": "s",
+          "paddingTop": "xs",
+          "paddingBottom": "xs",
+          "gap": "xs"
+        }
+      },
+      "input": {
+        "rest": {
+          "background": "none",
+          "foreground": "neutral-10",
+          "textSize": "input",
+          "font": "sans",
+          "paddingTop": "xs",
+          "paddingBottom": "xs"
+        }
+      },
+      "list": {
+        "rest": {
+          "paddingTop": "xxs",
+          "paddingBottom": "xxs",
+          "gap": "xxs"
+        }
+      },
+      "label": {
+        "rest": {
+          "foreground": "neutral-8",
+          "textSize": "xs",
+          "weight": "medium",
+          "paddingX": "xs",
+          "paddingTop": "xs",
+          "paddingBottom": "xxs"
+        }
+      },
+      "item": {
+        "rest": {
+          "radius": "xs",
+          "paddingX": "xs",
+          "paddingTop": "xs",
+          "paddingBottom": "xs",
+          "gap": "xs",
+          "textSize": "s"
+        },
+        "highlighted": {
+          "background": "neutral-3"
+        },
+        "disabled": {
+          "foreground": "neutral-7"
+        }
+      },
+      "shortcut": {
+        "rest": {
+          "foreground": "neutral-8",
+          "textSize": "xs"
+        }
+      },
+      "empty": {
+        "rest": {
+          "foreground": "neutral-9",
+          "paddingX": "s",
+          "paddingTop": "m",
+          "paddingBottom": "m"
+        }
+      }
+    }
+  },
+  "anatomy": "A UI SDK command menu (`ui-command.k-command`): a search field (`.k-command-field`: an icon, `ui-command-input` around an input, an optional `kbd` hint), a line saying nothing matches (`ui-command-empty`), and a list (`ui-command-list`) of groups, each a label over its commands; a command may open a page of its own commands (UI SDK's pages). Commands come from markup or from data (the element's `items` property), and are styled the same either way. Put it in a Dialog (`ui-dialog-content.k-dialog` holding the command) for the ⌘K palette: give the trigger `shortcut=\"mod+k\"`. Run what was chosen from the element's `action` event (`event.detail.value`) and close the dialog there.",
+  "layout": "In a dialog it sits near the top of the screen (two xxl down), up to eighteen xl wide, the dialog padded xxs. The field is text `input` (s; m on a phone) with a hairline under it, ink while it has focus. The list is capped at twelve xl and scrolls; groups sit xs apart, a label is small print over its commands, each command text s with xs all round (36), as the Menu's items are. A shortcut sits at the command's end in small print.",
+  "states": "Commands: highlighted (the one Enter runs, a quiet fill, as in the Menu), disabled. Typing filters and ranks (fuzzy), the best match highlighted; arrow keys move; Enter runs; Escape clears the search, then goes back a page, then closes the dialog; Backspace in an empty field goes back a page.",
+  "completion": "Done: groups, pages, data or markup commands, shortcuts, empty line, ⌘K dialog. Not yet: icons in commands, async results."
+}

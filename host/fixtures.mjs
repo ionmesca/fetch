@@ -1,0 +1,178 @@
+// FIXTURES. A made-up record in the schema's shape (notion-schema.md), as the connector's SQL mode returns its rows, for
+// the stand-in for Notion (host/stand-in.mjs) and the mapping's tests. Every name and word here is invented. It is sized like a
+// real working week, so the page's browser checks (checks/look.mjs) meet what a real record holds: a
+// full day with more prepared than fits, a week of meetings, two weeks of done work, every state and every awkward row.
+import { addDays, at, keyOf } from '../app/days.mjs';
+
+const hex = (n, kind) => `${kind.toString(16).padStart(2, '0')}${String(n).padStart(6, '0')}`.padEnd(32, '0');
+const url = (n, kind) => `https://www.notion.so/${hex(n, kind)}`;
+const J = (a) => JSON.stringify(a);
+const date = (name, v, time = true) => (v == null ? {} : { [`date:${name}:start`]: v, [`date:${name}:end`]: null, [`date:${name}:is_datetime`]: time ? 1 : 0 });
+const AREAS = { 'Design system': '🧩', Website: '🌐', Dashboard: '📊', Planning: '🧭', 'Help centre': '🛟', Feedback: '💬', Hiring: '👥' };
+/** Impact as the setup's default rules set it: documents, decisions and client-facing work high; chat replies and
+ * admin low; the rest medium. */
+const impactOf = (type) => (/^(Decision|Brand & Web)$/.test(type || '') ? 'High' : /^(Admin|Communication)$/.test(type || '') ? 'Low' : type ? 'Medium' : null);
+const PEOPLE = ['Mo Varga', 'Juno Brandt', 'Lea Okafor', 'Sam Ito', 'Noor Haddad', 'Theo Lind'];
+/** Where a source's link points, by its tool (a tool with none of its own links like Slack). */
+const LINK = { Slack: (k) => `https://example.slack.com/archives/C0/p${k}`, Linear: (k) => `https://linear.app/example/issue/PUP-${k}`, GitHub: (k) => `https://github.com/example/kit/pull/${k}`, Notion: (k) => `https://www.notion.so/example/note-${k}`, Figma: (k) => `https://www.figma.com/design/example-${k}`, Gmail: (k) => `https://mail.google.com/mail/u/0/#inbox/${k}`, Clippings: (k) => `https://clippings.example.com/c/${k}`, 'Personal Sheet': (k) => `https://docs.google.com/spreadsheets/d/example/edit#row=${k}` };
+
+/** The record as it stands at `now` (a Date): rows for each of the six databases. `missed`: this morning's run could
+ * not read every Slack channel, and its heartbeat says so. */
+export function fixtures(now, { person = 'Robin Example', missed = false, data } = {}) {
+  const today = keyOf(now);
+  /** The working day n working days from today (n < 0: before). */
+  const wd = (n) => { let k = today, left = Math.abs(n); const step = n < 0 ? -1 : 1; while (left > 0) { k = addDays(k, step); const w = at(k, 12).getDay(); if (w !== 0 && w !== 6) left--; } return k; };
+  const iso = (key, h, m = 0) => at(key, h, m).toISOString();
+  const hoursAgo = (h) => new Date(now.getTime() - h * 36e5).toISOString();
+
+  const todos = [], prepared = [], sessions = [], events = [], meetings = [];
+  let n = 0, ev = 0, pr = 0, se = 0;
+  function todo(title, o = {}) {
+    const id = ++n, created = o.created ?? iso(wd(-(id % 9) - 1), 10), wrote = id % 9 === 2 && !o.created ? iso(today, 7, 50) : created; // a few rows this morning's run wrote: what the pup brings as new
+    todos.push({
+      url: url(id, 1), createdTime: wrote.replace('T', ' ').replace(/\.\d+Z$/, 'Z'), Title: title, Status: o.status || 'Not started', Priority: o.pri || 'Medium', Urgent: o.urgent ? '__YES__' : '__NO__', 'Urgent reason': typeof o.urgent === 'string' ? o.urgent : null,
+      ...date('Due', o.due, false), ...date('Do on', o.doOn, false), ...date('Plan start', o.plan?.[0]), ...date('Plan end', o.plan?.[1]), 'Plan set by': o.plan ? 'Person' : null,
+      Estimate: o.est ?? 45, Effort: o.effort || 'Light', 'Who can do it': o.who || 'Me', Area: o.area === undefined ? 'Design system' : o.area, 'Area sticker': o.area ? AREAS[o.area] || null : null,
+      Type: o.type === undefined ? 'Design' : o.type, Impact: o.impact !== undefined ? o.impact : impactOf(o.type === undefined ? 'Design' : o.type), Side: o.side || 'Work', Origin: o.origin || 'Asked', Source: o.source || 'Slack', Sources: J([o.source || 'Slack']),
+      People: J(o.people || []), 'People IDs': null, 'Waiting on': o.waitingOn || null, ...date('Waiting since', o.waitingOn ? hoursAgo(50) : null),
+      ...date('Snooze until', o.snooze), 'State before snooze': o.snooze ? 'Not started' : null, 'Wake reason': o.wake || null,
+      'Next step': o.next ?? 'Write the first pass and share it in the channel.', Context: o.ctx ?? 'A short note on why this matters now.', Decided: o.decided || null, 'Still open': o.open || null, Outcome: o.outcome || null,
+      Links: o.links || null, 'Related work': o.related || null, 'Part of': J(o.partOf ? [url(o.partOf, 1)] : []), Parts: J((o.parts || []).map((p) => url(p, 1))), Follows: J(o.follows ? [url(o.follows, 1)] : []), 'Followed by': J([]), 'Related to-dos': J([]), Meeting: J(o.meeting ? [o.meeting] : []),
+      'Person-locked fields': J(o.locked || []), 'Field reasons': null, ...date('Created at', created), ...date('Done at', o.doneAt), ...date('Last updated', o.doneAt || hoursAgo(3)), 'External key': `slack:C0:${id}`,
+    });
+    // a trail line: [where, what, hours ago, who, tool]; the tool is Slack for a channel or a DM, else the where
+    for (const [i, e] of (o.trail || []).entries()) { const tool = e[4] || (e[0].startsWith('#') || /DM/.test(e[0]) ? 'Slack' : e[0]); events.push({ url: url(++ev, 4), What: e[1], 'Action ID': `run-${id}-${i}`, 'To-do': J([url(id, 1)]), Kind: 'Source activity', Who: e[3] || PEOPLE[i % PEOPLE.length], Where: e[0], Tool: tool, 'userDefined:URL': (LINK[tool] || LINK.Slack)(`${id}${i}`), ...date('When', hoursAgo(e[2])) }); }
+    // closed by the automation: it writes a Status change when it does (the person's own closing writes none)
+    if (o.closedBy) events.push({ url: url(++ev, 4), What: 'Closed: the pull request merged', 'Action ID': `run-${id}-closed`, 'To-do': J([url(id, 1)]), Kind: 'Status change', Who: 'Automation', Where: 'GitHub', Tool: 'GitHub', 'userDefined:URL': `https://github.com/example/app/pull/${id}`, ...date('When', o.closedBy) });
+    if (o.msg) prepared.push({ url: url(++pr, 2), Headline: 'A reply is ready', 'To-do': J([url(id, 1)]), Kind: o.msg.kind || 'Reply', Text: o.msg.text, To: o.msg.to, Where: o.msg.where, 'Target URL': `https://example.slack.com/archives/C0/p${id}`, 'Source version': '1', State: 'Ready', ...date('Made at', hoursAgo(2)), ...date('Expires at', null), ...date('Used at', null) });
+    if (o.msg) Object.assign(prepared[prepared.length - 1], { 'Target URL': o.msg.target || prepared[prepared.length - 1]['Target URL'] });
+    if (o.brief) prepared.push({ url: url(++pr, 2), Headline: 'A brief is ready', 'To-do': J([url(id, 1)]), Kind: o.brief.kind || 'Brief', Text: o.brief.text, To: o.brief.to || 'Claude Code', Where: o.brief.where || 'Claude Code', 'Target URL': o.brief.target || null, 'Source version': '1', State: 'Ready', ...date('Made at', hoursAgo(5)), ...date('Expires at', null), ...date('Used at', null) });
+    if (o.session) sessions.push({ url: url(++se, 3), Label: o.session.label, 'To-do': J([url(id, 1)]), Tool: o.session.tool || 'Claude Code', Link: o.session.link || null, State: o.session.state || 'Running', 'Started by': o.session.by || 'Runner', ...date('Updated at', hoursAgo(o.session.ago ?? 1)), Result: o.session.result || null });
+    // what the connector's fetch gives for a property where SQL gives something else: a URL Notion turned into a mention
+    if (o.md) Object.defineProperty(todos[todos.length - 1], '__md', { value: o.md, enumerable: false, writable: true });
+    return id;
+  }
+  const say = (text, to, where, kind = 'Reply', target) => ({ text, to, where, kind, target });
+  const brief = (text, kind = 'Brief', more = {}) => ({ text, kind, ...more });
+  // a meeting today that a prep to-do is linked to (Meetings.To-dos), written with the week's meetings below
+  const ROADMAP = url(900, 5), roadmapAt = at(today, 16, 45);
+  const LONG = 'We looked at the numbers again this morning and the second option still reads better on small screens, so I would go with it unless legal objects';
+
+  /* On today: more prepared than the day has room for. Messages first, then briefs, reviews, decisions. */
+  todo('Answer Juno about the chart colours', { urgent: 'Juno needs sign-off before the release build at noon.', doOn: today, est: 15, area: 'Dashboard', type: 'Review', people: ['Juno Brandt'], msg: say('Let’s ship option two, Juno. I can follow both lines even where they overlap. Could you check the contrast on the dark theme before we ship?', 'Juno Brandt', '#charts-squad'), trail: [['#charts-squad', 'Which palette for Monday’s release? The blues look too close in dark mode.', 20, 'Juno Brandt'], ['#charts-squad', 'Added the contrast numbers for both palettes to the doc.', 18, 'Lea Okafor'], ['#charts-squad', 'I tried teal in option two. Ready for sign-off.', 1, 'Mo Varga']], links: 'Chart palettes | https://www.figma.com/design/example-palettes\nColour guidelines | https://www.notion.so/example/colour-guidelines', related: 'ticket | PUP-436 Chart legend | flight | https://linear.app/example/issue/PUP-436' });
+  todo('Nudge Sam about the hiring brief', { doOn: today, est: 10, area: 'Hiring', type: 'Admin', people: ['Sam Ito'], msg: say('Hi Sam, a gentle nudge on the hiring brief. Could you send it by Monday?', 'Sam Ito', 'DM Sam', 'Nudge'), trail: [['Slack DM Sam Ito', 'Could you send me the hiring brief by Friday?', 69, person], ['Slack DM Sam Ito', 'I will send the brief soon.', 47, 'Sam Ito']] });
+  const LONG_DRAFT = 'Thanks Lea, the shorter headline reads better, so let’s use it. For the first screen I would keep the welcome line and the one button, and move the three feature notes under it so the page fits on a phone without scrolling. The illustration can stay, at half its size. If the agency needs the final words today, send them this version and say the button label may still change after Monday’s review. I will check the translations once the copy is locked and tell you if any line runs long in German.';
+  todo('Reply to Lea on the onboarding copy', { est: 15, area: 'Website', type: 'Brand & Web', people: ['Lea Okafor'], msg: say(LONG_DRAFT, 'Lea Okafor', '#site-relaunch'), trail: [['#site-relaunch', 'Here is the onboarding copy for the relaunch. Two headline options in the doc.', 70, 'Lea Okafor'], ['#site-relaunch', 'Option one is closer to the brand voice.', 68, 'Mo Varga'], ['#site-relaunch', 'Option two is shorter, which helps on small screens.', 45, 'Juno Brandt'], ['#site-relaunch', 'The agency asked for the final words by Friday.', 25, 'Lea Okafor'], ['#site-relaunch', 'Can we drop the third feature note?', 23, 'Sam Ito'], ['#site-relaunch', 'Legal is fine with either headline.', 21, 'Noor Haddad'], ['#site-relaunch', 'Translations start as soon as the copy is locked.', 19, 'Theo Lind'], ['#site-relaunch', LONG, 1, 'Mo Varga']] });
+  const brf = 'Goal\nFind every control that still uses the 6 px spacing token, and what retiring it would move.\n\nContext\nThe spacing proposal: https://www.notion.so/example/spacing-proposal\nThe new scale, in review: https://github.com/example/kit/pull/82\n\nConstraints\nRead only. Leave tables and generated files alone.\n\nDone when\nEach affected control has a file path, a replacement token and the change in pixels.';
+  todo('Audit the spacing tokens', { doOn: today, est: 60, effort: 'Deep', area: 'Design system', type: 'Automation', who: 'Agent', source: 'Linear', brief: brief(brf), trail: [['Linear', 'Can you check which controls would move if we retired the 6 px spacing token?', 24, 'Mo Varga'], ['#kit-crew', 'The new scale is in the proposal. Leave table density alone.', 20, 'Mo Varga']], links: 'Spacing proposal | https://www.notion.so/example/spacing-proposal', related: 'ticket | PUP-428 Retire the 6 px token | todo | https://linear.app/example/issue/PUP-428\npr | #82 New spacing scale | waiting | https://github.com/example/kit/pull/82' });
+  todo('Review the toggle switch', { doOn: today, est: 30, area: 'Design system', type: 'Review', brief: brief(brf), people: ['Mo Varga'], trail: [['GitHub', 'Opened a pull request for the toggle switch, with the keyboard fixes and tests.', 5, 'Mo Varga']], due: today, related: 'pr | #91 Toggle switch | flight | https://github.com/example/kit/pull/91' });
+  todo('Decide the empty state wording', { doOn: today, est: 20, area: 'Website', type: 'Decision', people: ['Lea Okafor'], decided: 'Keep it short; No illustrations', open: 'Who signs off?', brief: brief('Should the empty state say why the list is empty, or tell people what to do?\n\nOption one: "No projects yet". Short, but may read like an access problem. Lea favours it.\nOption two: "Create your first project". A clear next step, but it repeats the button below. Three testers asked for it.\n\nThe rule we set in October: an empty state names the next step.\n\nRecommendation (guess, from that rule): option two.\n\nDraft reply: Let’s go with "Create your first project", and drop the button label to "New project".', 'Decision', { to: 'Robin Example', where: 'Thread in #site-relaunch', target: 'https://example.slack.com/archives/C0/p66' }), trail: [['#site-relaunch', 'Should the empty state explain why the list is empty or tell people what to do?', 22, 'Lea Okafor'], ['#site-relaunch', 'Three testers read "No projects yet" as an access issue.', 20, 'Lea Okafor']] });
+  todo('Prep the roadmap check-in', { doOn: today, est: 30, area: 'Planning', type: 'Meeting prep', meeting: ROADMAP, brief: brief('Agenda\nWalk through the new dashboard, then agree on a launch date and an owner.\n\nOpen questions\nCan we ship before the library update? Who covers support next week?\n\nTalking points\nThe charts are ready. The new table can follow separately if its keyboard fixes need more time.', 'Prep', { to: 'Robin Example', where: 'Meeting "Roadmap check-in"', target: 'https://zoom.us/j/0' }), trail: [['Meeting note "Planning notes"', 'Robin to lead the dashboard review and bring a launch date.', 23, 'Theo Lind', 'Notion'], ['#team-updates', 'We have time for one more change before the holidays.', 18, 'Mo Varga']] });
+  todo('Write the release note for the table', { doOn: today, est: 45, area: 'Help centre', type: 'Admin', next: 'Add the density shortcut to the December release note and ask Noor to check it.', trail: [['Linear', 'Could you add a short note explaining how to switch back to roomy rows?', 2, 'Noor Haddad']], links: 'Release notes | ', md: { Links: 'Release notes | <mention-page url="https://www.notion.so/example/release-notes">December release note</mention-page>' } });
+  todo('Check the FAQ draft', { doOn: today, est: 20, area: 'Help centre', type: 'Review', trail: [['#faq-crew', 'Draft two of the FAQ is up.', 4]], people: ['Noor Haddad'] });
+  todo('Sketch the settings page', { doOn: today, est: 90, effort: 'Deep', area: 'Dashboard', type: 'Design', trail: [['Figma', 'New comments on the settings frame from Tuesday’s review, on the empty states', 30]] });
+  todo('Plan the next sprint’s design work', { doOn: today, est: 60, area: 'Planning', type: 'Planning & Team', pri: 'High', decided: 'Two-week sprints; Design review on Thursdays', open: 'Who runs the retro?', trail: [['#team-updates', 'The sprint starts Monday.', 7], ['#team-updates', 'Can we keep Thursday for reviews?', 30], ['Notion', 'Sprint plan updated', 50]], people: ['Theo Lind'] });
+  todo('Agree on which columns to keep in the dashboard export when someone hides a column or saves a filtered view', { doOn: wd(1), est: 20, area: 'Dashboard', type: 'Design', trail: [['Linear', 'When I export a saved view, should I get all columns or just the ones I can see?', 2, 'Theo Lind']], related: 'ticket | PUP-451 Export a saved view | flight | https://linear.app/example/issue/PUP-451' });
+  todo('Tidy the icon set', { doOn: today, est: 45, area: 'Design system', type: 'Design', next: '', ctx: '' });
+
+  /* Waiting on others */
+  todo('Get the legal wording for the banner', { status: 'Waiting', waitingOn: 'Noor (the legal wording)', area: 'Website', type: 'Admin', people: ['Noor Haddad'], trail: [['#site-relaunch', 'Asked Noor for the approved wording for the banner.', 49, person], ['#site-relaunch', 'I’ll check the last line with legal and send the wording by Tuesday.', 44, 'Noor Haddad']] });
+  todo('Get the help screenshots from Theo', { status: 'Waiting', waitingOn: 'Theo', area: 'Help centre', type: 'Admin', people: ['Theo Lind'], trail: [['DM Theo', 'On it this week.', 30]] });
+  todo('Confirm the survey dates', { status: 'Waiting', waitingOn: 'Juno', area: 'Feedback', type: 'Planning & Team', people: ['Juno Brandt'], trail: [['#user-voices', 'I’ll have the survey dates next week.', 70]] });
+  todo('Translations for the footer', { status: 'Waiting', waitingOn: 'Sam', area: 'Website', type: 'Admin', people: ['Sam Ito'], trail: [['#site-relaunch', 'Sent the footer to the agency for translation.', 120]] });
+
+  /* Maybe mine */
+  todo('Look into the slow dashboard filter', { status: 'Maybe', area: 'Dashboard', type: 'Review', next: 'Someone asked in #user-voices whether design can help', trail: [['#user-voices', 'Is this a design issue?', 9]] });
+  todo('A logo for the internal tool', { status: 'Maybe', area: 'Other', type: 'Design', trail: [['#watercooler', 'Anyone fancy making a logo?', 40]] });
+  todo('Review the feedback form fields', { status: 'Maybe', area: 'Feedback', type: 'Review', trail: [['#user-voices', 'Can someone review the form?', 28]] });
+
+  /* In flight: an agent's run, one started by the person */
+  todo('Generate the token documentation', { status: 'In flight', area: 'Design system', type: 'Automation', session: { label: 'Write token docs', state: 'Running', link: 'https://claude.ai/code/session_example' }, trail: [['Claude', 'Session started', 2]] });
+  todo('Compare the newsletter tools', { status: 'In flight', area: 'Website', type: 'Automation', session: { label: 'Newsletter tool comparison', state: 'Started', by: 'Person' }, trail: [['#team-updates', 'Our newsletter tool keeps timing out. Worth trying two or three others?', 48]] });
+  todo('Migrate the old banners', { status: 'In flight', area: 'Website', type: 'Design', session: { label: 'Move the banners to the new layout', state: 'Finished', ago: 2, result: 'Moved 14 of 16 banners. Two use an old image size and need a decision.', link: 'https://claude.ai/code/session_banners' }, trail: [['Linear', 'Can an agent move the old banners to the new layout?', 24, 'Lea Okafor']] });
+
+  /* Snoozed */
+  todo('Revisit the colour audit', { snooze: iso(wd(3), 9), area: 'Design system', type: 'Review', next: 'Check the legend against the new palette in both themes.', trail: [['Clippings', 'Can you review the contrast issues once the new palette is live?', 22, 'Rae Pell']] });
+  todo('Book the user interviews', { snooze: iso(wd(1), 14), area: 'Feedback', type: 'Admin' });
+
+  /* The rest, not started, no day: old ones, late ones, a parent with parts, related work, links, no area, personal */
+  const parent = todo('Ship the new table', { area: 'Design system', type: 'Design', pri: 'High', created: iso(wd(-12), 9), due: wd(-2), related: 'ticket | PUP-388 | flight | https://linear.app/example/issue/PUP-388\npr | Table density | waiting | https://github.com/example/kit/pull/12', links: 'Spec | https://www.notion.so/example/spec\nDesign | https://www.figma.com/design/example\nnot a link', trail: [['#kit-crew', 'The density toggle is in.', 6], ['GitHub', 'Review requested', 5]], people: ['Mo Varga', 'Juno Brandt', 'Lea Okafor', 'Sam Ito'] });
+  todo('Table: dense rows', { status: 'Done', partOf: parent, area: 'Design system', doneAt: iso(wd(-1), 15) });
+  todo('Table: sticky header', { partOf: parent, area: 'Design system' });
+  todos.find((t) => t.url === url(parent, 1)).Parts = J([url(n - 1, 1), url(n, 1)]);
+  todo('Write the accessibility checklist', { area: 'Design system', type: 'Admin', created: iso(wd(-11), 11), est: null, trail: [['Notion', 'Checklist draft started', 200]] });
+  todo('Update the brand guidelines', { area: 'Website', type: 'Brand & Web', created: iso(wd(-10), 11), due: wd(-3) });
+  todo('Clean up the Figma library', { area: null, type: null, created: iso(wd(-9), 11), est: 20, next: 'Give the agent edit access to the library file, then start it again.', session: { label: 'Find unused components', tool: 'Claude', state: 'Failed', ago: 23, result: 'Stopped: the library file needs edit access.', link: 'https://claude.ai/chat/example' } });
+  todo('Book the table for the birthday dinner', { area: 'Other', type: 'Admin', side: 'Personal', source: 'Personal Sheet', est: 5, msg: say('Hi,\n\nCould we move our table for six on Saturday from 19:00 to 19:30? Everything else stays the same.\n\nThanks,\nRobin', 'Venue', 'Personal Gmail', 'Email', 'https://mail.google.com/mail/u/0/#inbox/venue'), trail: [['Personal Sheet', 'Email the venue: move the dinner to 19:30.', 22, person, 'Personal Sheet'], ['Gmail', 'We can hold the table for six. Let us know the time.', 18, 'The venue', 'Gmail']] });
+  todo('Draft the quarterly design update', { area: 'Planning', type: 'Planning & Team', due: wd(4), est: 60, trail: [['#team-updates', 'The quarterly update is due Thursday.', 30]] });
+  todo('Fix the dark mode chart legend', { area: 'Dashboard', type: 'Design', est: 15, wake: 'The reporter added a screenshot', trail: [['Linear', 'PUP-433 reported', 10]] });
+  todo('Review the hiring task', { area: 'Hiring', type: 'Review', est: 30, follows: 1 });
+
+  /* Closed in the last two weeks: three or so each working day, more on one */
+  const OUTCOMES = ['Shipped a higher-contrast focus ring for every button in the library.', 'Reduced the delay from 800 to 300 ms. Moving between controls now shows the next tooltip at once.', 'Shipped to everyone'];
+  const DONE = ['Ship the button states', 'Review the date picker', 'Answer the newsletter question', 'Fix the tooltip delay', 'Write the changelog', 'Update the help article', 'Decide the chip sizes', 'Prep the retro', 'Tidy the colour tokens', 'Reply about the logo'];
+  const areas = Object.keys(AREAS), types = ['Design', 'Review', 'Decision', 'Admin', 'Meeting prep', 'Automation', 'Brand & Web'];
+  for (let back = 0; back < 10; back++) {
+    const k = wd(-back), many = back === 2 ? 5 : back === 0 ? 2 : 3;
+    for (let i = 0; i < many; i++) {
+      const created = back > 6 && i === 0 ? iso(wd(-back - 9), 9) : i === 1 ? iso(k, 8) : iso(wd(-back - 2), 9);
+      todo(DONE[(back * 3 + i) % DONE.length], { status: 'Done', doneAt: iso(k, back === 0 ? 8 : 11 + i), created, closedBy: back === 0 ? iso(k, 7, 55) : null, area: areas[(back + i) % areas.length], type: types[(back * 2 + i) % types.length], outcome: i % 2 ? OUTCOMES[(back + i) % OUTCOMES.length] : back === 0 && i === 0 ? OUTCOMES[0] : null, trail: back === 0 && i === 0 ? [['GitHub', 'Merged the fix and published the library.', 4, 'Mo Varga']] : undefined, origin: i % 3 ? 'Asked' : 'Self-started', source: ['Slack', 'Notion', 'Linear', 'GitHub', 'Calendar'][(back + i) % 5], related: i === 0 && back < 6 ? [`pr | A made-up pull request | done | https://github.com/example/app/pull/${40 + back}`, ...(back === 1 ? ['pr | Its follow-up | done | https://github.com/example/plugins/pull/7'] : []), ...(back === 2 ? ['pr | Still in review | flight | https://github.com/example/app/pull/99'] : [])].join('\n') : null });
+    }
+  }
+  todo('One from four weeks back', { status: 'Done', doneAt: iso(wd(-18), 10), created: iso(wd(-19), 9), area: 'Other', impact: null }); // from before the record had Impact
+  todo('An old one, closed long ago', { status: 'Done', doneAt: iso(wd(-30), 10), area: 'Other' });
+  todo('Not mine after all', { status: 'Not mine', doneAt: iso(wd(-1), 10), area: 'Other', outcome: 'Lea took the logo work.' });
+
+  /* Meetings: a week of them, read up to six working days ahead (the page says the rest is not read yet) */
+  const DAY = [[10, 0, 30, 'Stand-up'], [11, 0, 60, 'Design review'], [13, 0, 30, '1:1 Mo / Robin'], [14, 30, 60, 'Sprint planning'], [16, 0, 45, 'Customer call']];
+  // back to the read's first day, so Track progress can tell a focused day from a scattered one: every third day
+  // before this week holds only the stand-up
+  for (let i = -9; i <= 6; i++) {
+    const k = wd(i);
+    for (const [j, [h, m, len, title]] of DAY.entries()) {
+      if ((i + j) % 4 === 3 || (i < -3 && i % 3 === 0 && j)) continue;
+      const s = at(k, h, m);
+      meetings.push({ url: url(meetings.length + 1, 5), Title: title, 'Event ID': `ev-${i}-${j}`, ...date('Start', s.toISOString()), ...date('End', new Date(s.getTime() + len * 6e4).toISOString()), 'All day': '__NO__', Kind: 'Meeting', Attendees: J(PEOPLE.slice(j, j + 2)), Organizer: 'mo@example.com', RSVP: j === 4 && i === 1 ? 'Declined' : 'Accepted', Recurring: '__YES__', 'Meeting URL': 'https://zoom.us/j/0', 'Notes URL': null, 'To-dos': J([]) });
+    }
+    // the person's own focus time every other morning (Kind = Focus): drawn apart, never counted as a meeting
+    if (i % 2 === 0) { const s = at(k, 8, 30); meetings.push({ url: url(meetings.length + 1, 5), Title: 'Focus time', 'Event ID': `ev-${i}-focus`, ...date('Start', s.toISOString()), ...date('End', new Date(s.getTime() + 90 * 6e4).toISOString()), 'All day': '__NO__', Kind: 'Focus', Attendees: J([]), Organizer: null, RSVP: 'Accepted', Recurring: '__YES__', 'Meeting URL': null, 'Notes URL': null, 'To-dos': J([]) }); }
+  }
+  meetings.push({ url: ROADMAP, Title: 'Roadmap check-in', 'Event ID': 'ev-roadmap', ...date('Start', roadmapAt.toISOString()), ...date('End', new Date(roadmapAt.getTime() + 30 * 6e4).toISOString()), 'All day': '__NO__', Kind: 'Meeting', Attendees: J(['Theo Lind', 'Mo Varga']), Organizer: 'theo@example.com', RSVP: 'Accepted', Recurring: '__NO__', 'Meeting URL': 'https://zoom.us/j/0', 'Notes URL': null, 'To-dos': J([url(7, 1)]) });
+  meetings.push({ url: url(meetings.length + 1, 5), Title: 'Company offsite', 'Event ID': 'ev-offsite', ...date('Start', wd(2), false), ...date('End', wd(3), false), 'All day': '__YES__', Attendees: J([]), Organizer: null, RSVP: 'Accepted', Recurring: '__NO__', 'Meeting URL': null, 'Notes URL': null, 'To-dos': J([]) });
+
+  /* The automation's runs: last evening's and this morning's, each a heartbeat row with its counts and what it read */
+  const beat = (when, what) => events.push({ url: url(++ev, 4), What: what, 'Action ID': `run-${when.slice(0, 16)}-heartbeat`, 'To-do': J([]), Kind: 'Automation run', Who: 'Automation', Where: null, Tool: 'Notion', 'userDefined:URL': null, ...date('When', when) });
+  beat(iso(wd(-1), 17, 55), '+1 new, 4 updated, 0 wakes, 0 replies, 1 closed, 1 drafts, 0 source errors · read: slack 15/15 channels + dms + mentions + own; calendar 118 events (20 Nov–1 Jan); linear 6/6 tickets; notes 2; waiting threads 4/4');
+  beat(iso(today, 7, 55), missed ? '+3 new, 5 updated, 0 wakes, 1 replies, 2 closed, 3 drafts, 1 source errors · read: slack 9/15 channels + dms + mentions + own; calendar 118 events (20 Nov–1 Jan); linear 6/6 tickets; notes 3; waiting threads 4/4; errors: slack 6 channels (channel_not_found)' : '+3 new, 5 updated, 0 wakes, 1 replies, 2 closed, 3 drafts, 0 source errors · read: slack 15/15 channels + dms + mentions + own; calendar 118 events (20 Nov–1 Jan); linear 6/6 tickets; notes 3; waiting threads 4/4');
+
+  const rollup = Array.from({ length: 30 }, (_, i) => { const k = addDays(today, -15 - i); return { url: url(i + 1, 6), Day: k, ...date('Date', k, false), 'Done count': i % 4, 'Came in count': (i + 1) % 3, 'Open end of day': 30 + (i % 5), 'Meeting minutes': 120 + i, 'By area': '{}', 'By type': '{}', 'By source': '{}', 'By origin': '{}', Finalized: '__YES__' }; });
+  // Stand-in only. Choose a record with ?data=empty, one, first, worst or many.
+  if (data === 'empty') return { todos: [], prepared: [], sessions: [], events: [], meetings: [], rollup: [] };
+  if (data === 'one' || data === 'first') {
+    const open = todos.filter((r) => r.Status === 'Not started' && !r['date:Snooze until:start']);
+    if (data === 'one') return { todos: open.slice(0, 1), prepared: prepared.slice(0, 1), sessions: [], events: events.slice(-1), meetings: [], rollup: [] };
+    const batch = Array.from({ length: 33 }, (_, i) => ({
+      ...open[i % open.length], url: url(i + 1, 1), Title: `Review field note ${i + 1}`, 'External key': `note:${i}`,
+      Parts: '[]', 'Part of': '[]', createdTime: iso(today, 7, 45), ...date('Created at', iso(today, 7, 45)),
+    }));
+    return { todos: batch, prepared: [], sessions: [], events: events.slice(-1), meetings, rollup: [] };
+  }
+  if (data === 'worst' || data === 'many') {
+    const mail = 'bartholomew.fitzgerald+platform-notifications@example.com';
+    const area = 'InternationalisationAndAccessibilityReviewForEnterpriseOnboarding';
+    const path = 'https://example.com/projects/onboarding/review/ReleaseCandidateWithRegionalAccessibilityAndProcurementRequirements';
+    Object.assign(todos[0], { Title: path, Area: area, People: J([mail, 'Jo', 'J', 'Đặng', '王秀英', 'نور', '👩🏽‍💻', 'Ólafur', 'Wiśniewska-Kowalczyk']),
+      Links: Array.from({ length: 12 }, (_, i) => `${area} v${i + 1} | ${path}/${i}`).join('\n') });
+    Object.assign(events[0], { Who: mail, Where: path, What: path });
+    Object.assign(prepared[0], { To: mail, Where: path, Text: Array.from({ length: 40 }, (_, i) => `Check ${i + 1} · ${path}`).join('\n') });
+    Object.assign(todos[1], { Title: '好', Area: null, Type: null, Estimate: null });
+    todos[2].Title = '👩🏽‍💻 Đặng · مراجعة الألوان <b>R&D</b> & 日本語';
+    todos[3].Title = '';
+    todos.find((r) => r.Status === 'Waiting')['Waiting on'] = mail;
+    todo('Compare all regional sign-off dates before sharing the final proposal for the next round of accessibility checks with the internationalisation and operations teams', { area, type: area, people: [mail], trail: [['Notion', path, 0, mail]] });
+    for (let i = 0; i < 4; i++) meetings.push({ ...meetings[0], url: url(800 + i, 5), 'Event ID': `extra-${i}`, Title: path,
+      ...date('Start', iso(today, 10)), ...date('End', iso(today, 10, i ? 30 : 5)) });
+    if (data === 'many') for (let i = 1; i <= 1284; i++) todo(`Review translation ${i}`, { area, created: hoursAgo(1), doOn: today });
+  }
+  return { todos, prepared, sessions, events, meetings, rollup };
+}

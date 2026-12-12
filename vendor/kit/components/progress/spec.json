@@ -1,0 +1,65 @@
+{
+  "name": "Progress",
+  "group": "Status",
+  "behaviour": "ui-sdk",
+  "status": "exploring",
+  "root": ".k-progress",
+  "parts": {
+    "bar": "",
+    "label": " ui-progress-label",
+    "value": " ui-progress-value",
+    "track": " ui-progress-track",
+    "fill": " ui-progress-indicator"
+  },
+  "variants": {
+    "success": "[data-variant=\"success\"]"
+  },
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "bar": {
+        "rest": {
+          "gap": "xs",
+          "textSize": "s",
+          "font": "sans"
+        }
+      },
+      "label": {
+        "rest": {
+          "weight": "medium"
+        }
+      },
+      "value": {
+        "rest": {
+          "font": "sans",
+          "textSize": "xs",
+          "foreground": "neutral-8"
+        }
+      },
+      "track": {
+        "rest": {
+          "background": "neutral-4",
+          "radius": "pill",
+          "controlSize": "xs"
+        }
+      },
+      "fill": {
+        "rest": {
+          "background": "neutral-10",
+          "around": "track"
+        }
+      }
+    },
+    "success": {
+      "fill": {
+        "rest": {
+          "background": "success"
+        }
+      }
+    }
+  },
+  "anatomy": "A UI SDK progress bar: a label, the value, a track and its fill. Leave the label out for a bar in a table cell or a list row.",
+  "layout": "Two layouts from the same parts. With a label: label (text s, medium) and value in a row, the track under them. Without one, inline: the track takes the row and the value sits at its end, a gap of spacing xs between; the value keeps the width of \"100%\", so bars in a column line up. The value is small print (xs, sans, even-width figures, muted). The track is spacing xs tall, a pill that follows Roundness (square at 0); the fill is ink (success when done) and takes the track's corner.",
+  "states": "The fill moves over the large duration. Indeterminate (no value): a short fill sweeps across the track; with motion off or reduced, the track shows full.",
+  "completion": "Done. Not yet: a ring."
+}

@@ -1,0 +1,130 @@
+{
+  "name": "Slider",
+  "group": "Forms",
+  "behaviour": "ui-sdk",
+  "status": "exploring",
+  "root": ".k-slider",
+  "parts": {
+    "slider": "",
+    "label": " .k-slider-label",
+    "value": " ui-slider-value",
+    "control": " ui-slider-control",
+    "track": " ui-slider-track",
+    "fill": {
+      "sel": "ui-slider-indicator",
+      "own": true
+    },
+    "thumb": {
+      "sel": "ui-slider-thumb",
+      "own": true
+    },
+    "thumb-drag": {
+      "sel": "ui-slider-thumb[data-dragging]",
+      "own": true
+    },
+    "dot": " .k-slider-dot"
+  },
+  "variants": {},
+  "modifiers": {
+    "steps": "[data-steps]"
+  },
+  "assign": {
+    "default": {
+      "slider": {
+        "rest": {
+          "gap": "xxs",
+          "textSize": "s",
+          "font": "sans"
+        }
+      },
+      "label": {
+        "rest": {
+          "weight": "medium"
+        }
+      },
+      "value": {
+        "rest": {
+          "font": "sans",
+          "textSize": "xs",
+          "foreground": "neutral-8"
+        }
+      },
+      "control": {
+        "rest": {
+          "lineHeight": "s",
+          "paddingTop": "s",
+          "paddingBottom": "s",
+          "paddingX": "s"
+        }
+      },
+      "track": {
+        "rest": {
+          "background": "neutral-4",
+          "radius": "pill",
+          "controlSize": "xs"
+        }
+      },
+      "fill": {
+        "rest": {
+          "background": "neutral-10",
+          "around": "track"
+        },
+        "disabled": {
+          "background": "neutral-6"
+        }
+      },
+      "thumb": {
+        "rest": {
+          "background": "neutral-1",
+          "radius": "full",
+          "controlSize": "l",
+          "borderWidth": "s",
+          "borderColor": "border",
+          "shadow": "s"
+        },
+        "hover": {
+          "shadow": "raise"
+        },
+        "disabled": {
+          "background": "neutral-3",
+          "shadow": "none"
+        }
+      },
+      "thumb-drag": {
+        "rest": {
+          "borderWidth": "m",
+          "borderColor": "neutral-10",
+          "shadow": "m"
+        }
+      },
+      "dot": {
+        "rest": {
+          "background": "neutral-6",
+          "radius": "full",
+          "controlSize": "xxs"
+        }
+      }
+    }
+  },
+  "assignModifiers": {
+    "steps": {
+      "control": {
+        "paddingX": "l"
+      },
+      "thumb": {
+        "paddingTop": "xxs",
+        "paddingBottom": "xxs",
+        "paddingX": "xs"
+      },
+      "value": {
+        "textSize": "xxs",
+        "weight": "medium",
+        "foreground": "neutral-10"
+      }
+    }
+  },
+  "anatomy": "UI SDK's slider: an optional label (name the thumb with aria-label too), the value, and a control holding the track, its fill and the thumb. Leave the label out for a slider in a row or a panel, inline. The stepped form (`data-steps=\"0 XS S M L\"`, the names in order) picks one of a few named steps instead of a number: the behaviour sets min, max and step, draws one dot on the track per step, and makes the value the step's name, for the thumb and for a screen reader; put an empty `ui-slider-value` inside the thumb and leave the indicator out.",
+  "layout": "Like the progress bar. With a label: label (text s, medium) and value in a row, the control under them. Without one, inline: the control takes the row and the value sits at its end, xs away, keeping the width of \"100\". The value is small print (xs, sans, even-width figures, muted). The track is spacing xs tall, a pill that follows Roundness, in the progress track's colour; the fill is ink and takes the track's corner. The thumb is spacing l, round by nature, white with a hairline, at s on the ladder, like the switch's thumb. The control, where presses land, is as tall as a text control (text s's line with s above and below: 44), and its sides are half the thumb, so the thumb stays inside at both ends. Stepped: no fill; a dot per step (spacing xxs, slate 6) along the track; the thumb is a white pill around the step's name (text xxs, medium, xxs above and below and xs at the sides, at least as wide as it is tall), and the control's sides are l, so a name stays inside at both ends.",
+  "states": "Rest; hover raises the thumb one step; focus is the kit's focus ring round the thumb (the only accent on it); dragging gives the thumb an ink ring and lifts it to m; disabled fades the fill and flattens the thumb. Arrow keys step, Page Up and Page Down or Shift with an arrow take ten steps, Home and End go to the ends. A press anywhere on the control moves the thumb there and starts a drag. Stepped: arrow keys move one step, Home and End go to the first and last, and the value read out is the step's name.",
+  "completion": "Done: one thumb, labelled or inline; stepped over named steps. Not yet: a range (two thumbs), vertical."
+}

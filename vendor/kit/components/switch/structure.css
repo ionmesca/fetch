@@ -1,0 +1,6 @@
+/* Graphical's proportions on the track's one size (H, spacing xl): 1.75 H wide, the thumb 0.75 H, inset H / 8. */
+.k-switch{position:relative;display:inline-block;inline-size:calc(var(--k-size) * 1.75);flex:none;cursor:pointer;transition:background-color var(--ls-duration) var(--ls-ease)}
+.k-switch ui-switch-thumb{position:absolute;inset-block-start:calc(var(--k-size) / 8);inset-inline-start:calc(var(--k-size) / 8);inline-size:calc(var(--k-size) * .75);block-size:calc(var(--k-size) * .75);transition:translate var(--ls-travel) var(--ls-travel-ease)}
+.k-switch[data-checked] ui-switch-thumb{translate:calc(var(--k-size) * .75) 0}
+.k-switch[data-checked]:dir(rtl) ui-switch-thumb{translate:calc(var(--k-size) * -.75) 0}
+.k-switch[data-disabled]{cursor:default}

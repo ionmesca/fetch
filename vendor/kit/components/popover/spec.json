@@ -1,0 +1,41 @@
+{
+  "name": "Popover",
+  "group": "Overlays",
+  "behaviour": "ui-sdk",
+  "status": "exploring",
+  "root": ".k-popover",
+  "parts": {
+    "surface": "",
+    "title": " .k-popover-title"
+  },
+  "variants": {},
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "surface": {
+        "rest": {
+          "material": "float",
+          "foreground": "neutral-10",
+          "radius": "l",
+          "shadow": "l",
+          "paddingTop": "m",
+          "paddingBottom": "m",
+          "paddingX": "m",
+          "gap": "xs",
+          "textSize": "s",
+          "font": "sans"
+        }
+      },
+      "title": {
+        "rest": {
+          "weight": "heavy",
+          "textSize": "m"
+        }
+      }
+    }
+  },
+  "anatomy": "A UI SDK popover: a trigger and a small surface anchored to it.",
+  "layout": "Anchored under its trigger, flipping when there is no room; at most spacing xl × 10 wide. Padding m, title m over text s. Capped at the room the screen has, it scrolls.",
+  "states": "Opens on press, closes on Escape or an outside press.",
+  "completion": "Done. Not yet: an arrow."
+}

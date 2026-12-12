@@ -1,0 +1,15 @@
+.k-date{display:inline-flex;flex-direction:column}
+.k-date .k-date-row{display:flex;align-items:center;gap:var(--ls-space-xs)}
+.k-date ui-date-picker-input,.k-date ui-date-picker-trigger,.k-date ui-calendar-previous,.k-date ui-calendar-next{display:contents}
+.k-date ui-date-picker-input input{font-variant-numeric:tabular-nums;border:0;min-inline-size:calc(var(--ls-space-xl) * 5);transition:box-shadow var(--ls-duration) var(--ls-ease)}
+.k-date ui-date-picker-content{margin:0;border:0;display:flex;flex-direction:column;max-block-size:var(--available-height);overflow:auto;transform-origin:var(--transform-origin);transition-property:opacity,scale;transition-duration:var(--ls-duration);transition-timing-function:var(--ls-ease)}
+.k-date ui-date-picker-content:is([data-starting-style],[data-ending-style]){opacity:0;scale:var(--ls-popup-scale)}
+.k-date ui-date-picker-content[hidden]{display:none}
+.k-date .k-date-nav{display:flex;align-items:center;justify-content:space-between}
+.k-date ui-calendar-grid{display:block}
+.k-date ui-calendar-weekdays{display:block}
+.k-date [data-slot="calendar-weekdays"],.k-date ui-calendar-week{display:grid;grid-template-columns:repeat(7,var(--ls-space-xl));gap:var(--ls-space-xxs)}
+.k-date ui-calendar-weeks{display:grid;gap:var(--ls-space-xxs)}
+.k-date ui-calendar-weekday,.k-date ui-calendar-day{display:grid;place-items:center}
+.k-date ui-calendar-day{cursor:pointer;font-variant-numeric:tabular-nums}
+.k-date ui-calendar-day[data-outside]{visibility:hidden}

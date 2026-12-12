@@ -1,0 +1,3 @@
+ui-popover-content.k-popover{margin:0;border:0;display:flex;flex-direction:column;max-block-size:var(--available-height);overflow:auto;max-inline-size:calc(var(--ls-space-xl) * 10);transform-origin:var(--transform-origin);transition-property:opacity,scale;transition-duration:var(--ls-duration);transition-timing-function:var(--ls-ease)}
+ui-popover-content.k-popover:is([data-starting-style],[data-ending-style]){opacity:0;scale:var(--ls-popup-scale)}
+.k-popover-title{margin:0;text-wrap:balance}

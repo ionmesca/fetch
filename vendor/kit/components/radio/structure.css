@@ -1,0 +1,10 @@
+.k-radios{display:flex;flex-direction:column;align-items:flex-start}
+.k-radios ui-radio-group{display:flex;flex-direction:column;align-items:flex-start}
+/* Row: options side by side, wrapping onto a new row when they run out of room. */
+.k-radios[data-layout="row"] ui-radio-group{flex-direction:row;flex-wrap:wrap;row-gap:var(--ls-space-xs)}
+.k-radio{display:inline-flex;align-items:flex-start;cursor:pointer}
+/* The box is one line of its label tall and sits on the label's first line, like the checkbox's. */
+.k-radio ui-radio{display:inline-grid;place-items:center;flex:none;inline-size:var(--k-line);block-size:var(--k-line);cursor:pointer;transition-property:background-color,box-shadow;transition-duration:var(--ls-duration);transition-timing-function:var(--ls-ease)}
+.k-radio ui-radio-indicator{display:block;inline-size:40%;block-size:40%;scale:0;transition:scale var(--ls-duration) var(--ls-ease)}
+.k-radio ui-radio-indicator[data-checked]{scale:1}
+.k-radio:has(ui-radio[data-disabled]),.k-radio ui-radio[data-disabled]{cursor:default}

@@ -1,0 +1,48 @@
+{
+  "name": "Drawer",
+  "group": "Overlays",
+  "behaviour": "ui-sdk",
+  "status": "exploring",
+  "root": ".k-drawer",
+  "parts": {
+    "surface": "",
+    "title": " .k-drawer-title",
+    "text": " .k-drawer-text",
+    "body": " .k-drawer-body"
+  },
+  "variants": {},
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "surface": {
+        "rest": {
+          "material": "float",
+          "foreground": "neutral-10",
+          "radius": "xl",
+          "shadow": "xl",
+          "paddingTop": "l",
+          "paddingBottom": "l",
+          "paddingX": "l",
+          "gap": "s",
+          "font": "sans"
+        }
+      },
+      "title": {
+        "rest": {
+          "textSize": "m",
+          "weight": "heavy"
+        }
+      },
+      "text": {
+        "rest": {
+          "textSize": "s",
+          "foreground": "neutral-9"
+        }
+      }
+    }
+  },
+  "anatomy": "A UI SDK drawer: trigger, backdrop, and a panel in three bands: a header (`.k-drawer-head`: the title and its description; with a close, put the title and the close button (`.k-drawer-x`) in `.k-drawer-top`), a body (`.k-drawer-body`) that scrolls, and actions (`.k-actions`) that stay at the bottom. For details a person reads on a phone (a task, a person, a file), add `data-phone=\"page\"` to the `ui-drawer` and a Back button (`.k-drawer-back`, a small ghost button with the chevron-left icon, inside `ui-drawer-close`) as the header's first child: on a phone it then opens as a page of its own.",
+  "layout": "A side panel from the end of the line on a desktop (the right; the left in right-to-left) (spacing xl × 12 wide); on a phone a sheet from the bottom, or, in the page form, the whole screen from the end of the line, square, with Back above the title and no close. Rounded on its open edges only. Padding l, title m over text s. The body takes the room left and scrolls on its own, so long content (a table, a long list) never pushes the actions out; while it can scroll it fades at the edge with more (the scroll cue). Actions wrap when they do not fit. Group the body into sections (`.k-section`: a label over its content, xs apart, l between sections).",
+  "states": "Slides in over the large duration; can be dragged closed; Escape closes. Open from script by setting the element's `open` property. The page form on a phone closes as the drawer does everywhere: its Back button, a swipe toward the edge it came from, Escape, and the phone's own back gesture (UI SDK takes it as a dismissal, so `dismissible=\"false\"` holds it open). It leaves the browser's history as it was: an artifact shares that history with the claude.ai conversation around it.",
+  "completion": "Done: side panel, bottom sheet, phone page form. Not yet: snap points."
+}

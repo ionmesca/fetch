@@ -1,0 +1,68 @@
+{
+  "name": "Card",
+  "group": "Surfaces",
+  "behaviour": "html",
+  "status": "exploring",
+  "root": ".k-card",
+  "parts": {
+    "surface": "",
+    "title": " .k-card-title",
+    "text": " .k-card-text"
+  },
+  "variants": {},
+  "modifiers": {
+    "nested": ":is(.k-card *,.k-dialog *,.k-drawer *,.k-popover *)",
+    "deep": ":is(:is(.k-dialog,.k-drawer,.k-popover) .k-card *,.k-card .k-card *:not(:is(.k-dialog,.k-drawer,.k-popover) *))"
+  },
+  "assign": {
+    "default": {
+      "surface": {
+        "rest": {
+          "material": "frost",
+          "foreground": "neutral-10",
+          "radius": "xl",
+          "paddingTop": "l",
+          "paddingBottom": "l",
+          "paddingX": "l",
+          "gap": "s"
+        }
+      },
+      "title": {
+        "rest": {
+          "textSize": "m",
+          "weight": "heavy"
+        }
+      },
+      "text": {
+        "rest": {
+          "textSize": "s",
+          "foreground": "neutral-9"
+        }
+      }
+    }
+  },
+  "anatomy": "A surface with an optional title and text, holding other pieces: one kind, frost (near-white, its lit edge, at m on the ladder). What pops over content is a popover, menu or dialog, not a card; a group of rows is a List or sections, not cards in a well (kit/interface-judgment.md).",
+  "layout": "A column; content decides the height. Padding l, children s apart, the title xs above its text (title m, text s), actions xxs further down. A card inside another surface (a card, a dialog, a drawer, a popover) steps down once: padding m, children xs apart, its title s (heavy, as a section label), its shadow s and its corner one step down (l), since those surfaces pad it as much as their corner; a card in a card in a surface, m, never further; a dialog, drawer or popover starts the count again. On a phone (640 wide and under) a card on the page pads m, not l, so its content keeps its width at 320.",
+  "states": "None of its own.",
+  "completion": "Done: one card, and its nested step. The float and tray kinds went in round 9 (docs/research/spacing-audit.md).",
+  "assignModifiers": {
+    "nested": {
+      "surface": {
+        "paddingTop": "m",
+        "paddingBottom": "m",
+        "paddingX": "m",
+        "shadow": "s",
+        "radius": "l",
+        "gap": "xs"
+      },
+      "title": {
+        "textSize": "s"
+      }
+    },
+    "deep": {
+      "surface": {
+        "radius": "m"
+      }
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "name": "fetch",
+  "private": true,
+  "type": "module",
+  "description": "Fetch: a scheduled Claude agent keeps a private Notion record of a person's to-dos, and a Claude artifact page shows it",
+  "packageManager": "pnpm@10.32.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node build/plugin.mjs",
+    "build:stand-in": "node build/page.mjs --stub",
+    "test": "node --test \"test/*.test.mjs\"",
+    "check:open": "node scripts/check-open.mjs && node scripts/vendor-kit.mjs --verify",
+    "check:browser": "node checks/look.mjs && node checks/look.mjs --dark && node checks/look.mjs --width=390 && node checks/look.mjs --file=../dist/fetch-stand-in/index.html && node checks/phone-shots.mjs && node checks/phone-shots.mjs --dark && node checks/writes.mjs",
+    "check": "node scripts/check-open.mjs && node scripts/vendor-kit.mjs --verify && node build/plugin.mjs && node --test \"test/*.test.mjs\" && node build/page.mjs --stub && node checks/look.mjs && node checks/look.mjs --dark && node checks/look.mjs --width=390 && node checks/look.mjs --file=../dist/fetch-stand-in/index.html && node checks/phone-shots.mjs && node checks/phone-shots.mjs --dark && node checks/writes.mjs && if command -v claude >/dev/null; then claude plugin validate . --strict && claude plugin validate ./plugins/fetch --strict; else echo 'validate: skipped, no claude CLI on PATH'; fi",
+    "vendor:kit": "node scripts/vendor-kit.mjs",
+    "validate": "claude plugin validate . --strict && claude plugin validate ./plugins/fetch --strict"
+  },
+  "devDependencies": {
+    "@fontsource/figtree": "5.3.1",
+    "@phosphor-icons/core": "2.1.1",
+    "@playwright/test": "1.63.0",
+    "@ui-sdk/core": "0.1.0-beta.20",
+    "@ui-sdk/web": "0.1.0-beta.20",
+    "esbuild": "0.28.2",
+    "simple-icons": "16.40.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

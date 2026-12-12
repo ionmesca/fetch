@@ -1,0 +1,530 @@
+// SHAPE. The schema in code: the person's Notion record (plugins/fetch/skills/setup/references/notion-schema.md, six
+// databases) as the page reads it, and back. One module for what the record looks like: which rows the page reads and
+// the SQL that reads them, those rows as the page's data, and a change on the page as the writes that save it. Pure:
+// no DOM, no network, no clock but days.mjs's. The record module (index.mjs) is its caller; the stand-in for Notion
+// (host/stand-in.mjs) answers from it.
+//
+// Interface:
+//   queries(config, today)        the window's reads, each { key, ds, where, params, test }; `test` says in JavaScript
+//                                 what `where` says in SQL
+//   rowQuery(ds, id), actionQuery(ds, aid)   one row by its page id, or by the Action ID a write gave it
+//   inputOf(q, after)             the connector's query-data-sources input for one page of a query
+//   answer(q, rows, after)        what Notion's SQL returns for that page, from rows as SQL holds them (the stand-in)
+//   toPage(raw, opts)             the rows read, as the page's data
+//   toWrites(before, after, ctx)  a change on the page, as the writes that save it; clearWake(item, nowIso) the one
+//                                 write the page sends outside a change
+//   statusOf(item), STATUS        a to-do's Status, and Notion's names for the page's states
+//   pageId, iso, list, multi, dsUrl, dsId   a row's values as the connector writes them
+// Everything else is internal; forTests holds the row readers test/shape.test.mjs checks one by one.
+//
+// (Was two modules, map.mjs and queries.mjs. Their notes follow.)
+//
+// QUERIES. What the live page reads from Notion, and when (REPORT-BUILD.md, section 5): every open to-do, those closed
+// in the last 14 days, the drafts ready for them, their sessions and activity, the automation's runs of the last week,
+// and meetings from 14 days back to 28 ahead; and, on its own (`past`), the to-dos done 15 to 35 days back, which only
+// Progress counts (five weeks is its longest range): read beside the rest so it lengthens no other read, and kept apart
+// from the to-dos the page works with (toPage, below). Each is one SQL query on one database through the connector's query-data-sources tool, read a page of PAGE
+// rows at a time, in url order. `test` says in JavaScript what the SQL says, so a stand-in for Notion (host/stand-in.mjs)
+// answers exactly what Notion would. (The Daily Roll-up is not read: nothing on the page shows it yet. Reading it into Progress and the
+// calendar's earlier weeks is for later.)
+//
+// The window's edges are days in the reader's time zone. Notion's SQL holds a time as UTC text ("2026-11-23
+// 23:30:00Z") and a day as "2026-11-24", so an edge is two values: the instant its local midnight begins, for a
+// property that carries a time, and the day itself, for one that does not.
+//
+// MAP. The Notion record to the object the page reads (the same object app/main.js reads), and a change on the page
+// back to the Notion writes that save it. test/shape.test.mjs checks both ways.
+//
+// Rows arrive as the Notion connector's SQL mode returns them: one object per page, `url` for the page, a property's
+// value under its name, a date under "date:<name>:start", a multi-select or relation as a JSON array in a string (or
+// an array), a checkbox as "__YES__" / "__NO__". Times are read in the reader's own time zone (the browser's).
+import { DAY_END, DAY_START, addDays, at, dIdx, dayLabel, hasTime, isWorkday, keyOf, longestFree, minOfDay, now, stamp, tm, todayKey, weekday, workdays } from '../days.mjs';
+import { ago, whereShort } from '../text.mjs';
+
+const PAGE = 50;
+/** A data source's collection:// URL, from its id or its URL. */
+export const dsUrl = (id) => (String(id).startsWith('collection://') ? String(id) : `collection://${id}`);
+/** A data source's bare id, for creating a row in it. */
+export const dsId = (id) => String(id).replace(/^collection:\/\//, '');
+
+const raw = (row, name) => String(row[`date:${name}:start`] ?? '');
+const has = (v) => v != null && v !== '';
+/** The instant a local day begins, as Notion's SQL writes a time in UTC: "2026-11-23 23:00:00". */
+const midnight = (day) => at(day, 0).toISOString().slice(0, 19).replace('T', ' ');
+/** SQL: a date property is on or after (`>=`) or before (`<`) the local day whose edge is bound as two params
+ * (midnight's instant, then the day). A value with a time is compared as an instant, a plain day as a day. */
+const edge = (name, op) => `(CASE WHEN length("date:${name}:start") > 10 THEN datetime("date:${name}:start") ${op} datetime(?) ELSE "date:${name}:start" ${op} ? END)`;
+/** The same comparison in JavaScript, for the stand-in and the tests. An empty or unreadable value is never inside. */
+function onEdge(row, name, op, day) {
+  const v = raw(row, name);
+  if (!v) return false;
+  if (v.length > 10) { const t = Date.parse(v.replace(' ', 'T')), m = at(day, 0).getTime(); return Number.isFinite(t) && (op === '>=' ? t >= m : t < m); }
+  return op === '>=' ? v >= day : v < day;
+}
+
+/** The window's queries, for the settings' data sources and the day it is read. */
+export function queries(cfg, today) {
+  const back = addDays(today, -14), ahead = addDays(today, 29), B = [midnight(back), back], A = [midnight(ahead), ahead];
+  const far = addDays(today, -35), F = [midnight(far), far]; // done to-dos, for Progress: five weeks, its longest range
+  const week = addDays(today, -7), W = [midnight(week), week]; // the automation's last runs: a week covers a long weekend
+  return [
+    { key: 'todos', ds: cfg.todosDsId, params: [...B, ...B],
+      where: `("Status" IS NULL OR "Status" NOT IN ('Done', 'Not mine') OR ${edge('Done at', '>=')} OR ("date:Done at:start" IS NULL AND ${edge('Last updated', '>=')}))`,
+      test: (r) => !has(r.Status) || !['Done', 'Not mine'].includes(r.Status) || onEdge(r, 'Done at', '>=', back) || (!has(r['date:Done at:start']) && onEdge(r, 'Last updated', '>=', back)) },
+    { key: 'prepared', ds: cfg.preparedDsId, params: [],
+      where: `"State" = 'Ready'`,
+      test: (r) => r.State === 'Ready' },
+    { key: 'sessions', ds: cfg.sessionsDsId, params: [...B],
+      where: `("State" IS NULL OR "State" NOT IN ('Finished', 'Failed') OR ${edge('Updated at', '>=')})`,
+      test: (r) => !has(r.State) || !['Finished', 'Failed'].includes(r.State) || onEdge(r, 'Updated at', '>=', back) },
+    { key: 'events', ds: cfg.eventsDsId, params: [...B],
+      where: `${edge('When', '>=')} AND ("Kind" IS NULL OR "Kind" NOT IN ('Automation run', 'Person edit'))`,
+      test: (r) => onEdge(r, 'When', '>=', back) && !['Automation run', 'Person edit'].includes(r.Kind) },
+    { key: 'runs', of: 'events', ds: cfg.eventsDsId, params: [...W], // a second read of the Events database (`of`: whose rows it reads)
+      where: `"Kind" = 'Automation run' AND ${edge('When', '>=')}`,
+      test: (r) => r.Kind === 'Automation run' && onEdge(r, 'When', '>=', week) },
+    { key: 'meetings', ds: cfg.meetingsDsId, params: [...B, ...A],
+      where: `${edge('Start', '>=')} AND ${edge('Start', '<')}`,
+      test: (r) => onEdge(r, 'Start', '>=', back) && onEdge(r, 'Start', '<', ahead) },
+    { key: 'past', of: 'todos', ds: cfg.todosDsId, params: [...F, ...B], // a second read of the To-dos database: done before the window, within five weeks
+      where: `"Status" = 'Done' AND ${edge('Done at', '>=')} AND ${edge('Done at', '<')}`,
+      test: (r) => r.Status === 'Done' && onEdge(r, 'Done at', '>=', far) && onEdge(r, 'Done at', '<', back) },
+  ];
+}
+
+/** The tool input for one page of one query: the rows whose url sorts after `after` (the last url of the page before),
+ * fifty at a time, in url order. Paging by key, not by count: a row that leaves the set between two pages (closed,
+ * moved out of the window) shifts nothing, so no row that stays is skipped. ('' starts at the first row.) */
+export function inputOf(q, after = '') {
+  const url = dsUrl(q.ds);
+  return { data: { mode: 'sql', data_source_urls: [url], query: `SELECT * FROM "${url}" WHERE (${q.where}) AND "url" > ? ORDER BY "url" LIMIT ${PAGE}`.replace(/\s+/g, ' ').trim(), params: [...q.params, after] } };
+}
+
+/** One row of a data source, by its page id (32 hex characters, no dashes), wherever it stands: for reading back a
+ * write that was not confirmed, and a row the page created that the window has not returned. */
+export const rowQuery = (ds, id) => ({ key: 'row', ds, params: [id], where: 'instr(replace("url", \'-\', \'\'), ?) > 0', test: (r) => String(r.url || '').replace(/-/g, '').includes(id) });
+/** The row of a data source a write created, by the Action ID it was given (Sessions, Events): for finding a row
+ * whose creation was not confirmed before making it again. (A new row shows in SQL only after a minute or so.) */
+export const actionQuery = (ds, aid) => ({ key: 'action', ds, params: [aid], where: '"Action ID" = ?', test: (r) => r['Action ID'] === aid });
+
+/** What Notion's SQL returns for one page of a query, from rows as its index holds them: the rows the query keeps,
+ * after the url `after`, in url order (SQL compares text byte by byte), PAGE at most. For the stand-in for Notion. */
+export function answer(q, rows, after = '') {
+  const keep = rows.filter(q.test).filter((r) => r.url > String(after ?? '')).sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0));
+  return { results: keep.slice(0, PAGE), has_more: keep.length > PAGE };
+}
+
+
+/* ---------- reading a row ---------- */
+/** A Notion page's id (32 hex characters, no dashes) from its URL or id. */
+export function pageId(v) {
+  const s = String(v || '');
+  // a dashed UUID, else the last run of exactly 32 hex characters (a URL's slug may end in hex letters: "Abc-0123…")
+  const dashed = [...s.matchAll(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi)].pop()?.[0];
+  const plain = [...s.matchAll(/(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])/gi)].pop()?.[0];
+  return (dashed || plain || '').replace(/-/g, '').toLowerCase() || null;
+}
+/** A time as ISO 8601: SQL writes "2026-12-07 16:49:32Z". A plain day stays a day. */
+export const iso = (v) => (v == null || v === '' ? null : String(v).trim().replace(/^(\d{4}-\d{2}-\d{2}) (\d)/, '$1T$2'));
+/** A multi-select or relation: a JSON array in a string, an array, a comma list, or nothing. */
+export function list(v) {
+  if (v == null || v === '') return [];
+  if (Array.isArray(v)) return v.map(String).filter(Boolean);
+  const s = String(v).trim();
+  if (s.startsWith('[')) { try { return JSON.parse(s).map(String).filter(Boolean); } catch { /* not JSON after all */ } }
+  return s.split(',').map((x) => x.trim()).filter(Boolean);
+}
+const yes = (v) => v === true || v === '__YES__' || v === 'true' || v === 1;
+const txt = (v) => (v == null ? null : String(v).trim() || null);
+/** A time or a day, as ISO 8601, or null when it is not one: one malformed value must not stop the read. */
+const valid = (v) => { const s = iso(v); return s && /^\d{4}-\d{2}-\d{2}/.test(s) && Number.isFinite(Date.parse(s)) ? s : null; };
+const date = (row, name) => valid(row[`date:${name}:start`] ?? row[name]);
+const num = (v) => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
+/** A link is followed only when it is https (values from the record are data, never trusted markup). */
+const https = (u) => (/^https:\/\//i.test(String(u || '').trim()) ? String(u).trim() : null);
+/** The last row of a text list: one item per line, or per semicolon when it is all on one line. */
+const lines = (v) => String(v || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+const semis = (v) => String(v || '').split(/;|\r?\n/).map((x) => x.replace(/^[-•*]\s*/, '').trim()).filter(Boolean);
+
+/** The page's six states, and Notion's names for them. */
+export const STATUS = { todo: 'Not started', flight: 'In flight', waiting: 'Waiting', maybe: 'Maybe', done: 'Done', gone: 'Not mine' };
+const STATE_OF = Object.fromEntries(Object.entries(STATUS).map(([k, v]) => [v.toLowerCase(), k]));
+const CLOSED = new Set(['done', 'gone']);
+
+/** The tool a link opens in, by its host: the name of a kit logo, or null. */
+const HOSTS = [['slack.com', 'slack'], ['notion.', 'notion'], ['linear.app', 'linear'], ['github.com', 'github'], ['figma.com', 'figma'], ['loom.com', 'loom'], ['zoom.us', 'zoom'], ['calendar.google', 'google-calendar'], ['mail.google', 'gmail'], ['drive.google', 'google-drive'], ['docs.google', 'google-drive'], ['meet.google', 'google-meet'], ['google.com', 'google'], ['claude.ai', 'claude'], ['webflow.', 'webflow'], ['atlassian.net', 'jira'], ['teams.microsoft', 'microsoft-teams'], ['outlook.', 'outlook'], ['discord.', 'discord'], ['asana.com', 'asana'], ['trello.com', 'trello'], ['cursor.', 'cursor']];
+const toolOf = (url) => { let host = ''; try { host = new URL(url).host; } catch { return null; } return HOSTS.find(([h]) => host.includes(h))?.[1] || null; };
+/** A tool named in the record (Events.Tool, Sessions.Tool) as a kit logo, or null. */
+const LOGOS = { slack: 'slack', notion: 'notion', linear: 'linear', github: 'github', 'google calendar': 'google-calendar', calendar: 'google-calendar', gmail: 'gmail', claude: 'claude', 'claude code': 'claude-code', cursor: 'cursor', figma: 'figma', jira: 'jira', confluence: 'confluence', atlassian: 'atlassian', 'google drive': 'google-drive', drive: 'google-drive', 'google meet': 'google-meet', zoom: 'zoom', loom: 'loom', 'microsoft teams': 'microsoft-teams', teams: 'microsoft-teams', outlook: 'outlook', discord: 'discord', asana: 'asana', trello: 'trello', webflow: 'webflow' };
+const logoOf = (name, url) => LOGOS[String(name || '').toLowerCase()] || toolOf(url);
+
+/** A sticker for an area with none on record, from words in its name. */
+const AREA_MARKS = [[/design system|kit|component/i, '🧩'], [/\bai\b|agent|automation/i, '✨'], [/dashboard/i, '📊'], [/statement|report/i, '🧾'], [/web|site|brand/i, '🌐'], [/plan|roadmap|okr/i, '🧭'], [/help|support|docs/i, '🛟'], [/feedback|research|insight/i, '💬'], [/hiring|team|people/i, '👥']];
+const areaMark = (name) => AREA_MARKS.find(([re]) => re.test(name))?.[1] || '📁';
+
+/** An area's sticker as the record has it, cut to its first character as a reader sees it (one emoji, however many
+ * code points): the property is free text that the automation or anyone with the record can write, and the page
+ * shows it beside every to-do of the area. */
+const SEG = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+const oneMark = (s) => { const first = SEG.segment(String(s || '').trim())[Symbol.iterator]().next().value?.segment || ''; return /[<>&"'\s]/.test(first) ? '' : first; };
+
+/** How much a to-do matters (`Impact`, set by the automation by the person's rules): high, medium, low, or null. */
+const impactOf = (v) => ({ high: 'high', medium: 'medium', low: 'low' })[String(v ?? '').trim().toLowerCase()] || null;
+/** One To-dos row, read. */
+function todoOf(r) {
+  const status = txt(r.Status);
+  return {
+    id: pageId(r.url), url: https(r.url) || r.url || null, title: txt(r.Title) || 'Untitled', status, state: STATE_OF[String(status || '').toLowerCase()] || 'todo',
+    priority: txt(r.Priority), urgent: yes(r.Urgent), urgentReason: txt(r['Urgent reason']), due: keyOf(date(r, 'Due')), doOn: keyOf(date(r, 'Do on')),
+    planStart: date(r, 'Plan start'), planEnd: date(r, 'Plan end'), planBy: txt(r['Plan set by']), estimate: num(r.Estimate),
+    area: txt(r.Area), sticker: oneMark(txt(r['Area sticker'])), type: txt(r.Type), impact: impactOf(r.Impact), side: txt(r.Side), origin: txt(r.Origin), source: txt(r.Source),
+    people: list(r.People), waitingOn: txt(r['Waiting on']), waitingSince: date(r, 'Waiting since'),
+    snoozeUntil: date(r, 'Snooze until'), stateBefore: txt(r['State before snooze']), wake: txt(r['Wake reason']),
+    next: txt(r['Next step']), context: txt(r.Context), decided: semis(r.Decided), open: semis(r['Still open']), outcome: txt(r.Outcome),
+    links: lines(r.Links), related: lines(r['Related work']),
+    partOf: list(r['Part of']).map(pageId), parts: list(r.Parts).map(pageId), follows: list(r.Follows).map(pageId), meeting: list(r.Meeting).map(pageId),
+    locked: list(r['Person-locked fields']), created: date(r, 'Created at') || valid(r.createdTime), doneAt: date(r, 'Done at'),
+    came: valid(r.createdTime) || date(r, 'Created at'), // when the row was written: `Created at` is the source's time, which can be days before
+  };
+}
+const preparedOf = (r) => ({ id: pageId(r.url), url: r.url, headline: txt(r.Headline), todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), text: txt(r.Text) || '', to: txt(r.To), where: txt(r.Where), target: https(r['Target URL']), state: txt(r.State), made: date(r, 'Made at'), expires: date(r, 'Expires at') });
+const sessionOf = (r) => ({ id: pageId(r.url), url: r.url, label: txt(r.Label) || 'Agent session', todo: list(r['To-do']).map(pageId)[0] || null, tool: txt(r.Tool), link: https(r.Link), state: txt(r.State), by: txt(r['Started by']), updated: date(r, 'Updated at'), result: txt(r.Result) });
+const eventOf = (r) => ({ id: pageId(r.url), what: txt(r.What) || '', todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), who: txt(r.Who), where: txt(r.Where), tool: txt(r.Tool), url: https(r['userDefined:URL'] ?? r.URL), when: date(r, 'When'), wrote: valid(r.createdTime) || date(r, 'When') });
+const meetingOf = (r) => ({ id: pageId(r.url), title: txt(r.Title) || 'Busy', focus: /^focus$/i.test(txt(r.Kind) || ''), start: date(r, 'Start'), end: date(r, 'End'), allDay: yes(r['All day']), rsvp: txt(r.RSVP), attendees: list(r.Attendees), link: https(r['Meeting URL']) });
+
+/* ---------- the page's data from the record ---------- */
+/** The automation's newest run, from its heartbeat row (automation-work-template.md, Step 7): when it ran, when the
+ * run before it did (`prev`: what was written after that, the newest run brought; null with one run), and the sources
+ * it could not read in full, each by its first word ("slack 6 channels (…)" is "Slack"). Null with no run. */
+function runOf(rows) {
+  const runs = rows.map((r) => ({ what: txt(r.What) || '', when: date(r, 'When') })).filter((r) => r.when).sort((a, b) => String(a.when).localeCompare(String(b.when))), last = runs.pop();
+  if (!last) return null;
+  const tail = /;\s*errors:\s*(.+)$/i.exec(last.what), n = Number(/(\d+) source errors?/i.exec(last.what)?.[1] || 0);
+  const missed = tail ? [...new Set(tail[1].split(/;\s*/).map((x) => x.trim().split(/[\s(]/)[0]).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1).toLowerCase()))] : [];
+  return { at: last.when, prev: runs.pop()?.when || null, time: tm(last.when), day: keyOf(last.when), missed: missed.length ? missed : n ? ['A source'] : [] };
+}
+
+const first = (name) => String(name || '').trim().split(/\s+/)[0] || '';
+/** A to-do's Links: one per line, "Label | URL". A bare URL is its own label. */
+const linksOf = (rows) => rows.map((l) => { const [a, b] = l.includes('|') ? l.split('|').map((x) => x.trim()) : ['', l.trim()]; const url = https(b); return url ? { label: a || 'Link', url, logo: toolOf(url) } : null; }).filter(Boolean);
+/** A to-do's Related work: one per line, "kind | label | state | url". */
+const KID_STATE = { todo: 'todo', flight: 'flight', waiting: 'waiting', done: 'done' };
+/** A session's State (notion-schema.md, Sessions) as the mark the page has for it: running, it needs you, finished;
+ * one that failed is open again. */
+const RUN_STATE = { started: 'flight', running: 'flight', 'needs you': 'waiting', finished: 'done', failed: 'todo' };
+/** The pull requests a to-do shipped: its Related work lines of kind `pr` that are done and have a link. */
+const shippedOf = (rows) => relatedOf(rows).filter((k) => k.kind === 'pr' && k.state === 'done' && k.url).map(({ label, url }) => ({ label, url }));
+const relatedOf = (rows) => rows.map((l) => { const [kind, label, state, url] = l.split('|').map((x) => x.trim()); return label ? { kind: ['ticket', 'pr', 'doc'].includes(kind) ? kind : 'ticket', label, state: KID_STATE[String(state || '').toLowerCase()] || 'todo', url: https(url) } : null; }).filter(Boolean);
+/* ---------- links Notion turned into mentions ---------- */
+// A URL the automation writes into Links or Related work can come back from Notion as a mention (or a link on the
+// words), and Notion's SQL drops a mention's target: the line comes back with its label and no URL. The connector's
+// fetch of the row still has it, in Notion's markdown. So a row whose link line lost its URL is read again by its id,
+// and each such line takes its URL back from the fetched text (index.mjs, read).
+const LINKED = ['Links', 'Related work'];
+/** A line of the form "label | …" whose last part holds no https URL: a link that lost its target. */
+const lostLine = (l) => l.includes('|') && !/https:\/\//i.test(l.slice(l.lastIndexOf('|')));
+/** Whether a To-dos row (as SQL gives it) has a link line that lost its URL. */
+export const lostLink = (row) => LINKED.some((k) => lines(row[k]).some(lostLine));
+/** The first https URL in a line of Notion's markdown: a mention's url="…", a link's (…), or a bare one. */
+const urlIn = (m) => { const u = /url="(https:\/\/[^"]+)"/i.exec(m)?.[1] || /\]\((https:\/\/[^)\s]+)\)/i.exec(m)?.[1] || /(https:\/\/[^\s<>"|)\]]+)/i.exec(m)?.[1]; return u ? u.replace(/\\(.)/g, '$1').replace(/&amp;/g, '&') : null; };
+/** A line of Notion's markdown as plain words: tags and a link's target gone, escapes undone. */
+const plainIn = (m) => m.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]+>/g, '').replace(/\\(.)/g, '$1').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+/** A row's Links and Related work as the fetched row (`props`, the fetch's properties, in Notion's markdown) holds
+ * them, each line in the form the automation writes ("label | … | URL"): a mention or a link on the words gives its
+ * URL back as the line's last part. A property the fetch does not hold stays as SQL gave it. */
+export function mendLinks(row, props) {
+  const out = { ...row };
+  for (const k of LINKED) {
+    if (props?.[k] == null) continue;
+    out[k] = String(props[k]).split(/<br\s*\/?>|\r?\n/).map((m) => {
+      const u = urlIn(m), words = plainIn(m);
+      if (!u) return words;
+      if (!words.includes('|')) return words && words !== u ? `${words} | ${u}` : u;
+      const parts = words.split('|').map((x) => x.trim()); parts[parts.length - 1] = u; return parts.join(' | ');
+    }).filter(Boolean).join('\n');
+  }
+  return out;
+}
+
+/** "Was due Mon 30 Nov", "Due today", "Due Wed". */
+function dueOf(k, t0) {
+  if (!k) return null;
+  const near = (x) => (Math.abs(dIdx(x)) < 7 ? weekday(x) : dayLabel(x));
+  return k <= t0 ? { late: true, text: k === t0 ? 'Due today' : `Was due ${near(k)}` } : { late: false, text: `Due ${near(k)}` };
+}
+const dayName = (k, t0) => (k === t0 ? 'Today' : dIdx(k) === 1 ? 'Tomorrow' : dayLabel(k));
+
+/** What the person would start with, prepared ahead, from the record's Prepared rows: a message (`Reply`, `Nudge`,
+ * `Email`), or a sheet (`Brief`, `Prep`, `Decision`) to copy, each with its own copy button (`act`). A brief is started
+ * in an agent once copied (`then`); a prep or a decision sheet is copied and read. */
+const COPY = { brief: 'Copy brief', prep: 'Copy prep', decision: 'Copy decision' };
+function startOf(t, { msg, sheet }, who) {
+  if (msg) {
+    const nudge = /^nudge$/i.test(msg.kind), email = /^email$/i.test(msg.kind), word = nudge ? 'nudge' : email ? 'email' : 'reply';
+    const to = who(msg.to) || msg.to || 'them', where = msg.where || (email ? 'email' : 'Slack');
+    return { kind: 'message', word, label: `${nudge ? 'Nudge' : email ? 'Email' : 'Reply'} to ${to} in ${where}`, text: msg.text, act: `Copy ${word}`, then: 'Mark sent', where, to, nudge, url: msg.target, prep: msg.id };
+  }
+  const k = sheet ? String(sheet.kind).toLowerCase() : null;
+  const s = sheet ? { copy: sheet.text, sheet: k, prep: sheet.id, to: k === 'brief' ? sheet.to || null : who(sheet.to) || sheet.to || null, where: sheet.where || null, url: sheet.target } : {};
+  const act = k ? COPY[k] : 'Mark done', then = k === 'brief' ? 'Mark started' : null, type = String(t.type || '').toLowerCase();
+  if (t.state === 'maybe') return { kind: 'decision', label: 'Is this yours?', text: t.next || t.context || '', act: 'It’s mine', then: null, ask: true };
+  if (type === 'decision' || k === 'decision') return { kind: 'decision', label: 'To decide', text: t.next || '', act, then, ...s };
+  if (type === 'review') return { kind: 'review', label: 'To review', text: t.next || '', act, then, ...s };
+  if (type === 'meeting prep' || k === 'prep') return { kind: 'prep', label: 'Prep', text: t.next || '', act, then, ...s };
+  if (k === 'brief') return { kind: 'agent', label: 'An agent can start', text: t.next || '', act, then, ...s };
+  return { kind: 'do', label: 'Next step', text: t.next || '', act: 'Mark done', then: null };
+}
+
+/**
+ * The page's data from the record's rows.
+ *   raw   { todos, prepared, sessions, events, meetings }: arrays of rows as SQL returns them
+ *   opts  { person: the person's full name, directory: { "<first name>": { name, title, img } }, readAt: ISO time
+ *           of the read, seen: { <to-do id>: ISO time last opened }, since: ISO time before which nothing is unread }
+ */
+export function toPage(raw, opts = {}) {
+  const t0 = todayKey(), nowAt = now(), person = String(opts.person || '').trim(), me = first(person).toLowerCase();
+  const directory = opts.directory || {}, seen = opts.seen || {}, since = opts.since || null;
+  const todos = (raw.todos || []).map(todoOf).filter((t) => t.id);
+  const byId = new Map(todos.map((t) => [t.id, t]));
+  const notMe = (n) => n && first(n).toLowerCase() !== me && n.toLowerCase() !== person.toLowerCase();
+  /** A person as the page names them: the directory's key (a first name) when it knows them, else as written. */
+  const who = (n) => { if (!n) return null; const f = first(n); return directory[f] ? f : n.includes(' ') && /^[A-Z]/.test(f) ? f : n; };
+
+  const prepared = (raw.prepared || []).map(preparedOf).filter((p) => p.todo && /^ready$/i.test(p.state || '') && !(p.expires && new Date(p.expires) < nowAt))
+    .sort((a, b) => String(b.made || '').localeCompare(String(a.made || '')));
+  const sessions = (raw.sessions || []).map(sessionOf).filter((s) => s.todo).sort((a, b) => String(a.updated || '').localeCompare(String(b.updated || '')));
+  const meetingsById = new Map((raw.meetings || []).map(meetingOf).filter((m) => m.id && m.start).map((m) => [m.id, m]));
+  /** Who said it, as the activity names them: the person as "You", the automation as Fetch, a runner as an agent, anyone
+   * else by the name the record holds. `key`: the directory's key for their picture. */
+  const speaker = (e) => (e.mine ? { who: 'You', key: null } : /^automation$/i.test(e.who || '') ? { who: 'Fetch', key: null, bot: true } : /^runner$/i.test(e.who || '') ? { who: 'Agent', key: null, bot: true } : { who: e.who || null, key: e.who ? who(e.who) : null });
+  // Events: the person's own edits and the automation's heartbeats are not activity on a to-do. What the person said
+  // in a source (`mine`) is: it tells what was asked of whom. It is in the trail, and never new to them.
+  const isMe = (n) => !!person && !!n && n.toLowerCase() === person.toLowerCase();
+  const events = (raw.events || []).map(eventOf).filter((e) => e.todo && e.when && !/^(person edit|automation run)$/i.test(e.kind || '')).map((e) => ({ ...e, mine: isMe(e.who) }))
+    .sort((a, b) => String(a.when).localeCompare(String(b.when)));
+  const others = events.filter((e) => !e.mine);
+  const of = (rows, id) => rows.filter((x) => x.todo === id);
+
+  const childOf = (t) => t.partOf.some((p) => byId.has(p));
+  /** A session the person started and then undid on the page (written Failed by the person) is no session at all. */
+  const kept = (s) => !(/^failed$/i.test(s.state || '') && /^person$/i.test(s.by || ''));
+  const kidsOf = (t) => {
+    const parts = todos.filter((c) => c.partOf.includes(t.id) || t.parts.includes(c.id)).filter((c) => c.id !== t.id);
+    const runs = of(sessions, t.id).filter(kept);
+    return [
+      ...parts.map((p) => ({ kind: 'part', label: p.title, state: p.state === 'done' ? 'done' : p.state === 'waiting' ? 'waiting' : 'todo' })),
+      ...runs.map((s) => ({ kind: 'agent', label: s.result ? `${s.label}: ${s.result}` : s.label, state: RUN_STATE[String(s.state || '').toLowerCase()] || 'flight', url: s.link, logo: logoOf(s.tool) || 'claude-code' })),
+      ...relatedOf(t.related).map((k) => ({ ...k, logo: toolOf(k.url) })),
+      ...t.follows.filter((f) => byId.has(f)).map((f) => ({ kind: 'follows', label: `Follows: ${byId.get(f).title}`, state: byId.get(f).state === 'done' ? 'done' : 'todo' })),
+    ];
+  };
+
+  /** One to-do as the page holds it. */
+  const itemOf = (t) => {
+    // one message and one sheet at most: a decision sheet before a brief or a prep (Step 6 prepares the one that moves it furthest)
+    const mine = of(prepared, t.id), msg = mine.find((p) => /^(reply|nudge|email)$/i.test(p.kind || '')), sheet = mine.find((p) => /^decision$/i.test(p.kind || '')) || mine.find((p) => /^(brief|prep)$/i.test(p.kind || ''));
+    const line = (e) => ({ where: whereShort(e.where || e.tool || ''), text: e.what || 'Link', when: stamp(e.when), url: e.url, logo: logoOf(e.tool, e.url), tool: e.tool || null, ...speaker(e), ...(e.mine ? { mine: true } : {}), at: e.when });
+    const trail = of(events, t.id).map(line), last = of(others, t.id).map(line).pop();
+    const snoozed = t.snoozeUntil && new Date(t.snoozeUntil) > nowAt;
+    const slot = /^person$/i.test(t.planBy || '') && t.planStart && hasTime(t.planStart) ? (() => { const s = minOfDay(t.planStart), e = t.planEnd && keyOf(t.planEnd) === keyOf(t.planStart) ? minOfDay(t.planEnd) : s + 30; return { day: keyOf(t.planStart), s, e: Math.max(e, s + 15), set: true }; })() : null;
+    const runs = of(sessions, t.id), mineRun = runs.find((s) => /^person$/i.test(s.by || '') && /^(started|running)$/i.test(s.state || ''));
+    const people = [...new Set(t.people.filter(notMe).map(who))];
+    const lastSeen = seen[t.id] || since;
+    const news = of(others, t.id).filter((e) => e.wrote).sort((a, b) => String(a.wrote).localeCompare(String(b.wrote))).pop() || null;
+    const meet = t.meeting.map((id) => meetingsById.get(id)).find(Boolean);
+    return {
+      id: t.id, title: t.title, area: t.area, type: t.type, impact: t.impact, emoji: '',
+      state: t.state, pri: t.priority ? t.priority.toLowerCase() : null, est: t.estimate,
+      waitingOn: t.state === 'waiting' ? t.waitingOn : null, waitingSince: t.state === 'waiting' ? t.waitingSince : null, due: dueOf(t.due, t0), dueOn: t.due, urgent: t.urgent || !!dueOf(t.due, t0)?.late, day: t.doOn, people,
+      ready: t.doOn === t0 || !!msg, unread: !!last && (!lastSeen || String(last.at) > String(lastSeen)),
+      act: last ? { where: last.where, text: last.text, ago: ago(last.at), logo: last.logo, who: last.who, key: last.key, ...(last.bot ? { bot: true } : {}) } : null,
+      start: startOf(t, { msg, sheet }, who),
+      ctx: t.context, decided: t.decided.length ? t.decided.join('; ') : null, openQ: t.open.length ? t.open.join('; ') : null,
+      seen: t.created ? keyOf(t.created) : null, origin: t.origin ? t.origin.toLowerCase() : null, source: t.source ? t.source.split(/[ :(]/)[0].toLowerCase() : null,
+      notion: https(t.url), kids: kidsOf(t), trail: trail.map(({ at: _, ...x }) => x),
+      // every session in the order it was last updated, as the record holds it: the detail shows the newest as it stands
+      runs: of(sessions, t.id).filter(kept).map((s) => ({ label: s.label, logo: logoOf(s.tool) || 'claude-code', tool: s.tool || 'Claude Code', state: String(s.state || 'started').toLowerCase(), by: /^person$/i.test(s.by || '') ? 'you' : 'runner', when: stamp(s.updated), result: s.result, url: s.link })),
+      ...(meet ? { meet: { title: meet.title, day: keyOf(meet.start), s: hasTime(meet.start) ? minOfDay(meet.start) : null, e: meet.end && hasTime(meet.end) && keyOf(meet.end) === keyOf(meet.start) ? minOfDay(meet.end) : null, url: meet.link } } : {}),
+      ...(t.outcome ? { outcome: t.outcome } : {}), ...(CLOSED.has(t.status ? STATE_OF[t.status.toLowerCase()] : '') && t.doneAt ? { closedAt: stamp(t.doneAt) } : {}),
+      links: linksOf(t.links), slot, ...(snoozed ? { snz: { day: keyOf(t.snoozeUntil), min: minOfDay(t.snoozeUntil) } } : {}),
+      ...(t.state === 'flight' && mineRun ? { flightBy: 'you' } : {}),
+      n: { url: t.url, status: t.status, locked: t.locked, wake: t.wake, side: t.side },
+      // what the pup brings (main.js, fetched): when the record got it and from which tool, its latest activity and that
+      // activity's tool, and the automation's own urgent mark with its reason
+      fx: { came: t.came || null, news: news?.wrote || null, entry: logoOf(t.source ? t.source.split(/[:(]/)[0].trim() : ''), tool: news ? logoOf(news.tool, news.url) : null, urgent: !!t.urgent, reason: t.urgentReason || null },
+    };
+  };
+  const items = todos.filter((t) => !CLOSED.has(t.state) && !childOf(t)).map(itemOf);
+  // Closed in the window, as the page would hold them closed: the card in focus, closed elsewhere, shows this (main.js,
+  // adopt). Reopening one puts it back to Not started.
+  const ended = todos.filter((t) => CLOSED.has(t.state) && !childOf(t)).map((t) => ({ ...itemOf({ ...t, state: 'todo' }), ...(t.state === 'done' ? { done: 'Done' } : { gone: true }), ended: true, n: { url: t.url, status: t.status, locked: t.locked, wake: t.wake, side: t.side } }));
+
+  const week = addDays(t0, -7);
+  /** When the automation closed a to-do: the time it wrote the Status change (the person's own closing writes none). */
+  /** The automation's closing of a to-do: the Status change it wrote, the latest (the person's own closing writes none). */
+  const closedBy = (t) => of(events, t.id).filter((e) => /^status change$/i.test(e.kind || '') && e.wrote).sort((a, b) => String(a.wrote).localeCompare(String(b.wrote))).pop() || null;
+  // Done to-dos, for Progress: those in the window, and those done before it (`past`, read on its own: queries.mjs),
+  // which are counted and nothing else: they are no part of the to-dos the page works with, above.
+  const past = (raw.past || []).map(todoOf).filter((t) => t.id && !byId.has(t.id)), known = new Set([...byId.keys(), ...past.map((t) => t.id)]);
+  // Newest first, by the instant each was done: the page writes `Done at` in UTC and the automation with the person's
+  // offset, so the texts do not sort as times.
+  const at_ = (v) => Date.parse(v) || 0;
+  const closed = [...todos, ...past].filter((t) => t.state === 'done' && t.doneAt && !t.partOf.some((p) => known.has(p))).map((t) => ({ t, day: keyOf(t.doneAt) }))
+    .filter(({ day }) => day && day <= t0).sort((a, b) => b.day.localeCompare(a.day) || at_(b.t.doneAt) - at_(a.t.doneAt))
+    .map(({ t, day }) => ({ id: t.id, title: t.title, area: t.area, type: t.type, impact: t.impact, outcome: t.outcome, when: dayName(day, t0), day, at: closedBy(t)?.wrote || null, tool: (() => { const e = closedBy(t); return e ? logoOf(e.tool, e.url) : logoOf(t.source ? t.source.split(/[:(]/)[0].trim() : ''); })(), seen: t.created ? keyOf(t.created) : null, origin: t.origin ? t.origin.toLowerCase() : null, source: t.source ? t.source.split(/[ :(]/)[0].toLowerCase() : null, prs: shippedOf(t.related) }));
+  const done = closed.filter((x) => x.day > week).map(({ id, title, area, outcome, when, day }) => ({ id, title, area, outcome, when, day }));
+
+  // The calendar: fifteen working days; meetings by the minute (not declined, not all day), all-day ones by title, and
+  // the person's focus blocks (Kind = Focus) on their own: they are time kept for work, never a meeting.
+  const cal = (raw.meetings || []).map(meetingOf).filter((m) => m.start && !/^declined$/i.test(m.rsvp || ''));
+  const meetings = cal.filter((m) => !m.focus || m.allDay || !hasTime(m.start)), focus = cal.filter((m) => m.focus && !m.allDay && hasTime(m.start));
+  const block = (k) => (m) => { const s = minOfDay(m.start), e = m.end && keyOf(m.end) === k ? minOfDay(m.end) : m.end ? 24 * 60 : s + 30; return { s, e: Math.max(e, s + 15), at: tm(m.start), title: m.title }; };
+  const everyDay = workdays(15).map((k) => ({
+    key: k, label: dayName(k, t0), short: dayLabel(k),
+    // an all-day meeting covers its first day up to, not including, its end day (as calendars write it)
+    allDay: meetings.filter((m) => m.allDay || !hasTime(m.start)).filter((m) => { const a = keyOf(m.start), b = m.end ? keyOf(m.end) : a; return k === a || (a < k && k < b); }).map((m) => m.title),
+    meetings: meetings.filter((m) => !m.allDay && hasTime(m.start) && keyOf(m.start) === k).map(block(k)).sort((a, b) => a.s - b.s),
+    focus: focus.filter((m) => keyOf(m.start) === k).map(block(k)).sort((a, b) => a.s - b.s),
+  }));
+  const readTo = cal.map((m) => keyOf(m.start)).filter(Boolean).sort().pop() || t0;
+  // The working days behind, back to the first the read holds (14), with their meetings: how many, and the longest
+  // stretch from 9:00 to 18:00 none of them covers. Track progress tells a focused day from a scattered one by it.
+  const met = [];
+  for (let k = addDays(t0, -13); k <= t0; k = addDays(k, 1)) {
+    if (!isWorkday(k)) continue;
+    const blocks = meetings.filter((m) => !m.allDay && hasTime(m.start) && keyOf(m.start) === k).map(block(k)); // a focus block is no meeting: it leaves the day focused
+    met.push({ day: k, n: blocks.length, free: longestFree(blocks, DAY_START, DAY_END) });
+  }
+
+  const named = new Set(items.flatMap((t) => [...t.people, t.start.to].filter(Boolean)));
+  const people = Object.fromEntries([...named].filter((n) => directory[n]).map((n) => [n, directory[n]]));
+  const areas = {};
+  for (const t of todos) if (t.area && !areas[t.area]) areas[t.area] = t.sticker || null;
+  for (const a of Object.keys(areas)) areas[a] ||= areaMark(a);
+  const readAt = opts.readAt || nowAt.toISOString();
+  const run = runOf(raw.runs || []);
+  return {
+    today: t0, dateLine: dayLabel(t0), now: nowAt.getHours() * 60 + nowAt.getMinutes(), asOf: `${dayLabel(keyOf(readAt))}, ${tm(readAt)}`,
+    items, ended, days: everyDay.slice(0, 5), done, ahead: everyDay.slice(5), readTo, closed, met, people, areas, run, me: person || null,
+  };
+}
+
+/* ---------- a change on the page, as Notion writes ---------- */
+/** What a to-do's Status is on the page: closed, else its state. */
+export const statusOf = (t) => (t.done ? STATUS.done : t.gone ? STATUS.gone : STATUS[t.state] || STATUS.todo);
+const isoAt = (day, min) => at(day, Math.floor(min / 60), min % 60).toISOString();
+const sameSlot = (a, b) => (!a?.set && !b?.set) || (!!a?.set && !!b?.set && a.day === b.day && a.s === b.s && a.e === b.e);
+const sameSnz = (a, b) => (!a && !b) || (!!a && !!b && a.day === b.day && a.min === b.min);
+/** A date property: its start, and whether it has a time; null clears it. */
+function setDate(props, name, value, { time = true } = {}) {
+  props[`date:${name}:start`] = value ?? null;
+  if (value != null) props[`date:${name}:is_datetime`] = time ? 1 : 0;
+}
+/** A multi-select's value, as the connector's update tool takes it. */
+export const multi = (values) => JSON.stringify([...new Set(values)]);
+
+/**
+ * The writes that save one change: for each to-do that differs between `before` and `after` (arrays of the page's
+ * items), the to-do's own properties (with Person-locked fields grown where the schema says an edit locks), the rows
+ * of other databases it touches (a draft marked used, a session started), and one Events row.
+ *   ctx  { person, nowIso, uid(): unique id, ds: { todos, prepared, events, sessions }, locked(id): fields this page
+ *          already locked, session(id): the Sessions page this page started for the to-do, if any }
+ * Returns [{ tool, input, todo, ds?, key?, main?, locks?, wake?, need?, copied?, copyOf?, cancel?, withCancel?, event? }], in the order they should
+ * run: per to-do, its own write first (`main`: the change itself, `locks`: the fields it locks), then the other rows,
+ * then its event (`event`). `ds` is the data source an update's row is in; `key` marks a created row whose id the
+ * caller keeps (session:<to-do id>). Every created row (a session, an Events line) carries its own Action ID, by which a
+ * create that was not confirmed is found before it is made again. The record (index.mjs) reads each row just before
+ * writing it and decides from what Notion holds: the to-do's locks are the ones it holds now with this change's added;
+ * a write to another row is sent only while that row holds `need`; a session's cancel (`cancel`) that is not sent
+ * takes its brief's return (`withCancel`) with it.
+ *
+ * A session is started only when `flightBy` appears (Mark started) and cancelled only when it goes (Undo, Put back):
+ * a change of state alone never touches a session or its brief. A session that has moved on is left as it is.
+ */
+export function toWrites(before, after, ctx) {
+  const ops = [], was = new Map(before.map((t) => [t.id, t]));
+  const nowIso = ctx.nowIso;
+  for (const a of after) {
+    const b = was.get(a.id); if (!b || b === a) continue;
+    const page = a.n?.url || a.notion; if (!page) continue;
+    const props = {}, locks = [], what = [], own = [];
+    const sb = statusOf(b), sa = statusOf(a), closed = (s) => s === STATUS.done || s === STATUS.gone;
+    // 1. ticked done, a state, not mine
+    if (sb !== sa) {
+      props.Status = sa; locks.push('Status');
+      if (closed(sa)) { setDate(props, 'Done at', nowIso); what.push(sa === STATUS.done ? 'Marked done' : 'Marked not mine'); }
+      else if (closed(sb)) { setDate(props, 'Done at', null); what.push(`Put back to ${sa}`); }
+      else what.push(`Set to ${sa}`);
+      if (sb === STATUS.waiting && sa !== STATUS.waiting && !closed(sa)) { props['Waiting on'] = null; setDate(props, 'Waiting since', null); }
+    }
+    // Waiting: on whom, and since when. A message just sent starts the wait now, even on a to-do already waiting; a
+    // wait put back (Undo, "Put back") keeps the time it began, which the to-do carries (waitingSince).
+    const sent = b.start?.kind === 'message' && a.start?.kind !== 'message', unsent = a.start?.kind === 'message' && b.start?.kind !== 'message';
+    if (sa === STATUS.waiting && (sb !== sa || sent || unsent || (a.waitingSince ?? null) !== (b.waitingSince ?? null))) {
+      if (a.waitingOn) { props['Waiting on'] = a.waitingOn; locks.push('Waiting on'); }
+      setDate(props, 'Waiting since', sent ? nowIso : a.waitingSince || nowIso);
+    } else if (sa === STATUS.waiting && a.waitingOn !== b.waitingOn) { props['Waiting on'] = a.waitingOn || null; locks.push('Waiting on'); what.push('Changed who it waits on'); }
+    // 2. snooze (snooze is not a state: the state it had is kept beside it)
+    if (!sameSnz(a.snz, b.snz)) {
+      if (a.snz) { setDate(props, 'Snooze until', isoAt(a.snz.day, a.snz.min)); props['State before snooze'] = sa; what.push(`Snoozed until ${a.snz.day} ${String(Math.floor(a.snz.min / 60)).padStart(2, '0')}:${String(a.snz.min % 60).padStart(2, '0')}`); }
+      else { setDate(props, 'Snooze until', null); props['State before snooze'] = null; what.push('Woken'); }
+    }
+    if (b.n?.wake && !a.n?.wake) props['Wake reason'] = null;
+    // 3. a message marked sent, or a draft dismissed: the Prepared row says so
+    const prepB = b.start?.prep, prepA = a.start?.prep;
+    const P = ctx.ds?.prepared, S = ctx.ds?.sessions;
+    // a draft is marked used only while it still holds the words the person copied (`copied`: the source compares them)
+    if (sent && prepB) { own.push({ ...when(update(prepB, { State: 'Used', ...dates({ 'Used at': nowIso }) }, a.id, [], P), { State: 'Ready' }), copied: b.start.text ?? '', copyOf: 'draft' }); what.push(`Marked sent to ${b.start.to}`); }
+    else if (unsent && prepA) { own.push(when(update(prepA, { State: 'Ready', ...dates({ 'Used at': null }) }, a.id, [], P), { State: 'Used' })); what.push('Marked not sent'); }
+    if (a.start?.dismissed && !b.start?.dismissed && prepA) { own.push(when(update(prepA, { State: 'Dismissed' }, a.id, [], P), { State: 'Ready' })); what.push('Dismissed a draft'); }
+    else if (b.start?.dismissed && !a.start?.dismissed && prepA) { own.push(when(update(prepA, { State: 'Ready' }, a.id, [], P), { State: 'Dismissed' })); what.push('Brought a draft back'); }
+    // 4. started by the person: a Sessions row says so, and the brief it started from is used
+    // the brief it started from is used; a prep or decision sheet stays ready to read
+    const brief = a.start?.kind !== 'message' && (a.start?.sheet ?? 'brief') === 'brief' ? a.start?.prep : null;
+    if (a.flightBy && !b.flightBy) {
+      own.push({ tool: 'notion-create-pages', todo: a.id, key: `session:${a.id}`, input: { parent: { data_source_id: ctx.ds.sessions }, pages: [{ properties: { Label: a.title, 'Action ID': `page-${ctx.uid()}`, 'To-do': [page], Tool: 'Claude Code', State: 'Started', 'Started by': 'Person', ...dates({ 'Updated at': nowIso }) } }], allow_async: false } });
+      if (brief) own.push({ ...when(update(brief, { State: 'Used', ...dates({ 'Used at': nowIso }) }, a.id, [], P), { State: 'Ready' }), ...(b.start?.copy != null ? { copied: b.start.copy, copyOf: 'brief' } : {}) });
+      what.push('Marked started');
+    } else if (b.flightBy && !a.flightBy) {
+      // cancelled only while it is still the page's own Started, with no result; its brief goes back with it
+      const s = ctx.session?.(a.id);
+      if (s) own.push({ ...when(update(s, { State: 'Failed', Result: 'Undone on the page', ...dates({ 'Updated at': nowIso }) }, a.id, [], S), { State: 'Started', Result: null }), cancel: true });
+      if (brief) own.push({ ...when(update(brief, { State: 'Ready', ...dates({ 'Used at': null }) }, a.id, [], P), { State: 'Used' }), ...(s ? { withCancel: true } : {}) });
+      what.push('Marked not started');
+    }
+    // 5. a plan: a time the person set, or a day
+    if (!sameSlot(a.slot, b.slot)) {
+      if (a.slot?.set) { setDate(props, 'Plan start', isoAt(a.slot.day, a.slot.s)); setDate(props, 'Plan end', isoAt(a.slot.day, a.slot.e)); props['Plan set by'] = 'Person'; locks.push('Plan'); what.push(`Planned ${a.slot.day}`); }
+      else { setDate(props, 'Plan start', null); setDate(props, 'Plan end', null); props['Plan set by'] = null; what.push('Unplanned'); }
+    }
+    if ((a.day || null) !== (b.day || null)) { setDate(props, 'Do on', a.day || null, { time: false }); locks.push('Do on'); if (!what.some((w) => w.startsWith('Planned'))) what.push(a.day ? `Moved to ${a.day}` : 'No day'); }
+    // 6. edits to priority, area, type, due day, estimate
+    const edit = (field, va, vb, value) => { if ((va ?? null) !== (vb ?? null)) { props[field] = value; locks.push(field); what.push(`Changed ${field.toLowerCase()}`); } };
+    edit('Priority', a.pri, b.pri, a.pri ? a.pri[0].toUpperCase() + a.pri.slice(1) : null);
+    edit('Area', a.area, b.area, a.area || null);
+    edit('Type', a.type, b.type, a.type || null);
+    edit('Estimate', a.est, b.est, a.est ?? null);
+    if ((a.dueOn || null) !== (b.dueOn || null)) { setDate(props, 'Due', a.dueOn || null, { time: false }); locks.push('Due'); what.push('Changed due day'); }
+
+    if (!Object.keys(props).length && !what.length) continue;
+    if (Object.keys(props).length) {
+      setDate(props, 'Last updated', nowIso);
+      if (locks.length) props['Person-locked fields'] = multi([...(b.n?.locked || []), ...(ctx.locked?.(a.id) || []), ...locks]);
+      // `wake`: the Wake reason this change saw; the source clears it only while Notion still holds that one
+      ops.push({ ...update(page, props, a.id, locks, ctx.ds?.todos), main: true, ...('Wake reason' in props ? { wake: b.n.wake } : {}) });
+    }
+    ops.push(...own);
+    ops.push({ tool: 'notion-create-pages', todo: a.id, event: true, input: { parent: { data_source_id: ctx.ds.events }, pages: [{ properties: { What: what.join('; ') || 'Edited on the page', 'Action ID': `page-${ctx.uid()}`, 'To-do': [page], Kind: 'Person edit', Who: ctx.person || 'Person', Where: 'Page', Tool: 'Page', ...dates({ When: nowIso }) } }], allow_async: false } });
+  }
+  return ops;
+}
+function dates(map) { const p = {}; for (const [k, v] of Object.entries(map)) setDate(p, k, v); return p; }
+/** A write to another row that only means something while that row is as the page left it (`need`: property → value,
+ * null for empty). The source reads the row first, and leaves it alone when it has moved on. */
+const when = (op, need) => ({ ...op, need });
+function update(page, properties, todo, locks = [], ds) { return { tool: 'notion-update-page', todo, locks, ...(ds ? { ds } : {}), input: { page_id: page, command: 'update_properties', properties, allow_async: false } }; }
+/** The write that clears a to-do's Wake reason once the person has seen it back. */
+export const clearWake = (item, nowIso) => update(item.n?.url || item.notion, { 'Wake reason': null, ...dates({ 'Last updated': nowIso }) }, item.id);
+
+/** The row readers and SQL helpers above, for test/shape.test.mjs to check one by one. Not for the page. */
+export const forTests = { midnight, todoOf, runOf, linksOf, relatedOf, shippedOf, oneMark };

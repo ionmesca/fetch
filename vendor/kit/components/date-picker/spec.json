@@ -1,0 +1,104 @@
+{
+  "name": "Date picker",
+  "group": "Forms",
+  "behaviour": "ui-sdk",
+  "status": "exploring",
+  "root": ".k-date",
+  "parts": {
+    "input": {
+      "sel": "ui-date-picker-input input",
+      "own": true
+    },
+    "placeholder": {
+      "sel": "ui-date-picker-input input::placeholder",
+      "own": true
+    },
+    "popup": " ui-date-picker-content",
+    "heading": " ui-calendar-heading",
+    "weekday": " ui-calendar-weekday",
+    "day": {
+      "sel": "ui-calendar-day",
+      "own": true
+    }
+  },
+  "variants": {},
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "input": {
+        "rest": {
+          "background": "neutral-1",
+          "foreground": "neutral-10",
+          "borderWidth": "s",
+          "borderColor": "field-border",
+          "radius": "control",
+          "paddingX": "m",
+          "paddingTop": "s",
+          "paddingBottom": "s",
+          "textSize": "input",
+          "font": "sans",
+          "shadow": "s"
+        },
+        "focus": {
+          "borderColor": "accent"
+        }
+      },
+      "placeholder": {
+        "rest": {
+          "foreground": "neutral-8"
+        }
+      },
+      "popup": {
+        "rest": {
+          "material": "float",
+          "foreground": "neutral-10",
+          "radius": "l",
+          "shadow": "l",
+          "paddingTop": "m",
+          "paddingBottom": "m",
+          "paddingX": "m",
+          "gap": "s",
+          "font": "sans"
+        }
+      },
+      "heading": {
+        "rest": {
+          "textSize": "m",
+          "weight": "heavy"
+        }
+      },
+      "weekday": {
+        "rest": {
+          "textSize": "xs",
+          "foreground": "neutral-8"
+        }
+      },
+      "day": {
+        "rest": {
+          "radius": "s",
+          "textSize": "s",
+          "controlSize": "xl"
+        },
+        "hover": {
+          "background": "neutral-3"
+        },
+        "current": {
+          "background": "quiet",
+          "foreground": "neutral-10",
+          "weight": "heavy"
+        },
+        "selected": {
+          "background": "neutral-10",
+          "foreground": "neutral-1"
+        },
+        "disabled": {
+          "foreground": "neutral-6"
+        }
+      }
+    }
+  },
+  "anatomy": "A UI SDK date picker: a typed date field, a calendar button, and a popup month with previous and next.",
+  "layout": "The field and its button in a row; the field is text `input` (s; m on a phone) with s above and below and m at the sides (44, as tall as the button; 48 on a phone). The field's date and the days take even-width figures. The month opens under them: padding m, the month's name m, weekdays small print (xs), days text s in cells of spacing xl. The month is capped at the room the screen has and scrolls.",
+  "states": "Field: one focus treatment, the kit's focus ring with its edge turned to the accent. Days: hover, today (a quiet fill and heavy figures), selected (filled with ink), outside the range. Typing a date and Enter commits it.",
+  "completion": "Done: one date. Not yet: ranges."
+}

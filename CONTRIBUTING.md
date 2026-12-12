@@ -1,0 +1,79 @@
+# Contributing to Fetch
+
+Fetch is in early alpha and has no public remote yet. This file says how a change is made, proven and released. Agents
+also read [AGENTS.md](AGENTS.md), which holds the route for each kind of change and the rules that hold; the code's
+shape is in [docs/architecture.md](docs/architecture.md).
+
+## Set up
+
+Node 24 or later and pnpm 10.
+
+```
+pnpm install
+npx playwright install chromium
+pnpm check
+```
+
+`pnpm check` passes on a fresh clone with no account and no private file: every check runs over the stand-in for
+Claude's artifact runtime and an invented Notion record (`host/`).
+
+## The checks
+
+| Command | What it proves |
+| --- | --- |
+| `pnpm check:open` | The open-source guard (`scripts/check-open.mjs`): no tracked file holds a real person's full name, an absolute path, or a live Notion, artifact, scheduled-task or Slack ID, nor any word in the maintainer's git-ignored `private/check-open.local.json` (licensed names, the kit's company, a handle); and `vendor/kit/` matches `VENDOR.json` (`scripts/vendor-kit.mjs --verify`) |
+| `pnpm test` | Unit tests through each module's interface: days and the clock (`test/days.test.mjs`), Progress's counts (`signals`), the trail's text helpers (`text`), the record's shape both ways (`shape`), and the save checks (`save.test.mjs` runs `test/save-checks.mjs`: every change that writes more than one row, with each write refused, hung and late) |
+| `pnpm build` | Rebuilds the page template into the plugin with `SHA256SUMS`, and stops if its config block holds anything but placeholders |
+| `pnpm build:stand-in` | `dist/fetch-stand-in.html`: the page over the stand-in, and the same page split into its five files |
+| `pnpm check:browser` | Over the stand-in page: `checks/look.mjs` at desktop width, dark, and 390 px wide (clicks through every state and keeps screenshots in `shots/polish/`), and once more on the split page (`--file=../dist/fetch-stand-in/index.html`: `index.html` and its four files, the shape people get); phone screenshots light and dark (`shots/phone/`); `checks/writes.mjs` (each control's calls to Notion and the properties in them) |
+| `pnpm validate` | `claude plugin validate --strict` on the marketplace and the plugin |
+| `pnpm check` | All of the above, in order; `pnpm validate` runs when the `claude` CLI is on PATH and is skipped with a line saying so otherwise. The gate before every commit |
+
+Each check prints one line per case, `ok` or `FAIL`; the browser runs end with the errors the page logged, which must
+read `no errors logged`. Until [docs/OPEN.md](docs/OPEN.md) items 1 and 4 close (licence and plugin icon),
+`pnpm validate` exits 0 (`Validation passed`) with expected directory-submission warnings for `LICENSE` and the icon;
+those do not fail the check.
+
+Not in the gate yet: a compare of the committed page files with a fresh build, and the worst-case datasets
+([docs/OPEN.md](docs/OPEN.md)). After a change to how the page draws long or many things, look at it against the
+worst cases listed in [docs/design.md](docs/design.md) by hand.
+
+## Data
+
+Made-up data only. Fixtures, screenshots, test names and commit messages hold no real to-do, person, channel,
+meeting or message. When a check needs a new kind of row, add it to `host/fixtures.mjs` with invented words.
+
+The stand-in lags the way Notion's SQL does (a property change shows after 15 to 20 seconds, a new row after about a
+minute, a fetch by id at once). Keep it that way: the save path's worst bugs showed only against a lagging record.
+
+## Review
+
+- **Code that saves to Notion** (`app/record/`) gets a review by a second model that did not write it, with the save
+  checks' three questions: does the screen show what a fresh read of Notion would show, is "Saved" said only over the
+  whole change, and does Retry end with every part in Notion exactly once.
+- **Instruction text** (the skills, their references, the automation template, `CHANGES.md`) gets a second-model
+  review before release, and one run through the installed command in a fresh chat.
+- **A change to the automation** is proven by one run on a throwaway Notion record, with the four checks in
+  [AGENTS.md](AGENTS.md) ("Change what the scheduled agent does").
+
+## Release
+
+A release is one commit (or one merge) that holds:
+
+1. The source change, `pnpm check` passing.
+2. The rebuilt `plugins/fetch/skills/setup/assets/fetch-page/` files and their `SHA256SUMS`.
+3. A `CHANGES.md` entry under the new template version: **Before** and **After** texts for an `automation` change, the
+   property, option or view for a `record` change, and `**Files:**` naming the app's files for a `page` change.
+4. `template_version` raised in the Settings block of `automation-work-template.md`.
+5. `version` raised in `plugins/fetch/.claude-plugin/plugin.json`, the template version as its major number. Installs
+   pin to this version, so a commit that does not raise it reaches nobody.
+6. `pnpm validate` passing.
+
+Tag the commit with the version. A draft version stays marked as a draft in `CHANGES.md` and as a pre-release in
+`plugin.json` (version 5 is `5.0.0-alpha`).
+
+## The kit and the brand
+
+`vendor/kit/` is a copy of an upstream design kit and is never edited here; re-vendor with
+`pnpm vendor:kit <kit checkout>` in its own commit. The brand seam (`brand/`) is where fonts, icons, colour values and
+tool marks enter a build; anything added there must be openly licensed and listed in [NOTICE](NOTICE).

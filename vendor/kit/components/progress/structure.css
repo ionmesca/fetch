@@ -1,0 +1,15 @@
+.k-progress{display:grid;grid-template-columns:1fr auto;align-items:baseline;inline-size:100%;min-inline-size:calc(var(--ls-space-xl) * 2)}
+.k-progress ui-progress-value{font-variant-numeric:tabular-nums}
+.k-progress ui-progress-track{grid-column:1/-1;display:block;position:relative;overflow:hidden;inline-size:auto}
+.k-progress ui-progress-indicator{position:absolute;inset-block:0;inset-inline-start:0;inline-size:var(--progress-value,0%);transition:inline-size var(--ls-duration-large) var(--ls-ease)}
+/* A bar takes its container's width. Inline, when there is no label (a table cell, a list row): the track takes the row,
+   never shorter than the bar's own minimum, and the value sits at its end, keeping the width of "100%" (a hidden line of
+   no height) so bars in a column line up. */
+.k-progress:not(:has(> ui-progress-label)){align-items:center;column-gap:var(--ls-space-xs)}
+.k-progress:not(:has(> ui-progress-label)) ui-progress-track{grid-area:1/1;min-inline-size:calc(var(--ls-space-xl) * 1.5)}
+.k-progress:not(:has(> ui-progress-label)) ui-progress-value{grid-area:1/2;display:flex;flex-direction:column;align-items:flex-end}
+.k-progress:not(:has(> ui-progress-label)) ui-progress-value::before{content:"100%";block-size:0;overflow:hidden;visibility:hidden}
+/* Indeterminate: a short fill sweeps across the track. Where motion is off or reduced the sweep does not run and the
+   track shows full. */
+.k-progress[data-indeterminate] ui-progress-indicator{inline-size:100%;animation:k-progress-sweep calc(var(--ls-duration-large) * 5) var(--ls-ease-large) infinite}
+@keyframes k-progress-sweep{from{inset-inline-start:-40%;inline-size:40%}to{inset-inline-start:100%;inline-size:40%}}

@@ -1,0 +1,53 @@
+{
+  "name": "Menu",
+  "group": "Overlays",
+  "behaviour": "ui-sdk",
+  "status": "exploring",
+  "root": ".k-menu",
+  "parts": {
+    "list": "",
+    "item": {
+      "sel": "ui-menu-item",
+      "own": true
+    }
+  },
+  "variants": {},
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "list": {
+        "rest": {
+          "material": "float",
+          "foreground": "neutral-10",
+          "radius": "m",
+          "shadow": "l",
+          "paddingTop": "xxs",
+          "paddingBottom": "xxs",
+          "paddingX": "xxs",
+          "textSize": "s",
+          "font": "sans",
+          "gap": "xxs"
+        }
+      },
+      "item": {
+        "rest": {
+          "radius": "xs",
+          "paddingX": "xs",
+          "paddingTop": "xs",
+          "paddingBottom": "xs",
+          "gap": "xs"
+        },
+        "highlighted": {
+          "background": "neutral-3"
+        },
+        "disabled": {
+          "foreground": "neutral-7"
+        }
+      }
+    }
+  },
+  "anatomy": "A UI SDK menu: a trigger and a list of actions.",
+  "layout": "The list opens under the trigger, at least its width; padding xxs, items xxs apart. An item is text s with xs all round (36). The list never runs off screen: it is capped at the room the screen has and scrolls.",
+  "states": "Items: highlighted, disabled. Arrow keys move, Enter runs, Escape closes.",
+  "completion": "Done. Not yet: a destructive item, submenus."
+}

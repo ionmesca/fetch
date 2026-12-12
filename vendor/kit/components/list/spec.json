@@ -1,0 +1,118 @@
+{
+  "name": "List",
+  "group": "Surfaces",
+  "behaviour": "html",
+  "status": "exploring",
+  "root": ".k-list",
+  "parts": {
+    "list": "",
+    "row": " .k-list-row",
+    "lead": " .k-list-lead",
+    "main": " .k-list-main",
+    "meta": " .k-list-meta",
+    "time": " .k-list-time",
+    "bar": " .k-list-bar",
+    "now": " .k-list-row[data-now]",
+    "nowTime": " .k-list-row[data-now] .k-list-time",
+    "line": " .k-list-now-line",
+    "mutedTitle": " .k-list-row[data-muted] .k-list-title",
+    "mutedMeta": " .k-list-row[data-muted] .k-list-meta",
+    "mutedTime": " .k-list-row[data-muted] .k-list-time",
+    "selected": " .k-list-row:is([aria-current=\"true\"],[data-selected])"
+  },
+  "variants": {
+    "agenda": "[data-variant=\"agenda\"]"
+  },
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "list": {
+        "rest": {
+          "foreground": "neutral-10",
+          "font": "sans",
+          "textSize": "s"
+        }
+      },
+      "row": {
+        "rest": {
+          "paddingTop": "xs",
+          "paddingBottom": "xs",
+          "gap": "s"
+        }
+      },
+      "lead": {
+        "rest": {
+          "foreground": "neutral-8"
+        }
+      },
+      "main": {
+        "rest": {
+          "gap": "xxs"
+        }
+      },
+      "meta": {
+        "rest": {
+          "foreground": "neutral-8",
+          "textSize": "xs",
+          "lineHeight": "s",
+          "gap": "xs"
+        }
+      },
+      "time": {
+        "rest": {
+          "foreground": "neutral-8",
+          "textSize": "xs",
+          "lineHeight": "s",
+          "font": "sans"
+        }
+      },
+      "bar": {
+        "rest": {
+          "radius": "full"
+        }
+      },
+      "now": {
+        "rest": {
+          "foreground": "danger",
+          "paddingTop": "zero",
+          "paddingBottom": "zero"
+        }
+      },
+      "nowTime": {
+        "rest": {
+          "foreground": "danger"
+        }
+      },
+      "line": {
+        "rest": {
+          "background": "danger"
+        }
+      },
+      "mutedTitle": {
+        "rest": {
+          "foreground": "neutral-8"
+        }
+      },
+      "mutedMeta": {
+        "rest": {
+          "foreground": "neutral-7"
+        }
+      },
+      "mutedTime": {
+        "rest": {
+          "foreground": "neutral-7"
+        }
+      },
+      "selected": {
+        "rest": {
+          "background": "quiet",
+          "radius": "s"
+        }
+      }
+    }
+  },
+  "anatomy": "Rows grouped by space, with no card and no dividers. A list is `ul.k-list` with `role=\"list\"` (its list-style is none, which drops list semantics in Safari and VoiceOver without the role) of `li.k-list-row`; a row is a lead (`.k-list-lead`: a time, a checkbox, an icon or a logo), a main part (`.k-list-main`: `.k-list-title`, and an optional `.k-list-meta` line of small print, badges or logos; a badge or a logo goes in `.k-keep` with the words it belongs to, so a narrow column never wraps it onto a line alone) and a trail (`.k-list-trail`: an action, such as a menu's icon button). `data-muted` on a row quiets it (a past meeting, a done task): its text steps down to muted colours and its decoration (the bar, badges, logos) fades, while its controls (a checkbox, a menu button) keep their own look. A title a person opens is a `button.k-list-title` (it opens the row's details) or an `a.k-list-title` (it goes somewhere): the button keeps the title's look and underlines on hover, the link is ink and underlined as a link in running text. The row whose details are open carries `aria-current=\"true\"` (or `data-selected`): a quiet fill that reaches xs past the row's sides, so its words do not move. `data-divided` on the list puts a hairline between rows, for a long list where space alone cannot carry it. The agenda form (`data-variant=\"agenda\"`): the lead is the time (`time.k-list-lead.k-list-time`), then a short bar in the row's category colour (`i.k-list-bar` with `style=\"--k-bar:var(--ls-cat-1)\"`), then the title; the now marker is a row of its own (`li.k-list-row[data-now]`: the time and `.k-list-now-line`, with the word Now for a screen reader in `.k-list-now-label`).",
+  "layout": "A column; rows are text s with xs above and below (36 for one line) and no gap between them, so the rows' own padding is the space that groups them; the lead sits s from the main part, centred on the title's first line; a meta line sits xxs under the title, its badges xs apart; the trail is centred on the title's first line, as the lead is, and may be as tall as the small control step (36), reaching into the row's padding, so a menu button does not make a row taller and stays by the title when the meta line wraps. Agenda: the time is small print (xs on a line of s) in the sans with even-width figures, in a column xxl wide (48; Today's was 46); the bar is xxs wide (4) and one line tall (20), round, in the category colour; the title stays on one line and ends in an ellipsis. The now row is the time and a line as thick as border l (2) starting at the bar, with a dot of spacing xs (8) on the bar's centre, both in the attention colour (danger). A muted row's title is neutral-8 and its meta and time neutral-7 (at least 4.5:1 and 3:1 on a card, light and dark); its bar, badges and logos fade to 45 %, as Today's rows did; the next row is at full ink.",
+  "states": "Static. A row's lead and trail carry their own pieces' states (a checkbox, a menu button). Muted is quieter text and faded decoration, never the only sign of done: a done task also shows its checked box, at full strength, and its menu stays a working button.",
+  "completion": "Done: plain, agenda, to-do (checkbox lead, badge meta, menu trail), muted rows, now marker, dividers as an option. Clickable titles and the selected row (3 Dec). Not yet: a reorderable row."
+}

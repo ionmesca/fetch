@@ -1,0 +1,21 @@
+.k-command{display:flex;flex-direction:column;min-inline-size:0}
+/* The field: an icon, the input taking the room, a key hint; a hairline under it, ink while the input has focus (the
+   field is the palette's one control, so its focus is the line, not a ring around the whole row). */
+.k-command-field{display:flex;align-items:center;box-shadow:inset 0 calc(-1 * var(--ls-border-s)) 0 var(--ls-border-color)}
+.k-command-field:has(input:focus-visible){box-shadow:inset 0 calc(-1 * var(--ls-border-m)) 0 var(--ls-neutral-10)}
+.k-command-field ui-command-input{display:contents}
+.k-command-field input{flex:1 1 auto;min-inline-size:0;border:0;outline:none}
+.k-command-field input::placeholder{color:var(--ls-neutral-8)}
+.k-command ui-command-list{display:flex;flex-direction:column;max-block-size:calc(var(--ls-space-xl) * 12);overflow:auto}
+.k-command [data-slot="command-group"]{display:flex;flex-direction:column;gap:var(--ls-space-xxs)}
+.k-command [data-slot="command-group"]+[data-slot="command-group"]{margin-block-start:var(--ls-space-xs)}
+.k-command [data-slot="command-item"]{display:flex;align-items:center;cursor:pointer;outline:none}
+.k-command [data-slot="command-item"][data-disabled]{cursor:default}
+.k-command [data-slot="command-item"] mark{background:none;color:inherit;font-weight:var(--ls-weight-heavy)}
+.k-command [data-slot="command-shortcut"]{margin-inline-start:auto}
+.k-command [data-slot="command-separator"]{block-size:var(--ls-border-s);background:var(--ls-border-color);margin-block:var(--ls-space-xxs)}
+.k-command ui-command-empty{display:block}
+.k-command ui-command-empty:not([data-empty]){display:none}
+/* The ⌘K palette: a dialog holding a command sits near the top, wider than a dialog's reading width, padded xxs so the
+   commands' fills sit as close to its edge as a menu's. */
+ui-dialog-content.k-dialog:has(>.k-command){inset-block-start:calc(var(--ls-space-xxl) * 2);translate:-50% 0;inline-size:min(calc(var(--ls-space-xl) * 18),calc(100vw - 2 * var(--ls-space-m)));max-inline-size:none;--k-pad:var(--ls-space-xxs);--k-pad-top:var(--ls-space-xxs);--k-pad-bottom:var(--ls-space-xxs);gap:0}

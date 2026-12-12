@@ -1,0 +1,104 @@
+{
+  "name": "Toast",
+  "group": "Overlays",
+  "behaviour": "ui-sdk",
+  "status": "exploring",
+  "root": ".k-toast",
+  "parts": {
+    "bubble": "",
+    "icon": " .k-toast-icon",
+    "message": " .k-toast-message",
+    "action": " .k-toast-action",
+    "close": " .k-toast-close"
+  },
+  "variants": {
+    "success": "[data-type=\"success\"]",
+    "error": "[data-type=\"error\"]"
+  },
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "bubble": {
+        "rest": {
+          "background": "neutral-10",
+          "foreground": "neutral-1",
+          "around": "action",
+          "paddingTop": "xxs",
+          "paddingBottom": "xxs",
+          "paddingX": "xxs",
+          "gap": "xxs",
+          "textSize": "s",
+          "font": "sans",
+          "shadow": "l"
+        }
+      },
+      "icon": {
+        "rest": {
+          "foreground": "neutral-10",
+          "radius": "full",
+          "controlSize": "m"
+        }
+      },
+      "message": {
+        "rest": {
+          "paddingTop": "xxs",
+          "paddingBottom": "xxs",
+          "paddingX": "s",
+          "textSize": "s"
+        }
+      },
+      "action": {
+        "rest": {
+          "background": "quiet",
+          "foreground": "neutral-1",
+          "radius": "control",
+          "paddingTop": "xxs",
+          "paddingBottom": "xxs",
+          "paddingX": "s",
+          "textSize": "s",
+          "weight": "medium",
+          "font": "sans"
+        },
+        "hover": {
+          "background": "quiet-strong"
+        },
+        "pressed": {
+          "background": "quiet-strong"
+        }
+      },
+      "close": {
+        "rest": {
+          "background": "none",
+          "foreground": "neutral-6",
+          "radius": "control",
+          "paddingTop": "xxs",
+          "paddingBottom": "xxs",
+          "paddingX": "xxs",
+          "textSize": "s"
+        },
+        "hover": {
+          "background": "quiet",
+          "foreground": "neutral-1"
+        }
+      }
+    },
+    "success": {
+      "icon": {
+        "rest": {
+          "background": "success-on-ink"
+        }
+      }
+    },
+    "error": {
+      "icon": {
+        "rest": {
+          "background": "danger-on-ink"
+        }
+      }
+    }
+  },
+  "anatomy": "A UI SDK toast in an ink pill: for a tone, a mark first (`span.k-toast-icon` with `data-show` set to its tone, holding the tone's icon: `check` for success, `exclamation` for error; the template carries both and the toast shows the one its `data-type` names), then a message slot (`ui-toast-title` with class `k-toast-message`: text or any node the page passes), then an actions slot of one or two quiet text buttons (`ui-toast-action` around `button.k-toast-action` for the toast's action, such as Undo or Retry; an empty `ui-toast-close` around `button.k-toast-action` for its cancel, which hides when the toast has none) and, if the page wants it, a close (`ui-toast-close` around `button.k-toast-close` with `aria-label`, holding the xmark icon). The page composes its own template from these parts; the region is `ui-toast-region.k-toasts`.",
+  "layout": "One line, as compact as the small control step: 36 tall, never taller than a control. The pill has xxs padding; the message adds xxs above and below and s at the sides, so its words sit m from the start; actions are text s, medium, with xxs above and below and s at the sides (28), on a quiet fill in the control corner; the close is a 28 square with its icon (16). A tone's mark is a filled circle of m (16) holding its glyph at five eighths of that (10), knocked out in the toast's own fill; it sits as far from the pill's start as from its top, centred on the message's first line, and the message then starts xs after it. The pill's corner goes around its actions (theirs plus its padding), so the curves stay concentric. Centred at the bottom of the page, above the safe area, m from the edges, at most fourteen xl wide; a long message wraps and the pill grows.",
+  "states": "Three tones, one ink pill: default (no mark), success (a green circle with a check: a to-do ticked, something saved) and error (a red circle with an exclamation mark: something failed, usually with Retry). The marks use `success-on-ink` and `danger-on-ink`, the other mode's green and red, so they keep 3:1 on the toast in light and dark. Fades in and out over the large duration. Default and success are announced politely and leave after their duration; an error is announced at once and stays until it is dismissed or its action runs. On arrival the success circle grows from half its size and its check draws in from the left, within the motion profile (instant with None and with reduced motion). Hovering or focusing the region pauses every timer. An action runs the page's callback (`action.onAction`) and closes the toast; a callback that returns a promise keeps it open and its button pending until it settles. The close (and Escape on a focused toast) dismisses it. F6 moves focus to the newest toast and back; Tab reaches its buttons. Action hover and press are a stronger quiet fill; focus is the kit's ring, in its colour for an ink surface (`--ls-focus-on-ink`, the other mode's accent), so it keeps 3:1 against the toast. Raise one from a page with `toast(message, { tone, action })` from `components/toast/behaviour.js`, or from markup with `data-toast`, `data-toast-tone` and `data-toast-action` on a button. A page that reports each change in a toast gives them one id (`toast(message, { id })`), so a new change updates the toast in place instead of stacking another, and its Undo is always the latest change's; `createChanges` in `lib/page.mjs` does this.",
+  "completion": "Done: message, one or two actions, optional close, three tones (default, success, error) with their marks and announcements, timer pause, keyboard. Not yet: warning and info tones, a stack that peeks."
+}

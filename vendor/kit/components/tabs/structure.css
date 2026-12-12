@@ -1,0 +1,6 @@
+.k-tabs ui-tabs-list{position:relative;display:flex;overflow-x:auto;scrollbar-width:none;box-shadow:inset 0 calc(-1 * var(--ls-border-s)) 0 var(--ls-border-color)}
+.k-tabs ui-tabs-tab{display:contents}
+.k-tabs ui-tabs-tab button{flex:none;border:0;white-space:nowrap;cursor:pointer;transition:color var(--ls-duration) var(--ls-ease)}
+.k-tabs ui-tabs-tab button:focus-visible{outline-offset:calc(-1 * var(--ls-focus-offset))}
+.k-tabs ui-tabs-indicator{position:absolute;inset-block-end:0;block-size:var(--ls-border-l)}
+.k-tabs ui-tabs-indicator:not([data-visible]){display:none}

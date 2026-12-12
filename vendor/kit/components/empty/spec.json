@@ -1,0 +1,61 @@
+{
+  "name": "Empty state",
+  "group": "Status",
+  "behaviour": "html",
+  "status": "exploring",
+  "root": ".k-empty",
+  "parts": {
+    "empty": "",
+    "mark": " .k-empty-mark",
+    "title": " .k-empty-title",
+    "text": " .k-empty-text"
+  },
+  "variants": {
+    "success": "[data-variant=\"success\"]"
+  },
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "empty": {
+        "rest": {
+          "foreground": "neutral-10",
+          "font": "sans",
+          "textSize": "s",
+          "gap": "s",
+          "paddingTop": "xs",
+          "paddingBottom": "xs"
+        }
+      },
+      "mark": {
+        "rest": {
+          "controlSize": "xl",
+          "radius": "full",
+          "background": "quiet",
+          "foreground": "neutral-9"
+        }
+      },
+      "title": {
+        "rest": {
+          "weight": "medium"
+        }
+      },
+      "text": {
+        "rest": {
+          "foreground": "neutral-9"
+        }
+      }
+    },
+    "success": {
+      "mark": {
+        "rest": {
+          "background": "success-soft",
+          "foreground": "success"
+        }
+      }
+    }
+  },
+  "anatomy": "What a list, a section or a panel shows when it has nothing in it: a mark (`.k-empty-mark`, a circle holding one icon), then a title (`.k-empty-title`: what is empty, as a fact) and one line (`.k-empty-text`: what to do, or why that is fine), and at most one action (`.k-actions` with a secondary small button) when there is a next step. The success form (`data-variant=\"success\"`) is for an empty that is good news: all done, all clear. Give it `role=\"status\"` when it replaces content the person just cleared, so it is read out.",
+  "layout": "A row: the mark (spacing xl, its icon half of that) beside the words, s apart, on the words' first line; xs above and below. Title and line are text s, the title medium, the line in secondary ink; the action sits s under them, at their start. It sits where the content would, inside the card or section that would hold it.",
+  "states": "None of its own. Neutral: a quiet slate circle with a secondary-ink icon. Success: the success soft fill and green icon.",
+  "completion": "Done: neutral and success, with or without an action. Not yet: a larger form for a whole empty page."
+}

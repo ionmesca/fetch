@@ -1,0 +1,761 @@
+// THE RECORD. The person's Notion record as the page's data, and back. Its interface is one function:
+//   openRecord(host, config, { directory })  → the page's source (below), over `host`
+// `host` is the seam to Claude's artifact runtime: anything with use(name) for 'mcp' (the person's Notion connector),
+// 'db' (the artifact's own database) and 'user'. app/entry.mjs passes window.claude; host/stand-in-entry.mjs passes the
+// stand-in (host/stand-in.mjs), and test/harness.mjs the same stand-in in Node. `config` is the page's config block
+// (the record's data sources under `notion`, or flat), `directory` the colleague directory ({} when none ships).
+//
+// The source, which the page (main.js, startPage) is started on:
+//   initial()            the page's data now, or null while it is still being read (the page shows that it is reading)
+//   now()                minutes since midnight that the page treats as now
+//   pref(key)            a remembered preference (theme, divider width, folded groups, the folded side; `winSeen`, the done
+//                        to-dos Track progress has shown and each range's level then; `looked`, when the pup's ball
+//                        was last taken, and `since`, the day back a first open counts from), or undefined
+//   setPref(key, value)  remember one
+//   seen(id)             the person opened a to-do (what is unread is counted from it)
+//   save(before, after)  the to-dos changed from `before` to `after` (each a { items } snapshot); undo is a change too
+//   refresh(), retry()   read Notion again (Refresh; Retry after a read failed)
+//   start(app)           called once, with the page's hooks: { adopt(data), status(s), prefs(), render(), asOf(),
+//                        drop(s) }; adopt takes the data in at once and redraws when the person is not typing or
+//                        choosing; drop takes it down again and shows `s` in its place
+//
+// The page reads the person's Notion record through his own Notion connector, inside the Claude artifact (the `mcp`
+// capability), and saves each change behind it. What is private to the page (what he has
+// opened, which groups are folded, the divider's place, the theme) goes in the artifact's own database (`db`), under
+// his user id, which nobody else can read.
+//
+// Reading: on open, on return to the tab, on Refresh, and every five minutes while the page is visible. One SQL query
+// per database (shape.mjs, queries), fifty rows a call, paged by url until a page comes back empty (the connector's "more
+// rows" flag is not trusted); on the first read the first call goes alone, because it is the one that asks the person to
+// allow Notion, then every list is read side by side. The connector keeps each list call's answer for a week (its
+// call cache: per viewer and artifact, in Claude, not in the page): the first read of a visit asks for those kept
+// answers, so the page opens on the last visit's copy at once, says so, and reads Notion again behind it (KEPT, below).
+// A read waits for the saves before it, and is thrown away and read again if, while it ran, the person changed
+// something or the page learned something newer about a row (a write landed, a row was read back: one revision
+// count), since it would put the older value back on screen; it is adopted only when nothing has changed for a few
+// seconds, so Undo keeps meaning the last thing he did. (The page takes the data in at once, and redraws only when he
+// is not typing or choosing: main.js, renderFree.) When one database cannot be read, its last good rows stay and the page says
+// which part is not fresh. A row the page created stays in what it reads until Notion's own read returns it (the
+// connector's SQL sees a new row only after a minute or so); after a few minutes it is read by its id, and let go.
+// Notion's SQL lags behind a property change too (from a few seconds to about 20, measured on the record): what the page has saved,
+// or has fetched to decide a save, is held on screen until a list read agrees with it (hold, below).
+//
+// Saving. Notion is the truth: the page never writes an earlier value back to undo its own change (Undo, which the person
+// presses, is a change of his like any other), and it decides what to write from the row as Notion holds it, read just
+// before the write (one row by its id), never from its own copy, which may be minutes old. A change is one unit per
+// to-do, its parts in order: the to-do's own write, the rows that belong to its meaning (the draft marked used, the
+// session started or cancelled), its line in Events. The units run one at a time, each worked out by shape.mjs (toWrites) only when
+// its turn comes, so it builds on what the saves before it did (the session they made).
+//   - The to-do is read first. Gone, or closed or reopened elsewhere since the page read it: nothing is sent, and the
+//     page shows what Notion holds. Its locks are the ones Notion holds now, with this change's added.
+//   - A draft, brief or session is written only while it is as the change expects (shape.mjs, `need`): a session a
+//     runner has taken, or that has a result, is not cancelled (and its brief stays used), and the page says so.
+//   - A read that fails sends nothing: the change is not finished, with Retry.
+//   - Every part answered: saved (the page says nothing more).
+//   - A part refused or not answered: the change stops there. After a while, when a write did not answer (so one that
+//     lands late is seen), the page reads the rows the change touches; if Notion holds every part, "Saved"; else it
+//     shows what Notion holds (a fresh read) and says the change is not finished, with Retry. Retry reads again and
+//     sends only the parts Notion does not hold. Before the rest is sent, and before "Saved", the parts already in
+//     Notion are read once more: one that no longer holds (someone else changed it) stops the change, and the page says
+//     so. A row the page creates (a session, an Events line) carries an Action ID and is looked for by it before it is
+//     made again, no sooner than LOOK after it was first sent; two sessions met with one Action ID are shown as one.
+//   - A newer change of the same to-do waits while its last change is being saved or checked; once that one is shown
+//     as not finished, the newer change takes its place (the page says so), worked out from what the screen shows.
+// A save cannot be made conditional on what Notion holds, so between the read and the write a narrow window remains,
+// and a write that answers late, after the page has read it as missing, can still land.
+import { todayKey } from '../days.mjs';
+import { STATUS, actionQuery, clearWake, dsId, inputOf, iso, list, lostLink, mendLinks, multi, pageId, queries, rowQuery, statusOf, toPage, toWrites } from './shape.mjs';
+
+const SERVER = 'Notion', EVERY = 5 * 60e3, QUIET = 8e3;
+// The connector's call cache, for the window's list reads only (never one row by its id, never a write). A read of
+// Notion as it is now runs every call and leaves its answers there (FRESH); the first read of a visit takes the
+// answers left by the last one (KEPT), when the connector still has them. The window's edges are days, so the kept
+// answers are asked for with the day they were read on (DAY, kept on this device; without it, today).
+const WEEK = 7 * 864e5, FRESH = { refresh: true, staleTime: WEEK, gcTime: WEEK }, KEPT = { staleTime: WEEK, gcTime: WEEK };
+const DAY = 'today-read-day';
+const AUTH = ['needs_reauth', 'approval_required', 'server_not_connected'];
+const LIMIT = { write: 20e3, read: 45e3 }; // the longest the page waits for one answer from the connector
+// How long after a write that did not answer, or a create that failed, its row is read back: a change to a row shows
+// in reads at once, a new row only after a minute or so.
+const SETTLE = { update: 30e3 };
+// A create whose outcome is unknown is made again only after a lookup by its Action ID, made at least this long after
+// it was first sent, has found nothing (a new row shows in Notion's reads only after a minute or so).
+const LOOK = 90e3;
+const SHOW = 15e3; // how often a cancel waits for a session the page created to show in Notion's reads
+const MADE = { check: 3 * 60e3, drop: 15 * 60e3 }; // a row the page created and no read has returned: read it by id; let it go
+const MIRROR = 'today-private'; // this device's copy of the private state, so the theme is right before the database answers
+
+/** The record over `host`, for the page described by `config`: the page's source (above). Everything it keeps (what
+ * it read, what it is saving, the private state) lives in this call. (The body is not indented, so that its history
+ * reads as the module it was.) */
+export function openRecord(host, config, { directory = {} } = {}) {
+// the handoff's shape (publish-page.md): the ids under `notion`; a flat one (private/settings.json) reads the same
+const CFG = { ...config, ...(config?.notion || {}) };
+const DIRECTORY = directory || {};
+let app = null, mcp = null, doc = null, last = null, latest = [];
+let queue = Promise.resolve(), pending = 0, lastChange = 0;
+// rev: counts what the page has learned about the record (a write that landed, a row read back); a read that began
+// before the last of it is not taken in
+let rev = 0;
+// started: to-do id → the Sessions page this page created for it; made: page id → a row this page created that
+// Notion's read has not returned yet (as SQL would return it), and when
+const started = new Map(), made = new Map();
+// reported: Action IDs Notion holds on more than one session (a create that landed late, after it was made again)
+const reported = new Set();
+// held: to-do id → its unit, from the moment it runs until Notion holds it all or a newer change takes its place
+const held = new Map();
+// the last rows read of each database, kept for a read of it that fails, and when they were read
+const good = {}, goodAt = {};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const local = (() => { try { return JSON.parse(localStorage.getItem(MIRROR) || '{}'); } catch { return {}; } })();
+const priv = { theme: local.theme, listW: local.listW, shut: local.shut, range: local.range, navShut: local.navShut, seen: {}, since: null, looked: null }; // looked: when the person last took the pup's ball (main.js, fetched)
+
+/* ---------- the connector ---------- */
+const late = () => Object.assign(new Error('Notion did not answer in time'), { code: 'timeout', uncertain: true });
+/** A call that answers within `ms`, or fails as late (a write that is late may still land). */
+function bounded(p, ms) {
+  let t;
+  return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(late()), ms); })]).finally(() => clearTimeout(t));
+}
+/** One call to a Notion tool. A read that failed in a way that may pass is tried once more, after a short wait. */
+async function call(tool, input, { write = false, cache = false } = {}) {
+  const once = () => bounded(mcp.callTool(SERVER, tool, input, { cache }), write ? LIMIT.write : LIMIT.read);
+  try { return await once(); }
+  catch (e) {
+    if (write || !e?.retryable) throw e;
+    await sleep(Math.min(e.retryAfterMs || 0, 10e3) + 400 + Math.random() * 600);
+    return once();
+  }
+}
+const payloadOf = (res) => { const p = res?.payload ?? res; if (typeof p === 'string') { try { return JSON.parse(p); } catch { return {}; } } return p || {}; };
+/** Every row a query keeps: fifty at a time, each page the rows after the last url of the one before, until a page is
+ * empty. A row met twice is kept once; a page that does not move on stops the read as failed, never short. `cache`:
+ * how the connector's call cache is used (FRESH or KEPT; none for a read of one row). `head`: the answer to the first
+ * page, when it was already asked. `note` counts the calls, and those answered from the cache, with the oldest's time. */
+async function readAll(q, { cache = false, head = null, note = null } = {}) {
+  const rows = [], ids = new Set();
+  let after = '';
+  for (let i = 0; i < 200; i++) {
+    const res = i === 0 && head ? head : await call('query-data-sources', inputOf(q, after), { cache });
+    if (note) { note.calls++; const at = res?.cache?.storedAt; if (at) { note.kept++; note.oldest = Math.min(note.oldest ?? at, at); } }
+    const got = payloadOf(res).results || [];
+    if (!got.length) return rows;
+    for (const r of got) { const id = pageId(r.url); if (id && !ids.has(id)) { ids.add(id); rows.push(r); } }
+    const next = String(got[got.length - 1].url || '');
+    if (!(next > after)) throw Object.assign(new Error('Notion\'s read did not move on'), { code: 'tool_error' });
+    after = next;
+  }
+  throw Object.assign(new Error('More rows than the page reads'), { code: 'response_too_large' });
+}
+/** A connector failure, in words, with the one thing that fixes it. `scene` names the pup's picture for it: at a
+ * closed door when the way in is what is missing (the page's puzzled pup is for everything else). */
+function trouble(e) {
+  const code = e?.code || 'upstream_error';
+  if (code === 'needs_reauth') return { scene: 'door', title: 'Reconnect Notion', text: 'Your Notion connection has lapsed. Reconnect it in claude.ai, Settings, Connectors, then try again.', action: 'Try again' };
+  if (code === 'server_not_connected' || code === 'server_not_found') return { scene: 'door', title: 'Add Notion to Claude', text: 'This page reads your to-dos through the Notion connector. Add it in claude.ai, Settings, Connectors, then try again.', action: 'Try again' };
+  if (code === 'selection_required') return { scene: 'door', title: 'Choose your Notion', text: 'You have more than one Notion connected. Choose the one with your Today record when claude.ai asks.', action: 'Try again' };
+  if (['approval_required', 'not_in_manifest', 'consent_required', 'not_granted'].includes(code)) return { scene: 'door', title: 'Allow Notion for this page', text: 'The page needs your permission to read and update your Today record in Notion.', action: 'Allow Notion' };
+  if (code === 'blocked_by_policy') return { scene: 'door', title: 'Notion is not allowed for this page yet', text: 'Start a new Claude session, open this page again and choose Allow when Claude asks about Notion. If nothing asks: in Claude, Settings, Connectors, Notion, switch its read tools off and on again, then open the page in a new session.', action: 'Try again' };
+  if (code === 'held_export') return { scene: 'door', title: 'Notion is not available here', text: e.message || 'Connectors cannot run on this page for you.' };
+  if (code === 'capability_disabled' || code === 'capability_removed') return { scene: 'door', title: 'Open this page on claude.ai', text: 'It reads your to-dos through your Notion connector, which only works inside Claude.' };
+  if (code === 'response_too_large') return { title: 'Notion sent too much at once', text: 'A part of your record is larger than this page can take in one read.', action: 'Try again' };
+  if (code === 'timeout') return { title: 'Notion did not answer in time', text: 'It may be a moment. Your changes on the page were not affected.', action: 'Try again' };
+  if (code === 'tool_error') return { title: 'Notion could not answer', text: String(e.message || '').slice(0, 160) || 'Notion answered with an error.', action: 'Try again' };
+  return { title: 'Could not reach Notion', text: 'It may be a moment. Your changes on the page were not affected.', action: 'Try again' };
+}
+
+/* ---------- reading ---------- */
+const PART = { prepared: 'drafts', sessions: 'agent sessions', events: 'activity', runs: 'last run', meetings: 'meetings', past: 'older finished work' };
+const clock = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+/** Rows this page created and Notion's read does not have yet, added to what was read; the read's own once it has
+ * them. One the read still lacks after a few minutes is read by its id: shown as Notion has it if it is still inside
+ * the window (`q`), else let go; one Notion answers it cannot find is let go after a quarter of an hour. A lookup that
+ * fails says nothing: the row is kept, and looked up again next time. */
+async function withMade(q, rows) {
+  const ids = new Set(rows.map((r) => pageId(r.url))), out = [...rows];
+  for (const [id, m] of [...made]) {
+    if (m.key !== q.key) continue;
+    if (ids.has(id)) { made.delete(id); continue; }
+    const age = Date.now() - m.at;
+    if (age >= MADE.check) {
+      let found = null, answered = false;
+      try { found = (await readAll(rowQuery(q.ds, id)))[0] || null; answered = true; } catch { /* read it again next time */ }
+      if (found) { made.delete(id); if (q.test(found)) out.push(found); continue; }
+      if (answered && age >= MADE.drop) { made.delete(id); continue; }
+    }
+    out.push(structuredClone(m.row));
+  }
+  return out;
+}
+/** Sessions that share an Action ID (one start, made twice): the first is kept. Returns the Action IDs met twice. */
+function once(raw) {
+  const seen = new Set(), twice = [];
+  raw.sessions = raw.sessions.filter((r) => { const k = r['Action ID']; if (!k) return true; if (seen.has(k)) { twice.push(k); return false; } seen.add(k); return true; });
+  return twice;
+}
+/* ---------- what the page knows, held over Notion's lagging lists ---------- */
+// The lists come from Notion's SQL, which lags behind the record: a property change shows in it after a few seconds to
+// about 20 (measured 7 and 8 Dec), a new row after a few seconds to a minute (a fetch of one page by id is current at once). So what the page knows of a
+// row beyond its lists (a write it confirmed, or a row it fetched to decide a write) is held: for each such row, the
+// versions of it the page has known, oldest first, compared over the properties it wrote or found changed. A list
+// read that returns the row as one of the older versions is behind, and the newest is shown in its place. One that
+// returns the newest lets the row go; so does one that returns none of them (someone else has changed the row since,
+// and Notion is the truth). The release is tied to that agreement, never to a timer, with one exception: a read that
+// cannot tell the newest from an older version (an Undo then a Redo writes the same values twice; a draft put back to
+// Ready carries no time) shows the same values either way, so the row stays held, and is let go by such a read only
+// once it comes long after the last write. A row deleted is a version too (null): a list that still returns it is
+// behind.
+const SURE = 2 * 60e3;
+const pins = new Map(); // page id → { key: the list it is read in, keys: Set of properties, versions: [row | null], at }
+const listed = {}; // the last fresh list read of each database: page id → the row as Notion's SQL returned it
+const UNCOMPARED = /^date:.*:is_datetime$|^Person-locked fields$/; // another writer's lock is no conflict
+/** What the screen shows of a row the page fetched but did not write, and the time stamp a write of it moves. */
+const SHOWN = { todos: ['Status', 'date:Done at:start', 'date:Snooze until:start', 'Waiting on', 'date:Do on:start', 'date:Plan start:start', 'date:Plan end:start', 'Plan set by'], prepared: ['State'], sessions: ['State'] };
+const STAMP = { todos: 'date:Last updated:start', sessions: 'date:Updated at:start' };
+/** A property as a list and a fetch both give it: empty as '', a time to the minute (Notion keeps no seconds). */
+function norm(k, v) {
+  if (v == null || v === '') return '';
+  if (/^date:.*:start$/.test(k)) { const t = String(v); if (t.length <= 10) return t; const m = minute(t); return Number.isFinite(m) ? m : t; }
+  return Array.isArray(v) ? JSON.stringify(v) : String(v);
+}
+const alike = (keys, a, b) => (a === null || b === null ? a === b : [...keys].every((k) => norm(k, a[k]) === norm(k, b[k])));
+/** The page knows the row `id` (in the list `key`) as `after` (null: gone from Notion), and, just before, as `before`
+ * (undefined: not known). Without a version it knew before, nothing is held: a list could not be told behind. */
+function pinRow(key, id, before, after, keys) {
+  let p = pins.get(id);
+  if (!p) { if (before === undefined) return; pins.set(id, (p = { key, keys: new Set(), versions: [] })); }
+  for (const k of keys) if (!UNCOMPARED.test(k)) p.keys.add(k);
+  const last = () => p.versions[p.versions.length - 1];
+  if (before !== undefined && (!p.versions.length || !alike(p.keys, last(), before))) p.versions.push(before);
+  if (!p.versions.length || !alike(p.keys, last(), after)) p.versions.push(after); else p.versions[p.versions.length - 1] = after;
+  p.at = Date.now();
+}
+/** A row the page fetched to decide a write, and did not write: shown as fetched until a list agrees. */
+function learn(key, id, row) {
+  if (!key || !id) return;
+  const before = listed[key]?.get(id), keys = [...SHOWN[key], ...(STAMP[key] ? [STAMP[key]] : [])], now = row ? asRow(id, row) : null;
+  if (before && now && alike(keys, before, now)) return;
+  pinRow(key, id, before, now, keys); rev++;
+}
+/** One list read, with what the page knows held over it. `fresh`: it was read just now (not the rows kept from an
+ * earlier read when this one failed), so it may let rows go: returned, to be let go once the read is taken in. */
+function hold(q, rows, fresh) {
+  const out = [], ids = new Set(), agreed = [];
+  const verdict = (p, matches) => {
+    const n = p.versions.length - 1, now = matches(p.versions[n]), before = p.versions.slice(0, n).some(matches);
+    return now ? (before && Date.now() - p.at < SURE ? 'unsure' : 'agrees') : before ? 'behind' : 'moved';
+  };
+  const newest = (p) => p.versions[p.versions.length - 1];
+  for (const r of rows) {
+    const id = pageId(r.url), p = pins.get(id); ids.add(id);
+    if (!p || p.key !== q.key) { out.push(r); continue; }
+    const v = verdict(p, (x) => x !== null && alike(p.keys, x, r));
+    if (v === 'behind') {
+      const now = newest(p); if (!now) continue; // deleted: a list that returns it is behind
+      const row = { ...r }; for (const k of p.keys) row[k] = now[k] ?? null;
+      if (q.test(row)) out.push(row); continue;
+    }
+    out.push(r); if (v !== 'unsure') agreed.push([id, p, p.versions.length]);
+  }
+  for (const [id, p] of pins) {
+    if (p.key !== q.key || ids.has(id) || made.has(id)) continue; // a row the page created: withMade has it
+    const v = verdict(p, (x) => x === null || !q.test(x));
+    if (v === 'behind') { const now = newest(p); if (now && q.test(now)) out.push(structuredClone(now)); continue; }
+    if (v !== 'unsure') agreed.push([id, p, p.versions.length]);
+  }
+  return { rows: out, agreed: fresh ? agreed : [] };
+}
+
+/* ---------- links Notion turned into mentions ---------- */
+// A link line that comes back from SQL without its URL (Notion made the URL a mention, and SQL drops a mention's
+// target) is read again from the row by its id, whose fetch still holds it (shape.mjs, mendLinks). Once per wording:
+// the mended lines are kept by the row's id and its lines as SQL gave them, and read again only when those change. A
+// fetch that fails leaves the lines as they are, to be tried on the next read.
+const mended = new Map(), MEND_MAX = 20;
+async function mendRows(rows) {
+  const out = [...rows]; let asked = 0;
+  await Promise.all(out.map(async (r, i) => {
+    if (!lostLink(r)) return;
+    const id = pageId(r.url), key = `${r.Links ?? ''}\u0000${r['Related work'] ?? ''}`, have = mended.get(id);
+    if (have?.key === key) { out[i] = { ...r, ...have.fix }; return; }
+    if (asked++ >= MEND_MAX) return;
+    try {
+      const props = fetched(await call('fetch', { id })); if (!props) return;
+      const m = mendLinks(r, props), fix = { Links: m.Links, 'Related work': m['Related work'] };
+      mended.set(id, { key, fix }); out[i] = { ...r, ...fix };
+    } catch { /* kept as SQL gave it */ }
+  }));
+  return out;
+}
+
+let reading = null, keptTried = false, privateRead = null;
+// The to-dos done before the window (`past`) change little: read on the first read, on a new day, on Refresh, and
+// otherwise once an hour; between, the rows of the last read stand.
+const HOUR = 36e5; let pastAt = 0, pastOn = '';
+const keptDay = () => { try { const d = localStorage.getItem(DAY); return /^\d{4}-\d\d-\d\d$/.test(d || '') ? d : null; } catch { return null; } };
+function read(why) {
+  if (!mcp) return null;
+  reading ??= (async () => {
+    try {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await queue; // the saves before this read land first
+        const began = Date.now(), known = rev;
+        let qs = queries(CFG, todayKey()), cache = FRESH, head = null, stale = false;
+        if (!last) {
+          // The first call alone: it is the one that asks the person to allow Notion. On the first read of a visit it asks
+          // for the answer the connector kept from the last one: kept, the page opens on that copy and reads again.
+          const day = keptTried ? null : keptDay() || todayKey(); keptTried = true;
+          const kq = day ? queries(CFG, day) : qs;
+          head = await call('query-data-sources', inputOf(kq[0], ''), { cache: day ? KEPT : FRESH });
+          if (day && head?.cache?.storedAt) { qs = kq; cache = KEPT; stale = true; }
+          else if (day && day !== todayKey()) head = null; // read just now, for another day's window: not used
+        }
+        const raw = {}, missed = [], notes = qs.map((q) => ({ key: q.key, calls: 0, kept: 0, oldest: null, ms: 0 }));
+        const have = !stale && why !== 'refresh' && !!good.past && pastOn === todayKey() && Date.now() - pastAt < HOUR;
+        await Promise.all(qs.map(async (q, i) => {
+          if (q.key === 'past' && have) { raw.past = good.past; return; }
+          try { raw[q.key] = q.ds ? await readAll(q, { cache, note: notes[i], head: i ? null : head }) : []; }
+          catch (e) { if (!i || AUTH.includes(e?.code)) throw e; raw[q.key] = good[q.key] || []; missed.push(q.key); }
+          notes[i].ms = Date.now() - began;
+        }));
+        // the calls made, those the connector answered from what it kept (and the oldest of them), and the list that took longest
+        const stamps = notes.map((n) => n.oldest).filter(Boolean), slow = [...notes].sort((a, b) => b.ms - a.ms)[0];
+        const note = { calls: notes.reduce((a, n) => a + n.calls, 0), kept: notes.reduce((a, n) => a + n.kept, 0), oldest: stamps.length ? Math.min(...stamps) : null };
+        // when the rows were read: just now, or, for the last visit's copy, when the oldest of its answers was
+        const readAt = new Date(stale && note.oldest ? note.oldest : Date.now()).toISOString();
+        for (const q of qs.slice(1)) if (!missed.includes(q.key) && !(q.key === 'past' && have)) { good[q.key] = raw[q.key]; goodAt[q.key] = readAt; }
+        if (!stale && !have && !missed.includes('past')) { pastAt = Date.now(); pastOn = todayKey(); }
+        await privateRead; // what the person has opened and folded, before the rows become the page's data
+        // what the page knows beyond the lists (a save they do not show yet) is held over them
+        const agreed = [], lists = {};
+        for (const q of qs) {
+          if (!raw[q.key]) continue;
+          // the last visit's copy is no fresh list: it lets nothing the page knows go, and is not what a change is compared with
+          const fresh = !stale && !missed.includes(q.key);
+          if (fresh) lists[q.key] = new Map(raw[q.key].map((r) => [pageId(r.url), r]));
+          const h = hold(q, raw[q.key], fresh); raw[q.key] = h.rows; agreed.push(...h.agreed);
+        }
+        raw.sessions = await withMade(qs.find((q) => q.key === 'sessions'), raw.sessions || []);
+        if (raw.todos) raw.todos = await mendRows(raw.todos);
+        const twice = once(raw);
+        const data = toPage(raw, { person: CFG.personName, directory: DIRECTORY, readAt, seen: priv.seen, since: priv.since });
+        data.took = { ms: Date.now() - began, calls: note.calls, slow: PART[slow.key] || 'to-dos', slowCalls: slow.calls };
+        if (stale) data.kept = 'updating'; // main.js says so in the footer, until the read that follows lands
+        if (last) { const until = Date.now() + 60e3; while ((pending || Date.now() - lastChange < QUIET) && Date.now() < until) await sleep(1000); }
+        // the person changed something while it ran, or the page learned something newer about a row: read again
+        if (lastChange > began || pending || rev !== known) continue;
+        // a to-do whose change is still being saved or checked stays as the page has it; one shown as not finished,
+        // and every other, as Notion has it
+        const moving = [...held.values()].filter((u) => u.phase !== 'open').map((u) => u.todo);
+        if (moving.length) {
+          const mine = new Map(latest.map((t) => [t.id, t]));
+          data.items = [...data.items.filter((t) => !moving.includes(t.id)), ...moving.map((id) => mine.get(id)).filter(Boolean)];
+        }
+        Object.assign(listed, lists);
+        for (const [id, p, n] of agreed) if (pins.get(id) === p && p.versions.length === n) pins.delete(id); // the lists agree
+        last = data; latest = data.items; app.adopt(data); // the page redraws when the person is not typing or choosing
+        window.dispatchEvent(new CustomEvent('fetch:adopted', { detail: data }));
+        const news = twice.filter((k) => !reported.has(k)); news.forEach((k) => reported.add(k));
+        if (news.length) app.status({ kind: 'error', title: `Notion holds two agent sessions for ${news.length === 1 ? 'one start' : `${news.length} starts`} of yours. The page shows one; the other can be removed in Notion.` });
+        if (missed.length && !stale) {
+          const kept = missed.filter((k) => good[k]), lost = missed.filter((k) => !good[k]), names = (ks) => ks.map((k) => PART[k] || k).join(' and ');
+          app.status({ kind: 'error', title: [kept.length ? `Your ${names(kept)} could not be read from Notion just now. Showing them as read at ${clock(goodAt[kept[0]])}.` : '', lost.length ? `Your ${names(lost)} could not be read from Notion. The rest is up to date.` : ''].filter(Boolean).join(' ') });
+        }
+        console.info(`Today: ${stale ? 'showing the last visit' : 'read Notion'} (${why}) in ${Date.now() - began} ms, ${note.calls} calls${note.kept ? ` (${note.kept} kept)` : ''}: ${raw.todos.length} to-dos, ${raw.past?.length ?? 0} done before, ${raw.events?.length ?? 0} events, ${raw.meetings?.length ?? 0} meetings. By list: ${notes.map((n) => `${n.key} ${n.calls} in ${n.ms} ms`).join(', ')}.`);
+        if (stale) { attempt--; continue; } // now Notion as it is
+        try { localStorage.setItem(DAY, todayKey()); } catch { /* this device keeps nothing: the next visit asks with its own day */ }
+        return;
+      }
+    } catch (e) {
+      const t = trouble(e);
+      // the last visit's copy, and Notion's door is closed (not connected, not allowed): the copy is taken down
+      if (last?.kept && t.scene === 'door') { last = null; latest = []; app.drop({ kind: 'error', ...t }); }
+      else if (!last) app.status({ kind: 'error', ...t });
+      else {
+        const turned = last.kept === 'updating'; // the copy stays, now with the time it is from
+        if (turned) { last.kept = 'old'; app.asOf(); }
+        if (why !== 'timer' || turned) app.status({ kind: 'error', title: `${t.title}. Showing what was read before.` });
+      }
+      console.warn('Today: read failed', e?.code, e?.message);
+    } finally { reading = null; }
+  })();
+  return reading;
+}
+
+/* ---------- saving ---------- */
+const ctx = () => ({
+  person: CFG.personName, nowIso: new Date().toISOString(), uid: () => crypto.randomUUID(),
+  ds: { todos: dsId(CFG.todosDsId), prepared: dsId(CFG.preparedDsId), events: dsId(CFG.eventsDsId), sessions: dsId(CFG.sessionsDsId) },
+  session: (id) => started.get(id),
+});
+/** The id of a row the connector just created, wherever its answer puts it. */
+function createdId(res) {
+  const seen = [], walk = (v) => { if (typeof v === 'string') { const id = pageId(v); if (id) seen.push(id); } else if (v && typeof v === 'object') Object.values(v).forEach(walk); };
+  walk(payloadOf(res)); return seen[0] || null;
+}
+/** A row as Notion's SQL returns it, from the properties a write sent: relations and multi-selects are JSON text. */
+const asRow = (id, props) => ({ url: `https://www.notion.so/${id}`, ...Object.fromEntries(Object.entries(props).map(([k, v]) => [k, Array.isArray(v) ? JSON.stringify(v) : v])) });
+/** A write to a row the page created (and Notion's read does not return yet) landed: the kept copy follows it. */
+function know(page, props) {
+  const id = pageId(page), row = asRow(id, props); delete row.url;
+  if (made.has(id)) Object.assign(made.get(id).row, row);
+}
+/** Whether a row read back holds what a write sent. Its time stamps (Last updated, Updated at) are anyone's to move;
+ * a time is compared to the minute (Notion keeps no seconds: 03:15:11 is read back as 03:15); the locks it sent must
+ * all be there, beside any another writer added. */
+const minute = (v) => Math.floor(Date.parse(iso(v) || '') / 60e3);
+function holds(row, props) {
+  return Object.entries(props).every(([k, v]) => {
+    if (/^date:.*:is_datetime$/.test(k) || /^date:(Last updated|Updated at):start$/.test(k)) return true;
+    const r = row[k];
+    if (/^date:.*:start$/.test(k)) return (v == null || v === '') ? (r == null || r === '') : minute(r) === minute(v) || String(r) === String(v);
+    if (k === 'Person-locked fields') { const have = list(r); return list(v).every((x) => have.includes(x)); }
+    return String(r ?? '') === String(v ?? '');
+  });
+}
+/** Whether a row is still as a write to it expects (shape.mjs, `need`): a value, or empty for null. */
+const meets = (row, need) => Object.entries(need).every(([k, v]) => (v == null ? row[k] == null || row[k] === '' : String(row[k] ?? '') === String(v)));
+const isCreate = (op) => op.tool === 'notion-create-pages';
+const aidOf = (op) => op.input.pages[0].properties['Action ID'];
+const closedOf = (status) => status === STATUS.done || status === STATUS.gone;
+/** One row as Notion holds it now, by its id: the connector's fetch, which sees a change at once (its SQL lags behind
+ * a property change by some seconds, and a new row by a minute or so), with the row's properties keyed as SQL keys
+ * them (a multi-select or relation as an array, an empty value left out). Null: Notion has no such page. A read that
+ * fails throws: nothing is decided from it. */
+function fetched(res) {
+  let p = payloadOf(res);
+  if (typeof p?.text !== 'string' && typeof res?.content?.[0]?.text === 'string') { try { p = JSON.parse(res.content[0].text); } catch { p = { text: res.content[0].text }; } }
+  const text = String(p?.text ?? ''), m = /<properties>\s*([\s\S]*?)\s*<\/properties>/.exec(text);
+  if (!m) throw Object.assign(new Error('Notion\'s answer held no properties'), { code: 'tool_error' });
+  // a page in Notion's trash is still answered, marked <page … deleted>: it is gone from the record
+  return /<page\b[^>]*\sdeleted[\s>]/.test(text) ? null : JSON.parse(m[1]);
+}
+const missing = (e) => e?.code === 'object_not_found' || /object_not_found|could not find page/i.test(String(e?.message || ''));
+async function readRow(id) {
+  const want = pageId(id);
+  let row;
+  try { row = fetched(await call('fetch', { id: want })); } catch (e) { if (missing(e)) return null; throw e; }
+  return row && { ...row, url: row.url || `https://www.notion.so/${want}` };
+}
+const rowOf = (p) => readRow(p.op.input.page_id);
+
+function enqueue(job) {
+  pending++;
+  queue = queue.then(job).catch((e) => console.warn('Today: save step failed', e?.code || e)).finally(() => { pending--; });
+  return queue;
+}
+const say = (u) => `save:${u.todo}`;
+/** A part's write as it is sent now, built from its row as Notion holds it: the to-do's locks are the ones it holds
+ * now, with this change's added; a snooze keeps the state the to-do holds now (not the one the screen had); a Wake
+ * reason is cleared only while it is still the one this change saw (a newer one stays). */
+function build(p, row) {
+  if (!p.op.main) return p.op.input;
+  const props = { ...p.op.input.properties };
+  if (props['Person-locked fields']) props['Person-locked fields'] = multi([...list(row['Person-locked fields']), ...(p.op.locks || [])]);
+  if (props['State before snooze'] != null && !('Status' in props) && row.Status) props['State before snooze'] = row.Status;
+  if ('Wake reason' in props && props['Wake reason'] == null && String(row['Wake reason'] ?? '') !== String(p.op.wake ?? '')) delete props['Wake reason'];
+  return { ...p.op.input, properties: props };
+}
+/** The text of a draft or brief as the person copied it, and as Notion's lists hold it now, compared as the page shows text. */
+const words = (v) => String(v ?? '').replace(/\r\n?/g, '\n').trim();
+/** The list a row the change writes is read in. */
+const listOf = (op) => (op.main ? 'todos' : Object.entries(ctx().ds).find(([k, v]) => v === op.ds && k !== 'todos')?.[0]);
+/** A session this change created, read by its id when the change ran into trouble: one deleted, or failed, elsewhere
+ * is not made again and the change goes no further. One that moved on through a runner's progress is fine. */
+async function runGone(u, p) {
+  if (!p.op.key?.startsWith('session:') || !p.id) return null;
+  const r = await readRow(p.id);
+  const why = !r ? 'removed' : /^failed$/i.test(r.State || '') ? 'marked Failed' : null;
+  if (!why) return null;
+  made.delete(p.id); if (started.get(u.todo) === p.id) started.delete(u.todo);
+  learn('sessions', p.id, r);
+  return why;
+}
+const gone = (u, why) => end(u, `The agent session this change started was ${why} in Notion, so the rest was not sent. Showing what Notion holds.`);
+
+/** One to-do's change. Each row is read just before it is written, and the write is decided from that read: the
+ * to-do first (gone, or closed or reopened elsewhere: nothing is sent), then each part in order. A part that failed is
+ * never sent again until a read has said what Notion holds; a part whose read fails is not sent (not finished, Retry);
+ * after trouble, the parts already in Notion are read again and must still hold before the rest is sent. */
+async function drive(u) {
+  u.phase = 'running';
+  let row;
+  try { row = await readRow(u.todo); } catch (e) { return unknown(u, null, e); }
+  const main = u.parts.find((p) => p.op.main);
+  if (!row) return moot(u, 'deleted', null);
+  // closed or reopened elsewhere: Notion holds this change only when it holds the very status asked for
+  if (main?.state !== 'done' && closedOf(row.Status) !== u.wasClosed) return moot(u, row.Status === u.wants ? 'already' : closedOf(row.Status) ? (u.willClose ? 'closedAs' : 'closed') : 'reopened', row);
+  for (const p of u.parts) {
+    if (p.state === 'left') continue;
+    if (p.state === 'sent') return halt(u, u.err);
+    let r = p.op.main ? row : undefined;
+    const fresh = async () => { if (r === undefined) r = await rowOf(p); return r; };
+    if (p.state === 'done') {
+      if (!u.err) continue;
+      if (isCreate(p.op)) {
+        let why; try { why = await runGone(u, p); } catch (e) { return unknown(u, null, e); }
+        if (why) return gone(u, why);
+        continue;
+      }
+      try { await fresh(); } catch (e) { return unknown(u, null, e); }
+      if (!r || !holds(r, p.sent.properties)) return changed(u, p, r);
+      continue;
+    }
+    let input = p.op.input;
+    if (isCreate(p.op)) {
+      // a create whose outcome is unknown is made again only after a lookup, a while after it was first sent, found nothing
+      if (p.state !== 'new' && !(p.state === 'missing' && p.lookedAt >= p.sentAt + LOOK)) return unknown(u, p, u.err);
+    } else {
+      try { await fresh(); } catch (e) { return unknown(u, p, e); }
+      if (!r) { if (p.op.cancel && young(p)) return later(u); leave(u, p, null); continue; }
+      if (p.op.need && !meets(r, p.op.need)) { leave(u, p, r); continue; }
+      // a draft or brief rewritten since the person copied it is not the one he used: it stays ready, and the page says so. Its
+      // words are read as the lists give them, the form he copied (a fetch gives Notion's markdown: escapes, <br />)
+      if (p.op.copied != null) {
+        let now; try { now = (await readAll(rowQuery(p.op.ds, pageId(p.op.input.page_id))))[0]; } catch (e) { return unknown(u, p, e); }
+        if (now && words(now.Text) !== words(p.op.copied)) { leave(u, p, r, 'changed'); continue; }
+      }
+      input = build(p, r);
+      if (holds(r, input.properties)) { Object.assign(p, { sent: input, before: r }); took(u, p, r, input, r); continue; }
+    }
+    Object.assign(p, { sent: input, sentAt: Date.now(), before: r });
+    try { took(u, p, await call(p.op.tool, input, { write: true }), input); }
+    catch (e) {
+      console.warn('Today: save failed', p.op.tool, e?.code, e?.message);
+      Object.assign(p, { state: 'sent', at: Date.now(), late: !!e?.uncertain });
+      return halt(u, e);
+    }
+  }
+  return saved(u);
+}
+/** Part p is in Notion (`res`: the write's answer, or the row read back; `row`: the row as read back, when it was):
+ * what the page knows follows it, and is held on screen until the lists agree (hold). */
+function took(u, p, res, input = p.op.input, row = null) {
+  p.state = 'done'; rev++;
+  const op = p.op;
+  if (op.key?.startsWith('session:')) {
+    const read = !!res?.url, id = read ? pageId(res.url) : createdId(res);
+    if (!id) return;
+    p.id = id; started.set(u.todo, id);
+    if (!read && !made.has(id)) made.set(id, { key: 'sessions', row: structuredClone(asRow(id, op.input.pages[0].properties)), at: Date.now() });
+  } else if (!isCreate(op)) {
+    know(op.input.page_id, input.properties);
+    const id = pageId(op.input.page_id), key = listOf(op);
+    if (key && p.before) pinRow(key, id, asRow(id, p.before), asRow(id, row || { ...p.before, ...input.properties }), Object.keys(input.properties));
+  }
+}
+/** A session the page created that Notion's read does not return yet: its cancel waits for it to show. */
+const young = (p) => { const m = made.get(pageId(p.op.input.page_id)); return !!m && Date.now() - m.at < MADE.check; };
+function later(u) { u.phase = 'waiting'; sleep(SHOW).then(() => enqueue(async () => { if (held.get(u.todo) === u) await drive(u); })); }
+/** A part not sent: its row has moved on (or is gone), or a draft was rewritten since the person copied it. A session left as
+ * it is keeps its brief used, and the page says so; so it does of a draft that changed. */
+function leave(u, p, r, why) {
+  p.state = 'left';
+  learn(listOf(p.op), pageId(p.op.input.page_id), r);
+  if (why === 'changed') { u.note = `The ${p.op.copyOf || 'draft'} changed in Notion since you copied it, so it was not marked used`; return; }
+  if (!p.op.cancel) return;
+  for (const q of u.parts) if (q.op.withCancel && q.state === 'new') q.state = 'left';
+  u.note = r ? `The agent session had moved on in Notion (${r.State || 'no state'}${r.Result ? ', with a result' : ''}), so it is left as it is` : 'The agent session is no longer in Notion, so it is left as it is';
+}
+/** Read back every part not known to be in Notion: an update by its row, a create by its Action ID. A part whose read
+ * fails is unknown, and is not sent. True when Notion holds them all. */
+async function check(u) {
+  for (const p of u.parts) {
+    // a session this change created, which Notion's lists do not return yet: the page's copy of it follows Notion's
+    if (p.state === 'done' && p.id && made.has(p.id)) {
+      try { const r = await readRow(p.id); if (r) Object.assign(made.get(p.id).row, asRow(p.id, r)); else made.delete(p.id); } catch { /* kept as it was */ }
+    }
+    if (['done', 'new', 'left'].includes(p.state)) continue;
+    try {
+      if (isCreate(p.op)) {
+        const at = Date.now(), row = (await readAll(actionQuery(p.op.input.parent.data_source_id, aidOf(p.op))))[0];
+        if (row) took(u, p, row); else Object.assign(p, { state: 'missing', lookedAt: at });
+      } else {
+        const row = await rowOf(p);
+        if (row && holds(row, p.sent.properties)) took(u, p, row, p.sent, row); else p.state = 'missing';
+      }
+    } catch (e) { p.state = 'unknown'; console.warn('Today: could not read a write back', e?.code); }
+  }
+  rev++;
+  return u.parts.every((p) => p.state === 'done' || p.state === 'left');
+}
+/** After a wait long enough for what was sent to show in a read (an update that did not answer), and, for a create
+ * whose outcome is unknown, LOOK after it was sent, `job` runs in its turn. */
+function settle(u, job) {
+  const at = (p) => (isCreate(p.op) ? (['sent', 'missing', 'unknown'].includes(p.state) ? p.sentAt + LOOK : 0) : p.state === 'sent' ? p.at + (p.late ? SETTLE.update : 0) : 0);
+  sleep(Math.max(0, ...u.parts.map((p) => at(p) - Date.now()))).then(() => enqueue(job));
+}
+const looking = (u) => u.parts.some((p) => isCreate(p.op) && ['sent', 'missing', 'unknown'].includes(p.state) && Date.now() < p.sentAt + LOOK);
+/** A part failed: the change stops, and the page checks what Notion holds. */
+function halt(u, e) {
+  u.err = e; u.phase = 'checking';
+  app.status({ kind: 'note', id: say(u), title: looking(u) ? 'Notion did not answer for all of this change. Checking whether Notion took it…' : 'Notion did not take all of this change. Checking what it holds…' });
+  settle(u, async () => { if (held.get(u.todo) !== u) return; if (await check(u)) await saved(u); else unfinished(u); });
+}
+/** A read failed, or a create's outcome is not known: nothing is sent, and the change is not finished. */
+function unknown(u, p, e) {
+  if (p && p.state !== 'done') p.state = 'unknown';
+  u.err = e || u.err;
+  return unfinished(u);
+}
+/** Notion holds part of the change: the page shows what it holds, says the change is not finished, and offers Retry. */
+function unfinished(u) {
+  u.phase = 'open'; u.shown = true; u.release();
+  app.status({ kind: 'error', id: say(u), title: `Not finished in Notion: ${trouble(u.err).title.toLowerCase()}. Showing what Notion holds; Retry sends the rest.`, retry: () => retry(u) });
+  read('after a change that did not finish');
+}
+/** Retry: read again, then send only what Notion does not hold. Pressed again, or after a newer change, it does nothing. */
+function retry(u) {
+  if (held.get(u.todo) !== u || u.phase !== 'open') return;
+  u.phase = 'checking';
+  app.status({ kind: 'note', id: say(u), title: looking(u) ? 'Checking whether Notion took it…' : 'Saving to Notion again…' });
+  settle(u, async () => { if (held.get(u.todo) !== u) return; await check(u); return drive(u); });
+}
+/** This change is over without (all of) it being sent: the page shows what Notion holds. */
+function end(u, title, kind = 'error') {
+  for (const p of u.parts) if (p.state !== 'done') p.state = 'left';
+  if (held.get(u.todo) === u) held.delete(u.todo);
+  u.phase = 'open'; u.release();
+  if (title) app.status({ kind, id: say(u), title });
+  read('after a change Notion had moved on from');
+}
+/** The to-do is not as this change was made from: gone, or closed or reopened elsewhere. Nothing is sent, and the page
+ * shows the to-do as fetched. Closed elsewhere with another status than the one asked for is a conflict, said even
+ * when nothing failed. */
+function moot(u, why, row) {
+  learn('todos', u.todo, row);
+  if (why === 'already') return end(u, u.err ? 'Notion already holds this change' : null, 'ok');
+  if (why === 'closedAs') return end(u, `This to-do was marked ${row.Status} in Notion since the page read it, so it was not marked ${String(u.wants).toLowerCase()}. Showing what Notion holds.`);
+  end(u, `${{ deleted: 'This to-do is no longer in Notion', closed: 'This to-do was closed in Notion since the page read it', reopened: 'This to-do was reopened in Notion since the page read it' }[why]}, so this change was not saved. Showing what Notion holds.`);
+}
+/** A part already in Notion no longer holds there: someone else changed it. The rest is not sent, and nothing is put back. */
+const changed = (u, p, r) => { if (p) learn(listOf(p.op), pageId(p.op.input.page_id), r); end(u, 'This to-do was changed in Notion while this change was being saved, so the rest was not sent. Showing what Notion holds.'); };
+/** Every part is in Notion (or left as Notion has moved it on). A change that ran into trouble reads each of its parts
+ * once more before it says "Saved"; one that was shown as not finished is read again, so the screen shows it whole. (A
+ * change that saved at once says nothing, unless it left a session as it was.) */
+async function saved(u) {
+  if (u.err) {
+    for (const p of u.parts) {
+      if (p.state !== 'done') continue;
+      if (isCreate(p.op)) {
+        let why; try { why = await runGone(u, p); } catch (e) { return unknown(u, null, e); }
+        if (why) return gone(u, why);
+        continue;
+      }
+      let r; try { r = await rowOf(p); } catch (e) { return unknown(u, null, e); }
+      if (!r || !holds(r, p.sent.properties)) return changed(u, p, r);
+    }
+  }
+  if (held.get(u.todo) === u) held.delete(u.todo);
+  u.phase = 'saved'; u.release();
+  if (u.err || u.note) app.status({ kind: 'ok', id: say(u), title: u.note ? `Saved to Notion. ${u.note}.` : 'Saved to Notion' });
+  if (u.shown || u.note) read('after a change was finished');
+}
+
+/** The screen changed from `before` to `after`: each to-do that differs is queued as its own unit. */
+function save(before, after) {
+  latest = after.items; lastChange = Date.now();
+  const was = new Map(before.items.map((t) => [t.id, t]));
+  for (const a of after.items) {
+    const b = was.get(a.id);
+    if (b && b !== a) change(b, a);
+  }
+}
+function change(b, a) {
+  const id = a.id;
+  if (!toWrites([b], [a], ctx()).length) return; // the page hands over every to-do anew: only one that differs is a change
+  const run = async () => {
+    const h = held.get(id);
+    if (h && h.phase !== 'open') { h.wait.then(() => enqueue(run)); return; } // after the change before it is settled
+    // its message (with a Retry that would now do nothing) gives way to one that says so
+    if (h) { held.delete(id); app.status({ kind: 'error', id: say(h), title: 'An earlier change of this to-do was not finished in Notion. Your newer change takes its place.' }); }
+    // worked out now, not when the change was made: the saves before it have made their rows
+    const ops = toWrites([b], [a], ctx());
+    if (!ops.length) return;
+    const u = { todo: id, parts: ops.map((op) => ({ op, state: 'new' })), phase: 'running', wasClosed: closedOf(statusOf(b)), willClose: closedOf(statusOf(a)), wants: statusOf(a) };
+    u.wait = new Promise((r) => { u.release = r; });
+    held.set(id, u);
+    await drive(u);
+  };
+  enqueue(run);
+}
+
+/* ---------- private state: the artifact's own database ---------- */
+// The document is written only once it has been read (or is known not to exist): a read that is slow or fails must
+// never be taken for an empty document and written over. Until then, what the person changes is kept here and merged in.
+let privTimer = 0, docRead = false, kept = {};
+const touched = new Set();
+function keep() {
+  try { localStorage.setItem(MIRROR, JSON.stringify({ theme: priv.theme, listW: priv.listW, shut: priv.shut, range: priv.range, navShut: priv.navShut })); } catch { /* this device keeps nothing */ }
+  clearTimeout(privTimer);
+  privTimer = setTimeout(() => {
+    if (!doc || !docRead) return;
+    // what was opened is kept for the to-dos Notion holds now; the last visit's copy does not say which those are
+    const ids = new Set(latest.map((t) => t.id)), seen = Object.fromEntries(Object.entries(priv.seen).filter(([id]) => ids.has(id) || !latest.length || last?.kept));
+    doc.set({ ...kept, theme: priv.theme ?? null, listW: priv.listW ?? null, shut: priv.shut ?? {}, range: priv.range ?? null, navShut: priv.navShut ?? null, seen, since: priv.since, looked: priv.looked ?? null, winSeen: priv.winSeen ?? null }).catch((e) => console.warn('Today: private state not kept', e?.code || e));
+  }, 1500);
+}
+const dayBack = () => new Date(Date.now() - 864e5).toISOString(); // on the first open, a day back is new
+/** The document as read, merged under what the person changed while it was being read. */
+function adoptPrivate(snap) {
+  const v = (snap?.exists === false ? null : snap?.data?.()) || {};
+  kept = v;
+  for (const k of ['theme', 'listW', 'shut', 'range', 'navShut', 'winSeen']) if (v[k] != null && !touched.has(k)) priv[k] = v[k];
+  const mine = priv.seen; priv.seen = { ...(v.seen || {}) };
+  for (const [id, at] of Object.entries(mine)) if (!priv.seen[id] || priv.seen[id] < at) priv.seen[id] = at;
+  priv.since = v.since || priv.since || dayBack();
+  if (v.looked && (!priv.looked || v.looked > priv.looked)) priv.looked = v.looked; // the later look, here or on another device
+  docRead = true;
+  if (!v.since || touched.size || Object.keys(mine).length) keep();
+  app.prefs();
+}
+async function loadPrivate() {
+  try {
+    const [db, user] = await Promise.all([host.use('db'), host.use('user')]);
+    const id = db && user ? await user.id() : null;
+    if (!id) { priv.since = dayBack(); return; }
+    doc = db.collection(`data/users/${id}`).doc('today');
+    const got = doc.get();
+    const snap = await Promise.race([got, sleep(10e3).then(() => 'slow')]);
+    if (snap !== 'slow') { adoptPrivate(snap); return; }
+    // slow: the page goes on without it, and takes it in when it comes; nothing is written before then
+    priv.since ??= dayBack();
+    console.warn('Today: private state slow to read; waiting for it before keeping anything');
+    got.then(adoptPrivate, (e) => console.warn('Today: private state not read; nothing will be kept this time', e?.code || e));
+  } catch (e) { console.warn('Today: private state not read; nothing will be kept this time', e?.code || e); priv.since ??= dayBack(); }
+}
+
+/* ---------- start ---------- */
+async function boot() {
+  if (!host?.use) { app.status({ kind: 'error', scene: 'door', title: 'Open this page on claude.ai', text: 'It reads your to-dos through your Notion connector, which only works inside Claude.' }); return; }
+  privateRead = loadPrivate(); // read beside Notion: the first read waits for it only before it shows anything
+  mcp = await host.use('mcp');
+  if (!mcp) { app.status({ kind: 'error', scene: 'door', title: 'Notion is not reachable from here', text: 'Open this page on claude.ai, signed in to your work account, with the Notion connector added.' }); return; }
+  await read('open');
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && last) read('return'); });
+  setInterval(() => { if (!document.hidden && last) read('timer'); }, EVERY);
+}
+
+return {
+  initial: () => null,
+  now: () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); },
+  pref: (key) => priv[key] ?? undefined,
+  setPref(key, value) { priv[key] = value ?? undefined; touched.add(key); keep(); },
+  seen(id) {
+    priv.seen[id] = new Date().toISOString(); keep();
+    const t = latest.find((x) => x.id === id);
+    // cleared only while Notion still holds the reason the page showed (read just before): a newer one stays
+    if (t?.n?.wake) {
+      const wake = t.n.wake; t.n.wake = null; const op = clearWake(t, new Date().toISOString());
+      enqueue(async () => {
+        try { const r = await readRow(id); if (r?.['Wake reason'] === wake) await call(op.tool, op.input, { write: true }); }
+        catch (e) { console.warn('Today: wake reason not cleared', e?.code); }
+      });
+    }
+  },
+  save,
+  refresh: () => read('refresh'),
+  retry: () => { app.status({ kind: 'reading', title: 'Fetching your to-dos', text: 'From Notion, through your connector.' }); return read('retry'); },
+  start(a) { app = a; boot(); },
+};
+}

@@ -1,0 +1,99 @@
+/* A chip takes its size from the text it sits in. Its two units are that text's line and its size, read once on the chip
+   (1lh, 1em and 1cap: the only literal lengths here, allowed for this file alone by tests/kit.test.mjs) and kept as lengths, so
+   the sticker can scale itself without losing them. Every other size is a multiple of one of the two, and every box
+   and every vertical offset is rounded to a whole pixel (boxes to an even one), as the kit's icons are, so the words
+   keep their baseline on a whole pixel and nothing blurs. */
+@property --k-chip-line{syntax:"<length>";inherits:true;initial-value:0px}
+@property --k-chip-em{syntax:"<length>";inherits:true;initial-value:0px}
+@property --k-chip-cap{syntax:"<length>";inherits:true;initial-value:0px}
+
+/* The pill is 1.5 times the text, to an even pixel (24 beside text m, 22 beside s), so the words breathe and the
+   sticker has a pill worth standing on. It never makes its line taller: its words keep a line of at most the
+   sentence's own (in line-height, 1lh is the sentence's line), and the pill grows round them with padding that the
+   same negative margin takes back, so the line box only ever sees the words.
+   Centring: the label is trimmed to its cap height and its baseline (text-box), and the pill is padded back out by the
+   same amount above and below, so the cap height sits in the pill's middle in any font and any browser (a line box
+   centres the font's whole height, ascent to descent, which differs by font, and Chromium floors each half of the
+   leading). The words never move, so they stay on the sentence's baseline. --k-chip-cap is the text's cap height,
+   read once here so a bigger sticker inside can centre on it. The kit's pill corner reads the pill's height through
+   --k-line, --k-pad-top and --k-pad-bottom. It never breaks: a sentence wraps before or after it, the sticker and the
+   words together. --k-line and --k-font hand the words' line and size to the corner and to an icon inside. */
+.k-chip{--k-chip-line:1lh;--k-chip-em:1em;--k-chip-cap:1cap;--k-chip-pill:calc(round(var(--k-chip-em) * .75, 1px) * 2);--k-chip-side:round(var(--k-chip-em) * .625, 1px);--k-chip-pad:calc((var(--k-chip-pill) - var(--k-chip-cap)) / 2);line-height:min(1lh,var(--k-chip-pill));--k-line:var(--k-chip-line);--k-font:var(--k-chip-em);--k-pad-top:calc((var(--k-chip-pill) - var(--k-chip-line)) / 2);--k-pad-bottom:var(--k-pad-top);display:inline-block;vertical-align:baseline;white-space:nowrap;border:0;text-box:trim-both cap alphabetic;padding-block:var(--k-chip-pad);margin-block:calc(-1 * var(--k-chip-pad));padding-inline:var(--k-chip-side);font-family:inherit;font-size:inherit;font-weight:inherit;letter-spacing:inherit;color:inherit;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition-property:background-color,box-shadow,translate;transition-duration:var(--ls-duration);transition-timing-function:var(--ls-ease)}
+/* A static chip takes no pointer: it never answers a hover, and a press goes to whatever holds it. */
+span.k-chip{pointer-events:none;cursor:default}
+.k-chip:disabled{cursor:default}
+/* Focus: the kit's ring, drawn against the pill instead of a border's width outside it. In a sentence the word space
+   is about a quarter of the text, and the ring at its usual offset reached the next word and, on a wrapped line, the
+   pill above. Against the pill it keeps two pixels of air to the next letter. The sticker passes over it. */
+.k-chip:focus-visible{outline-offset:0}
+/* Pressed: the chip goes down by the kit's press distance, as a button does (0 under reduced motion and in Calm). */
+:is(a,button).k-chip:active:not(:disabled){translate:0 var(--ls-press)}
+/* One rule for the room between a sticker and the words, at every text size: the visible gap from the sticker's ink
+   to the first letter is a quarter of the text (--k-chip-gap). What the sticker draws past its own box (its outline and,
+   in the sticker form, the corner its tilt swings out) is added on top, so the gap the eye sees stays the same. */
+.k-chip{--k-chip-gap:round(var(--k-chip-em) * .25, 1px)}
+
+/* Plain sticker (a face, a logo, a mark; never tilted): one step up from the text, as every icon in the kit is (8/7 of
+   it, to an even pixel: 18 beside text m, 16 beside s), inside the pill. It is centred on the words' cap height, as the
+   pill is (set from the baseline, so it holds in any font), and its margins take back what it reaches past the cap
+   height, so the line keeps its height.
+   Optical: a mark at the pill's start sits as far from the pill's left edge as from its top and bottom (concentric
+   with the pill's corner), not a letter's side padding away: a box or a face that far in reads as floating. A page's
+   own leading mark (a state box, an icon) takes this class too, so it gets the same box, centre and inset. */
+.k-chip-sticker{--k-chip-mark:calc(round(var(--k-chip-em) * 4 / 7, 1px) * 2);display:inline-flex;align-items:center;justify-content:center;vertical-align:calc((var(--k-chip-cap) - var(--k-chip-mark)) / 2);inline-size:var(--k-chip-mark);block-size:var(--k-chip-mark);margin-block:calc((var(--k-chip-cap) - var(--k-chip-mark)) / 2);margin-inline:calc((var(--k-chip-pill) - var(--k-chip-mark)) / 2 - var(--k-chip-side)) var(--k-chip-gap);line-height:1}
+/* The sticker's baseline is its own lower edge, never an emoji's or a word's inside it: an empty first item as tall as
+   the box gives it one, so the centring above holds whatever it holds. */
+.k-chip-sticker::before{content:"";align-self:stretch}
+.k-chip-sticker :is(.ico,img,svg){inline-size:100%;block-size:100%;max-inline-size:none;max-block-size:none;margin:0}
+.k-chip-sticker img{display:block;object-fit:cover}
+
+/* Sticker form (data-sticker): a sticker stuck on the pill's leading edge, bigger than the pill, so it stands out of it
+   above, below and to the side, as a real one stuck over the edge of a label does.
+   - Size (--k-stick): 1.75 times the text, to an even pixel: 28 on a 24 pill beside text m, 24 on 22 beside s. Its ink
+     should fill its box, as an emoji's does: a picture is trimmed to its ink before it is used (kit/assets.md), or it
+     sits inside the pill instead of standing out of it. With its outline it stands 3 to 4 px past the pill above and
+     below beside text m, and its tilt adds a corner.
+   - Hang (--k-hang): two fifths of the sticker past the pill's edge, three fifths over it. Under half, so it reads as
+     stuck on the pill and belonging to its words, not floating before them.
+   - Outline (--k-out): a tenth of the text, drawn round the emoji, picture or drawing itself in the sticker's colour:
+     the die-cut edge that makes it a sticker. White in light; in dark a light edge too (below), as a real sticker's
+     is. Then the ladder's s step under it.
+   - Tilt: 8 degrees back. Its box swings out 6.5 % of its size at two corners (--k-tilt). Before the chip the whole
+     swing is kept, since the top corner is where the eye checks it against the word before. After the sticker only
+     half is kept: there the swinging corner is the bottom one, an emoji's ink is round there, and the full swing
+     opened a hole before the first letter.
+   - Room before the chip: the hang, the outline and the swing, so the sticker covers nothing before it, plus an eighth
+     of the text, so the word space before it and this room part a word, or the pill of a chip before it, from the
+     sticker's ink by about half the text: an object this size next to letters needs more than a word space to read as
+     separate, and an emoji that is wide at its left (the robot, the pointing hand) no longer crowds the word. A chip
+     that starts a line keeps its sticker inside it, the ink two pixels in from the line's start.
+   - Above and below, the sticker reaches past the pill and past the words' line. A sentence that wraps needs a line
+     that clears it: .k-sentence, at the end. */
+.k-chip[data-sticker]{--k-stick:calc(round(var(--k-chip-em) * 7 / 8, 1px) * 2);--k-hang:round(var(--k-stick) * .4, 1px);--k-out:calc(var(--k-chip-em) * .1);--k-tilt:calc(var(--k-stick) * .065);--k-stick-edge:drop-shadow(var(--k-out) 0 0 currentColor) drop-shadow(calc(var(--k-out) * -1) 0 0 currentColor) drop-shadow(0 var(--k-out) 0 currentColor) drop-shadow(0 calc(var(--k-out) * -1) 0 currentColor) var(--ls-drop-s);--k-stick-edge-dark:color-mix(in srgb, var(--ls-neutral-10) 85%, var(--ls-neutral-1));margin-inline-start:round(calc(var(--k-hang) + var(--k-out) + var(--k-tilt) + var(--k-chip-em) / 8), 1px);padding-inline-start:0}
+.k-chip[data-sticker] .k-chip-sticker{position:relative;font-size:var(--k-stick);inline-size:var(--k-stick);block-size:var(--k-stick);vertical-align:calc((var(--k-chip-cap) - var(--k-stick)) / 2);margin-block:calc((var(--k-chip-cap) - var(--k-stick)) / 2);margin-inline:calc(-1 * var(--k-hang)) round(calc(var(--k-chip-gap) + var(--k-out) + var(--k-tilt) / 2), 1px);rotate:-8deg;filter:var(--k-stick-edge);transition-property:rotate,scale;transition-duration:var(--ls-hover-out);transition-timing-function:var(--ls-ease)}
+/* Dark: the die-cut edge stays light, a little under the ink, as a real sticker's paper does on a dark table and as
+   the House line pictures' own edge is. In the card's colour it vanished where the sticker hangs off the pill and
+   read as an emoji overlapping the pill by mistake. */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .k-chip[data-sticker] .k-chip-sticker{color:var(--k-stick-edge-dark)}}
+:root[data-theme="dark"] .k-chip[data-sticker] .k-chip-sticker{color:var(--k-stick-edge-dark)}
+/* Hover lifts the sticker a little: a twentieth bigger and 3 degrees straighter, as if its corner came up under the
+   finger. Pressing flattens it back onto the pill, a touch under its size, while the chip goes down. Only the sticker
+   moves; the pill answers with its fill as before. Pointers that can hover only.
+   Under reduced motion nothing turns or grows: hover and press are the pill's fill alone. */
+@media (hover:hover) and (prefers-reduced-motion:no-preference){:is(a,button).k-chip[data-sticker]:hover:not(:disabled) .k-chip-sticker{rotate:-5deg;scale:1.05;transition-duration:var(--ls-hover-in)}}
+@media (prefers-reduced-motion:no-preference){:is(a,button).k-chip[data-sticker]:active:not(:disabled) .k-chip-sticker{rotate:-8deg;scale:.96;transition-duration:var(--ls-duration)}}
+/* Disabled (a part with nothing in it, or nothing to filter): the words fade (the spec's disabled state) and the
+   sticker goes grey and half strong, so a sticker in full colour never says a chip can be pressed when it cannot. */
+.k-chip:disabled .k-chip-sticker{opacity:.5;filter:grayscale(1)}
+.k-chip[data-sticker]:disabled .k-chip-sticker{filter:grayscale(1) var(--k-stick-edge)}
+
+/* Punctuation after a chip sits outside it, against the pill's end, with nothing in between: the pill holds only its
+   words, so a chosen chip's ring goes round the words alone and every pill ends the same distance after its last
+   letter. A comma or a full stop never wraps away from the chip before it (a line cannot break before one). */
+
+/* The sentence with stickers (.k-sentence: Today's lens, Earned, a view's or a block's head): its lines are its
+   leading plus the s step, rounded to an even pixel (36 beside text m, 32 beside s, Fetch's own leading and the
+   kit's), so a wrapped sentence keeps about half the text between one line's pills and the next and a sticker clears
+   the pill above it by about 8. A paragraph opts in by class: a chip elsewhere (in a row, a list, a long paragraph)
+   leaves its line as it is. */
+.k-sentence{line-height:calc(round(1em * 9 / 8, 1px) * 2)}

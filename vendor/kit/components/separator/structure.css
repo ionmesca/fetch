@@ -1,0 +1,2 @@
+.k-separator{display:block;border:0;margin:0;block-size:var(--ls-border-s);inline-size:100%}
+.k-separator[data-orientation="vertical"]{inline-size:var(--ls-border-s);block-size:auto;align-self:stretch}

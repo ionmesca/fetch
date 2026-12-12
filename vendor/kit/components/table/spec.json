@@ -1,0 +1,68 @@
+{
+  "name": "Table",
+  "group": "Surfaces",
+  "behaviour": "html",
+  "status": "exploring",
+  "root": ".k-table",
+  "parts": {
+    "table": "",
+    "head": " th",
+    "cell": " td",
+    "row": {
+      "sel": "tbody tr",
+      "own": true
+    }
+  },
+  "variants": {
+    "quiet": "[data-variant=\"quiet\"]"
+  },
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "table": {
+        "rest": {
+          "textSize": "s",
+          "font": "sans",
+          "foreground": "neutral-10"
+        }
+      },
+      "head": {
+        "rest": {
+          "textSize": "xs",
+          "weight": "medium",
+          "foreground": "neutral-8",
+          "paddingX": "s",
+          "paddingTop": "xs",
+          "paddingBottom": "xs"
+        }
+      },
+      "cell": {
+        "rest": {
+          "paddingX": "s",
+          "paddingTop": "s",
+          "paddingBottom": "s"
+        }
+      },
+      "row": {
+        "rest": {
+          "background": "none"
+        },
+        "hover": {
+          "background": "neutral-3"
+        }
+      }
+    },
+    "quiet": {
+      "cell": {
+        "rest": {
+          "paddingTop": "xs",
+          "paddingBottom": "xs"
+        }
+      }
+    }
+  },
+  "anatomy": "A native table: header cells, rows of cells. A table that can be wider than its container goes in `<div class=\"k-table-scroll\">`. The quiet form (`data-variant=\"quiet\"`) is for a key-value table such as a brief: each row a key (`th scope=\"row\"`, small print) and its value.",
+  "layout": "Full width, hairlines between rows. Text s; cells s above and below and at the sides; the head is small print (xs) with xs above and below. Numbers (`.k-num`) are right-aligned in the same sans with even figures; a column that asks for mono adds `.k-mono`. In `.k-table-scroll` a wide table scrolls inside its container's padding and fades at the edge with more (the scroll cue); it keeps its natural column widths rather than squeeze. Quiet: no line between rows, which are parted by space alone (cells xs above and below, so a one-line row is 36, as a List row is) and sit on their first line's baseline, so a key stays level with the first line of a long value; a head row, if the table has one, keeps a hairline under it.",
+  "states": "Rows: hover.",
+  "completion": "Done. Not yet: sorting, selection."
+}

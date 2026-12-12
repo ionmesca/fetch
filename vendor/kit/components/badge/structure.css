@@ -1,0 +1,4 @@
+/* One line, never wider than its container: a long badge ends in an ellipsis. Inline-block, so the ellipsis can show;
+   an icon sits in the line's middle, xxs before the words. */
+.k-badge{display:inline-block;vertical-align:baseline;white-space:nowrap;max-inline-size:100%;overflow:clip;text-overflow:ellipsis}
+.k-badge .ico{display:inline-block;vertical-align:top;margin-block:calc((var(--k-line) - var(--k-icon)) / 2);margin-inline-end:var(--ls-space-xxs)}

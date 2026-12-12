@@ -1,0 +1,34 @@
+{
+  "name": "Tooltip",
+  "group": "Overlays",
+  "behaviour": "ui-sdk",
+  "status": "exploring",
+  "root": ".k-tooltip",
+  "parts": {
+    "bubble": ""
+  },
+  "variants": {},
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "bubble": {
+        "rest": {
+          "background": "neutral-10",
+          "foreground": "neutral-1",
+          "radius": "s",
+          "paddingX": "xs",
+          "paddingTop": "xxs",
+          "paddingBottom": "xxs",
+          "textSize": "xs",
+          "font": "sans",
+          "weight": "medium",
+          "shadow": "l"
+        }
+      }
+    }
+  },
+  "anatomy": "A UI SDK tooltip: a short label in an ink bubble, anchored to its trigger.",
+  "layout": "Above the trigger, small print (xs). One line while it fits; beyond spacing xl × 8 it wraps, its lines balanced.",
+  "states": "Shows on hover or focus after a short delay; fades over the short duration.",
+  "completion": "Done."
+}

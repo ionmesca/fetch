@@ -1,0 +1,86 @@
+// HARNESS. The record (app/record/index.mjs, openRecord) over the stand-in for Notion (host/stand-in.mjs, standIn), in
+// Node, on a clock the checks move by hand: no browser, no waiting. The page is a stand-in too: it keeps what the adapter gives it (adopt, status)
+// and makes changes the way main.js does (a before and an after snapshot, handed to save). Needs Node's module VM, for
+// the hand-moved clock (Date and setTimeout in the modules' own context):
+//   node --experimental-vm-modules test/save-checks.mjs
+// FETCH_ROOT=<a Fetch checkout> runs the same checks against another copy of the code (an older commit).
+import vm from 'node:vm';
+import { readFile } from 'node:fs/promises';
+import { resolve, dirname } from 'node:path';
+import { webcrypto } from 'node:crypto';
+
+process.env.TZ = 'Europe/Berlin';
+export const ROOT = process.env.FETCH_ROOT ? resolve(process.env.FETCH_ROOT) : resolve(dirname(new URL(import.meta.url).pathname), '..');
+const READS = new Set(['query-data-sources', 'fetch']); // the connector's reads; every other call is a write
+const DS = ['todos', 'prepared', 'sessions', 'events', 'meetings', 'rollup'];
+export const dsOf = (key) => `collection://00000000-0000-4000-8000-00000000000${DS.indexOf(key) + 1}`;
+
+/**
+ * A fresh page over a fresh stand-in, read once.
+ *   plan(write, tool, input, win) → 'fail' | 'hang' | 'late' | undefined, for each write call (`write` counts from 1
+ *   once armed; `win.__notionRows` is the record, for another writer's change just before it):
+ *     fail: Notion refuses it; hang: it never answers and never lands; late: it lands but never answers
+ *   intercept(callTool, tool, input, win) → a promise, for anything else (a read changed between two pages)
+ */
+export async function harness({ intercept } = {}) {
+  let time = Date.parse('2026-12-04T08:40:00Z'), serial = 0;
+  const tasks = new Map(), logs = [], adopts = [], statuses = [];
+  const later = (fn, ms = 0, ...args) => { const id = ++serial; tasks.set(id, { fn: () => fn(...args), at: time + (Number(ms) || 0) }); return id; };
+  class ClockDate extends Date { constructor(...a) { super(...(a.length ? a : [time])); } static now() { return time; } }
+  class CE extends Event { constructor(type, opts = {}) { super(type); this.detail = opts.detail; } }
+  const cfg = { personName: 'Robin Example', notion: Object.fromEntries(DS.map((k) => [`${k}DsId`, dsOf(k)])) };
+  const elements = {};
+  const doc = Object.assign(new EventTarget(), { getElementById: (id) => elements[id], createElement: () => ({}), body: { append(el) { elements[el.id] = el; } }, hidden: false });
+  const win = new EventTarget();
+  let plan = null, writes = 0;
+  const route = (real, tool, input, opts) => {
+    if (!READS.has(tool) && plan) {
+      const what = plan(++writes, tool, input, win);
+      if (what === 'fail') return Promise.reject(Object.assign(new Error('refused'), { code: 'upstream_error' }));
+      if (what === 'hang') { win.__notionCalls?.push({ tool, input: structuredClone(input), hung: true }); return new Promise(() => {}); }
+      if (what === 'late') { real.callTool('Notion', tool, input, opts); return new Promise(() => {}); }
+    }
+    return intercept ? intercept((t, i) => real.callTool('Notion', t, i, opts), tool, input, win) : real.callTool('Notion', tool, input, opts);
+  };
+  const ctx = vm.createContext({ window: win, document: doc, console: { info: (...a) => logs.push(a), warn: (...a) => logs.push(a), error: (...a) => logs.push(['ERROR', ...a]) }, Date: ClockDate, Event, CustomEvent: CE, structuredClone, crypto: webcrypto, localStorage: { getItem: () => null, setItem() {} }, setTimeout: later, clearTimeout: (id) => tasks.delete(id), setInterval: () => 0 });
+  const modules = new Map();
+  async function load(p) {
+    if (modules.has(p)) return modules.get(p);
+    const m = new vm.SourceTextModule(await readFile(p, 'utf8'), { context: ctx, identifier: p });
+    modules.set(p, m); await m.link((s) => load(resolve(dirname(p), s))); return m;
+  }
+  const standIn = await load(resolve(ROOT, 'host/stand-in.mjs')), record = await load(resolve(ROOT, 'app/record/index.mjs'));
+  await standIn.evaluate(); await record.evaluate();
+  // the stand-in as the host, its connector's writes going through the failure plan
+  const real = standIn.namespace.standIn(cfg);
+  const host = { use: async (name) => { const a = await real.use(name); return name === 'mcp' ? { callTool: (s, t, i, o) => route(a, t, i, o) } : a; } };
+  const src = record.namespace.openRecord(host, cfg);
+  let current;
+  const app = { adopt(d) { current = structuredClone(d); adopts.push(current); }, status(s) { statuses.push(s); }, prefs() {} };
+  // every queued promise step runs before the clock moves on
+  const flush = async () => { for (let i = 0; i < 3; i++) await new Promise((r) => setImmediate(r)); };
+  async function tick(ms) {
+    await flush(); const end = time + ms;
+    for (let n = 0; ; n++) {
+      let pick; for (const [id, t] of tasks) if (t.at <= end && (!pick || t.at < pick[1].at)) pick = [id, t];
+      if (!pick) break; if (n > 50000) throw new Error('timer runaway');
+      time = pick[1].at; tasks.delete(pick[0]); pick[1].fn(); await flush();
+    }
+    time = end; await flush();
+  }
+  src.start(app); await tick(2000);
+  const tables = () => Object.fromEntries(DS.map((k) => [k, win.__notionRows[dsOf(k)]]));
+  /** One change to the to-do `id`, as main.js makes it: the page shows it, the source is told. */
+  const change = (id, fn) => { const before = structuredClone(current), after = structuredClone(before); fn(after.items.find((x) => x.id === id), after.items); current = { ...current, items: after.items }; src.save(before, after); return { before, after }; };
+  /** Undo of a change: the snapshot before it, saved back. */
+  const undo = (c) => { current = { ...current, items: structuredClone(c.before.items) }; src.save(structuredClone(c.after), structuredClone(c.before)); };
+  const changeAll = (fn) => { const before = structuredClone(current), after = structuredClone(before); fn(after.items); current = { ...current, items: after.items }; src.save(before, after); return { before, after }; };
+  return {
+    win, src, app, logs, adopts, statuses, tick, tables, change, changeAll, undo,
+    refresh: async (ms = 15000) => { src.refresh(); await tick(ms); },
+    arm: (p) => { plan = p; writes = 0; }, disarm: () => { plan = null; },
+    get current() { return current; }, get now() { return time; },
+    item: (id) => current.items.find((x) => x.id === id),
+    calls: () => win.__notionCalls.filter((c) => !READS.has(c.tool)),
+  };
+}

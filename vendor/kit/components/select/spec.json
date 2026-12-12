@@ -1,0 +1,85 @@
+{
+  "name": "Select",
+  "group": "Forms",
+  "behaviour": "ui-sdk",
+  "status": "exploring",
+  "root": ".k-select",
+  "parts": {
+    "trigger": {
+      "sel": ".k-select-trigger",
+      "own": true
+    },
+    "list": " ui-select-content",
+    "item": {
+      "sel": "ui-select-item",
+      "own": true
+    },
+    "check": " ui-select-item-indicator .ico"
+  },
+  "variants": {},
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "trigger": {
+        "rest": {
+          "background": "neutral-1",
+          "foreground": "neutral-10",
+          "borderWidth": "s",
+          "borderColor": "field-border",
+          "radius": "control",
+          "paddingX": "m",
+          "paddingTop": "s",
+          "paddingBottom": "s",
+          "gap": "xs",
+          "textSize": "input",
+          "font": "sans",
+          "shadow": "s"
+        },
+        "open": {
+          "borderColor": "neutral-10"
+        },
+        "focus": {
+          "borderColor": "accent"
+        }
+      },
+      "list": {
+        "rest": {
+          "material": "float",
+          "foreground": "neutral-10",
+          "radius": "m",
+          "shadow": "l",
+          "paddingTop": "xxs",
+          "paddingBottom": "xxs",
+          "paddingX": "xxs",
+          "textSize": "s",
+          "font": "sans",
+          "gap": "xxs"
+        }
+      },
+      "item": {
+        "rest": {
+          "radius": "xs",
+          "paddingX": "xs",
+          "paddingTop": "xs",
+          "paddingBottom": "xs",
+          "gap": "xs"
+        },
+        "highlighted": {
+          "background": "neutral-3"
+        },
+        "disabled": {
+          "foreground": "neutral-7"
+        }
+      },
+      "check": {
+        "rest": {
+          "foreground": "neutral-10"
+        }
+      }
+    }
+  },
+  "anatomy": "A UI SDK select: a trigger button showing the value, and a popup list of items, the chosen one checked. The trigger reads as a combobox (role combobox, named by its aria-label or label), not a button: find it that way in a script or a test.",
+  "layout": "The trigger is a field: text `input` (s; m on a phone) with s above and below and m at the sides (44, as tall as a button; 48 on a phone). A long value is cut short with an ellipsis; the open list shows it whole. The list opens under it at least as wide: padding xxs, items xxs apart, each text s with xs all round (36). Chevron and check are icons of their text (16 beside s).",
+  "states": "Trigger: rest (the field line), focus (the kit's focus ring, its edge turned to the accent), open (an ink edge). Items: highlighted (pointer or arrow keys), disabled; the chosen one carries an ink check. Typing jumps to an item.",
+  "completion": "Done: single choice. Not yet: groups, multiple."
+}

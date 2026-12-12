@@ -1,0 +1,24 @@
+/* Like the progress bar: label and value in a row, the control under them; with no label, inline, the value at the
+   control's end and keeping the width of "100" so sliders in a column line up. */
+.k-slider{display:grid;grid-template-columns:1fr auto;align-items:baseline;inline-size:100%;min-inline-size:calc(var(--ls-space-xl) * 4)}
+.k-slider ui-slider-value{font-variant-numeric:tabular-nums}
+/* The control is where presses land: as tall as a text control (its line plus its padding), whatever the thumb draws,
+   so a finger finds it. Its sides are half the thumb, so the thumb stays inside at both ends. */
+.k-slider ui-slider-control{grid-column:1/-1;display:flex;align-items:center;block-size:calc(var(--k-line) + var(--k-pad-top) + var(--k-pad-bottom));cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent}
+.k-slider ui-slider-track{position:relative;display:block;flex:1;inline-size:auto}
+.k-slider ui-slider-indicator{inset-block:0}
+.k-slider ui-slider-thumb{inset-block-start:50%;translate:-50% -50%;transition-property:box-shadow,background-color;transition-duration:var(--ls-duration);transition-timing-function:var(--ls-ease)}
+/* The thumb holds the focus for its hidden input, so it draws the kit's focus ring round itself. */
+.k-slider ui-slider-thumb:has(:focus-visible){outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
+.k-slider[data-disabled] ui-slider-control,.k-slider[data-disabled] ui-slider-thumb{cursor:default}
+.k-slider:not(:has(> .k-slider-label)){align-items:center;column-gap:var(--ls-space-xs)}
+.k-slider:not(:has(> .k-slider-label)) ui-slider-control{grid-area:1/1}
+.k-slider:not(:has(> .k-slider-label)) ui-slider-value{grid-area:1/2;display:flex;flex-direction:column;align-items:flex-end}
+.k-slider:not(:has(> .k-slider-label)) ui-slider-value::before{content:"100";block-size:0;overflow:hidden;visibility:hidden}
+/* Stepped (data-steps): a track of dots, one per named step, and the step's name inside the thumb (an empty
+   ui-slider-value there shows the thumb's own value). The thumb is its name plus its padding, never narrower than tall. */
+.k-slider[data-steps]{grid-template-columns:1fr}
+.k-slider-dot{position:absolute;inset-block-start:50%;translate:-50% -50%;pointer-events:none}
+.k-slider[data-steps] ui-slider-thumb{display:flex;align-items:center;justify-content:center;inline-size:auto;block-size:auto;min-inline-size:var(--k-size);white-space:nowrap}
+.k-slider[data-steps] ui-slider-thumb ui-slider-value{display:block;grid-area:auto}
+.k-slider[data-steps] ui-slider-thumb ui-slider-value::before{content:none}

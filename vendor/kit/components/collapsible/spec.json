@@ -1,0 +1,46 @@
+{
+  "name": "Collapsible",
+  "group": "Navigation",
+  "behaviour": "ui-sdk",
+  "status": "exploring",
+  "root": ".k-collapsible",
+  "parts": {
+    "trigger": {
+      "sel": "ui-collapsible-trigger button",
+      "own": true
+    },
+    "panel": " ui-collapsible-panel"
+  },
+  "variants": {},
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "trigger": {
+        "rest": {
+          "background": "none",
+          "foreground": "neutral-9",
+          "paddingTop": "s",
+          "paddingBottom": "s",
+          "paddingX": "zero",
+          "gap": "xs",
+          "textSize": "s",
+          "font": "sans",
+          "weight": "medium"
+        },
+        "hover": {
+          "foreground": "neutral-10"
+        }
+      },
+      "panel": {
+        "rest": {
+          "textSize": "s",
+          "foreground": "neutral-9"
+        }
+      }
+    }
+  },
+  "anatomy": "A UI SDK collapsible: a trigger with a chevron, and a panel.",
+  "layout": "Full width. The trigger is text s with s above and below (44); the chevron is the icon of its text (16) and turns when open. The panel has s of space under its text, inside the part that opens.",
+  "states": "Opens and closes in one motion from 0 to the content's height and back, the text fading with it and the chevron turning with it, all on the small duration and easing; instant under reduced motion and the None profile. Enter or Space toggles.",
+  "completion": "Done."
+}

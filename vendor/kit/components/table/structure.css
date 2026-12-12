@@ -1,0 +1,13 @@
+.k-table{inline-size:100%;border-collapse:collapse;overflow-wrap:break-word}
+.k-table th{text-align:start;white-space:nowrap}
+.k-table td{border-block-start:var(--ls-border-s) solid var(--ls-border-color)}
+/* Quiet (a key-value table, a brief): rows parted by space, no line between them; a head row keeps its line. Cells sit on
+   their first line's baseline, so a key (small print) stays level with the first line of a long value. */
+.k-table[data-variant="quiet"] td{border-block-start:0}
+.k-table[data-variant="quiet"] thead th{border-block-end:var(--ls-border-s) solid var(--ls-border-color)}
+.k-table[data-variant="quiet"] :is(th,td){vertical-align:baseline}
+.k-table .k-num{text-align:end;font-variant-numeric:tabular-nums}
+.k-table .k-mono{font-family:var(--ls-font-mono)}
+/* A table wider than its container (narrow screens, Airy) goes in .k-table-scroll, which scrolls inside the card's
+   padding and fades at the edge with more (the scroll cue, kit/base.css). */
+.k-table-scroll{overflow-x:auto;overscroll-behavior-x:contain}

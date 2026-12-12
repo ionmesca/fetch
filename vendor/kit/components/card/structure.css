@@ -1,0 +1,6 @@
+.k-card{display:flex;flex-direction:column;min-inline-size:0}
+.k-card-title,.k-card-text{margin:0}
+.k-card-title{text-wrap:balance}
+.k-card>.k-button{align-self:flex-start;margin-block-start:var(--ls-space-xxs)}
+/* On a phone a card on the page pads m, not l (a nested card already does), so its content keeps its width at 320. */
+@media (--phone){.k-card{--k-pad:var(--ls-space-m);--k-pad-top:var(--ls-space-m);--k-pad-bottom:var(--ls-space-m)}}

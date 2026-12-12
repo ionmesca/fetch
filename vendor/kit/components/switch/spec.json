@@ -1,0 +1,53 @@
+{
+  "name": "Switch",
+  "group": "Forms",
+  "behaviour": "ui-sdk",
+  "status": "exploring",
+  "root": ".k-switch",
+  "parts": {
+    "track": "",
+    "thumb": " ui-switch-thumb",
+    "label": " + span"
+  },
+  "variants": {},
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "track": {
+        "rest": {
+          "background": "neutral-7",
+          "radius": "full",
+          "controlSize": "xl"
+        },
+        "checked": {
+          "background": "neutral-10"
+        },
+        "disabled": {
+          "background": "neutral-4"
+        },
+        "disabledChecked": {
+          "background": "neutral-6"
+        }
+      },
+      "thumb": {
+        "rest": {
+          "background": "neutral-1",
+          "radius": "full",
+          "shadow": "s"
+        }
+      },
+      "label": {
+        "rest": {
+          "foreground": "neutral-10"
+        },
+        "disabled": {
+          "foreground": "neutral-7"
+        }
+      }
+    }
+  },
+  "anatomy": "A UI SDK switch: the track and its thumb, followed by its label (a span right after it).",
+  "layout": "Graphical's proportions on one spacing step: the track is spacing xl (32) tall and 1.75 times as wide, the thumb 0.75 of the height, inset an eighth. In right-to-left the thumb starts at the right and slides left.",
+  "states": "Off (a mid slate track, 3:1 against a card, and the surface-coloured thumb on it), on (an ink track: selection is ink, never the accent), focus (the kit's focus ring), disabled (a faint track and a faded label; a disabled switch that is on keeps a darker track than one that is off). The thumb slides on the travel motion; the track's colour fades over the short duration.",
+  "completion": "Done. Not yet: a size scale."
+}

@@ -1,0 +1,58 @@
+[
+  {
+    "name": "github",
+    "label": "GitHub",
+    "source": "kit/logos/github.svg",
+    "tone": "original",
+    "dark": "ink",
+    "provenance": "Simple Icons' single-colour version (the Octocat in #181717), from https://cdn.simpleicons.org/github, fetched 3 Dec 2026 on the maintainer's approval; CC0 1.0 (kit/logos/README.md). The mark is GitHub's trademark."
+  },
+  {
+    "name": "gmail",
+    "label": "Gmail",
+    "source": "kit/logos/gmail.svg",
+    "tone": "original",
+    "dark": "original",
+    "provenance": "Simple Icons' single-colour version (the M in Gmail red #EA4335 only, not the four-colour M), from https://cdn.simpleicons.org/gmail, fetched 3 Dec 2026 on the maintainer's approval; CC0 1.0 (kit/logos/README.md). The mark is Google's trademark."
+  },
+  {
+    "name": "google-calendar",
+    "label": "Google Calendar",
+    "source": "kit/logos/googlecalendar.svg",
+    "tone": "original",
+    "dark": "original",
+    "provenance": "Simple Icons' single-colour version (the calendar in Google blue #4285F4 only, not the four-colour one), from https://cdn.simpleicons.org/googlecalendar, fetched 3 Dec 2026 on the maintainer's approval; CC0 1.0 (kit/logos/README.md). The mark is Google's trademark."
+  },
+  {
+    "name": "jira",
+    "label": "Jira",
+    "source": "kit/logos/jira.svg",
+    "tone": "original",
+    "dark": "original",
+    "provenance": "Simple Icons' single-colour version (in Atlassian blue #0052CC), from https://cdn.simpleicons.org/jira, fetched 3 Dec 2026 on the maintainer's approval; CC0 1.0 (kit/logos/README.md). The mark is Atlassian's trademark."
+  },
+  {
+    "name": "linear",
+    "label": "Linear",
+    "source": "kit/logos/linear.svg",
+    "tone": "original",
+    "dark": "original",
+    "provenance": "Simple Icons' single-colour version (in Linear's #5E6AD2), from https://cdn.simpleicons.org/linear, fetched 3 Dec 2026 on the maintainer's approval; CC0 1.0 (kit/logos/README.md). The mark is Linear's trademark."
+  },
+  {
+    "name": "loom",
+    "label": "Loom",
+    "source": "kit/logos/loom.svg",
+    "tone": "original",
+    "dark": "original",
+    "provenance": "Simple Icons' single-colour version (in Loom's #625DF5), from https://cdn.simpleicons.org/loom, fetched 3 Dec 2026 on the maintainer's approval; CC0 1.0 (kit/logos/README.md). The mark is Loom's trademark."
+  },
+  {
+    "name": "zoom",
+    "label": "Zoom",
+    "source": "kit/logos/zoom.svg",
+    "tone": "original",
+    "dark": "original",
+    "provenance": "Made in the kit on 3 Dec 2026 at the maintainer’s request, after Zoom’s app icon: Zoom’s blue (#0B5CFF) as a rounded tile with the lowercase z in white. The z is the first letter of Simple Icons’ CC0 Zoom wordmark (https://cdn.simpleicons.org/zoom, fetched 3 Dec 2026), cut out and scaled; nothing else drawn. The mark is Zoom’s trademark."
+  }
+]

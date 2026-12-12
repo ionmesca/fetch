@@ -1,0 +1,7 @@
+ui-menu-content.k-menu{margin:0;border:0;display:flex;flex-direction:column;max-block-size:var(--available-height);overflow:auto;min-inline-size:max(calc(var(--ls-space-xl) * 5),var(--anchor-width));transform-origin:var(--transform-origin);transition-property:opacity,scale;transition-duration:var(--ls-duration);transition-timing-function:var(--ls-ease)}
+ui-menu-content.k-menu[hidden]{display:none}
+/* The popup takes focus only to move through its items: the item under the pointer or the arrow keys is the focus it
+   shows, so the popup itself never draws the ring (a click on its trigger after Escape or Tab left one on it). */
+ui-menu-content.k-menu:focus-visible{outline:none}
+ui-menu-content.k-menu:is([data-starting-style],[data-ending-style]){opacity:0;scale:var(--ls-popup-scale)}
+.k-menu ui-menu-item{display:flex;align-items:center;cursor:pointer;outline:none}

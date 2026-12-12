@@ -1,0 +1,12 @@
+.k-collapsible{display:block}
+.k-collapsible ui-collapsible-trigger{display:contents}
+.k-collapsible ui-collapsible-trigger button{display:flex;align-items:center;justify-content:space-between;inline-size:100%;border:0;cursor:pointer;text-align:start;transition:color var(--ls-duration) var(--ls-ease)}
+.k-collapsible ui-collapsible-trigger button .ico{transition:rotate var(--ls-duration) var(--ls-ease)}
+.k-collapsible[data-open] ui-collapsible-trigger button .ico{rotate:180deg}
+/* One motion from 0 to the content's height and back: the panel has no padding of its own (height 0 cannot hide
+   padding), so the space under the text is a block inside it, which the height clips with the rest. The text fades
+   with the height, and panel, fade and chevron share the small duration and easing. */
+.k-collapsible ui-collapsible-panel{display:block;overflow:hidden;height:var(--collapsible-panel-height);transition-property:height,opacity;transition-duration:var(--ls-duration);transition-timing-function:var(--ls-ease)}
+.k-collapsible ui-collapsible-panel::after{content:"";display:block;block-size:var(--ls-space-s)}
+.k-collapsible ui-collapsible-panel:is([data-starting-style],[data-ending-style]){height:0;opacity:0}
+.k-collapsible ui-collapsible-panel[hidden]{display:none}

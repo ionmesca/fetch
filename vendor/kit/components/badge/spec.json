@@ -1,0 +1,104 @@
+{
+  "name": "Badge",
+  "group": "Status",
+  "behaviour": "html",
+  "status": "exploring",
+  "root": ".k-badge",
+  "parts": {
+    "badge": ""
+  },
+  "variants": {
+    "success": "[data-variant=\"success\"]",
+    "warning": "[data-variant=\"warning\"]",
+    "danger": "[data-variant=\"danger\"]",
+    "cat-1": "[data-variant=\"cat-1\"]",
+    "cat-2": "[data-variant=\"cat-2\"]",
+    "outline": "[data-variant=\"outline\"]"
+  },
+  "modifiers": {
+    "pill": "[data-shape=\"pill\"]"
+  },
+  "assign": {
+    "default": {
+      "badge": {
+        "rest": {
+          "background": "neutral-4",
+          "foreground": "neutral-9",
+          "radius": "tag",
+          "paddingX": "xs",
+          "paddingTop": "zero",
+          "paddingBottom": "zero",
+          "textSize": "xs",
+          "lineHeight": "s",
+          "weight": "medium",
+          "font": "sans"
+        }
+      }
+    },
+    "success": {
+      "badge": {
+        "rest": {
+          "background": "success-soft",
+          "foreground": "success"
+        }
+      }
+    },
+    "warning": {
+      "badge": {
+        "rest": {
+          "background": "warning-soft",
+          "foreground": "warning"
+        }
+      }
+    },
+    "danger": {
+      "badge": {
+        "rest": {
+          "background": "danger-soft",
+          "foreground": "danger"
+        }
+      }
+    },
+    "cat-1": {
+      "badge": {
+        "rest": {
+          "background": "cat-1-soft",
+          "foreground": "cat-1"
+        }
+      }
+    },
+    "cat-2": {
+      "badge": {
+        "rest": {
+          "background": "cat-2-soft",
+          "foreground": "cat-2"
+        }
+      }
+    },
+    "outline": {
+      "badge": {
+        "rest": {
+          "background": "none",
+          "foreground": "neutral-8",
+          "borderWidth": "s",
+          "borderColor": "border"
+        }
+      }
+    }
+  },
+  "assignModifiers": {
+    "pill": {
+      "badge": {
+        "radius": "pill",
+        "paddingX": "s",
+        "paddingTop": "xxs",
+        "paddingBottom": "xxs",
+        "lineHeight": "xs"
+      }
+    }
+  },
+  "anatomy": "A short label on a soft fill, optional icon.",
+  "layout": "Inline, one line, never wraps and never wider than its container: a long badge ends in an ellipsis. On the baseline of the text around it. Small print (xs) on a line of s, so a square badge is 20 tall, with the tag corner (a share of its height, shared with the checkbox's box); a pill is xs on its own line with xxs above and below (24). The icon is one step up from its text, as everywhere (14 beside xs), centred in the line, xxs before the words.",
+  "states": "None; it is not interactive.",
+  "completion": "Done: neutral, three statuses, two categories, outline; square or pill."
+}

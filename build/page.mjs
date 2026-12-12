@@ -1,0 +1,87 @@
+// BUILD, THE PAGE. The Fetch page bound to a person's Notion record: the app (../app/), its record opened over the
+// host (app/start.mjs: app/entry.mjs passes window.claude, host/stand-in-entry.mjs the stand-in).
+//   node build/page.mjs [--template] [--stub]
+// Writes to dist/ (git-ignored):
+//   fetch.html                  the whole page, for reading; it only works inside a Claude artifact
+//   fetch-artifact.html         the same as Claude's Artifact tool takes it (no doctype, head or body, no CSP of its own)
+//   fetch-template/             with --template: the same page bound to nobody, its config slots left as __PLACEHOLDER__
+//                               tokens, as a small index.html and four files beside it; build/plugin.mjs copies it
+//                               into the plugin (plugins/fetch/skills/setup/assets/fetch-page/)
+//   fetch-stand-in/             with --stub: the split page over the stand-in, which checks/look.mjs --file also runs on
+//   fetch-stand-in.html         with --stub: the page over a stand-in for Notion (host/stand-in.mjs) holding made-up
+//                               rows, for the browser checks (checks/look.mjs, checks/writes.mjs)
+// Fonts, icons, colour values and tool marks come through the brand seam (brand/index.mjs): the open adapter unless
+// FETCH_BRAND names another.
+// The record's six data sources come from private/settings.json when it exists (git-ignored, never committed). Without
+// it, the config block keeps the __PLACEHOLDER__ tokens, for /fetch:setup to fill (publish-page.md).
+// It holds no to-dos: the page reads them when it opens. No colleague directory ships: today-people.js is an empty
+// directory, so faces fall back to initials (the page reads the directory when it is there).
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { pack } from '../vendor/kit/lib/pack.mjs';
+import { pup } from '../pup/pup.mjs';
+
+const here = (p) => new URL(p, import.meta.url);
+const local = (p) => readFileSync(here(p), 'utf8');
+const json = (id, v) => `\n<script type="application/json" id="${id}">${JSON.stringify(v, null, 1).replace(/</g, '\\u003c')}</script>\n`;
+const SETTINGS = here('../private/settings.json'), set = existsSync(SETTINGS) ? JSON.parse(readFileSync(SETTINGS, 'utf8')) : null;
+const KEYS = ['hubPageUrl', 'todosDsId', 'preparedDsId', 'sessionsDsId', 'eventsDsId', 'meetingsDsId', 'rollupDsId'];
+const holder = (k) => `__${k.replace(/([A-Z])/g, '_$1').replace(/_Ds_Id$/, '_DS_ID').toUpperCase()}__`;
+/** The handoff's config block (publish-page.md, Case B), filled from the settings or left for the setup to fill. */
+const configOf = (s) => ({
+  personName: s?.personName ?? '__PERSON_NAME__', timezone: s?.timezone ?? '__TIMEZONE__', workingHours: s?.workingHours ?? '__WORKING_HOURS__',
+  notion: Object.fromEntries(KEYS.map((k) => [k, s?.[k] ?? holder(k)])),
+});
+const people = {}; // no directory ships: faces are initials
+// The pup's drawings: scene-defs.gen.mjs (imported by app/main.js) is written here, before any bundle, when the sheet
+// changed it; defs and css go into each page below.
+const PUP = pup(), GEN = here('../pup/scene-defs.gen.mjs');
+if (!existsSync(GEN) || readFileSync(GEN, 'utf8') !== PUP.scenes) writeFileSync(GEN, PUP.scenes);
+const configBlock = (c) => `\n<!-- TODAY_CONFIG_START -->${json('today-config', c).trimEnd()}\n<!-- TODAY_CONFIG_END -->\n`;
+
+async function page(config, entry, title) {
+  const html = await pack({ title: 'Fetch', lang: 'en-GB', body: PUP.defs + '\n' + local('../app/body.html') + configBlock(config) + json('today-people', people), css: PUP.css + local('../app/page.css'), script: here(entry).pathname });
+  const style = html.match(/<style>([\s\S]*?)<\/style>\n<\/head>/)[1], body = html.match(/<body>\n([\s\S]*)\n<\/body><\/html>/)[1];
+  return { html, fragment: `<title>${title}</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n<meta property="csp-nonce">\n<style>${style}</style>\n${body}\n` };
+}
+/** The same page as a small page and its heavy parts beside it (the fonts and styles, the faces, the kit's icons, the
+ *  script). The publish tool reads a page before it publishes it, and 1.7 MB does not fit a chat; 10 KB does. Each JSON
+ *  block comes back through a script that puts the block where it was, so the page's code finds it as before. */
+function split(fragment) {
+  const files = {};
+  let index = fragment.replace(/<style>([\s\S]*?)<\/style>/, (_, css) => { files['app.css'] = css; return '<link rel="stylesheet" href="app.css">'; });
+  for (const id of ['today-people', 'kit-assets']) {
+    index = index.replace(new RegExp(`<script type="application/json" id="${id}">([\\s\\S]*?)</script>`), (_, text) => {
+      files[`${id}.js`] = `{const s=document.createElement('script');s.type='application/json';s.id=${JSON.stringify(id)};s.textContent=${JSON.stringify(text)};document.currentScript.replaceWith(s);}\n`;
+      return `<script src="${id}.js"></script>`;
+    });
+  }
+  index = index.replace(/<script>([\s\S]*?)<\/script>/, (_, js) => { files['app.js'] = js; return '<script src="app.js"></script>'; });
+  if (Object.keys(files).length !== 4 || /<style|<script>/.test(index)) throw new Error(`split: expected four parts, got ${Object.keys(files)}`);
+  return { index, files };
+}
+function writeSplit(dir, fragment, wrap = (x) => x) {
+  const { index, files } = split(fragment);
+  mkdirSync(here(dir), { recursive: true });
+  writeFileSync(here(`${dir}index.html`), wrap(index));
+  for (const [name, text] of Object.entries(files)) writeFileSync(here(`${dir}${name}`), text);
+  return `${dir.replace('../', '')}: index.html ${(index.length / 1024).toFixed(0)} KB + ${Object.entries(files).map(([n, t]) => `${n} ${(t.length / 1024).toFixed(0)} KB`).join(', ')}`;
+}
+mkdirSync(here('../dist/'), { recursive: true });
+const config = configOf(set), live = await page(config, '../app/entry.mjs', 'Fetch');
+writeFileSync(here('../dist/fetch.html'), live.html);
+writeFileSync(here('../dist/fetch-artifact.html'), live.fragment);
+const open = JSON.stringify(config).match(/__[A-Z_]+__/g) || [];
+console.log(`dist/fetch-artifact.html ${(live.fragment.length / 1024).toFixed(0)} KB · ${Object.keys(people).length} faces · ${set ? `bound to ${set.personName}'s record` : `not bound: ${open.length} placeholders for the setup to fill`}`);
+
+if (process.argv.includes('--template')) { // the page with every slot left open, for /fetch:setup to fill and publish for one person
+  const t = await page(configOf(null), '../app/entry.mjs', 'Fetch');
+  console.log(`${writeSplit('../dist/fetch-template/', t.fragment)} · the template: ${(JSON.stringify(configOf(null)).match(/__[A-Z_]+__/g) || []).length} placeholders for the setup to fill`);
+}
+
+if (process.argv.includes('--stub')) {
+  const fake = (n) => `collection://00000000-0000-4000-8000-00000000000${n}`;
+  const stub = await page({ ...configOf({ personName: 'Robin Example', timezone: 'Europe/Berlin', workingHours: '09:00-18:00', hubPageUrl: 'https://www.notion.so/0', ...Object.fromEntries(KEYS.slice(1).map((k, i) => [k, fake(i + 1)])) }) }, '../host/stand-in-entry.mjs', 'Fetch Stand-in');
+  writeFileSync(here('../dist/fetch-stand-in.html'), stub.html);
+  console.log(writeSplit('../dist/fetch-stand-in/', stub.fragment, (x) => `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>\n${x}</body></html>`), '· the split page over the stand-in, for look.mjs --file');
+  console.log('dist/fetch-stand-in.html · over the stand-in for Notion');
+}

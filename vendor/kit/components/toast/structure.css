@@ -1,0 +1,28 @@
+ui-toast-region.k-toasts{position:fixed;inset-inline:var(--ls-space-m);inset-block-end:calc(var(--ls-space-m) + env(safe-area-inset-bottom,0px));inset-block-start:auto;inline-size:auto;margin:0;padding:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:var(--ls-space-xs);pointer-events:none;z-index:60}
+/* One row: the message takes the room, the actions keep theirs. A long message wraps; the actions stay on its first line. */
+.k-toast{display:flex;align-items:flex-start;max-inline-size:min(calc(var(--ls-space-xl) * 14),100%)}
+div.k-toast{display:inline-flex;align-self:flex-start}
+ui-toast.k-toast{pointer-events:auto;transition:opacity var(--ls-duration-large) var(--ls-ease-large)}
+ui-toast.k-toast:is([data-starting-style],[data-ending-style]){opacity:0}
+.k-toast-message{display:block;flex:1 1 auto;min-inline-size:0}
+.k-toast :is(ui-toast-action,ui-toast-close){display:contents}
+.k-toast :is(ui-toast-action,ui-toast-close)[hidden]{display:none}
+.k-toast-action,.k-toast-close{flex:none;display:inline-flex;align-items:center;justify-content:center;border:0;cursor:pointer;white-space:nowrap;transition-property:background-color,color;transition-duration:var(--ls-hover-out);transition-timing-function:var(--ls-ease)}
+/* The close is a square of its line plus its padding (28), its icon one step above the text (16). */
+.k-toast-close{inline-size:calc(var(--k-line) + var(--k-pad-top) + var(--k-pad-bottom));block-size:calc(var(--k-line) + var(--k-pad-top) + var(--k-pad-bottom))}
+.k-toast-action[data-pending]{cursor:progress}
+/* A tone's mark: the template holds one per tone and the toast shows the one its data-type names. It sits centred on the
+   message's first line (the message's xxs above and below plus its line), as far from the pill's start as from its top,
+   its glyph five eighths of the circle; the message then starts xs after it, whatever the pill's gap. */
+.k-toast-icon{display:none;flex:none;place-items:center;margin-block-start:calc((var(--ls-space-xxs) * 2 + var(--k-line) - var(--k-size)) / 2);margin-inline-start:calc((var(--ls-space-xxs) * 2 + var(--k-line) - var(--k-size)) / 2)}
+.k-toast-icon .ico{--k-icon:calc(var(--k-size) * 5 / 8)}
+.k-toast[data-type="success"] .k-toast-icon[data-show="success"],.k-toast[data-type="error"] .k-toast-icon[data-show="error"]{display:grid}
+.k-toast:is([data-type="success"],[data-type="error"]) .k-toast-message{padding-left:calc(var(--ls-space-xs) - var(--k-gap))}
+/* On arrival the mark grows from half its size with the toast's fade; a success check then draws in from its short
+   stroke. Lengths are the motion profile's, so None and reduced motion show the mark at once. */
+ui-toast.k-toast .k-toast-icon{animation:k-toast-mark var(--ls-duration-large) var(--ls-ease-large) both}
+ui-toast.k-toast[data-type="success"] .k-toast-icon .ico{animation:k-toast-check calc(var(--ls-duration-large) + var(--ls-duration)) var(--ls-ease) both}
+@keyframes k-toast-mark{from{scale:.5}}
+@keyframes k-toast-check{0%,33%{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+/* The kit's one focus ring, in the colour made for an ink surface: the page's accent is 2.6:1 on the toast, this 3:1 or more. */
+.k-toast :focus-visible{outline-color:var(--ls-focus-on-ink)}

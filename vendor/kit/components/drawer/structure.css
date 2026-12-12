@@ -1,0 +1,22 @@
+.k-drawer-backdrop{position:fixed;inset:0;background:var(--ls-scrim)}
+ui-drawer-content.k-drawer{display:flex;flex-direction:column;margin:0;border:0;box-sizing:border-box}
+ui-drawer-content.k-drawer:is([data-side="right"],[data-side="left"]){inline-size:min(calc(var(--ls-space-xl) * 12),calc(100vw - 2 * var(--ls-space-xs)));block-size:calc(100% - 2 * var(--ls-space-xs));margin:var(--ls-space-xs)}
+ui-drawer-content.k-drawer[data-side="bottom"]{inline-size:100%;max-block-size:85vh;border-end-start-radius:0;border-end-end-radius:0}
+/* Three bands: the header and the actions keep their height; the body takes the rest and scrolls, reaching the
+   panel's sides so its scrollbar sits at the edge. */
+.k-drawer-head{display:flex;flex-direction:column;--k-gap:var(--ls-space-xs);gap:var(--k-gap);flex:none}
+.k-drawer-body{flex:1 1 auto;min-block-size:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:var(--ls-space-s);margin-inline:calc(-1 * var(--k-pad));padding-inline:var(--k-pad)}
+.k-drawer .k-actions{margin-block-start:auto;flex:none}
+.k-drawer-title,.k-drawer-text{margin:0}
+.k-drawer-title{text-wrap:balance}
+/* A header with a close: the title takes the row, the close (.k-drawer-x) sits at its end on the title's first line.
+   The Back button (.k-drawer-back) shows only in the page form on a phone, above the title, where the close hides. */
+.k-drawer-top{display:flex;align-items:flex-start;gap:var(--ls-space-xxs)}
+.k-drawer-top .k-drawer-title{flex:1 1 auto;min-inline-size:0}
+.k-drawer-back{display:none}
+/* The page form on a phone: the whole screen, square, from the end of the line (behaviour.js), Back in its header. */
+@media (--phone){
+ui-drawer-content.k-drawer[data-form="page"]{inline-size:100vw;block-size:100dvh;max-block-size:none;margin:0;border-radius:0}
+.k-drawer[data-form="page"] .k-drawer-back{display:inline-flex;align-self:flex-start;margin-inline-start:calc(-1 * var(--ls-space-s))}
+.k-drawer[data-form="page"] .k-drawer-x{display:none}
+}

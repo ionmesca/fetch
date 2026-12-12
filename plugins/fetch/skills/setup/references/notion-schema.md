@@ -1,0 +1,175 @@
+# Fetch — Notion Schema
+
+Single source of truth for the Notion record behind the Fetch page and automations. Other documents point here instead of restating properties.
+
+## Layout
+
+Each person owns one private Notion hub page named **`Fetch`** (kept private, never moved to a shared teamspace) containing six databases:
+
+| Database | Holds | Retention |
+| --- | --- | --- |
+| **To-dos** | Every work and personal-channel to-do, including subtasks and follow-ups | Permanent; page loads the active window |
+| **Prepared** | Draft replies, nudges, emails, agent briefs, decision sheets, and prep sheets (meetings, reviews, reading) | Linked to a to-do; stale rows expire |
+| **Sessions** | Agent runs (Claude Code, Cursor, Claude) attached to a to-do | Linked to a to-do |
+| **Events** | Append-only activity log and automation run heartbeats | Window loaded on page; older rows stay in Notion |
+| **Meetings** | Calendar meetings (past and upcoming) with links to prep to-dos | 14 days back to 28 days ahead (rolled up before pruning) |
+| **Daily Roll-up** | One finalized summary row per past day for long-term trends | Permanent |
+
+### Page window and out-of-Notion stores
+
+- **Window loaded by the page:** every open to-do (`Status` not in `Done`, `Not mine`), every to-do closed in the last 14 days, their linked `Prepared`, `Sessions`, and `Events` rows, `Meetings` from 14 days back to 28 days ahead, and `Daily Roll-up` rows for older trends.
+- **People directory (not in Notion):** no colleague directory ships with Fetch, so faces on the page show initials. `To-dos.People IDs` and `To-dos.People` are still written so an owner who adds their own directory can match on them.
+- **Page-private state (not in Notion):** each viewer's last-seen timestamps per to-do (for unread dots), pending offline write queue, and UI layout preferences (theme, divider width, folded bands) live in the Claude artifact's private `db`.
+
+---
+
+## 1. To-dos
+
+One row per to-do. Subtasks (`Parts`) and follow-ups (`Follows`) are rows in this same database linked by self-relations.
+
+| Property | Notion type | Allowed values / format | Written by | Needed on page for |
+| --- | --- | --- | --- | --- |
+| `Title` | Title | Short action-oriented title | Automation, Person | Row title, card heading, ⌘K search |
+| `Status` | Select | `Maybe`, `Not started`, `In flight`, `Waiting`, `Done`, `Not mine` | Automation, Page, Person | Status box, All work bands, Progress, walks. Uses `Select` (not Notion `Status`) so all six states are created cleanly via MCP |
+| `Priority` | Select | `High`, `Medium`, `Low`. A deadline makes a to-do `High` only when it is the person's to do (`Not started`, `In flight`, `Waiting`); a `Maybe` to-do is never raised for a deadline alone | Automation (default), Person (locks) | Priority bars, list ordering |
+| `Urgent` | Checkbox | `true` / `false` | Automation only | Mid-walk urgent banner (separate from Priority and Due) |
+| `Urgent reason` | Text | One sentence naming the deadline or incident; required when `Urgent` is `true`, empty when `false`. Urgent means a live incident, a same-day escalation, or a deadline within the next four working hours counted from the run | Automation only | Urgent banner text |
+| `Due` | Date | `YYYY-MM-DD` | Automation, Person | `Late` (red when `< today`), `Due today`, `Due <day>` |
+| `Do on` | Date | `YYYY-MM-DD`; empty for undated open work | Automation (dated work only), Page, Person | On today (the day's sentence) and Calendar placement; slipped badge when `< today` |
+| `Plan start` | Date (with time) | ISO 8601 datetime | Page, Automation (suggestions) | Calendar block start; Fix my calendar |
+| `Plan end` | Date (with time) | ISO 8601 datetime | Page, Automation (suggestions) | Calendar block end; Fix my calendar |
+| `Plan set by` | Select | `Person`, `Agent` | Page (`Person`), Automation (`Agent`) | Solid slot (`Person`) vs dashed suggestion (`Agent`), conflict handling |
+| `Estimate` | Number | Positive integer minutes; required on every open to-do | Automation, Person | Quick wins lens (≤ 20 min), day load, slot length |
+| `Effort` | Select | `Light`, `Deep`; required on every open to-do | Automation, Person | Energy/gap lenses, slot pairing |
+| `Who can do it` | Select | `Me`, `Delegate`, `Agent`; required on every open to-do | Automation, Person | "For agents" lens, delegation triage |
+| `Area` | Select | Person's project/domain names (e.g. `Product`, `Design system`, `Operations`, `Other`) | Automation, Person | Grouping, Progress butterfly chart, search |
+| `Area sticker` | Text | Single emoji corresponding to `Area` | Person, Automation (when creating a new area) | Area visual cue on bands, Details, Progress |
+| `Type` | Select | Default: `Deep work`, `Review`, `Decision`, `Communication`, `Meeting prep`, `Planning`, `Admin`, `Automation` (tailorable per person) | Automation, Person | Type badge, default start framing, Progress |
+| `Impact` | Select | `High`, `Medium`, `Low`; set on every to-do the automation closes or logs as done, by the kinds of work under Settings `impact:` (anything not named there is `Medium`); empty on to-dos done before the record had it | Automation, Person | Track progress "What mattered?" (done work weighted by impact) |
+| `Side` | Select | `Work`, `Personal` | Automation (`Work`; `Personal` for personal Sheet rows) | Separates work items from personal-channel items |
+| `Origin` | Select | `Asked`, `Self-started` | Automation | Progress "More signals" (who sets the agenda) |
+| `Source` | Select | `Slack`, `Notion`, `Linear`, `GitHub`, `Calendar`, `Gmail`, `Personal Sheet`, `Manual` (plus any tool names added from `sources.other`) | Automation, Page (`Manual`) | Progress "More signals" (where work enters) |
+| `Sources` | Multi-select | Same options as `Source` | Automation | Tool marks across every place the to-do surfaced |
+| `People` | Multi-select | Canonical full names (e.g. `Maya Chen`, `Sam Patel`) | Automation, Person | Grouping by person, avatars, meeting moment |
+| `People IDs` | Text | Comma-separated Slack user IDs matching `People` when Slack is on | Automation | Exact person match (avatars only when a directory is added) |
+| `Waiting on` | Text | `Name (what is awaited)`; required when `Status` is `Waiting` | Page, Automation, Person | Waiting row label, Waiting card, nudge drafting |
+| `Waiting since` | Date (with time) | ISO 8601 datetime; set when `Status` enters `Waiting`; from the automation, the time of the person's message that handed the work over, not the time of the run | Page, Automation | Days waited; triggers nudge after 2 working days |
+| `Snooze until` | Date (with time) | ISO 8601 datetime; empty when active | Page (sets), Automation (clears on wake) | Hides snoozed item until wake time (snooze is not a state) |
+| `State before snooze` | Select | Same six values as `Status`; empty when not snoozed | Page (sets), Automation (restores on wake, then clears) | Restoring exact pre-snooze state on wake |
+| `Wake reason` | Text | One sentence + optional URL; cleared once acknowledged | Automation (sets on wake), Page (clears) | "Back" badge on the to-do after wake |
+| `Next step` | Text | One concrete action the person can take next | Automation, Person | Fallback card action when no live `Prepared` row exists |
+| `Context` | Text | 1–3 sentences of background | Automation | Details → About |
+| `Decided` | Text | Semicolon-separated list of settled points | Automation | Details → Decided / Still open table |
+| `Still open` | Text | Semicolon-separated list of unresolved questions | Automation | Details → Decided / Still open table |
+| `Outcome` | Text | Short result recorded when closed (`Done` or `Not mine`) | Automation, Page, Person | Done history, Calendar earlier weeks |
+| `Links` | Text | One per line: `Label \| URL` (bare plain-text `https://` URL, never a Notion mention or Markdown link) for everything that is not a ticket or pull request (Slack threads, documents, notes, designs); excludes the to-do's own Notion URL | Automation, Person | Details → Links buttons with tool marks |
+| `Related work` | Text | One per line: `kind \| label \| state \| url` (bare plain-text `https://` URL) for every ticket and pull request the to-do depends on (`kind`: `ticket`, `pr`; the page also reads `doc`, which the automation does not write. `state`: `todo`, `flight`, `waiting`, `done`, refreshed every run) | Automation | Nested rows under a to-do for external tickets/PRs with live state |
+| `Part of` / `Parts` | Relation (dual self) | Parent to-do ↔ child subtasks | Automation, Person | Nested subtasks and `done/total` counts |
+| `Follows` / `Followed by` | Relation (dual self) | Closed to-do ↔ follow-up to-do | Automation, Person | Follow-up chains after `Done` |
+| `Related to-dos` | Relation (self) | Peer to-dos | Automation, Person | Related work section |
+| `Meeting` | Relation (dual) | Linked row(s) in `Meetings` (`Meetings.To-dos`) | Automation | Meeting moment and meeting prep without title guessing |
+| `Person-locked fields` | Multi-select | Any of: `Status`, `Priority`, `Area`, `Area sticker`, `Type`, `Due`, `Do on`, `Plan`, `Estimate`, `Effort`, `Who can do it`, `Waiting on`, `Urgent` | Page, Person | Automation preserves every listed field unchanged |
+| `Field reasons` | Text | One per line: `Field: short reason` for agent-chosen values | Automation | Explains why the agent set a value |
+| `Created at` | Date (with time) | ISO 8601 datetime with time; set once on creation, never overwritten. On a to-do logged for work already finished, the time its source shows | Automation, Page | Progress "came in" and age columns |
+| `Done at` | Date (with time) | ISO 8601 datetime, always with the time, never a bare date (a row that holds only a day is rewritten as noon of that day); when the work finished: from the automation, the time its source shows (the message, merge or close), not the time of the run; otherwise the moment `Status` becomes `Done` or `Not mine` | Automation, Page, Person | Progress "done", Calendar earlier weeks, 14-day window cutoff |
+| `Last updated` | Date (with time) | ISO 8601 datetime, always with the time, never a bare date; updated on every change | Every writer | Window queries and freshness |
+| `External key` | Text | Stable source dedup key (`slack:<channel>:<ts>`, `linear:<id>`, `gh:<repo>#<num>`, `sheet:<id>`, `notion:<page_id>`, or `<tool>:<id>` for `sources.other` such as `jira:PROJ-42`) | Automation | Idempotent upsert; prevents duplicates across runs and personal Sheet syncs |
+
+---
+
+## 2. Prepared
+
+One row per draft or preparation prepared ahead for the person. Copying a draft is never sending it; the person marks a row `Used` after sending or starting.
+
+| Property | Notion type | Allowed values / format | Written by | Needed on page for |
+| --- | --- | --- | --- | --- |
+| `Headline` | Title | One-line summary of why this draft matters now | Automation | Prepared block header |
+| `To-do` | Relation | Row in `To-dos` | Automation | Attaching the prepared block to its to-do |
+| `Kind` | Select | `Reply`, `Nudge`, `Email`, `Brief`, `Prep`, `Decision` | Automation | Chooses prepared block layout and button label (`Copy reply`, `Copy nudge`, `Copy email`, `Copy brief`, `Copy prep`, `Copy decision`) |
+| `Text` | Text | Exact copy-ready body (message, email body, self-contained agent brief, decision sheet, or prep sheet for a meeting, review, or reading) | Automation, Page (when refined) | Prepared block content and clipboard copy |
+| `To` | Text | Recipient name, the person's own name (for self-directed prep), or agent target (e.g. `Maya Chen`, `Claude Code`) | Automation | Prepared sentence ("Reply to Maya Chen in #project-alpha") |
+| `Where` | Text | Exact destination: the channel, the person, the meeting/PR/doc, or the agent (e.g. `#project-alpha`, `DM Sam Patel`, `Thread in #project-alpha`, `Meeting "Weekly sync"`, `PR #42`, `Personal Gmail`; for a `Brief`, the agent that runs it, such as `Claude Code`); never only the tool, such as `Slack`. Required | Automation | Prepared sentence and destination icon |
+| `Target URL` | URL | Bare `https://` permalink to the Slack message or thread, email, meeting, PR, ticket or doc the draft answers or prepares for. Required on every draft | Automation | "Open thread" / "Open" button |
+| `Source version` | Text | Timestamp or ID of the newest source message/update this draft reflects | Automation | Detecting stale drafts when the source moves on; avoiding redrafting dismissed items |
+| `State` | Select | `Ready`, `Used`, `Dismissed`, `Expired` | Automation (`Ready`, `Expired`), Page (`Used`, `Dismissed`) | Only `Ready` rows count as live prepared work |
+| `Made at` | Date (with time) | ISO 8601 datetime | Automation | Ordering and catch-up staleness check |
+| `Expires at` | Date (with time) | ISO 8601 datetime | Automation | Expiring time-bound acknowledgements, nudges, and preps |
+| `Used at` | Date (with time) | ISO 8601 datetime | Page | Showing what was handled today |
+
+---
+
+## 3. Sessions
+
+One row per agent session linked to a to-do. Without an automated runner, `State` stays `Started` ("started by you") until the person or automation updates it.
+
+| Property | Notion type | Allowed values / format | Written by | Needed on page for |
+| --- | --- | --- | --- | --- |
+| `Label` | Title | Short session name (e.g. `Draft onboarding flow`) | Page, Runner, Automation | Nested row and In-flight card label |
+| `Action ID` | Text | Unique key the creator gives the row (`page-<uuid>` from the page); never changes; empty on rows from a runner that sets none | Page (on create), Runner (optional) | Finding a session the page started whose creation was not confirmed, so a retry never makes a second one |
+| `To-do` | Relation | Row in `To-dos` | Page, Runner, Automation | Attaching session to its to-do |
+| `Tool` | Select | `Claude Code`, `Claude`, `Cursor`, `Other` | Page, Runner, Automation | Tool logo on nested row |
+| `Link` | URL | Session permalink (if available) | Page, Runner | "Open session" button |
+| `State` | Select | `Started`, `Running`, `Needs you`, `Finished`, `Failed` | Page (`Started`), Runner (all) | In-flight status callout; promotes to review card on `Finished`/`Needs you` |
+| `Started by` | Select | `Person`, `Runner` | Page (`Person`), Runner (`Runner`) | Distinguishes "started by you" from live runner status |
+| `Updated at` | Date (with time) | ISO 8601 datetime | Every writer | Freshness of session status |
+| `Result` | Text | Short summary or link to output/PR | Runner, Automation | Review card body when session completes |
+
+---
+
+## 4. Events
+
+Append-only log of material changes and automation run heartbeats. Drives "Earlier" timelines, "Show activity" snippets, unread dots, "As of" timestamps, conflict detection mid-walk, and idempotent retries.
+
+| Property | Notion type | Allowed values / format | Written by | Needed on page for |
+| --- | --- | --- | --- | --- |
+| `What` | Title | Concise summary of the event (one sentence). On an `Automation run` heartbeat: the run's counts, ` · read: `, and its coverage line, one part per enabled source with what was read out of how many (`slack 15/15 channels + dms + mentions + own; calendar 118 events (24 Nov–5 Jan); linear 16/16 tickets; notes 3; waiting threads 7/7`), then `; errors: ` and each shortfall with its cause when a source was not read in full | Every writer | "Earlier" timeline entry and "Show activity" line; on the heartbeat, how much the run read |
+| `Action ID` | Text | Unique deterministic key (`run-<ISO>-<todo>-<kind>` or `page-<uuid>`) | Every writer | Idempotent retries; prevents duplicate events |
+| `To-do` | Relation | Row in `To-dos` (empty for `Automation run` heartbeats) | Every writer | Grouping trail per to-do |
+| `Kind` | Select | `Source activity`, `Status change`, `Reply`, `Wake`, `Urgent`, `Draft ready`, `Session update`, `Person edit`, `Automation run` | Every writer | Unread rules, mid-walk change notice, "As of" heartbeat |
+| `Who` | Text | Person's canonical full name, `Automation`, or `Runner` | Every writer | Who said it in the opened to-do's latest activity; unread check (events by the person themselves never mark unread) |
+| `Where` | Text | Short location (`#project-alpha`, `Slack DM Sam Patel`, `Meeting note "Weekly sync"`, `Linear`, `GitHub`, `Page`) | Every writer | Activity line location label |
+| `Tool` | Select | `Slack`, `Notion`, `Linear`, `GitHub`, `Google Calendar`, `Gmail`, `Claude`, `Personal Sheet`, `Page` (plus any tool names added from `sources.other`) | Every writer | Tool icon in timeline and activity line |
+| `URL` | URL | Direct link to the source message, note, ticket, or PR. Required on every event seen in a source and on `Draft ready` (the draft's `Target URL`); empty only for a timed `Wake`, the `Automation run` heartbeat and `Person edit` rows the page writes | Every writer | "Open" button on timeline event |
+| `When` | Date (with time) | ISO 8601 datetime, always with the time (a row that holds only a day is rewritten as noon of that day) | Every writer | Relative timestamp (`25m`, `3h`), timeline order, "As of" |
+
+---
+
+## 5. Meetings
+
+Calendar events from 14 days back to 28 days ahead (working-location markers and out-of-office blocks excluded; the person's focus blocks kept, as `Kind = Focus`). Replaces title-matching with explicit attendee lists and `To-dos` relations.
+
+| Property | Notion type | Allowed values / format | Written by | Needed on page for |
+| --- | --- | --- | --- | --- |
+| `Title` | Title | Calendar event title | Automation | Calendar grid, next-meeting bar, meeting moment |
+| `Event ID` | Text | Calendar event ID (for recurring events, instance ID) | Automation | Idempotent upsert when meetings move or cancel |
+| `Start` | Date (with time) | ISO 8601 datetime (or `YYYY-MM-DD` when `All day` is `true`) | Automation | Calendar grid, free-time reckoning, 15-min meeting moment |
+| `End` | Date (with time) | ISO 8601 datetime; when `All day` is `true`, `YYYY-MM-DD` of the event's last day (Calendar gives the day after) | Automation | Calendar grid, free-time reckoning |
+| `All day` | Checkbox | `true` / `false`; `true` for all-day events and for day markers: an invite the person has not answered that lasts four hours or more (a meeting-free day), or an event of eight hours or more with no other attendees. An accepted invite with other attendees is a timed meeting at any length | Automation | All-day header strip above the hour grid |
+| `Kind` | Select | `Meeting`, `Focus`. `Focus` for a focus-time event and for an event the person made with no other attendees that is not a day marker; `Meeting` for every other event. Empty on rows written before it existed, read as `Meeting` | Automation | Calendar draws focus blocks in their own colour; a focus block is no meeting: no `Meeting minutes`, no slot moved off it, no prep to-do |
+| `Attendees` | Multi-select | Canonical full names of other participants | Automation | Meeting moment ("what is open with this person") |
+| `Organizer` | Text | Organizer's name or email | Automation | Fix my calendar (deciding whether event can be moved directly) |
+| `RSVP` | Select | `Accepted`, `Tentative`, `Needs action`, `Declined` | Automation | Free-time reckoning (every timed meeting except `Declined` blocks time, an unanswered invite included; day markers and focus blocks take none); Fix my calendar |
+| `Recurring` | Checkbox | `true` / `false` | Automation | Fix my calendar (single occurrence vs series rule) |
+| `Meeting URL` | URL | Video call or calendar event link | Automation | Quick-join from meeting moment |
+| `Notes URL` | URL | Link to the Notion meeting notes/transcript page once recorded | Automation | Post-meeting follow-up and evidence links |
+| `To-dos` | Relation (dual) | Linked rows in `To-dos` (`To-dos.Meeting`) | Automation | Prep cards and open items for a meeting |
+
+---
+
+## 6. Daily Roll-up
+
+One permanent row per completed day. Written once by the work automation after the day closes and an earlier run has read all of it; finalized rows are never recomputed.
+
+| Property | Notion type | Allowed values / format | Written by | Needed on page for |
+| --- | --- | --- | --- | --- |
+| `Day` | Title | `YYYY-MM-DD` | Automation | Lookup key for trends beyond the 14-day window |
+| `Date` | Date | `YYYY-MM-DD` | Automation | Chronological sorting on Progress |
+| `Done count` | Number | Integer count of `Done` to-dos whose `Done at` falls on this day | Automation | Progress "is the pile shrinking" chart |
+| `Came in count` | Number | Integer count of to-dos created on this day | Automation | Progress "is the pile shrinking" chart |
+| `Open end of day` | Number | Integer count of open to-dos at day close | Automation | Pile size trend line |
+| `Meeting minutes` | Number | Total minutes in non-all-day meetings on this day whose `RSVP` is not `Declined` and whose `Kind` is not `Focus`, overlaps counted once; day markers, stored as all-day, and focus blocks add nothing | Automation | Time in meetings vs free time |
+| `By area` | Text | JSON object: `{"Area": {"done": n, "came_in": n, "open": n}}` | Automation | Progress "where the work went" beyond 14 days |
+| `By type` | Text | JSON object: `{"Type": {"done": n, "came_in": n, "open": n}}` | Automation | Progress by type beyond 14 days |
+| `By source` | Text | JSON object: `{"Source": {"came_in": n}}` | Automation | Progress "More signals" (by source) |
+| `By origin` | Text | JSON object, exactly `{"Asked": n, "Self-started": n}` with both keys: to-dos created that day by `Origin` | Automation | Progress "More signals" (who sets the agenda) |
+| `Finalized` | Checkbox | `true` once the day has passed and been rolled up | Automation | Prevents recomputing closed days |

@@ -1,0 +1,14 @@
+.k-button{position:relative;display:inline-flex;align-items:center;justify-content:center;border:0;cursor:pointer;white-space:nowrap;text-decoration:none;transition-property:background-color,color,box-shadow,translate;transition-duration:var(--ls-hover-out),var(--ls-hover-out),var(--ls-hover-out),var(--ls-duration);transition-timing-function:var(--ls-ease)}
+@media (hover:hover){.k-button:hover:not(:where(:disabled,[data-disabled])){transition-duration:var(--ls-hover-in),var(--ls-hover-in),var(--ls-hover-in),var(--ls-duration)}}
+.k-button:active:not(:where(:disabled,[data-disabled],[data-pending])){translate:0 var(--ls-press)}
+.k-button:disabled{cursor:default}
+/* Icon-only: the icon is one line of the text tall (20 in the 44 button, 24 in the 56 one), so the square matches its
+   text siblings' height. The small one keeps the icon of its text (16) in that line, so 36 holds a 16 icon. */
+.k-button[data-icon] .ico{inline-size:var(--k-line);block-size:var(--k-line)}
+.k-button[data-icon][data-size="s"] .ico{box-sizing:content-box;inline-size:var(--k-icon);block-size:var(--k-icon);padding:calc((var(--k-line) - var(--k-icon)) / 2)}
+.k-button-label{display:inline-flex;align-items:center;gap:inherit}
+.k-spinner{display:none;position:absolute;inset:0;margin:auto;inline-size:var(--ls-space-m);block-size:var(--ls-space-m);border-radius:50%;border:var(--ls-border-l) solid currentColor;border-inline-end-color:transparent;animation:var(--ls-spin) 900ms linear infinite}
+.k-button[data-pending]{cursor:progress}
+.k-button[data-pending] .k-spinner{display:block}
+.k-button[data-pending] .k-button-label{visibility:hidden}
+@keyframes k-spin{to{rotate:1turn}}

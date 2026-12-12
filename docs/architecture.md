@@ -1,0 +1,237 @@
+# Architecture
+
+For contributors. How the code is shaped as it stands on 11 December 2026, in the vocabulary of the `codebase-design`
+skill: a **module** has an **interface** (what a caller must know) and an **implementation**; a module is **deep** when
+a small interface hides a lot; a **seam** is where behaviour can vary without editing in place, and an **adapter** is
+one thing that fills a seam. Why it is shaped this way: [adr/](adr/).
+
+## The tree
+
+```
+.claude-plugin/marketplace.json    the marketplace: one plugin, "fetch", source ./plugins/fetch
+plugins/fetch/                     the plugin; the only folder Claude Code copies to a person's machine
+  .claude-plugin/plugin.json       name "fetch", version 7.0.0-alpha
+  NOTICE.md                        third-party licences of what the built page carries
+  skills/setup/                    /fetch:setup
+    SKILL.md, references/          the steps; the schema, Notion set-up, publishing, transcripts, the two automation templates
+    scripts/                       fill-page.py (the config block), check-files.py (hashes)
+    assets/fetch-page/             BUILT AND COMMITTED: index.html, app.css, app.js, kit-assets.js, today-people.js, SHA256SUMS
+  skills/update/                   /fetch:update; CHANGES.md holds every template version
+app/                               the page's source
+  entry.mjs                        the page as a person opens it: start(window.claude)
+  start.mjs                        reads the config and directory from the markup, opens the record, starts the page
+  main.js                          the three views and the walk, state, every control
+  body.html, page.css              markup and the page's own styles over the kit's tokens
+  days.mjs                         every date: day keys, the injectable clock, the page's reckoning
+  signals.mjs                      what Track progress draws, pure
+  text.mjs                         two helpers for a trail line: where, and how long ago
+  record/index.mjs                 THE RECORD: openRecord(host, config, { directory })
+  record/shape.mjs                 the schema in code: queries, rows to page data, a change to writes
+pup/                               the pup: marks.html, scenes.html (the drawings), stickers/ (the medals', badges' and paw's
+                                   pictures), pup.mjs, scene-defs.gen.mjs (generated, committed)
+host/                              the stand-in for Claude's artifact runtime: stand-in.mjs, stand-in-entry.mjs, fixtures.mjs (invented)
+brand/                             the brand seam: index.mjs picks the adapter; open/ is the only one here
+build/                             page.mjs (one build, writes dist/), plugin.mjs (the template into the plugin)
+vendor/kit/                        the design kit's slice, copied by scripts/vendor-kit.mjs; VENDOR.json; vendor/kit.patch
+test/                              node --test: days, signals, text, shape, the save checks
+checks/                            browser checks over the stand-in: look, writes, phone shots, phone board, detail shots
+scripts/                           vendor-kit.mjs (copy the kit, or --verify it), check-open.mjs (the open-source guard)
+private/                           git-ignored; one person's own settings
+dist/, shots/                      git-ignored build output and screenshots
+```
+
+## Seams
+
+### The host seam (two adapters)
+
+What the page asks of Claude's artifact runtime: `host.use(name)` for `mcp` (the person's Notion connector), `db` (the
+artifact's own per-user database) and `user`. The record module takes the host as an argument; nothing else in `app/`
+touches it.
+
+- **Adapter 1, Claude's runtime:** `app/entry.mjs` passes `window.claude`.
+- **Adapter 2, the stand-in:** `host/stand-in.mjs` answers the page's SQL from the invented record in
+  `host/fixtures.mjs`, exactly as the connector would (a query must be one `shape.mjs` writes, or it fails), applies
+  writes, and keeps private state in memory. Checks can make any call fail, slow down or lag
+  (`window.__notionFail`, `__notionDelay`, `__notionLag`, `__notionPropLag`). It lags like Notion's SQL, measured on a
+  real record: a property change shows in queries after 15 to 20 seconds, a new row after about a minute, a fetch by id
+  at once. `host/stand-in-entry.mjs` starts the page on it in a browser; `test/harness.mjs` uses it in Node on a
+  hand-moved clock.
+
+Every browser check and the save checks run through adapter 2, so no check needs an account.
+
+### The brand seam (one adapter here)
+
+Where fonts, icon glyphs, colour values and tool marks enter a build. The interface is one object, documented at the
+top of `brand/index.mjs`: `name`, `font { family, stack, file(weight) }`, `colours`, `glyph(kitName)`, `logos`,
+`logo(source)`.
+
+- **The open adapter** (`brand/open/`): Figtree, Phosphor Regular mapped from the kit's icon names, the palette in
+  `tokens.json`, Simple Icons marks. It reads nothing outside `node_modules`.
+- **Another adapter** is chosen with `FETCH_BRAND=<path>` and lives outside this repository with whatever it is
+  licensed to read.
+
+The kit reaches the seam through one module, `vendor/kit/lib/brand-source.mjs`. That file is Fetch's, at the path
+the kit imports its brand from; with the patches to `lib/kit.mjs` and `lib/theme.mjs` it is the only edit to the kit's
+code, and `VENDOR.json` lists each with its reason. All of them should go upstream as the kit's own brand seam.
+
+### Not seams
+
+The colleague directory is a parameter, not a seam: `openRecord` takes `{ directory }`, and this repository's builds
+pass `{}`, so faces fall back to doodles (`app/sets.mjs`). The two automation templates are content the skill chooses between. A
+record store other than Notion has no second adapter in sight; `shape.mjs` stays Notion-shaped.
+
+## Modules
+
+| Module | Interface | What it hides |
+| --- | --- | --- |
+| `app/record/index.mjs` | `openRecord(host, config, { directory })` → the page's source: `initial()`, `now()`, `person`, `pref`, `setPref`, `seen`, `save(before, after)`, `refresh()`, `retry()`, `start(app)` | Reading (paging, the call cache, side-by-side reads, retries), the save queue and its checks, private prefs, Notion's lag |
+| `app/record/shape.mjs` | `queries`, `rowQuery`, `actionQuery`, `inputOf`, `answer`, `toPage`, `toWrites`, `clearWake`, `statusOf`, `STATUS`, `lostLink`, `mendLinks`, and the value writers (`pageId`, `iso`, `list`, `multi`, `dsUrl`, `dsId`) | The schema: which rows the page reads and the SQL for them, rows to page data, a change to the writes that save it. Pure. Its `answer` is what lets the stand-in reply exactly as Notion's SQL would |
+| `app/days.mjs` | day keys, `now()`, `setNow()`, `todayKey()`, and the reckoning (`fit`, `momentOf`, `parseSnooze`, `whenText`, `busyMinutes`, `earlierPages`) | Time zones and the clock; every reckoning takes "now" as an argument so it is tested without waiting |
+| `app/sets.mjs` | `palette`, `hash`, `folderOf`, `folder`, `THEMES`, `MOTIF_NAMES`, `doodle`, `doodleAt`, `doodleIndex`, `DOODLES` | The drawn sets: an area's folder and a person's doodle, picked from names, on one palette. Pure |
+| `app/play.mjs` | `playPup()` → `{ react, schedule }` | The big pup of an empty place: following the pointer, the throw and the catch, its answers to a to-do done |
+| `app/signals.mjs` | `flow`, `pile`, `breakdown`, `ageColumns`, `median`, `streak`, `bestDay`, `LEVELS`, `levelOf`, `waited`, `cleared`, `IMPACT`, `weightOf`, `focusOf`, `SHELF`, `shelfFit` | Progress's counts and the game's rules, from plain lists |
+| `app/main.js` | `startPage(source)` | The DOM: three views and the walk, state, every control through one click handler, Undo for every change. 1,300 lines behind one function |
+| `pup/pup.mjs` | `pup()` → `{ defs, css, scenes }` | Extraction from the two drawing sheets, and `stickers/` drawn into `css` as `.art[data-art]`; it writes nothing. `build/page.mjs` writes `scene-defs.gen.mjs` |
+
+Tests reach each module through its interface: `test/shape.test.mjs` through `shape.mjs`'s exports (plus `forTests`
+for row readers), the save checks through `openRecord` over the stand-in.
+
+## The read path
+
+Reads happen on open, on return to the tab, on Refresh, and every five minutes while the page is visible. Seven lists
+over five databases (`shape.mjs`, `queries`; the Daily Roll-up is not read), each one SQL query, fifty rows a call,
+paged until a page comes back empty. On the first read the
+first call goes alone, because it is the one that asks the person to allow Notion; then every list is read side by
+side.
+
+The window: every open to-do, those closed in the last 14 days, the drafts, sessions and activity for them, the last
+week's runs, meetings from 14 days back to 28 ahead, and on its own (`past`) to-dos done 15 to 35 days back, which only
+Track progress counts. The window's edges are days in the reader's time zone, so an edge is bound as two values: the
+instant its local midnight begins, and the day itself.
+
+The connector keeps each list call's answer for up to a week (its call cache, per viewer and artifact, inside Claude).
+The first read of a visit asks for those kept answers, so the page opens on the last visit's copy at once, says so, and
+reads Notion again behind it.
+
+A read waits for the saves before it, and is thrown away and read again if the person changed something while it ran,
+since it would put an older value back on screen. Notion's SQL lags behind writes, so what the page saved is held on
+screen until a list read agrees with it. When one database cannot be read, its last good rows stay and the page says
+which part is not fresh.
+
+Notion's SQL drops a mention's target: a URL in `Links` or `Related work` that Notion turned into a mention (or a link
+on the words) comes back as a line with its label and no URL. A to-do with such a line is read once more by its id
+(the connector's fetch, which keeps the URL in its markdown), and the lines take their URLs back from it
+(`shape.mjs`, `lostLink` and `mendLinks`; `index.mjs`, `mendRows`). The mended lines are kept by the row's id and its
+lines as SQL gave them, so each wording costs one fetch; a fetch that fails leaves the lines as they were.
+
+What the page reads of a to-do is everything the opened to-do shows: each event's author (the person's own words
+too, as `mine`; they are never new to them), each session's state, who started it, when and its result, the meeting a
+prep is linked to, and a closed to-do's outcome and the time it was closed. The to-dos closed in the window are held
+with the open ones, marked `ended`, so any of them opens (and offers Put back); every count of open work leaves them out.
+
+## The save path
+
+**Notion is the truth.** The page never writes an earlier value back to undo its own change (Undo, which the person
+presses, is a change like any other). It decides what to write from the row as Notion holds it, read by id just before
+the write, never from its own copy.
+
+A change is one unit per to-do, its parts in order: the to-do's own write, the rows that belong to its meaning (a
+draft marked used, a session started or cancelled), its line in `Events`. Units run one at a time, each worked out by
+`toWrites` only when its turn comes. A to-do gone, or closed or reopened elsewhere since the page read it, stops the
+change and the page says so. A created row carries an `Action ID` and is looked for by it before it is made again.
+
+When a part is refused or does not answer, the page reads what Notion holds, shows it, says the change is not
+finished, and offers Retry; Retry reads first and sends only what is missing. "Saved" is said only when Notion holds
+every part. `test/save-checks.mjs` holds the page to this with three questions per change: truthful (the screen
+shows what a fresh read would), honest ("Saved" only over the whole change) and whole (Retry ends with every part in
+Notion exactly once).
+
+A save cannot be made conditional on what Notion holds, so a narrow window remains between the read and the write.
+
+## The page bundle
+
+`build/page.mjs` packs the app with the kit (`vendor/kit/lib/pack.mjs`) into one page, then splits it into a small
+`index.html` (about 10 KB: the markup and the person's config block) and four files beside it: `app.css` (styles and
+the font), `app.js` (the app and the UI SDK), `kit-assets.js` (icons and marks) and `today-people.js` (the colleague
+directory, empty here). The publish tool has an agent read a page before publishing it; a 10 KB page fits a chat, the
+whole bundle does not, so the four files are published by path and checked by hash and sample.
+
+`build/plugin.mjs` builds the template (every config slot left as a `__PLACEHOLDER__` token), copies it into the
+plugin, and writes `SHA256SUMS` over the four app files. Set-up fills the slots with `scripts/fill-page.py`, checks the
+copies with `scripts/check-files.py`, publishes, and checks again what the page serves.
+
+An update republishes only the app's files; a person's `index.html` is never replaced. So what is new must arrive in
+`app.js` or `app.css`: the script adds what an older page's markup lacks when the page opens.
+
+The bundle's contract (file names, markers, placeholders, the split, the hash list) is spread over `build/page.mjs`,
+`build/plugin.mjs`, both scripts and `references/publish-page.md`. Deepening it into one module is open
+([OPEN.md](OPEN.md)).
+
+## Platform rules
+
+A Claude artifact page runs in a locked sandbox, and Fetch's page keeps its rules
+([research/claude-artifacts-2026-11-30.md](research/claude-artifacts-2026-11-30.md)):
+
+- **No network of its own.** The page makes no request to another host. Notion comes through the viewer's own
+  connector (`mcp`), private state through the artifact's database (`db`), and the viewer through `user`, all by the
+  host seam. Fonts, styles, icons and marks are inlined or published beside the page.
+- **A strict CSP.** `pack()` writes the page's Content-Security-Policy for the whole page; the published fragment
+  carries an empty `<meta property="csp-nonce">`, under which UI SDK uses constructed stylesheets.
+- **The whole screen on a phone.** `<meta name="claude:viewport-fit-sides" content="cover">` asks the host for the
+  whole screen. The host's frame pads the page for the notch and the home bar; what the page fixes over itself (the
+  sheet, search) pads for them on its own.
+- **Size.** A page may be 16 MB. Fetch's is about 0.8 MB, but an agent reads a page before publishing it, so the page
+  itself is kept to about 10 KB and the four files go beside it (the page bundle, above).
+- **No browser dialogs.** No `alert`, `confirm`, `prompt`, print, real form submit or frame of another site; Undo and
+  the page's own dialogs stand in.
+- **Light, dark and 390 px wide**, checked by `pnpm check`.
+
+## Names kept for people's pages
+
+A person's published page keeps its `index.html` from set-up, and stored state outlives every update. These names stay
+as they are:
+
+- in the page's markup: `<!-- TODAY_CONFIG_START -->` / `<!-- TODAY_CONFIG_END -->`, the ids `today-config` and
+  `today-people`, the file `today-people.js`;
+- in stored state: the artifact database document `data/users/<id>` → `today`, and the `localStorage` keys
+  `today-read-day` and `today-private`;
+- in set-up: a hub named `Today` and a task whose name starts `Today — Work Sync` are found and reused.
+
+Names that live only in this repository were renamed freely (build outputs, the page's `fetch:adopted` event).
+`--ls-` is the kit's token prefix and stays, so the kit vendors cleanly.
+
+## Where state lives
+
+| State | Where | Who can read it |
+| --- | --- | --- |
+| To-dos, drafts, sessions, events, meetings, roll-ups | The person's Notion record | The person, and whoever they share the hub with |
+| What was opened, theme, folded groups, divider, Progress range and what it has shown (`winSeen`), folded side, when the ball was taken | The artifact's database, under the viewer's id | That viewer |
+| A copy of the theme and layout, the day of the last read | The browser's `localStorage` | That device |
+| The last visit's list answers | The connector's call cache, inside Claude | That viewer, for that artifact |
+| To-dos on screen, pending saves | Memory | That tab |
+| One builder's own settings | `private/settings.json`, read by `build/page.mjs` when present | Never committed |
+
+## The vendored kit
+
+`vendor/kit/` is the slice of an upstream design kit a build reads: `lib/` (pack, kit, gen, theme, assign, motion,
+logo, colour, page, indicator), every component (pack reads them all), the theme and base styles, the icon map and the
+CC0 marks. `pnpm vendor:kit <kit checkout>` copies it from a clean checkout, replaces the theme's colour values with
+the open palette, drops the marks the kit read from a licensed source, applies `vendor/kit.patch`, and writes
+`VENDOR.json` (the kit commit, every file's sha256, and each local change with its reason). The kit's own brand
+adapter is never copied.
+
+Besides the brand seam, the copy changes only words: `WORDS` in the script rewords the places the kit names the company
+it was made in, its private repositories, its maintainer and its licensed font and icon set, so this repository names
+none of them. `pnpm check` runs `scripts/vendor-kit.mjs --verify`, which fails when a vendored file differs from
+`VENDOR.json`.
+
+`pack()` resolves its root from `vendor/kit/lib/kit.mjs`, so it reads `vendor/kit/components/` and `vendor/kit/kit/`
+unchanged, and `@ui-sdk/*` resolves from the root `node_modules`. How the page uses the kit: [kit.md](kit.md).
+
+## The open-source guard
+
+`scripts/check-open.mjs`, the first step of `pnpm check`, reads every tracked file for what must never be here: licensed
+font and icon names, the kit's company and private repositories, a maintainer's handle or name, absolute paths, and
+live Notion, artifact, scheduled-task and Slack IDs. Example IDs are made up in ways it recognises (`0123456789abcdef…`,
+`collection://00000000-0000-4000-8000-…`, `example.com`). Not checked yet: that the committed page files match a fresh
+build ([OPEN.md](OPEN.md)).

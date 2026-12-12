@@ -1,0 +1,87 @@
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+/* A word longer than its line (a file name, a link) breaks rather than widen the page. */
+body{margin:0;text-wrap:pretty;overflow-wrap:anywhere}
+h1,h2,h3,p{margin:0}
+/* Headings balance their lines, so none ends on one word alone. */
+h1,h2,h3{text-wrap:balance}
+button,input,textarea,select{font:inherit;color:inherit}
+/* One focus treatment everywhere: the accent ring (--ls-focus-ring), its offset outside the box. A control that sits in
+   a track draws it inside its own edge instead (the toggle group's items); a field keeps its accent edge under it. */
+:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
+/* For a screen reader only: words a sighted reader gets from the layout (a dialog's title, a mark's meaning). */
+.k-sr{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* A key or a shortcut (⌘K, esc): small print on its own hairline edge (kit/base.json), even-width figures. */
+kbd{display:inline-block;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* A link in running text: ink, underlined at the thickness and position the font draws. */
+a:not([class]){text-decoration-line:underline;text-decoration-thickness:from-font;text-underline-position:from-font}
+/* A page's own pill (kit/custom-components.md), with the kit's pill corner: half the element's height times Roundness's
+   share, so square at 0, a quarter of the height at 50, a pill at 100 and above. The element is its line (1lh, its own
+   line height: the one unit the size test allows, here only) plus --k-pill-pad above and below, a spacing step the page
+   sets. A wrapper around such pills is concentric: their corner plus its own padding, --k-around-pad; its pills keep its
+   line height and take --k-pill-pad from it. The focus outline follows the corner. */
+.k-pill{padding-block:var(--k-pill-pad,0px);border-radius:calc((1lh + 2 * var(--k-pill-pad,0px)) * var(--ls-pill-share) / 2)}
+.k-pill-around{padding:var(--k-around-pad,0px);border-radius:calc((1lh + 2 * var(--k-pill-pad,0px)) * var(--ls-pill-share) / 2 + var(--k-around-pad,0px))}
+/* An icon is one step up from the text it sits in (--k-font: a button's, a toggle item's, a row's, a badge's): 8/7 of it,
+   rounded to an even whole pixel, so 16 beside 14, 14 beside 12, 18 beside 16; outside any text step, as beside text
+   s. Even and whole, it centres on whole pixels in an even line, where its centre meets the cap height's (measured
+   0.1 px apart in the kit's first sans). It is never taller than its line of text (--k-line). Glyphs share one em (the icon
+   set's own units, drawn optically balanced), so a narrow close mark stays narrow by design; a glyph drawn past
+   its em (the pin's point) may show. */
+.ico,.logo{--k-icon:calc(round(var(--k-font,var(--ls-text-s)) * 4 / 7, 1px) * 2);inline-size:var(--k-icon);block-size:var(--k-icon);max-inline-size:var(--k-line,none);max-block-size:var(--k-line,none);flex:none;display:block;overflow:visible}
+/* A tool's mark (kit/assets.md) is sized as an icon is, in one square em, and sits in a line of words as a badge's icon
+   does: on the line's top, its margins centring it in the line. Named, its label follows xxs after it and the two never
+   part at a line break. Its colours are its owner's; a mark drawn in flat black (Notion, Cursor, GitHub) takes the page's ink
+   on a dark page, the light version those owners publish, so it does not vanish. */
+.logo{display:inline-block;vertical-align:top;margin-block:calc((var(--k-line,var(--k-icon)) - var(--k-icon)) / 2)}
+.logo-named{white-space:nowrap}
+.logo-named .logo{margin-inline-end:var(--ls-space-xxs)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .logo [data-ink]{fill:var(--ls-neutral-10)}}
+:root[data-theme="dark"] .logo [data-ink]{fill:var(--ls-neutral-10)}
+/* A section inside a surface (kit/foundations.md, Space inside a surface): a label over its content, xs apart; the next
+   section starts l below. Surfaces space their children by s, so a section adds the rest. */
+.k-section{display:flex;flex-direction:column;gap:var(--ls-space-xs)}
+.k-section+.k-section{margin-block-start:calc(var(--ls-space-l) - var(--ls-space-s))}
+.k-section-label{margin:0}
+/* A title sits xs above the text it heads, as a label sits xs above its field, whatever gap the surface keeps between
+   its other children (--k-gap: s in a card, a dialog or a drawer; xs in a nested card or a popover). */
+:is(.k-card-title,.k-dialog-title,.k-drawer-title,.k-popover-title)+:is(.k-card-text,.k-dialog-text,.k-drawer-text,ui-popover-description){margin-block-start:calc(var(--ls-space-xs) - var(--k-gap,0px))}
+/* A short group that wraps as one (a badge or a logo with the words it belongs to, two badges): in a line that wraps
+   (a List's meta line, any flex row that wraps) it moves to the next line whole, so a badge or a mark never sits on a
+   line alone. Wider than a whole line, it stays one row and its words wrap inside it. Its gap is its line's (--k-gap). */
+.k-keep{display:inline-flex;flex-wrap:nowrap;align-items:center;gap:var(--k-gap,var(--ls-space-xs));flex-shrink:0;min-inline-size:0;max-inline-size:100%;overflow-wrap:normal}
+/* A row of actions at the end of a surface: wraps rather than push one off screen, sits xxs further from the content
+   than the surface's other children, so it reads as the surface's answer and not one more line of it. */
+.k-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--ls-space-xs);margin-block-start:var(--ls-space-xxs)}
+/* The scroll cue: a box that scrolls fades out at each edge with more beyond it, so a reader sees there is more (a
+   toggle group or a tab list too wide for its row, a wide table, a drawer's body). The fade follows the box's own scroll
+   timeline, so a box that does not scroll has no timeline and no fade; browsers without scroll timelines show none. */
+@property --k-cue-start{syntax:"<length>";inherits:false;initial-value:0px}
+@property --k-cue-end{syntax:"<length>";inherits:false;initial-value:0px}
+@keyframes k-cue{0%{--k-cue-start:0px;--k-cue-end:var(--ls-space-l)}10%,90%{--k-cue-start:var(--ls-space-l);--k-cue-end:var(--ls-space-l)}100%{--k-cue-start:var(--ls-space-l);--k-cue-end:0px}}
+@supports (animation-timeline:scroll()){
+:is(.k-toggle-group,.k-tabs ui-tabs-list,.k-table-scroll,.k-drawer-body){--k-cue-to:to right;mask-image:linear-gradient(var(--k-cue-to),transparent,#000 var(--k-cue-start),#000 calc(100% - var(--k-cue-end)),transparent);animation:k-cue linear both;animation-timeline:scroll(self inline)}
+:is(.k-toggle-group,.k-tabs ui-tabs-list,.k-table-scroll):dir(rtl){--k-cue-to:to left}
+/* The drawer's body scrolls down: the same cue on the block axis. */
+.k-drawer .k-drawer-body{--k-cue-to:to bottom;animation-timeline:scroll(self block)}
+}
+/* A selection mark that travels (lib/indicator.mjs measures; these move it): the leading edge on the travel motion,
+   the trailing edge a stretch later, so the mark stretches on the way. data-still places it without motion. */
+/* A part's height and its raised height (lib/assign.mjs): set on the part itself, never inherited, so a box-shadow that
+   reads --k-shadow on a part that sets none draws no height. */
+@property --k-shadow{syntax:"*";inherits:false}
+/* A part's own top and bottom padding, which its pill corner reads (lib/assign.mjs); never inherited, so a pill measures
+   only itself. */
+@property --k-pad-top{syntax:"<length>";inherits:false;initial-value:0px}
+@property --k-pad-bottom{syntax:"<length>";inherits:false;initial-value:0px}
+@property --k-raise{syntax:"*";inherits:false}
+@property --k-mark-start{syntax:"<length>";inherits:false;initial-value:0px}
+@property --k-mark-end{syntax:"<length>";inherits:false;initial-value:0px}
+[data-k-mark]{left:var(--k-mark-start);inline-size:calc(var(--k-mark-end) - var(--k-mark-start));transition-property:--k-mark-start,--k-mark-end;transition-duration:var(--ls-travel);transition-timing-function:var(--ls-travel-ease);transition-delay:var(--ls-travel-stretch),0s}
+[data-k-mark="back"]{transition-delay:0s,var(--ls-travel-stretch)}
+[data-k-mark][data-still]{transition:none}
+/* Reduced motion: instant changes and no delays. The motion values it zeroes (press, popup scale, spinner, travel) are
+   in the theme's own sheet (lib/theme.mjs), so they also win over the viewer's repaint. */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:0s!important;transition-delay:0s!important;animation-duration:0s!important;animation-iteration-count:1!important}
+/* The scroll cue is not motion: it follows the scroll, so it keeps its timeline. */
+:is(.k-toggle-group,.k-tabs ui-tabs-list,.k-table-scroll,.k-drawer-body){animation-duration:auto!important}}

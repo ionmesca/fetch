@@ -1,0 +1,78 @@
+{
+  "name": "Chip",
+  "group": "Status",
+  "behaviour": "html",
+  "status": "exploring",
+  "root": ".k-chip",
+  "parts": {
+    "chip": "",
+    "sticker": " .k-chip-sticker",
+    "icon": " .k-chip-sticker :is(.ico,svg)",
+    "image": " .k-chip-sticker img"
+  },
+  "variants": {
+    "success": "[data-variant=\"success\"]",
+    "warning": "[data-variant=\"warning\"]",
+    "danger": "[data-variant=\"danger\"]",
+    "cat-1": "[data-variant=\"cat-1\"]",
+    "cat-2": "[data-variant=\"cat-2\"]"
+  },
+  "modifiers": {
+    "sticker": "[data-sticker]"
+  },
+  "assign": {
+    "default": {
+      "chip": {
+        "rest": {
+          "background": "quiet-strong",
+          "radius": "pill"
+        },
+        "hover": {
+          "background": "neutral-5"
+        },
+        "on": {
+          "background": "neutral-5",
+          "borderWidth": "m",
+          "borderColor": "neutral-10"
+        },
+        "disabled": {
+          "foreground": "neutral-7"
+        }
+      },
+      "image": {
+        "rest": {
+          "radius": "xs"
+        }
+      }
+    },
+    "success": {
+      "chip": { "rest": { "background": "success-soft", "foreground": "success" } }
+    },
+    "warning": {
+      "chip": { "rest": { "background": "warning-soft", "foreground": "warning" } }
+    },
+    "danger": {
+      "chip": { "rest": { "background": "danger-soft", "foreground": "danger" } }
+    },
+    "cat-1": {
+      "chip": { "rest": { "background": "cat-1-soft", "foreground": "cat-1" } }
+    },
+    "cat-2": {
+      "chip": { "rest": { "background": "cat-2-soft", "foreground": "cat-2" } }
+    }
+  },
+  "assignModifiers": {
+    "sticker": {
+      "sticker": {
+        "foreground": "neutral-1"
+      },
+      "icon": {
+        "foreground": "neutral-10"
+      }
+    }
+  },
+  "anatomy": "A pill around a few words of a sentence, with an optional sticker before them: an emoji (the system's own, no image files), a kit icon or a picture. One piece, three roles: a span to show, a link (a) to go somewhere, a button with aria-pressed to filter. Put the sticker in `<span class=\"k-chip-sticker\" aria-hidden=\"true\">` when the words say it all.",
+  "layout": "Inline, on the sentence's baseline, and it takes everything from that sentence: font, size, weight and colour (a tinted chip takes its tint's ink instead). It never makes its line taller and never breaks, so the sentence wraps before or after it. The pill 1.5 times the text, to an even pixel, with the words' cap height centred in it (the label trimmed to cap height and baseline, the pill padded back out evenly). Sides five eighths of the text. Plain sticker one icon step up, inside the pill, centred on the cap height and as far from the pill's leading edge as from its top and bottom; a page's own leading mark takes the same box. Sticker form (data-sticker): 1.75 times the text, two fifths past the pill's leading edge and past it above and below, tilted 8 degrees, with a die-cut outline in the sticker colour (light in both modes) and shadow s; room before it: the hang, outline and swing plus an eighth of the text. Punctuation sits outside, against the pill. A sentence with stickers is `.k-sentence`: its leading plus s. Corner pill, following Roundness (square at 0).",
+  "states": "Neutral by default: a slate tint (quiet-strong) that stands off a card as far as the tinted soft fills do, about 1.2:1, light and dark. Tinted with the soft pairs Badge uses. A static chip takes no pointer. A link or button: hover is one slate step stronger (neutral-5; a tinted chip keeps its fill) and lifts the sticker (5 degrees straighter, a twentieth bigger); press flattens it and moves the chip down by the press distance (none of the motion under reduced motion); pressed (aria-pressed) is an ink ring inside the pill on that stronger fill; focus is the kit's focus ring, against the pill; disabled fades the words and greys the sticker to half strength. Space and Enter press it; Tab reaches it.",
+  "completion": "Done: neutral and five tints; emoji, icon or picture, plain or sticker; span, link and pressable. Not yet: a remove button inside."
+}

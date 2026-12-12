@@ -1,0 +1,26 @@
+{
+  "name": "Separator",
+  "group": "Surfaces",
+  "behaviour": "html",
+  "status": "exploring",
+  "root": ".k-separator",
+  "parts": {
+    "line": ""
+  },
+  "variants": {},
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "line": {
+        "rest": {
+          "background": "border",
+          "foreground": "border"
+        }
+      }
+    }
+  },
+  "anatomy": "A thin line between groups, horizontal or vertical.",
+  "layout": "As thick as the small border width; fills its row or column.",
+  "states": "None.",
+  "completion": "Done."
+}

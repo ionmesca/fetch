@@ -1,0 +1,190 @@
+{
+  "name": "Date strip",
+  "group": "Actions",
+  "behaviour": "ui-sdk",
+  "status": "exploring",
+  "root": ".k-date-strip",
+  "parts": {
+    "strip": "",
+    "days": " .k-date-strip-days",
+    "thumb": " .k-date-strip-thumb",
+    "day": {
+      "sel": ".k-date-strip-days button",
+      "own": true
+    },
+    "weekend": {
+      "sel": ".k-date-strip-days button[data-weekend]",
+      "own": true
+    },
+    "tab": {
+      "sel": ".k-date-strip-days button.k-date-strip-tab",
+      "own": true
+    },
+    "number": " .k-date-strip-num",
+    "number-on": {
+      "sel": ".k-date-strip-days button:is([aria-pressed=\"true\"],[data-pressed]) .k-date-strip-num",
+      "own": true
+    },
+    "weekday": " .k-date-strip-wd",
+    "weekday-weekend": {
+      "sel": ".k-date-strip-days button[data-weekend] .k-date-strip-wd",
+      "own": true
+    },
+    "weekday-on": {
+      "sel": ".k-date-strip-days button:is([aria-pressed=\"true\"],[data-pressed]) .k-date-strip-wd",
+      "own": true
+    },
+    "weekday-today": {
+      "sel": ".k-date-strip-days button[data-today] .k-date-strip-wd",
+      "own": true
+    },
+    "count": " .k-date-strip-count",
+    "dot": " .k-date-strip-dot",
+    "off": {
+      "sel": ".k-date-strip-days button:is(:disabled,[data-disabled]) :is(.k-date-strip-wd,.k-date-strip-count)",
+      "own": true
+    },
+    "nav": " .k-date-strip-nav"
+  },
+  "variants": {},
+  "modifiers": {},
+  "assign": {
+    "default": {
+      "strip": {
+        "rest": {
+          "gap": "s"
+        }
+      },
+      "days": {
+        "rest": {
+          "paddingTop": "xxs",
+          "paddingBottom": "xxs",
+          "paddingX": "xxs",
+          "gap": "xxs"
+        }
+      },
+      "thumb": {
+        "rest": {
+          "background": "raised",
+          "borderWidth": "s",
+          "borderColor": "border",
+          "shadow": "s",
+          "around": "day"
+        }
+      },
+      "day": {
+        "rest": {
+          "background": "none",
+          "foreground": "neutral-10",
+          "radius": "l",
+          "paddingX": "xs",
+          "paddingTop": "xs",
+          "paddingBottom": "xs",
+          "font": "sans"
+        },
+        "hover": {
+          "background": "quiet"
+        },
+        "pressed": {
+          "background": "quiet-strong"
+        },
+        "current": {
+          "foreground": "danger"
+        },
+        "disabled": {
+          "foreground": "neutral-6",
+          "background": "none"
+        },
+        "on": {
+          "foreground": "neutral-10"
+        }
+      },
+      "weekend": {
+        "rest": {
+          "foreground": "neutral-7"
+        },
+        "on": {
+          "foreground": "neutral-10"
+        },
+        "current": {
+          "foreground": "danger"
+        },
+        "disabled": {
+          "foreground": "neutral-6"
+        }
+      },
+      "tab": {
+        "rest": {
+          "paddingX": "m",
+          "textSize": "s",
+          "weight": "medium"
+        },
+        "on": {
+          "weight": "heavy"
+        }
+      },
+      "number": {
+        "rest": {
+          "textSize": "m",
+          "weight": "medium"
+        }
+      },
+      "number-on": {
+        "rest": {
+          "weight": "heavy"
+        }
+      },
+      "weekday": {
+        "rest": {
+          "textSize": "xs",
+          "weight": "medium",
+          "foreground": "neutral-8"
+        }
+      },
+      "weekday-weekend": {
+        "rest": {
+          "foreground": "neutral-7"
+        }
+      },
+      "weekday-on": {
+        "rest": {
+          "weight": "heavy",
+          "foreground": "neutral-10"
+        }
+      },
+      "weekday-today": {
+        "rest": {
+          "foreground": "danger"
+        }
+      },
+      "count": {
+        "rest": {
+          "textSize": "xxs",
+          "weight": "medium",
+          "foreground": "neutral-8"
+        }
+      },
+      "dot": {
+        "rest": {
+          "controlSize": "xxs",
+          "radius": "full",
+          "background": "neutral-7"
+        }
+      },
+      "off": {
+        "rest": {
+          "foreground": "neutral-6"
+        }
+      },
+      "nav": {
+        "rest": {
+          "gap": "xxs"
+        }
+      }
+    }
+  },
+  "anatomy": "A row of days to pick one from: a UI SDK toggle group (`.k-date-strip-days`) of day buttons, each a date number (`.k-date-strip-num`) over a short weekday (`.k-date-strip-wd`), and under them an optional count (`.k-date-strip-count`) or a few dots (`.k-date-strip-dots` holding `.k-date-strip-dot`). An optional leading tab (`button.k-date-strip-tab`, such as All) sits first in the same group. One raised tile (`.k-date-strip-thumb`) marks the chosen day; the behaviour adds it when the markup leaves it out. After the days, `.k-date-strip-nav` holds the kit's small buttons marked `data-strip=\"prev\"`, `\"next\"` and `\"today\"`. Mark a day `data-today` and `data-weekend` on its button; a day that cannot be picked is a disabled `ui-toggle`.",
+  "layout": "One row: the days take the room and scroll sideways, the buttons keep theirs at the end. A day is its number (text m, medium) over its weekday (small print xs, medium) with xs around them and its tile corner l; every day is at least spacing xxl wide, so the numbers sit evenly. A count is the smallest print (xxs) under the weekday; dots are spacing xxs. The tab is text s, medium, with m at its sides, as tall as the days. The chosen tile is `raised` (white in light, a lighter slate in dark) with a hairline edge and lifted one step (s), as the Toggle group's thumb, with an edge because the strip has no track under it. Days and the tab stretch to one height. When the days do not fit, they scroll, the tile with them, and fade at each edge with more beyond it (the kit's scroll cue).",
+  "states": "Rest; hover (a quiet fill); pressed (a stronger quiet fill); focus (the kit's ring inside the day's own edge); selected (the raised tile, which travels between days on the travel motion and is placed without motion on first paint, and the number and weekday in full ink and one weight up, heavy, so the choice reads without the tile (the tab's label goes heavy too): a white tile on a light ground is too faint to carry it alone); today (number and weekday in the danger colour, kept when chosen); weekend (number and weekday a step quieter, full ink when chosen); today's colour wins over chosen and weekend; disabled (both faint, no fill). The days are one tab stop: arrows move between them, Home and End go to the first and last, Enter or Space picks. Previous and Next scroll the days by most of a view and are disabled at each end; Today picks the day marked today and brings it into view, and is disabled when no day is, or that day is disabled.",
+  "completion": "Done: one day or a leading tab, counts, dots, a long range that scrolls. Not yet: ranges of days, a vertical strip."
+}
