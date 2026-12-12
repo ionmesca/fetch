@@ -578,6 +578,18 @@ for (const sq of SEQ) {
   ok('a newer change of an unfinished one takes its place and says so, in place of the old message; the old Retry then sends nothing', !!old?.retry && /takes its place/.test(lastSay(h, t.id)?.title) && !lastSay(h, t.id)?.retry && h.calls().length === calls && rowOf(h, t.id)['date:Do on:start'] === '2026-12-08', `${old?.kind} ${lastSay(h, t.id)?.title}`);
 }
 
+/* ---------- the connector's tool names ---------- */
+{ // A Notion connector that names its reads notion-query-data-sources and notion-fetch: the page reads and saves through them
+  const h = await harness({ prefixed: true }), t = h.current?.items.find(plain), row = t && rowOf(h, t.id);
+  if (t) { h.change(t.id, (x) => { x.done = 'Done'; }); await h.tick(MIN); }
+  const reads = h.named.filter((n) => /query-data-sources|fetch$/.test(n)), bare = h.named.filter((n) => !n.startsWith('notion-'));
+  ok('tool names: with a connector whose tools all start notion-, the page reads its record and saves a change, calling only the names the connector lists', !!t && row.Status === 'Done' && reads.length > 0 && bare.length === 0, `${h.current?.items.length ?? 'no'} to-dos, status ${row?.Status}; called ${[...new Set(h.named)].join(', ')}`);
+}
+{ // The connector that names them query-data-sources and fetch: the names stay as they were
+  const h = await harness();
+  ok('tool names: with a connector whose reads are query-data-sources and fetch, the page calls those names', h.current.items.length > 0 && h.named.includes('query-data-sources') && !h.named.some((n) => n === 'notion-query-data-sources' || n === 'notion-fetch'), [...new Set(h.named)].join(', '));
+}
+
 /* ---------- part 3: every change that writes more than one row, against each failure ---------- */
 const rows = [];
 for (const a of ACTIONS) {

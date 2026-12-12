@@ -21,8 +21,10 @@ export const dsOf = (key) => `collection://00000000-0000-4000-8000-00000000000${
  *   once armed; `win.__notionRows` is the record, for another writer's change just before it):
  *     fail: Notion refuses it; hang: it never answers and never lands; late: it lands but never answers
  *   intercept(callTool, tool, input, win) → a promise, for anything else (a read changed between two pages)
+ *   prefixed: the connector names every tool with `notion-` in front (`notion-query-data-sources`, `notion-fetch`), as
+ *   some accounts' Notion connector does, and lists them with listTools; `named` holds each name the page called
  */
-export async function harness({ intercept } = {}) {
+export async function harness({ intercept, prefixed = false } = {}) {
   let time = Date.parse('2026-12-04T08:40:00Z'), serial = 0;
   const tasks = new Map(), logs = [], adopts = [], statuses = [];
   const later = (fn, ms = 0, ...args) => { const id = ++serial; tasks.set(id, { fn: () => fn(...args), at: time + (Number(ms) || 0) }); return id; };
@@ -53,7 +55,11 @@ export async function harness({ intercept } = {}) {
   await standIn.evaluate(); await record.evaluate();
   // the stand-in as the host, its connector's writes going through the failure plan
   const real = standIn.namespace.standIn(cfg);
-  const host = { use: async (name) => { const a = await real.use(name); return name === 'mcp' ? { callTool: (s, t, i, o) => route(a, t, i, o) } : a; } };
+  const named = [], TOOLS = ['query-data-sources', 'fetch', 'notion-update-page', 'notion-create-pages'];
+  const listed = prefixed ? TOOLS.map((t) => (t.startsWith('notion-') ? t : `notion-${t}`)) : TOOLS;
+  const own = (t) => (prefixed && READS.has(t.replace(/^notion-/, '')) ? t.replace(/^notion-/, '') : t);
+  const call = (a, s, t, i, o) => { named.push(t); if (!listed.includes(t)) return Promise.reject(Object.assign(new Error(`no tool ${t}`), { code: 'blocked_by_policy' })); return route(a, own(t), i, o); };
+  const host = { use: async (name) => { const a = await real.use(name); return name === 'mcp' ? { callTool: (s, t, i, o) => call(a, s, t, i, o), listTools: async () => ({ servers: [{ server: 'Notion', authStatus: 'unknown', tools: listed.map((n) => ({ name: n, description: '' })) }] }) } : a; } };
   const src = record.namespace.openRecord(host, cfg);
   let current;
   const app = { adopt(d) { current = structuredClone(d); adopts.push(current); }, status(s) { statuses.push(s); }, prefs() {} };
@@ -76,7 +82,7 @@ export async function harness({ intercept } = {}) {
   const undo = (c) => { current = { ...current, items: structuredClone(c.before.items) }; src.save(structuredClone(c.after), structuredClone(c.before)); };
   const changeAll = (fn) => { const before = structuredClone(current), after = structuredClone(before); fn(after.items); current = { ...current, items: after.items }; src.save(before, after); return { before, after }; };
   return {
-    win, src, app, logs, adopts, statuses, tick, tables, change, changeAll, undo,
+    win, src, app, logs, adopts, statuses, tick, tables, change, changeAll, undo, named,
     refresh: async (ms = 15000) => { src.refresh(); await tick(ms); },
     arm: (p) => { plan = p; writes = 0; }, disarm: () => { plan = null; },
     get current() { return current; }, get now() { return time; },
