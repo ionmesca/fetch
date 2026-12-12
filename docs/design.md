@@ -54,7 +54,8 @@ says where the day stands: No to-do open, Done for today, or Nothing due today (
 Calendar draws meetings grey and the person's focus blocks (`Meetings.Kind = Focus`: focus-time events and events they
 made alone) in a calm teal under the to-dos that share their time. A focus block is never a meeting: it frees the day
 for Track progress's focused days and takes suggested slots. Each day's head says how much of 9:00 to 18:00 is free of meetings; today's counts from now, and says
-nothing once the day is over. Above 960 px, No time yet stays beside the grid. A day with many meetings at the
+nothing once the day is over. Above 960 px, No time yet stays beside the grid. A to-do planned on a day with no free
+stretch left takes the day's start, or on today the next quarter hour, never a time already past. A day with many meetings at the
 same time can grow wider, with sideways scrolling inside Calendar.
 
 ## A to-do, opened
@@ -128,13 +129,22 @@ step aside while a walk is under way, since its own bar is under the thumb then 
   with Show more. The charts over days take the whole width on the shelf's day columns, their keys in a row over them;
   the pile's line says its numbers at both ends, so its ticks give way. A chart's mark that only says its numbers in a
   tooltip says them when tapped.
-- **Calendar** says "Calendar comes next" until it has a phone design (a day to swipe, tap to plan from No time yet).
+- **Calendar** is one day at a time (decided 12 Dec 2026). A strip of the week's days sits under the title, between
+  arrows to the weeks before and after; the day in view is inked (today says Today), and a press brings another. Under it, the day's line: how
+  much of it is free, how many to-dos are planned, and Keep N for that day's suggestions in one press. Then the day
+  itself, the whole width beside hours that stay put: a row of days that swipes sideways and comes to rest on one,
+  opening an hour before now. No time yet is a list behind its toggle in the header ("No time yet 12", inked while
+  pressed), never over the days. Planning is by tap, not drag: a to-do from the day or from No time yet opens as the
+  sheet All work uses, and its day, start and length are three choices there; a suggested time offers Keep beside
+  them. Nothing drags or stretches on a phone. A meeting or focus block says its time and whole name when tapped. The
+  day's sentence waits for a wider screen. An earlier week is one list, each day's heading (what was done that day)
+  over its rows.
 
-Only a list, a card or Track progress scrolls; the page itself never does, so nothing pulls or bounces behind it. A
+Only a list, a card, the day's hours or Track progress scrolls; the page itself never does, so nothing pulls or bounces behind it. A
 field's text is the size a phone does not zoom in on, and every pressable has its own pressed state, since a finger
 gets no hover. What is still open on a real phone is in [OPEN.md](OPEN.md).
 
-Check the phone whenever a change touches All work, Track progress or a walk: `node checks/phone-shots.mjs` (and
+Check the phone whenever a change touches All work, Calendar, Track progress or a walk: `node checks/phone-shots.mjs` (and
 `--dark`), then `node checks/phone-board.mjs` for a contact sheet in `shots/phone/`. `pnpm check` clicks through the
 phone at 390 and 320 px wide.
 

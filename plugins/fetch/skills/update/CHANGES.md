@@ -205,6 +205,9 @@ Query the Notion databases in **Settings** (`query-data-sources` in SQL mode whe
 ### 7-14 · page · On a phone, the three views are tabs under your thumb: All work keeps Walk through in its header, Track progress scrolls as one page with its later sections folded to their question and answer (a tap on a chart shows its numbers), and Calendar says it comes next
 **Files:** `app.css`, `app.js`
 
+### 7-15 · page · Calendar comes to the phone: one day at a time to swipe through under a strip of the week's days, planned by tap (a to-do opens as the same sheet as in All work, with its day, start and length, and Keep for a suggested time), No time yet behind a toggle, and earlier weeks as one list; a to-do planned on a full day no longer lands in the past
+**Files:** `app.css`, `app.js`
+
 ## Version 6 (draft, alpha)
 
 ### 6-1 · automation · Opens every to-do closer to done: sharper Who can do it and Next step, self-contained agent briefs, decision sheets, review/reading/meeting preps, and fresher drafts with at most one ready draft per kind per to-do

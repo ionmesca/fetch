@@ -508,7 +508,7 @@ if (!phone) {
   await page.locator('.cmdk-x').click(); await w();
 
   /* a phone's other tabs. Track progress: one page that scrolls under a header of two rows; the first two sections
-     whole, each later one its question and its answer, the question a fold. Calendar: it says it comes next. */
+     whole, each later one its question and its answer, the question a fold. Calendar: one day at a time, planned by tap. */
   await page.locator('.views .nav-i[data-arg="progress"]').click(); await w(1500);
   say('on a phone: the Track progress tab opens it, and is the current tab', (await text('.vh h1')) === 'Track progress' && (await page.locator('.views .nav-i[aria-current="page"]').getAttribute('data-arg')) === 'progress');
   say('on a phone: Track progress\'s header is two rows: the title and Copy summary, then the range switch across the width', await page.evaluate(() => { const h = document.querySelector('.vh'), mid = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; }, t = h.querySelector('h1'), c = h.querySelector('[data-do="summary"]'), r = h.querySelector('#range').getBoundingClientRect(); return Math.abs(mid(t) - mid(c)) < 4 && r.top >= t.getBoundingClientRect().bottom && r.width > h.clientWidth * 0.8 && h.scrollWidth <= h.clientWidth && r.height >= 36; }));
@@ -527,8 +527,45 @@ if (!phone) {
   for (const b of await page.locator('.pr-sigs .pr-fold').all()) { await b.click(); await w(300); }
   say('on a phone: every section open, nothing runs past the screen\'s edge', await page.evaluate(() => [...document.querySelectorAll('#view *')].every((el) => { const r = el.getBoundingClientRect(); return !r.width || (r.left >= -1 && r.right <= innerWidth + 1); })));
   await shot('progress-open');
-  await page.locator('.views .nav-i[data-arg="calendar"]').click(); await w();
-  say('on a phone: the Calendar tab says Calendar comes next', (await text('.vh h1')) === 'Calendar' && /Calendar comes next/.test(await text('#view .k-empty')) && (await page.locator('.cal').count()) === 0);
+  await page.locator('.views .nav-i[data-arg="calendar"]').click(); await w(600);
+  const inView = () => page.evaluate(() => { const d = document.querySelector('.cal-days'); return { i: Number(document.querySelector('.cal-day[aria-current="true"]').dataset.arg), at: Math.round(Math.abs(d.scrollLeft) / d.clientWidth * 100) / 100, line: document.querySelector('[data-line]').textContent }; });
+  say('on a phone: the Calendar tab opens on today, one day across the width beside the hours, under a strip of the week\'s days', (await text('.vh h1')) === 'Calendar' && (await page.locator('.views .nav-i[aria-current="page"]').getAttribute('data-arg')) === 'calendar' && await page.evaluate(() => { const s = [...document.querySelectorAll('.cal-day')], d = document.querySelector('.cal-days'), c = d.children[0].getBoundingClientRect(), h = document.querySelector('.cal-p .hours').getBoundingClientRect(), y = document.querySelector('.cal-y').getBoundingClientRect(), tabs = document.querySelector('.views').getBoundingClientRect(); return s.length === 5 && s[0].hasAttribute('data-today') && s[0].getAttribute('aria-current') === 'true' && s.every((b) => b.getBoundingClientRect().height >= 44) && d.children.length === 5 && d.scrollWidth >= d.clientWidth * 5 - 1 && c.left >= h.right - 1 && c.right <= innerWidth && c.width > innerWidth * 0.7 && y.bottom <= tabs.top + 1 && y.top > s[0].getBoundingClientRect().bottom; }));
+  say('on a phone: Calendar has no day\'s sentence and nothing to drag or stretch, and No time yet is not over the days', await page.evaluate(() => !document.querySelector('#view .summary') && !document.querySelector('#view [draggable="true"], #view .grip') && !document.querySelector('#view .pool') && document.documentElement.scrollHeight <= innerHeight + 1));
+  say('on a phone: the day\'s line says how free the day is, its bar filled (not the walk\'s bar)', await page.evaluate(() => { const b = document.querySelector('.cal-line .dayload .bar'), i = b?.querySelector('i'); return !!i && b.getBoundingClientRect().height > 0 && b.getBoundingClientRect().height <= 8 && i.getBoundingClientRect().height > 0 && i.getBoundingClientRect().width > 0 && /free/.test(document.querySelector('.cal-line').textContent); }));
+  { const a = await inView(); await page.locator('.cal-day').nth(2).click(); await w(900); const b = await inView();
+    say('on a phone: a day of the strip comes into view, and the strip and the day\'s line follow', a.i === 0 && a.at === 0 && b.i === 2 && b.at === 2 && b.line !== a.line); }
+  await page.locator('.cal-days').evaluate((el) => el.scrollTo({ left: el.clientWidth })); await w(600);
+  say('on a phone: a swipe to the next day is the day in view', (await inView()).i === 1);
+  await page.locator('.cal-day').first().click(); await w(900);
+  { const col = page.locator('.cal-days .col').first(), n = await col.locator('.blk[data-suggested]').count(); await page.locator('.cal-line [data-do="keep"]').click(); await w(500);
+    say(`on a phone: Keep on the day's line keeps that day's ${n} suggestions in one press`, n > 0 && (await col.locator('.blk[data-suggested]').count()) === 0 && (await page.locator('.cal-days .col').nth(1).locator('.blk[data-suggested]').count()) > 0 && (await page.locator('.cal-line [data-do="keep"]').count()) === 0);
+    await page.locator('ui-toast button', { hasText: 'Undo' }).first().click(); await w(500); }
+  await page.locator('.cal-days .col').first().locator('.blk[data-suggested]').first().click(); await w(700);
+  say('on a phone: a block opens its to-do as the sheet All work uses, over the day, with its day, start and length', await page.evaluate(() => { const p = document.querySelector('.panel')?.getBoundingClientRect(); return !!p && Math.abs(p.bottom - innerHeight) < 1 && p.width === innerWidth && !!document.querySelector('.scrim') && document.querySelectorAll('.panel ui-select[data-plan]').length === 3 && getComputedStyle(document.querySelector('.cal-days')).display !== 'none'; }));
+  { const id = await page.locator('#card [data-do="keepone"]').getAttribute('data-id'); await page.locator('#card [data-do="keepone"]').click(); await w(500);
+    say('on a phone: a suggested time is kept in one press from its sheet', (await page.locator('#card [data-do="keepone"]').count()) === 0 && (await page.locator(`.blk[data-id="${id}"][data-suggested]`).count()) === 0 && /Kept today/.test(await page.locator('ui-toast').first().textContent())); }
+  await page.locator('.scrim').click({ position: { x: 20, y: 20 } }); await w(700);
+  say('on a phone: a tap outside the sheet puts it away, and the day stays', (await page.locator('.panel').count()) === 0 && (await page.locator('.cal-days').count()) === 1);
+  await page.locator('.cal-pool').click(); await w(500);
+  const pooled = await page.locator('.poolrow').count();
+  say('on a phone: No time yet takes the days\' place behind its toggle, its rows as tall as a thumb', (await page.locator('.cal-pool').getAttribute('aria-pressed')) === 'true' && (await page.locator('.cal-days').count()) === 0 && pooled > 3 && await page.evaluate(() => [...document.querySelectorAll('.poolrow')].slice(0, 4).every((r) => r.getBoundingClientRect().height >= 44 && r.getBoundingClientRect().width > innerWidth * 0.8)));
+  await shot('calendar-pool');
+  await page.locator('.poolrow').first().click(); await w(700);
+  { const day = page.locator('#card ui-select[data-plan="day"]'); await day.locator('button').first().click(); await w(); await day.locator('ui-select-item').nth(1).click(); await w(700);
+    say('on a phone: a to-do from No time yet is planned by tap, from now on today', /Planned today/.test(await page.locator('ui-toast').first().textContent()) && (await page.locator('.poolrow').count()) === pooled - 1 && await page.evaluate(() => { const t = document.querySelector('ui-toast').textContent.match(/(\d+):(\d+)/); return t && t[1] * 60 + +t[2] >= 9 * 60 + 40; })); }
+  await page.locator('.panel [data-do="close"]').click(); await w(700);
+  await page.locator('.cal-pool').click(); await w(500);
+  say('on a phone: pressed again, the toggle gives the days back', (await page.locator('.cal-days').count()) === 1 && (await page.locator('.cal-pool').getAttribute('aria-pressed')) === 'false');
+  await shot('calendar');
+  await page.locator('.cal-strip .k-button').first().click(); await w(600);
+  say('on a phone: an earlier week is one list, each day\'s heading over what was done, each row as tall as a thumb', (await page.locator('.cal-days').count()) === 0 && (await page.locator('.agol li').count()) > 10 && await page.evaluate(() => { const d = [...document.querySelectorAll('.agod')].map((x) => x.getBoundingClientRect()); return d.length >= 5 && d.every((r) => Math.abs(r.left - d[0].left) < 1 && r.width > innerWidth * 0.9) && [...document.querySelectorAll('.agol li')].every((l) => l.getBoundingClientRect().height >= 44) && document.querySelector('.agod .calh').getBoundingClientRect().height < 48; }));
+  await shot('calendar-earlier');
+  await page.locator('.vh .k-button', { hasText: 'Today' }).click(); await w(500);
+  say('on a phone: Today comes back to this week, today in view', (await page.locator('.cal-day[data-today][aria-current="true"]').count()) === 1);
+  await page.locator('.cal-strip .k-button').last().click(); await w(500);
+  say('on a phone: with Today in the header too, it stays on its line or wraps whole', await page.evaluate(() => { const h = document.querySelector('.vh'), t = h.querySelector('h1'); return t.getBoundingClientRect().height < 48 && h.scrollWidth <= h.clientWidth && [...h.querySelectorAll('.k-button')].every((b) => b.getBoundingClientRect().right <= innerWidth); }));
+  await shot('calendar-later');
+  await page.locator('.vh .k-button', { hasText: 'Today' }).click(); await w(400);
   await page.locator('.views .nav-i[data-arg="work"]').click(); await w();
   say('on a phone: the All work tab comes back to the list', (await page.locator('.bands').isVisible()) && (await page.locator('.views .nav-i[aria-current="page"]').getAttribute('data-arg')) === 'work');
 }

@@ -29,12 +29,13 @@ for (const face of document.fonts) face.load().catch(() => {});
 // when the source reads again (adopt, below). Until the first read, D is null and the page says it is reading.
 let D = null, DB = { items: [] };
 const VIEWS = [['work', 'All work'], ['calendar', 'Calendar'], ['progress', 'Track progress']];
-const S = { navShut: SRC.pref('navShut') === true, view: 'work', now: SRC.now(), page: 0, by: 'area', detail: false, chunk: null, cur: null, sel: null, area: null, group: 'focus', more: {}, open: {}, kids: {}, shut: { done: true, snz: true, ...(SRC.pref('shut') || {}) }, copied: {}, poolBy: 'area', win: null, range: '7' };
+const S = { navShut: SRC.pref('navShut') === true, view: 'work', now: SRC.now(), page: 0, by: 'area', detail: false, chunk: null, cur: null, sel: null, area: null, group: 'focus', more: {}, open: {}, kids: {}, shut: { done: true, snz: true, ...(SRC.pref('shut') || {}) }, copied: {}, poolBy: 'area', win: null, range: '7', calDay: 0, calPool: false };
 // The days ahead (the five the page opens on, then ten more for the Calendar's later weeks), the week behind, and the
 // rest that follows from the data: set by adopt() whenever data arrives.
 let DAYS = [], TODAY = null, H1 = 19, WEEK = [], COLS = [], EARLIER = [], PAGES_BACK = 0, PAGES_AHEAD = 0;
 // On a phone the person is on the move: the three views are tabs under the thumb, All work is one list with Walk
-// through in its header, and grouping is left for a wider screen. 640px is the kit's phone.
+// through in its header, Calendar is one day at a time, planned by tap, and grouping is left for a wider screen.
+// 640px is the kit's phone.
 // Keyboard navigation changes the view in place, including the sheet and the command palette.
 const root = document.documentElement;
 const keyed = () => root.hasAttribute('data-keyboard');
@@ -196,14 +197,14 @@ const overdue = (t) => !!t.due?.late && !/today/i.test(t.due.text);
 // Show the selected label on the first frame, before UI SDK connects the choices.
 const pick = (kind, id, label, value, opts) => `<ui-select class="k-select" data-plan="${kind}" data-id="${esc(id)}" default-value="${esc(value)}"><ui-select-trigger><button type="button" class="k-select-trigger" aria-label="${label}"><ui-select-value>${esc(opts.find(([v]) => v === value)?.[1] || '')}</ui-select-value>${icon('chevron-down')}</button></ui-select-trigger><ui-select-content hidden>${opts.map(([v, l]) => `<ui-select-item value="${esc(v)}">${esc(l)}<ui-select-item-indicator>${icon('check')}</ui-select-item-indicator></ui-select-item>`).join('')}</ui-select-content></ui-select>`;
 /** When a to-do is planned, as three choices: the day, the start and the length. The same plan the Calendar makes by
- * dragging, for a keyboard and for a single press. */
+ * dragging, for a keyboard and for a single press (on a phone, the only way). A suggested plan offers Keep, one press. */
 function planned(t) {
   const sl = slotOf(t), days = [['none', 'Not planned'], ...DAYS.slice(0, 10).map((d) => [d.key, d.key === D.today ? 'Today' : d.short])];
   if (!sl) return pick('day', t.id, 'Day', 'none', days);
   const starts = []; for (let m = H0 * 60; m <= DAY_END + 45; m += 15) starts.push([String(m), hm(m)]);
   if (!starts.some(([v]) => v === String(sl.s))) starts.push([String(sl.s), hm(sl.s)]);
   const lens = [...new Set([15, 30, 45, 60, 90, 120, 180, sl.e - sl.s])].sort((a, b) => a - b).map((m) => [String(m), span(m)]);
-  return `${pick('day', t.id, 'Day', sl.day, days)}${pick('start', t.id, 'Start', String(sl.s), starts)}${pick('len', t.id, 'Length', String(sl.e - sl.s), lens)}`;
+  return `${pick('day', t.id, 'Day', sl.day, days)}${pick('start', t.id, 'Start', String(sl.s), starts)}${pick('len', t.id, 'Length', String(sl.e - sl.s), lens)}${t.slot?.set ? '' : `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="keepone" data-id="${esc(t.id)}" aria-label="Keep the suggested time">Keep</button>`}`;
 }
 const kidsHTML = (t) => `<ul class="kids" role="list">${t.kids.map((k) => `<li class="kid">${mark(k.state)}<span>${esc(k.label)}</span>${k.url ? `<a class="more" href="${esc(k.url)}" target="_blank" rel="noopener noreferrer">Open</a>` : ''}</li>`).join('')}</ul>`;
 /* Folds: UI SDK's Collapsible around the page's own button (a band's grey heading) and what it folds. Whether each is
@@ -392,7 +393,7 @@ function dayCol(d) {
   const focus = (d.focus || []).map((f) => `<div class="blk" data-kind="focus"${today && f.e <= S.now ? ' data-past' : ''} style="${pos({ ...f, lane: 0, of: 1 })}" title="${esc(f.at)}–${hm(f.e)} ${esc(f.title)}"><span class="blk-t"><b>${esc(f.at)}</b> <span class="blk-n">${esc(f.title)}</span></span></div>`).join('');
   return `<div class="col" data-drop="${d.key}" style="--lanes:${lanes.length}">${focus}${today ? `<i class="past" style="--l:${Math.min(H1 - H0, Math.max(0, (S.now - H0 * 60) / 60))}"></i>${S.now >= H0 * 60 && S.now <= H1 * 60 ? `<i class="nowl" style="--s:${(S.now - H0 * 60) / 60}"></i>` : ''}` : ''}${blocks.map((b) => {
     if (b.m) { const p = personOf(b), n = p ? withPerson(p).length : 0; return `<div class="blk" data-kind="meeting"${today && b.e <= S.now ? ' data-past' : ''}${b.of > 2 ? ' data-tight' : ''} style="${pos(b)}" title="${esc(b.at)}–${hm(b.e)} ${esc(b.title)}"><span class="blk-t"><b>${esc(b.at)}</b> <span class="blk-n">${esc(b.title)}</span></span>${n ? `<button type="button" class="with" data-do="person" data-arg="${esc(p)}" title="${n} open with ${esc(p)}. Walk through them." aria-label="${n} open with ${esc(p)}. Walk through them.">${n}</button>` : ''}</div>`; }
-    return `<button type="button" class="blk" data-kind="todo"${b.set ? '' : ' data-suggested'}${S.sel === b.t.id ? ' aria-current="true"' : ''} style="${pos(b)}" draggable="true" data-drag="${esc(b.t.id)}" data-do="show" data-id="${esc(b.t.id)}" title="${b.set ? '' : 'Suggested · '}${hm(b.s)}–${hm(b.e)}">${markOf(b.t)}<span class="blk-t">${esc(b.t.title)}</span><i class="grip" data-grip="${esc(b.t.id)}" aria-hidden="true"></i></button>`;
+    return `<button type="button" class="blk" data-kind="todo"${b.set ? '' : ' data-suggested'}${S.sel === b.t.id ? ' aria-current="true"' : ''} style="${pos(b)}"${S.phone ? '' : ` draggable="true" data-drag="${esc(b.t.id)}"`} data-do="show" data-id="${esc(b.t.id)}" title="${b.set ? '' : 'Suggested · '}${hm(b.s)}–${hm(b.e)}">${markOf(b.t)}<span class="blk-t">${esc(b.t.title)}</span>${S.phone ? '' : `<i class="grip" data-grip="${esc(b.t.id)}" aria-hidden="true"></i>`}</button>`;
   }).join('')}</div>`;
 }
 const hours = () => `<div class="hours" aria-hidden="true">${Array.from({ length: H1 - H0 + 1 }, (_, i) => `<span style="--s:${i}">${H0 + i}:00</span>`).join('')}</div>`;
@@ -472,27 +473,56 @@ const pageDays = () => DAYS.slice(S.page * 5, S.page * 5 + 5);
 const dm = (k) => dayShort(k).split(' ').slice(1).join(' ');
 const rangeText = (a, b) => (a === b ? dm(a) : a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))}–${dm(b)}` : `${dm(a)} – ${dm(b)}`);
 /** "No time yet": every to-do with no place in the days, in groups that fold so a long list stays readable. What it
- * is grouped by sits behind one small button. It scrolls on its own, and takes a to-do dragged back out of a day. */
+ * is grouped by sits behind one small button. It scrolls on its own, and takes a to-do dragged back out of a day (on a
+ * phone nothing drags: a to-do is planned and taken off its day from its sheet). */
 const POOL_BY = [['area', 'By area', icon('folder')], ['state', 'By status', icon('circle-half-stroke')], ['type', 'By type', icon('tag')], ['none', 'One list', icon('list')]];
 function poolHTML(pool) {
-  const by = S.poolBy, one = (x) => `<button type="button" class="poolrow" draggable="true" data-drag="${esc(x.id)}" data-do="show" data-id="${esc(x.id)}">${markOf(x)}<span>${esc(x.title)}</span></button>`;
+  const by = S.poolBy, one = (x) => `<button type="button" class="poolrow"${S.phone ? '' : ` draggable="true" data-drag="${esc(x.id)}"`}${S.sel === x.id ? ' aria-current="true"' : ''} data-do="show" data-id="${esc(x.id)}">${markOf(x)}<span>${esc(x.title)}</span></button>`;
   const key = (x) => (by === 'area' ? x.area || 'No area' : by === 'type' ? x.type || 'No type' : NAME[stateOf(x)]);
   const m = new Map(); for (const x of pool) (m.get(key(x)) || m.set(key(x), []).get(key(x))).push(x);
   const order = by === 'state' ? BANDS.map((b) => NAME[b[0]]) : [...m.keys()].sort((a, b) => (/^No /.test(a) ? 1 : 0) - (/^No /.test(b) ? 1 : 0) || m.get(b).length - m.get(a).length || a.localeCompare(b));
   const sign = (k) => (by === 'area' ? areaMark(k) : by === 'type' ? typeMark(k) : by === 'state' ? pic(BANDS.find((b) => NAME[b[0]] === k)[0]) : '');
   const groups = order.filter((k) => m.has(k)).map((k) => { const shut = S.shut[`pool:${by}:${k}`]; return `<section class="poolg">${foldOf('shut', `pool:${by}:${k}`, !shut, `${foldBtn(`<button type="button" class="bh-fold" data-arg="pool:${by}:${esc(k)}" aria-expanded="${!shut}">${icon('chevron-down')}${sign(k)}<span class="bh-n">${esc(k)}</span><span class="soft">${num(m.get(k).length)}</span></button>`)}${foldPanel(!shut, () => m.get(k).map(one).join(''))}`)}</section>`; }).join('');
-  return `<aside class="pool" data-pane="pool" data-drop="" aria-label="No time yet"><div class="pool-h"><h2 class="k-section-label">No time yet <span class="soft">${num(pool.length)}</span></h2><ui-menu data-pool><ui-menu-trigger><button type="button" class="k-button" data-variant="ghost" data-size="s" data-icon aria-label="Group: ${POOL_BY.find(([k]) => k === by)[1].toLowerCase()}" title="Group">${icon('list-tree')}</button></ui-menu-trigger><ui-menu-content class="k-menu" hidden>${choices(POOL_BY, by)}</ui-menu-content></ui-menu></div>${pool.length ? (by === 'none' ? pool.map(one).join('') : groups) : empty('done', 'Every open to-do has a time', 'Drag one here to take it off its day.', { cls: 'pool-empty', small: true })}</aside>`;
+  return `<aside class="pool" data-pane="pool" data-drop="" aria-label="No time yet"><div class="pool-h"><h2 class="k-section-label">No time yet <span class="soft">${num(pool.length)}</span></h2><ui-menu data-pool><ui-menu-trigger><button type="button" class="k-button" data-variant="ghost" data-size="s" data-icon aria-label="Group: ${POOL_BY.find(([k]) => k === by)[1].toLowerCase()}" title="Group">${icon('list-tree')}</button></ui-menu-trigger><ui-menu-content class="k-menu" hidden>${choices(POOL_BY, by)}</ui-menu-content></ui-menu></div>${pool.length ? (by === 'none' ? pool.map(one).join('') : groups) : empty('done', 'Every open to-do has a time', S.phone ? 'Open one and choose Not planned to take it off its day.' : 'Drag one here to take it off its day.', { cls: 'pool-empty', small: true })}</aside>`;
+}
+/** An earlier week: what was done on each of its days, with no hours (the record keeps no meetings from before today). */
+function agoHTML(keys) {
+  const top = Math.max(1, ...[...new Set(D.closed.map((x) => x.day))].map((k) => D.closed.filter((x) => x.day === k).length));
+  return `<div class="k-card sheet agos" data-pane="ago:${S.page}"><div class="ago" style="--days:${keys.length}">${keys.map((k) => { const list = D.closed.filter((x) => x.day === k); return `<section class="agod" aria-label="${dayShort(k)}"><div class="calh"><span><b>${dayShort(k).split(' ')[0]}</b> <span class="soft">${dm(k)}</span></span><span class="dayload" data-done><span class="bar" role="img" aria-label="${list.length} done"><i style="--v:${list.length / top}"></i></span><span class="soft">${list.length ? `${list.length} done` : 'Nothing recorded'}</span></span></div><ul class="agol" role="list">${list.map((x, n) => { const key = `o:${k}:${n}`; return x.outcome ? `<li>${foldOf('open', key, !!S.open[key], `${foldBtn(`<button type="button" class="agob" aria-expanded="${!!S.open[key]}">${mark('done')}<span>${esc(x.title)}</span></button>`)}${foldPanel(S.open[key], () => `<p class="agoo">${esc(x.outcome)}</p>`)}`)}</li>` : `<li><span class="agob">${mark('done')}<span>${esc(x.title)}</span></span></li>`; }).join('')}</ul></section>`; }).join('')}</div></div>`;
+}
+/* A phone's Calendar: one day at a time. A strip of the week's days on top says which is in view and jumps to one;
+   under it the day's line (how free it is, what is planned, Keep for its suggestions); then the days, a row that
+   swipes sideways and comes to rest on one, beside hours that stay put. No time yet is a list behind the toggle in the
+   header, never over the days. Planning is by tap: a to-do opens as the same sheet as in All work, where its day,
+   start and length are three choices. Nothing drags. An earlier week is one list of what was done, day by day. */
+const sugOn = (key) => DB.items.filter((x) => inWalk(x) && !x.slot?.set && slotOf(x)?.day === key).length;
+function calLine(d) {
+  if (!d) return '';
+  const n = sugOn(d.key);
+  return `${d.key > D.readTo ? '<span class="soft">Not read yet</span>' : dayLoad(d)}${d.allDay.map((a) => `<span class="k-badge" data-variant="outline">${esc(a)}</span>`).join('')}<span class="grow"></span>${n ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="keep" data-arg="${d.key}" aria-label="Keep ${plural(n, 'suggestion')} on ${dayLong(d.key)} ${dm(d.key)}">Keep ${num(n)}</button>` : ''}`;
+}
+function calPhone(keys, past, pool, t) {
+  const strip = (mid) => `<div class="cal-strip">${iconBtn('Earlier', 'page', '', icon('chevron-left'), { arg: '-1', off: S.page <= -PAGES_BACK })}${mid}${iconBtn('Later', 'page', '', icon('chevron-right'), { arg: '1', off: S.page >= PAGES_AHEAD })}</div>`;
+  const head = `<header class="vh"><h1>Calendar</h1><span class="vh-a">${S.page ? btn('Today', 'page', '', { variant: 'secondary', size: 's', arg: '0' }) : ''}${past ? '' : `<button type="button" class="k-button cal-pool" data-variant="secondary" data-size="s" data-do="calpool" aria-pressed="${!!S.calPool}">No time yet<span class="soft">${num(pool.length)}</span></button>`}</span></header>`;
+  if (past) return `${head}${strip(`<span class="soft range">${rangeText(keys[0], keys[keys.length - 1])} · completed work</span>`)}${agoHTML(keys)}`;
+  const sheet = t ? `<div class="scrim" data-do="close" aria-hidden="true"></div>${card(t, { panel: true })}` : '';
+  if (S.calPool) return `${head}<div class="k-card sheet calwrap" data-pool>${poolHTML(pool)}${sheet}</div>`;
+  const days = pageDays(); S.calDay = Math.min(S.calDay, days.length - 1);
+  const pick = `<div class="cal-s" role="group" aria-label="Days">${days.map((d, i) => `<button type="button" class="cal-day" data-do="calday" data-arg="${i}" aria-current="${i === S.calDay}" aria-label="${d.key === D.today ? 'Today, ' : ''}${dayLong(d.key)} ${dm(d.key)}"${d.key === D.today ? ' data-today' : ''}><span class="cal-dw">${d.key === D.today ? 'Today' : dayShort(d.key).split(' ')[0]}</span><span class="cal-dn">${Number(d.key.slice(8))}</span></button>`).join('')}</div>`;
+  return `${head}${strip(pick)}<div class="cal-line" data-line>${calLine(days[S.calDay])}</div>
+<div class="k-card sheet calwrap"><div class="cal-y" data-pane="caly:${S.page}"><div class="cal-p" style="--hrs:${H1 - H0}">${hours()}<div class="cal-days" role="group" aria-label="One day at a time">${days.map((d) => dayCol(d)).join('')}</div></div><p class="legend" aria-hidden="true"><span><i data-kind="suggested"></i>Suggested</span><span><i data-kind="yours"></i>Yours</span><span><i data-kind="meeting"></i>Meeting</span></p></div>${sheet}</div>`;
+}
+/** The day in view on a phone, said by the strip and the day's line; a swipe or a press on the strip changes it in place. */
+function markCalDay() {
+  for (const b of document.querySelectorAll('.cal-day')) b.setAttribute('aria-current', String(Number(b.dataset.arg) === S.calDay));
+  const line = document.querySelector('[data-line]'); if (line) line.innerHTML = calLine(pageDays()[S.calDay]);
 }
 function renderCal() {
-  // a phone's Calendar is still to be designed: until then its tab says so
-  if (S.phone) return `<header class="vh"><h1>Calendar</h1></header><div class="k-card sheet"><div class="nothing wait">${empty('wait', 'Calendar comes next', 'Plan your days on a wider screen for now.')}</div></div>`;
   const past = S.page < 0, keys = past ? pastKeys(S.page) : pageDays().map((d) => d.key), on = new Set(keys);
   const pool = DB.items.filter((t) => inWalk(t) && !slotOf(t)), t = S.sel && item(S.sel), sug = DB.items.filter((x) => inWalk(x) && !x.slot?.set && on.has(slotOf(x)?.day)).length;
+  if (S.phone) return calPhone(keys, past, pool, t);
   const head = `<header class="vh"><div class="vh-t"><h1>Calendar</h1><span class="soft range">${rangeText(keys[0], keys[keys.length - 1])}${past ? ' · completed work' : ''}</span></div><span class="grow"></span>${!past && sug ? btn(`Keep ${plural(sug, 'suggestion')}`, 'keep', '', { variant: 'secondary', size: 's' }) : ''}${S.page ? btn('Today', 'page', '', { variant: 'secondary', size: 's', arg: '0' }) : ''}<span class="pager">${iconBtn('Earlier', 'page', '', icon('chevron-left'), { arg: '-1', off: S.page <= -PAGES_BACK })}${iconBtn('Later', 'page', '', icon('chevron-right'), { arg: '1', off: S.page >= PAGES_AHEAD })}</span></header>`;
-  if (past) {
-    const top = Math.max(1, ...[...new Set(D.closed.map((x) => x.day))].map((k) => D.closed.filter((x) => x.day === k).length));
-    return `${head}<div class="k-card sheet agos" data-pane="ago:${S.page}"><div class="ago" style="--days:${keys.length}">${keys.map((k) => { const list = D.closed.filter((x) => x.day === k); return `<section class="agod" aria-label="${dayShort(k)}"><div class="calh"><span><b>${dayShort(k).split(' ')[0]}</b> <span class="soft">${dm(k)}</span></span><span class="dayload" data-done><span class="bar" role="img" aria-label="${list.length} done"><i style="--v:${list.length / top}"></i></span><span class="soft">${list.length ? `${list.length} done` : 'Nothing recorded'}</span></span></div><ul class="agol" role="list">${list.map((x, n) => { const key = `o:${k}:${n}`; return x.outcome ? `<li>${foldOf('open', key, !!S.open[key], `${foldBtn(`<button type="button" class="agob" aria-expanded="${!!S.open[key]}">${mark('done')}<span>${esc(x.title)}</span></button>`)}${foldPanel(S.open[key], () => `<p class="agoo">${esc(x.outcome)}</p>`)}`)}</li>` : `<li><span class="agob">${mark('done')}<span>${esc(x.title)}</span></span></li>`; }).join('')}</ul></section>`; }).join('')}</div></div>`;
-  }
+  if (past) return `${head}${agoHTML(keys)}`;
   const days = pageDays();
   return `${head}${S.page ? '' : daySay()}
 <div class="k-card sheet calwrap"><div class="cal" data-pane="cal:${S.page}" style="--days:${days.length};--hrs:${H1 - H0}"><span></span>${days.map((d) => `<div class="calh"><span><b>${esc(d.label === d.short ? d.short.split(' ')[0] : d.label)}</b> <span class="soft">${esc(d.short.split(' ').slice(1).join(' '))}</span></span>${d.key > D.readTo ? `<span class="dayload soft" title="Meetings are read up to ${dayShort(D.readTo)}">Not read yet</span>` : dayLoad(d)}${d.allDay.map((a) => `<span class="k-badge" data-variant="outline" title="${esc(a)}">${esc(a)}</span>`).join('')}</div>`).join('')}${hours()}${days.map((d) => dayCol(d)).join('')}<p class="legend" aria-hidden="true"><span><i data-kind="suggested"></i>Suggested</span><span><i data-kind="yours"></i>Yours</span><span><i data-kind="meeting"></i>Meeting</span></p></div>
@@ -1316,12 +1346,15 @@ function render() {
   // again under the same name (data-pane) keeps where it was scrolled to; a new name, or a new view, starts at its top.
   for (const el of document.querySelectorAll('[data-pane]')) if (el.clientHeight) PANE[el.dataset.pane] = el.scrollTop;
   $('view').dataset.view = S.view;
-  const previousSheet = S.phone && document.querySelector('.listwrap .panel');
+  const previousSheet = S.phone && document.querySelector('#view .panel');
   const top = previousSheet ? previousSheet.getBoundingClientRect().top : null;
   $('view').innerHTML = S.view === 'walk' ? renderWalk() : S.view === 'calendar' ? renderCal() : S.view === 'progress' ? renderProgress() : S.view === 'parts' ? renderParts() : S.view === 'sets' ? renderSets() : renderWork();
   for (const el of document.querySelectorAll('[data-pane]')) if (PANE[el.dataset.pane]) el.scrollTop = PANE[el.dataset.pane];
+  // a phone's Calendar: the day in view stays in view; a week seen for the first time opens an hour before now
+  const days = document.querySelector('.cal-days');
+  if (days) { days.scrollLeft = rtl() * S.calDay * days.clientWidth; const y = days.closest('.cal-y'); if (PANE[y.dataset.pane] == null && !S.page) { const h = days.firstElementChild.offsetHeight / (H1 - H0); y.scrollTop = Math.max(0, (S.now / 60 - H0 - 1) * h); PANE[y.dataset.pane] = y.scrollTop; } }
   if (S.view === 'progress') afterProgress();
-  const track = document.querySelector('.track'), sheet = S.phone && S.view === 'work' && S.sel ? $('card') : null;
+  const track = document.querySelector('.track'), sheet = S.phone && SHEETS.has(S.view) && S.sel ? $('card') : null;
   if (track) { const el = track.querySelector('[aria-current="true"]'); if (el) track.scrollLeft = el.offsetLeft - track.firstElementChild.offsetLeft; }
   if (sheet && (!previousSheet || previousSheet.inert || previousSheet.getAnimations().length)) {
     slide(sheet, true, top == null ? sheet.offsetHeight : Math.max(0, top - sheet.getBoundingClientRect().top));
@@ -1337,6 +1370,8 @@ function render() {
    it. It follows the finger from its handle or its top line: let go past a third of its height, or flick it, and it
    closes; otherwise it settles back. Reduced motion: it is there, then it is not. */
 const DRAWER = 'cubic-bezier(0.32, 0.72, 0, 1)';
+/** The views whose opened to-do is a sheet on a phone. */
+const SHEETS = new Set(['work', 'calendar']);
 // The visible offset includes an interrupted entrance or return, even while the finger takes over.
 function sheetOffset(el) { return el.getBoundingClientRect().bottom - document.documentElement.clientHeight; }
 function slide(el, up, from, speed = 0) {
@@ -1376,11 +1411,11 @@ function endPull(e) {
 }
 document.addEventListener('pointerup', endPull); document.addEventListener('pointercancel', endPull);
 function closeCard(speed = 0) {
-  const id = S.sel, sheet = S.phone && S.view === 'work' && $('card');
+  const id = S.sel, sheet = S.phone && SHEETS.has(S.view) && $('card');
   S.sel = null; pull = null;
   if (sheet && !sheet.inert && duration('large') && !keyed()) {
     // Relinquish focus and hit testing now. An old exit can only remove its own sheet.
-    document.querySelector('.bands .row[aria-current]')?.removeAttribute('aria-current');
+    for (const el of document.querySelectorAll('#view :is(.row,.blk,.poolrow)[aria-current]')) el.removeAttribute('aria-current');
     sheet.inert = true;
     const scrim = document.querySelector('.scrim');
     scrim.inert = true;
@@ -1417,6 +1452,13 @@ document.addEventListener('scroll', (e) => {
   S.cur = id;
   const bar = document.querySelector('[data-bar]'); if (bar) bar.innerHTML = barHTML(item(id), i, cards.length);
   liftToasts();
+}, { capture: true, passive: true });
+/* A phone's Calendar: the day the row of days comes to rest on is the day in view; the strip and the day's line follow,
+   and nothing else is drawn again. */
+document.addEventListener('scroll', (e) => {
+  const el = e.target?.classList?.contains('cal-days') ? e.target : null; if (!el || !el.clientWidth) return;
+  const i = Math.max(0, Math.min(el.children.length - 1, Math.round(Math.abs(el.scrollLeft) / el.clientWidth)));
+  if (i !== S.calDay) { S.calDay = i; markCalDay(); }
 }, { capture: true, passive: true });
 /** A toast sits over whatever is pinned to the foot of a phone's screen (the tabs, the walk's button, a sheet's), never on it. */
 function liftToasts() {
@@ -1464,7 +1506,8 @@ document.addEventListener('pointerout', (e) => { const from = e.target.closest?.
 document.addEventListener('focusin', (e) => { const el = e.target.closest?.('[title]'); if (el && e.target.matches(':focus-visible')) showTip(el); });
 document.addEventListener('focusout', hideTip); document.addEventListener('pointerdown', hideTip); document.addEventListener('scroll', hideTip, true);
 // With no pointer to point (a phone), a chart's mark that only says its numbers says them when tapped, until the next tap or scroll.
-document.addEventListener('click', (e) => { if (HOVERS.matches) return; const el = e.target.closest?.('.prog [data-mark][title]:not([data-do])'); if (el) showTip(el); });
+// So does a meeting or a focus block in a phone's Calendar: its exact time and its whole name.
+document.addEventListener('click', (e) => { if (HOVERS.matches || e.target.closest?.('[data-do]')) return; const el = e.target.closest?.('.prog [data-mark][title], .cal-p .blk[title]'); if (el) showTip(el); });
 /* A redraw replaces what the pointer is on, and the browser does not call the new row hovered until the pointer
    moves: its hover action and its fill would blink off and fade back in. So the row and the band under the pointer
    are marked as they are drawn, and the mark goes with the pointer's next move, when :hover is true again. */
@@ -1481,7 +1524,7 @@ function change(id, message, fn, tone) {
   const l = S.view === 'walk' && S.cur === id ? walkList().filter(inWalk) : null, i = l ? l.findIndex((x) => x.id === id) : -1, after = l ? (l[i + 1] || l[i - 1])?.id || null : null;
   changes.change(message, (db) => { const t = db.items.find((x) => x.id === id); t.was ??= { state: t.state, waitingOn: t.waitingOn, waitingSince: t.waitingSince, start: t.start, ready: t.ready, day: t.day, slot: t.slot, flightBy: t.flightBy ?? null }; fn(t); }, { tone });
   if (l && !inWalk(item(id))) { S.cur = after; render(); focusSoon('#card-title'); }
-  else if (S.phone && S.view === 'work' && S.sel === id && !live(item(id))) RUN.close();
+  else if (S.phone && SHEETS.has(S.view) && S.sel === id && !live(item(id))) RUN.close();
 }
 // Put back: as it was before this sitting's change, the session it started too (a to-do started here had none). A
 // to-do closed elsewhere (ended) is put back.
@@ -1520,8 +1563,11 @@ async function agent(id) {
 }
 const RUN = {
   // a view chosen from inside the key (Every part) puts the key away, so it never covers the view it opened
-  view: (a) => { Object.assign(S, { view: a, page: 0, area: null, chunk: null, sel: null, cur: null, fetched: false }); PANE = {}; if (!$('keys').hidden) showKey(false); render(); scrollTo(0, 0); $('view').scrollTop = 0; },
-  page: (a) => { S.page = a === '0' ? 0 : Math.max(-PAGES_BACK, Math.min(PAGES_AHEAD, S.page + Number(a))); S.sel = null; render(); },
+  view: (a) => { Object.assign(S, { view: a, page: 0, calDay: 0, calPool: false, area: null, chunk: null, sel: null, cur: null, fetched: false }); PANE = {}; if (!$('keys').hidden) showKey(false); render(); scrollTo(0, 0); $('view').scrollTop = 0; },
+  page: (a) => { S.page = a === '0' ? 0 : Math.max(-PAGES_BACK, Math.min(PAGES_AHEAD, S.page + Number(a))); S.sel = null; S.calDay = 0; render(); },
+  // a phone's Calendar: a day of the strip comes into view; No time yet takes the days' place, pressed again gives it back
+  calday: (a) => { S.calDay = Number(a); const el = document.querySelector('.cal-days'); el?.scrollTo({ left: rtl() * S.calDay * el.clientWidth, behavior: duration('large') && !keyed() ? 'smooth' : 'auto' }); markCalDay(); },
+  calpool: () => { Object.assign(S, { calPool: !S.calPool, sel: null }); render(); focusSoon('.cal-pool'); },
   // from Progress: a bar goes to its area, or to All work grouped the same way; a dot opens its to-do there
   go: (a) => { const kind = a.slice(0, a.indexOf(':')), label = a.slice(kind.length + 1); if (kind === 'area' && label !== 'No area') { S.shut.done = false; RUN.area(label); return; } RUN.view('work'); S.group = kind; render(); },
   open: (a, id) => { RUN.view('work'); if (item(id)?.done) S.shut.done = false; for (const b of bandsOf(scope())) { const i = b.items.findIndex((t) => t.id === id); if (i < 0) continue; S.shut[b.key] = false; if (i >= shown(b.key)) S.more[b.key] = Math.ceil((i + 1) / PAGE) * PAGE; } Object.assign(S, { sel: id, cur: id }); render(); focusSoon('#card-title'); },
@@ -1566,7 +1612,8 @@ const RUN = {
   gone: (a, id) => change(id, 'Marked not yours', (x) => { x.gone = true; }),
   snooze: (a, id) => { const [day, min] = a.split('|'), w = { day, min: Number(min) }; change(id, `Snoozed until ${whenText(w, D.today)}`, (x) => { x.snz = w; }); },
   revert: (a, id) => revert(id),
-  keep: () => { const on = new Set(pageDays().map((d) => d.key)), ids = DB.items.filter((t) => inWalk(t) && !t.slot?.set && on.has(slotOf(t)?.day)).map((t) => [t.id, slotOf(t)]); changes.change(`Kept ${plural(ids.length, 'suggestion')}`, (db) => { for (const [id, sl] of ids) db.items.find((x) => x.id === id).slot = { ...sl, set: true }; }, { tone: 'success' }); },
+  keepone: (a, id) => { const t = item(id), sl = slotOf(t); if (!sl || t.slot?.set) return; changes.change(`Kept ${sl.day === D.today ? 'today' : dayShort(sl.day)}, ${hm(sl.s)}–${hm(sl.e)}`, (db) => { db.items.find((x) => x.id === id).slot = { ...sl, set: true }; }, { tone: 'success' }); focusSoon('ui-select[data-plan="day"] button'); },
+  keep: (a) => { const on = new Set(a ? [a] : pageDays().map((d) => d.key)), ids = DB.items.filter((t) => inWalk(t) && !t.slot?.set && on.has(slotOf(t)?.day)).map((t) => [t.id, slotOf(t)]); changes.change(`Kept ${plural(ids.length, 'suggestion')}`, (db) => { for (const [id, sl] of ids) db.items.find((x) => x.id === id).slot = { ...sl, set: true }; }, { tone: 'success' }); },
 };
 /* All work: the list keeps one width whether or not a to-do is open beside it. The line between them drags (and takes
    the arrow keys) to change that width; a double press puts it back. The width is kept on this device. */
@@ -1648,7 +1695,9 @@ function setPlan(id, kind, v) {
   let sl;
   if (kind === 'day') {
     const d = DAYS.find((x) => x.key === v), len = cur ? cur.e - cur.s : lenOf(t), busy = [...d.meetings, ...DB.items.filter((o) => o.id !== id && live(o) && slotOf(o)?.day === v).map(slotOf)];
-    sl = { day: v, ...(fit([{ id, len }], busy, v === D.today ? Math.max(S.now + 5, DAY_START) : DAY_START)[id] || { s: DAY_START, e: DAY_START + len }) };
+    // a day with no free stretch left still takes it, at the day's start (today: from now, never in the past)
+    const from = v === D.today ? Math.max(S.now + 5, DAY_START) : DAY_START, at = Math.min(Math.ceil(from / 15) * 15, H1 * 60 - len);
+    sl = { day: v, ...(fit([{ id, len }], busy, from)[id] || { s: at, e: at + len }) };
   } else if (!cur) return;
   else sl = kind === 'start' ? { day: cur.day, s: Number(v), e: Number(v) + cur.e - cur.s } : { day: cur.day, s: cur.s, e: cur.s + Number(v) };
   if (cur && sl.day === cur.day && sl.s === cur.s && sl.e === cur.e && cur.set) return;
@@ -1687,7 +1736,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === '[' && !S.phone) RUN.nav();
 });
 /** The to-dos a step moves through: the walk's, or those the view lists, in the order it lists them. */
-const stepIds = () => (S.view === 'walk' ? walkList().filter(inWalk).map((t) => t.id) : ['work', 'calendar'].includes(S.view) ? [...new Set([...document.querySelectorAll('#view :is(.bands,.cal,.pool) [data-do="show"][data-id]')].map((r) => r.dataset.id))] : []);
+const stepIds = () => (S.view === 'walk' ? walkList().filter(inWalk).map((t) => t.id) : ['work', 'calendar'].includes(S.view) ? [...new Set([...document.querySelectorAll('#view :is(.bands,.cal,.cal-p,.pool) [data-do="show"][data-id]')].map((r) => r.dataset.id))] : []);
 /** An open to-do's place in the list beside it, in its top bar, and its arrows at the list's ends. */
 function placeCard() {
   const pos = document.querySelector('#card [data-pos]'); if (!pos) return;

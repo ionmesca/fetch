@@ -31,7 +31,7 @@ await page.locator('#card [data-lead]').first().tap(); await w(500); await shot(
 for (let i = 0; i < 12 && await page.locator('.track').count(); i++) { const done = page.locator('.bar [data-do="done"], .bar [data-do="gone"]').first(); if (await done.count()) await done.tap(); else await page.locator('.bar [data-do]').last().tap(); await w(450); }
 await w(4500); await shot('c-walk-done');
 if (await page.locator('.back').count()) { await page.locator('.back').tap(); await w(500); }
-// the other tabs: Track progress (its folds, a chart's numbers on a tap), and Calendar until it is built for the phone
+// the other tabs: Track progress (its folds, a chart's numbers on a tap), and Calendar (a day at a time, planned by tap)
 const fails = [], check = (m, c) => { if (!c) fails.push(m); };
 await page.locator('.views .nav-i[data-arg="progress"]').tap(); await w(1500); await shot('g-progress');
 await page.locator('#view').evaluate((el) => { el.scrollTop = el.scrollHeight; }); await shot('h-progress-folded');
@@ -42,6 +42,16 @@ await page.locator('#view').evaluate((el) => { el.scrollTop = 0; }); await w(300
 await page.locator('.head-say a[href="#pr-stuck"]').tap(); await shot('j-progress-stuck');
 check('the sentence\'s link opens a folded section', (await page.locator('#pr-stuck .pr-fold[aria-expanded="true"]').count()) === 1);
 await page.locator('.views .nav-i[data-arg="calendar"]').tap(); await w(500); await shot('k-calendar');
+await page.locator('.cal-days .col').first().locator('.blk[data-kind="meeting"]').first().tap(); await shot('l-calendar-meeting-tapped');
+check('a tap on a meeting shows its time and its name', /^\d+:\d\d–\d+:\d\d \S/.test(await page.locator('#tip-text').textContent()) && await page.locator('#tip-text').isVisible());
+await page.locator('.cal-day').nth(1).tap(); await w(700); await shot('m-calendar-next-day');
+{ const i = await page.locator('.cal-days .col').evaluateAll((cols) => cols.findIndex((c) => c.querySelector('.blk[data-kind="todo"]'))); await page.locator('.cal-day').nth(Math.max(0, i)).tap(); await w(700);
+  await page.locator('.cal-days .col').nth(Math.max(0, i)).locator('.blk[data-kind="todo"]').first().tap(); await w(700); await shot('n-calendar-sheet'); }
+await page.locator('.panel [data-do="close"]').tap(); await w(600);
+await page.locator('.cal-pool').tap(); await w(500); await shot('o-calendar-no-time-yet');
+await page.locator('.cal-pool').tap(); await w(400);
+await page.locator('.cal-strip .k-button').first().tap(); await w(500); await shot('p-calendar-earlier');
+await page.locator('.vh .k-button', { hasText: 'Today' }).tap(); await w(400);
 await page.locator('.views .nav-i[data-arg="work"]').tap(); await w(500);
 if (fails.length) errs.push(...fails.map((f) => `FAIL ${f}`));
 // the states that take the whole view: reading, a read that failed, Notion not allowed

@@ -56,7 +56,9 @@ list is empty, the pup is drawn whole, doing something.
 
 **On a phone** the three views are tabs under the thumb. All work is one list, with Walk through in its header that
 walks today's to-dos as cards to swipe, and a to-do opening as a sheet. Track progress is one page to scroll, its later
-sections folded to their question and answer. Calendar is not on the phone yet, and grouping waits for a wider screen.
+sections folded to their question and answer. Calendar shows one day at a time to swipe through, with a strip of the
+week's days on top; you plan by tapping a to-do and choosing its day and time, and No time yet sits behind a toggle.
+Grouping waits for a wider screen.
 
 **Every change has Undo.** The page saves each change to Notion behind you and says when it is saved. If a part of a
 change does not land, it reads what Notion holds, shows that, and offers Retry.
