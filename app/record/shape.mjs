@@ -295,6 +295,19 @@ export function toPage(raw, opts = {}) {
   const sessions = (raw.sessions || []).map(sessionOf).filter((s) => s.todo).sort((a, b) => String(a.updated || '').localeCompare(String(b.updated || '')));
   const calendar = (raw.meetings || []).map(meetingOf).filter((m) => m.start);
   const meetingsById = new Map(calendar.filter((m) => m.id).map((m) => [m.id, m]));
+  /** A meeting still to come that the calendar draws: the ones a prep can show on. */
+  const coming = (m) => !m.focus && !/^declined$/i.test(m.rsvp || '') && !!m.end && new Date(m.end) > nowAt;
+  /** The meeting a to-do's Prep draft `p` is for, among those the to-do is linked to that are still to come (when none
+   * is, among them all): the only one; of several, the one whose link is the draft's target, else the one its `Where`
+   * names (`Meeting "<title>"`), when that is exactly one. Null when it cannot be told: the draft is then shown on no
+   * meeting, and each keeps its own prep. With no draft to tell by, the first. */
+  const meetingFor = (t, p) => {
+    const linked = t.meeting.map((id) => meetingsById.get(id)).filter(Boolean), ahead = linked.filter(coming), among = ahead.length ? ahead : linked;
+    if (among.length < 2 || !p) return among[0] || null;
+    const named = /^Meeting\s+["“](.*)["”]\s*$/i.exec(p.where || '')?.[1].trim().toLowerCase();
+    for (const is of [(m) => !!p.target && m.link === p.target, (m) => named != null && m.title.trim().toLowerCase() === named]) { const got = among.filter(is); if (got.length === 1) return got[0]; }
+    return null;
+  };
   /** Who said it, as the activity names them: the person as "You", the automation as Fetch, a runner as an agent, anyone
    * else by the name the record holds. `key`: the directory's key for their picture. */
   const speaker = (e) => (e.mine ? { who: 'You', key: null } : /^automation$/i.test(e.who || '') ? { who: 'Fetch', key: null, bot: true } : /^runner$/i.test(e.who || '') ? { who: 'Agent', key: null, bot: true } : { who: e.who || null, key: e.who ? who(e.who) : null });
@@ -332,7 +345,7 @@ export function toPage(raw, opts = {}) {
     const people = [...new Set(t.people.filter(notMe).map(who))];
     const lastSeen = seen[t.id] || since;
     const news = of(others, t.id).filter((e) => e.wrote).sort((a, b) => String(a.wrote).localeCompare(String(b.wrote))).pop() || null;
-    const meet = t.meeting.map((id) => meetingsById.get(id)).find(Boolean);
+    const meet = meetingFor(t, /^prep$/i.test(sheet?.kind || '') ? sheet : null);
     return {
       id: t.id, title: t.title, area: t.area, type: t.type, impact: t.impact, emoji: '',
       state: t.state, pri: t.priority ? t.priority.toLowerCase() : null, est: t.estimate,
@@ -380,12 +393,14 @@ export function toPage(raw, opts = {}) {
   const cal = calendar.filter((m) => !/^declined$/i.test(m.rsvp || ''));
   const meetings = cal.filter((m) => !m.focus || m.allDay || !hasTime(m.start)), focus = cal.filter((m) => m.focus && !m.allDay && hasTime(m.start));
   // Read a meeting's own prep or the live draft on its linked to-do. A review of an unrelated
-  // document can also have Kind = Prep, so only use drafts addressed to the meeting.
+  // document can also have Kind = Prep, so only use drafts addressed to the meeting. A to-do linked to several
+  // meetings gives its draft to the one the draft is for (meetingFor), never to them all.
   const meetingDrafts = new Map();
   for (const p of prepared) {
     const t = byId.get(p.todo);
     if (!t || CLOSED.has(t.state) || p.kind !== 'Prep' || !p.text || !/^Meeting /i.test(p.where || '')) continue;
-    for (const id of t.meeting) if (!meetingDrafts.has(id)) meetingDrafts.set(id, p);
+    const m = meetingFor(t, p);
+    if (m && !meetingDrafts.has(m.id)) meetingDrafts.set(m.id, p);
   }
   const block = (k) => (m) => {
     const s = minOfDay(m.start), e = m.end && keyOf(m.end) === k ? minOfDay(m.end) : m.end ? 24 * 60 : s + 30;

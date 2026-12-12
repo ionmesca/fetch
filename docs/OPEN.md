@@ -132,7 +132,7 @@ Recorded, not resolved: behaviour is unchanged until each is decided.
     whose due day has passed as urgent (`app/record/shape.mjs`, `toPage`).
 34. **Fields the schema says the page uses.** `notion-schema.md` says the page needs `Who can do it` and `Effort` for
     lenses, and names surfaces such as "Fix my calendar". The page reads neither field and has no such surface; its
-    For agents walk uses today’s startable work outside Quick wins.
+    For agents walk uses today’s work that has a brief, outside Quick wins.
 35. **"Came in" counts two times.** Track progress counts a to-do as come in when its row was written; the Daily
     Roll-up counts from `Created at`, the source's time. Charts that join the two disagree at the seam.
 36. **Kinds read and never written.** The page reads a `Decision` draft and a `doc` line in `Related work`; no step of

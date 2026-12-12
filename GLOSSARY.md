@@ -638,9 +638,9 @@ resolved: the behaviour stands until the owner of the repo decides.
 5. **Is the window one thing?** Runs and the page share the **window** above, but the page also reads to-dos closed up
    to five weeks back (for **Track progress** only) and the last week of **heartbeats**, and reads no **daily
    roll-ups** although the record's shape says it does.
-6. **What makes a to-do "for agents"?** The **walk** takes today’s startable tasks outside Quick wins. The record's shape says **who can do
-   it** and **effort** drive the lenses, and names page surfaces the page does not have (fixing the calendar, a
-   slipped badge, a meeting moment banner). Which definition holds?
+6. **What makes a to-do "for agents"?** The **walk** takes today’s to-dos that have a **brief**, outside Quick wins.
+   The record's shape says **who can do it** and **effort** drive the lenses, and names page surfaces the page does not
+   have (fixing the calendar, a slipped badge, a meeting moment banner). Which definition holds?
 7. **"Agent" in the record means two parties.** A **plan** set by "Agent" was set by the **automation**; **who can do
    it** = "Agent" means any agent able to do the work. Should the plan's value read Automation (a record change)?
 8. **Kinds nobody makes.** The `doc` kind of **related work** is in the record and read by the page, but the automation

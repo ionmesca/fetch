@@ -238,6 +238,36 @@ for (const how of ['trashed', 'failed']) { // 2. Retry trusts a session it creat
   ok('fifth review 6: Mark sent with the draft as copied (escapes, a new line) marks it Used and says nothing', t.start.text === d.Text && d.State === 'Used' && !lastSay(h, t.id), `${d.State} ${lastSay(h, t.id)?.title}`);
 }
 
+/* ---------- part 00a: the two reviews before version 8, each failing before its fix ---------- */
+const edits = (h, id) => h.tables().events.filter((r) => r.Kind === 'Person edit' && toOf(r).includes(id)).map((r) => r.What);
+const draftOf = (h, t) => h.tables().prepared.find((x) => pageId(x.url) === t.start.prep);
+{ // 1. Put back of a to-do closed after its message was sent undoes the close, never the send
+  const h = await harness(), t = h.current.items.find(message), d = draftOf(h, t), to = t.start.to;
+  h.change(t.id, sent); await h.tick(25e3); await h.refresh();
+  h.change(t.id, done); await h.tick(25e3); await h.refresh();
+  const usedAt = d['date:Used at:start'], n = h.calls().length;
+  h.changeAll((items) => edit.putBack(one(items, t.id))); await h.tick(25e3); await h.refresh();
+  const row = rowOf(h, t.id), touched = writesSince(h, n).filter((c) => c.tool === 'notion-update-page' && pageId(c.input.page_id) === pageId(d.url));
+  ok('review before version 8, 1: Put back of a to-do marked done after its message was sent undoes the close alone: it waits again, its draft stays Used, and nothing says "not sent"', row.Status === 'Waiting' && row['Waiting on'] === to && !row['date:Done at:start'] && d.State === 'Used' && !!usedAt && d['date:Used at:start'] === usedAt && !touched.length && !edits(h, t.id).some((w) => /not sent/i.test(w)) && fullAgree(h, t.id), `${row.Status}, draft ${d.State}, ${touched.length} draft writes; ${edits(h, t.id).join(' / ')}; ${screen(h, t.id)} vs ${truth(h, t.id)}`);
+}
+{ // … nor does Undo on a later line: sent, they replied, snoozed, and that snooze undone
+  const h = await harness(), t = h.current.items.find(message), d = draftOf(h, t);
+  h.change(t.id, sent); await h.tick(25e3); await h.refresh();
+  h.change(t.id, (x) => edit.replied(x)); await h.tick(5e3);
+  h.change(t.id, (x) => edit.snooze(x, { day: '2026-12-11', min: 14 * 60 })); await h.tick(5e3);
+  h.changeAll((items) => edit.putBack(one(items, t.id))); await h.tick(25e3); await h.refresh();
+  const row = rowOf(h, t.id);
+  ok('review before version 8, 1: Undo of a snooze made after a sent message was answered wakes the to-do and leaves its draft Used', row.Status === 'Not started' && !row['date:Snooze until:start'] && d.State === 'Used' && !edits(h, t.id).some((w) => /not sent/i.test(w)) && fullAgree(h, t.id), `${row.Status}, draft ${d.State}; ${edits(h, t.id).join(' / ')}`);
+}
+{ // 2. a snooze chosen from a control a refresh left behind: by then the page and Notion both hold the to-do closed
+  const h = await harness(), t = h.current.items.find(plain), row = rowOf(h, t.id);
+  Object.assign(row, { Status: 'Done', 'date:Done at:start': new Date(h.now).toISOString() });
+  await h.tick(21e3); await h.refresh();
+  const closed = !!h.current.ended.find((x) => x.id === t.id), n = h.calls().length;
+  h.change(t.id, (x) => edit.snooze(x, { day: '2026-12-11', min: 14 * 60 })); await h.tick(15e3);
+  ok('review before version 8, 2: a snooze of a to-do the page and Notion both hold closed is not saved: nothing sent, no snooze on the closed row, and the page says so', closed && h.calls().length === n && !row['date:Snooze until:start'] && !row['State before snooze'] && /closed in Notion/.test(lastSay(h, t.id)?.title || '') && agree(h, t.id), `${h.calls().length - n} writes; snooze ${row['date:Snooze until:start']}, state before ${row['State before snooze']}; ${lastSay(h, t.id)?.title}`);
+}
+
 /* ---------- part 00b: plain use over the lagging lists: refreshes at 5, 12 and 25 s after each save ---------- */
 // No call fails. After each refresh is taken in, the screen shows each to-do exactly as a fresh read of Notion would
 // (its state, snooze, wait, day, plan, start, draft), so it never offers what is already done. Each action is followed
@@ -605,6 +635,12 @@ for (const sq of SEQ) {
   if (t) { h.change(t.id, (x) => { x.done = 'Done'; }); await h.tick(MIN); }
   const tried = [...new Set(h.named)];
   ok('tool names: with no listing and a connector whose tools start notion-, the page still reads its record and saves a change, after one refused call per tool', !!t && row.Status === 'Done' && h.named.filter((n) => n === 'query-data-sources').length === 1, `${h.current?.items.length ?? 'no'} to-dos, status ${row?.Status}; called ${tried.join(', ')}`);
+}
+
+{ // … and the spelling learnt from the refusal answers its first read with an error that may pass: tried once more, as any read is
+  let failed = 0;
+  const h = await harness({ prefixed: true, unlisted: true, intercept: (call, tool, input) => (tool === 'query-data-sources' && !failed++ ? Promise.reject(Object.assign(new Error('busy'), { code: 'upstream_error', retryable: true })) : call(tool, input)) });
+  ok('tool names: a read refused by its written name, then failing once by the other in a way that may pass, is tried again and the record is read', failed > 1 && (h.current?.items.length ?? 0) > 0 && !h.statuses.some((x) => x.kind === 'error'), `${failed} calls reached Notion, ${h.current?.items.length ?? 'no'} to-dos; ${h.statuses.map((x) => x.title).join(' / ')}`);
 }
 
 /* ---------- page preferences: what the owner changes before the stored ones arrive ---------- */

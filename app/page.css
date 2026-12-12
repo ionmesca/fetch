@@ -326,8 +326,7 @@ dialog.planner{--gap:var(--ls-space-m);--width:calc(9 * var(--ls-space-xxl));pos
 /* Where it stands, said once: snoozed, waiting, back for a reason (blue). Waiting's fill is mixed from the waiting box's
    own colour, so it is one amber in both themes (kit gap: the theme's warning-soft is another hue on a dark page). */
 .cue{--k-font:var(--ls-text-s);display:flex;align-items:center;gap:var(--ls-space-s);padding:var(--ls-space-s) var(--ls-space-s) var(--ls-space-s) var(--ls-space-m);border-radius:var(--ls-radius-l);background:var(--ls-quiet);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9)}
-.cue p{flex:1 1 auto;margin:0;min-block-size:var(--ls-space-l);display:flex;align-items:center}
-.cue p{display:block;padding-block:calc((var(--ls-space-l) - var(--ls-leading-s)) / 2)}
+.cue p{flex:1 1 auto;margin:0;min-block-size:var(--ls-space-l);padding-block:calc((var(--ls-space-l) - var(--ls-leading-s)) / 2)}
 .cue b{font-weight:var(--ls-weight-medium);color:var(--ls-neutral-10)}
 .cue[data-tone="info"]{background:var(--ls-cat-2-soft)}
 .cue>.k-button{flex:none}

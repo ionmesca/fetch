@@ -64,6 +64,28 @@ test('a prep linked to its meeting: the meeting\'s title, day, times and link', 
   assert.equal(byTitle('Tidy the icon set').meet, undefined);
 });
 
+test('a prep draft on a to-do linked to two meetings goes to the meeting it is for; when that cannot be told, each keeps its own prep', () => {
+  const url = (n) => `https://www.notion.so/${String(n).padStart(32, '0')}`, at = (h, m = 0) => new Date(`2026-12-04T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00+01:00`).toISOString();
+  const meeting = (n, title, h, more = {}) => ({ url: url(n), Title: title, 'date:Start:start': at(h), 'date:End:start': at(h, 45), 'All day': '__NO__', Kind: 'Meeting', Attendees: '[]', RSVP: 'Accepted', Prep: `What ${n} is about.`, 'Meeting URL': `https://zoom.us/j/${n}`, ...more });
+  const todo = { url: url(1), Title: 'Bring the numbers', Status: 'Not started', Type: 'Meeting prep', Meeting: JSON.stringify([url(11), url(12)]) };
+  const draft = (more = {}) => ({ url: url(21), 'To-do': JSON.stringify([url(1)]), Kind: 'Prep', Text: 'The numbers to bring.', Where: 'Meeting "Budget review"', State: 'Ready', 'date:Made at:start': at(8), ...more });
+  const read = (p, meetings) => { const P = toPage({ todos: [todo], prepared: [p], sessions: [], events: [], meetings }, { person: PERSON }), all = P.days.flatMap((d) => d.meetings); return { meet: P.items[0].meet?.title, on: (title, h) => all.find((m) => m.title === title && m.s === h * 60)?.prep }; };
+  // told by the title its Where names: the second of the two linked meetings
+  let got = read(draft(), [meeting(11, 'Design review', 11), meeting(12, 'Budget review', 14)]);
+  assert.deepEqual([got.on('Budget review', 14).text, got.on('Budget review', 14).draft, got.on('Budget review', 14).todo], ['The numbers to bring.', pageId(url(21)), pageId(url(1))]);
+  assert.deepEqual([got.on('Design review', 11).text, got.on('Design review', 11).draft], ['What 11 is about.', undefined], 'the other meeting keeps its own prep');
+  assert.equal(got.meet, 'Budget review', 'and the to-do shows the meeting its draft is for');
+  // told by its target, where the titles are the same
+  got = read(draft({ Where: 'Meeting "Review"', 'Target URL': 'https://zoom.us/j/12' }), [meeting(11, 'Review', 11), meeting(12, 'Review', 14)]);
+  assert.deepEqual([got.on('Review', 11).draft, got.on('Review', 14).draft], [undefined, pageId(url(21))]);
+  // not to be told (one title, one link): the draft is on neither, and the to-do names no meeting
+  got = read(draft({ Where: 'Meeting "Review"', 'Target URL': 'https://zoom.us/j/0' }), [meeting(11, 'Review', 11, { 'Meeting URL': 'https://zoom.us/j/0' }), meeting(12, 'Review', 14, { 'Meeting URL': 'https://zoom.us/j/0' })]);
+  assert.deepEqual([got.on('Review', 11).text, got.on('Review', 14).text, got.meet], ['What 11 is about.', 'What 12 is about.', undefined]);
+  // an occurrence that is over is no candidate: the one still to come has the draft
+  got = read(draft({ Where: 'Meeting "Review"', 'Target URL': 'https://zoom.us/j/0' }), [meeting(11, 'Review', 8, { 'Meeting URL': 'https://zoom.us/j/0' }), meeting(12, 'Review', 14, { 'Meeting URL': 'https://zoom.us/j/0' })]);
+  assert.deepEqual([got.on('Review', 14).draft, got.meet], [pageId(url(21)), 'Review']);
+});
+
 test('sessions as the record holds them: tool, state, who started it, when, result and link, oldest first', () => {
   const [r] = byTitle('Migrate the old banners').runs;
   assert.deepEqual([r.tool, r.logo, r.state, r.by, r.when, r.url], ['Claude Code', 'claude-code', 'finished', 'runner', '07:40', 'https://claude.ai/code/session_banners']);

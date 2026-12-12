@@ -13,7 +13,7 @@ import { palette, DOODLES, MOTIF_NAMES, THEMES, doodle, doodleAt, folder, folder
 import { playPup } from './play.mjs';
 import { fetchedOf, isOpeningDay, lookOf, nothingFetched, toolsOf } from './fetched.mjs';
 import * as edit from './changes.mjs';
-import { GROUPS, LISTS, NAME, PRI, RS, byDay as dayOrder, groupsOf, inWalk, listControls, live, onToday as isOnToday, overdue, partOf, readyOf, scopeOf, stateOf } from './groups.mjs';
+import { GROUPS, LISTS, NAME, PRI, RS, byDay as dayOrder, groupsOf, inWalk, listControls, live, oldFolds, onToday as isOnToday, overdue, partOf, readyOf, scopeOf, stateOf } from './groups.mjs';
 import { PUP_ICON, MARK_DEFS, SCENE_DEFS } from '../pup/scene-defs.gen.mjs';
 
 /** The page, started on `SRC`, the source (app/record/index.mjs). Called once. (The body is not indented: it holds
@@ -99,7 +99,8 @@ const empty = (state, title, text, { variant = '', actions = '', cls = '', small
 
 /* ---------- a to-do's standing (groups.mjs: live, inWalk, stateOf, NAME, overdue, partOf, readyOf) ---------- */
 const onToday = (t) => isOnToday(t, D.today);
-const startable = (t) => !!t.start.copy && t.start.kind !== 'message' && (t.state === 'todo' || t.acted);
+/** An agent can start it: it has a brief to start from. A prep or a decision sheet is the owner's to read. */
+const startable = (t) => t.start.sheet === 'brief' && !!t.start.copy && t.start.kind !== 'message' && (t.state === 'todo' || t.acted);
 const quick = (t) => ['message', 'decision'].includes(t.start.kind) || (t.est && t.est <= 20);
 const lenOf = (t) => (t.start.kind === 'message' ? 30 : Math.max(30, Math.min(t.est || 45, 120)));
 const people = () => [...new Set(DB.items.filter((t) => !t.ended).flatMap((t) => t.people))];
@@ -166,7 +167,6 @@ const whoIs = (p) => { const who = D.people[p]; return who ? `${who.name || p}${
 const avatars = (t) => (t.people.length ? `<span class="faces" title="${esc(t.people.map(whoIs).join(', '))}">${t.people.slice(0, 3).map(face).join('')}${t.people.length > 3 ? `<span class="faces-n">+${t.people.length - 3}</span>` : ''}</span>` : '');
 const btn = (label, verb, id, { variant = '', size = '', arg = '', ico = '', lead = false } = {}) => `<button type="button" class="k-button"${variant ? ` data-variant="${variant}"` : ''}${size ? ` data-size="${size}"` : ''} data-do="${verb}" data-id="${esc(id ?? '')}" data-arg="${esc(arg)}"${lead ? ' data-lead' : ''}>${ico}${esc(label)}</button>`;
 const iconBtn = (label, verb, id, glyph, { variant = 'ghost', arg = '', off = false } = {}) => `<button type="button" class="k-button" data-variant="${variant}" data-size="s" data-icon aria-label="${esc(label)}" title="${esc(label)}" data-do="${verb}" data-id="${esc(id ?? '')}" data-arg="${esc(arg)}"${off ? ' disabled' : ''}>${glyph}</button>`;
-const out = (label, url, variant = 'secondary') => `<a class="k-button" data-variant="${variant}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}${icon('arrow-up-right')}</a>`;
 
 /* ---------- one to-do in detail (the Briefing): where it stands, what happened, what is ready, the rest ----------
    Top to bottom: a bar with its state (a menu), where it is in the list and the way to the next, and Close; the title
@@ -381,8 +381,6 @@ function snooze(t) {
 }
 /** A menu item's sign: every item of a menu starts with one, in a column of its own. */
 const mi = (sign) => `<span class="mi" aria-hidden="true">${sign}</span>`;
-/** A menu that chooses one of a few: the current choice carries a tick at its end. */
-const choices = (list, cur) => list.map(([k, label, sign]) => `<ui-menu-item value="${k}"${k === cur ? ' aria-current="true"' : ''}>${mi(sign)}${label}${k === cur ? icon('check') : ''}</ui-menu-item>`).join('');
 /** A to-do's menu, behind its state: the other states, Not mine, and the to-do in Notion. */
 const menu = (t, trigger) => `<ui-menu data-for="${esc(t.id)}"><ui-menu-trigger>${trigger}</ui-menu-trigger><ui-menu-content class="k-menu" hidden>${['todo', 'flight', 'waiting'].filter((s) => s !== stateOf(t)).map((s) => `<ui-menu-item value="state:${s}">${mi(mark(s))}Set to ${NAME[s].toLowerCase()}</ui-menu-item>`).join('')}<ui-menu-item value="gone">${mi(icon('user-xmark'))}Not mine</ui-menu-item>${t.notion ? `<ui-menu-item value="notion">${mi(tool('notion') || icon('arrow-up-right'))}Open in Notion</ui-menu-item>` : ''}</ui-menu-content></ui-menu>`;
 
@@ -417,7 +415,7 @@ function meta(t) {
 function cue(t) {
   const out = [];
   if (t.snz && !t.done && !t.gone) out.push(`<div class="cue">${icon('moon')}<p>Snoozed until <b>${esc(whenText(t.snz, D.today))}</b></p></div>`);
-  if (t.n?.wake && live(t)) out.push(`<div class="cue" data-tone="info">${icon('sun-bright')}<p>Back: ${esc(t.n.wake)}</p></div>`);
+  if ((t.n?.wake || t.woke) && live(t)) out.push(`<div class="cue" data-tone="info">${icon('sun-bright')}<p>Back: ${esc(t.n?.wake || t.woke)}</p></div>`);
   if (t.state === 'waiting' && !t.done && !t.gone) {
     const k = t.waitingSince ? dayKey(t.waitingSince) : null, since = k ? ` since ${k === D.today ? 'today' : dayShort(k)}` : '';
     out.push(`<div class="cue" data-tone="waiting">${pic('waiting')}<p>Waiting${t.waitingOn ? ` on <b>${esc(t.waitingOn)}</b>` : ''}${since}.</p>${live(t) && leadKind(t) === 'replied' ? leadBtn('They replied', 'replied', t.id) : ''}</div>`);
@@ -538,14 +536,19 @@ const actedLine = (t) => `<div class="acted">${markOf(t)}<span class="acted-t">$
 const pos = (b) => `--s:${(b.s - H0 * 60) / 60};--l:${(Math.min(b.e, H1 * 60) - b.s) / 60};--lane:${b.lane};--of:${b.of}`;
 // Meeting prep belongs to an occurrence. Reading it leaves the to-do and the draft available.
 const meetingPreps = () => DAYS.flatMap((d) => d.meetings.filter((m) => m.prep).map((m) => m.prep));
-const prepKey = (p) => p.id + '/' + p.day + '/' + hash(p.text);
-const prepRead = (p) => !!SRC.pref('prepRead')?.[prepKey(p)];
+// A read mark is kept under the meeting, its day and its prep's words to the letter (the `c`: a number in which case
+// counted), so a prep reworded, were it only in its capitals, is to be read again. A page before this one kept the
+// mark under a number that ignored case (oldPrepKey): a mark made then still counts, and is cleared with the new one.
+const prepKey = (p) => p.id + '/' + p.day + '/c' + hash(p.text, true);
+const oldPrepKey = (p) => p.id + '/' + p.day + '/' + hash(p.text);
+const prepRead = (p) => { const reads = SRC.pref('prepRead'); return !!(reads?.[prepKey(p)] || reads?.[oldPrepKey(p)]); };
 function markPrep(key) {
-  const before = SRC.pref('prepRead')?.[key], at = before ? null : new Date().toISOString();
+  const old = meetingPreps().filter((p) => prepKey(p) === key).map(oldPrepKey)[0];
+  const before = SRC.pref('prepRead')?.[key] || (old && SRC.pref('prepRead')?.[old]), at = before ? null : new Date().toISOString();
   const set = (value) => {
     const reads = { ...SRC.pref('prepRead') };
     for (const k of Object.keys(reads)) if (daysApart(reads[k].slice(0, 10), D.today) > 14) delete reads[k];
-    if (value) reads[key] = value; else delete reads[key];
+    if (value) reads[key] = value; else { delete reads[key]; if (old) delete reads[old]; }
     SRC.setPref('prepRead', reads);
     render();
   };
@@ -622,10 +625,14 @@ const barHTML = t => `<div class="f-foot">${foot(t)}</div>`;
 const pager = (i, count) => `<div class="pager">${iconBtn('Previous to-do', 'step', '', icon('chevron-left'), { arg: '-1', off: i <= 0 })}<span class="soft count">${num(i + 1)} of ${num(count)}</span>${iconBtn('Next to-do', 'step', '', icon('chevron-right'), { arg: '1', off: i >= count - 1 })}</div>`;
 /** A walk: one to-do in focus, the walk's list beside it, what was acted on folded to lines under it. On a phone, a row
  * of cards to swipe, the one in view's button and the count pinned under the row. */
+/** The to-do a walk last put in focus: it is seen when it comes into focus, as one opened from its row is, and not
+ * again at every redraw of it. */
+let walkSaw = null;
 function renderWalk() {
   const all = walkList(), left = all.filter(inWalk);
   if (!left.some((t) => t.id === S.cur) && !(S.cur && S.cur === S.keep && item(S.cur))) S.cur = left[0]?.id || null;
   const t = S.cur && item(S.cur), i = left.indexOf(t), next = left[i + 1], acted = all.filter((x) => !inWalk(x));
+  if (t && walkSaw !== t.id) { walkSaw = t.id; markSeen(t.id); }
   const head = `<header class="hello chunk"><button type="button" class="back" data-do="leave">${icon('arrow-left')}<span>${Object.fromEntries(VIEWS)[S.chunk.back] || 'Work'}</span></button><h1 class="k-display">${esc(S.chunk.label)}</h1></header>`;
   const side = S.phone ? '' : `<nav class="index" data-pane="index" aria-label="This walk">${all.map((x) => `<button type="button" class="ix"${x.id === S.cur ? ' aria-current="true"' : ''}${inWalk(x) ? '' : ' data-acted'} data-do="jump" data-id="${esc(x.id)}">${markOf(x)}<span>${esc(x.title)}</span></button>`).join('')}</nav>`;
   const flight = DB.items.filter((x) => live(x) && x.state === 'flight').length, waiting = DB.items.filter((x) => live(x) && x.state === 'waiting').length, nm = TODAY.meetings.find((x) => x.s > S.now);
@@ -900,6 +907,7 @@ function changeList(input) {
     const pane = document.querySelector('.bands'), f = fetched();
     pane.dataset.pane = listPane();
     pane.innerHTML = workRows(f);
+    if (S.phone) asOf(); // the list ends with the fetched time (stamp), drawn empty
     const moment = document.querySelector('[data-options=moment]');
     if (moment) moment.innerHTML = sideMoment(f);
     const side = document.querySelector('.listwrap .nothing');
@@ -2062,8 +2070,11 @@ function adopt(next) {
   setRange();
   PAGES_AHEAD = Math.ceil(DAYS.length / 5) - 1;
   EARLIER = earlierPages(D.today, D.closed.map((x) => x.day).sort()[0] || null); PAGES_BACK = EARLIER.length;
+  // Plan ahead on a week the record no longer reaches back to: the nearest week it has, and nothing selected in the old one
+  if (S.page < -PAGES_BACK || S.page > PAGES_AHEAD) { S.page = Math.max(-PAGES_BACK, Math.min(PAGES_AHEAD, S.page)); S.sel = S.cur = null; S.calDay = 0; }
   // Slots are the page's to suggest (plan), from the clock it is shown at; a slot kept in the data is one the person set.
   DB = { items: edit.merge(DB.items, D, first) };
+  Object.assign(S.shut, oldFolds(S.shut, DB.items)); // folds kept by an earlier page, under the groups' old names
   if (S.sel && edit.letGo(S.sel, DB.items, D)) S.sel = S.cur = null;
   S.keep = S.cur; // the card in focus stays where it is in a walk, even if the read moved it out (renderWalk)
   S.now = SRC.now(); S.status = null;
@@ -2195,7 +2206,7 @@ document.addEventListener('scroll', (e) => {
   if (was) { was.removeAttribute('aria-current'); was.removeAttribute('id'); was.querySelector('.f-title')?.removeAttribute('id'); }
   const current = cards[i];
   current.setAttribute('aria-current', 'true'); current.id = 'card'; const h = current.querySelector('.f-title'); if (h) h.id = 'card-title';
-  S.cur = id;
+  S.cur = walkSaw = id; markSeen(id);
   const bar = document.querySelector('[data-bar]'); if (bar) bar.innerHTML = barHTML(item(id));
   document.querySelector('[data-position]').innerHTML = pager(i, cards.length);
   liftToasts();
@@ -2273,17 +2284,27 @@ function nameCut() { for (const el of document.querySelectorAll('.vh:not(.work-h
 // Every change, undo and redo replaces DB whole; the source is told what it was and what it is (app/record/index.mjs, save), so
 // Undo saves the old values back like any other change.
 const changes = createChanges({ read: () => DB, write: (d) => { const before = DB; DB = d; SRC.save(before, d); }, render });
+/** The to-do a press is for, as the page holds it now. A press can outlive what it was drawn for: while a menu, the
+ * snooze popover or a field holds a redraw back (renderFree), a read is still taken in at once. When that read took
+ * the to-do away, or left it no longer one the press is for (`fits`: open, unless the caller says otherwise), nothing
+ * is changed and the page is drawn as it now is. */
+const isOpen = (t) => !t.done && !t.gone;
+const still = (id, fits = isOpen) => { const t = item(id); if (t && fits(t)) return t; render(); return null; };
 /** One change to one to-do, with its toast and Undo. In a walk, acting on the one in focus moves on to the next. */
-function change(id, message, fn, tone) {
+function change(id, message, fn, tone, fits) {
+  if (!still(id, fits)) return;
   const l = S.view === 'walk' && S.cur === id ? walkList().filter(inWalk) : null, i = l ? l.findIndex((x) => x.id === id) : -1, after = l ? (l[i + 1] || l[i - 1])?.id || null : null;
   changes.change(message, (db) => { const t = db.items.find((x) => x.id === id); edit.remember(t); fn(t); }, { tone });
   if (l && !inWalk(item(id))) { S.cur = after; render(); focusSoon('#card-title'); }
   else if (S.phone && SHEETS.has(S.view) && S.sel === id && !live(item(id))) RUN.close();
 }
-// Put back (changes.mjs): as it was before this sitting's change; what was copied for it is to be copied again.
+// Put back (changes.mjs): a closed to-do open again, one with a line as it was before it; what was copied for it is to
+// be copied again.
 const revert = (id) => changes.change('Put back', (db) => { edit.putBack(db.items.find((x) => x.id === id)); S.copied[id] = false; });
+/** What Put back, or a line's Undo, is for: a closed to-do, or one with a line. */
+const hasLine = (t) => !!(t.done || t.gone || t.acted || t.snz);
 /** Any set of to-dos becomes a walk: one in focus, the rest a short index. Back returns to where it began. */
-function walk(label, items) { const ids = items.filter(inWalk).map((t) => t.id); if (!ids.length) { toast('Nothing left to go through there'); return; } Object.assign(S, { chunk: { label, ids, back: S.chunk?.back || S.view, origin: S.origin }, view: 'walk', sel: null, cur: ids[0] }); render(); scrollTo(0, 0); focusSoon('#card-title'); }
+function walk(label, items) { const ids = items.filter(inWalk).map((t) => t.id); if (!ids.length) { toast('Nothing left to go through there'); return; } walkSaw = null; Object.assign(S, { chunk: { label, ids, back: S.chunk?.back || S.view, origin: S.origin }, view: 'walk', sel: null, cur: ids[0] }); render(); scrollTo(0, 0); focusSoon('#card-title'); }
 const leave = () => { const from = S.chunk?.origin; Object.assign(S, { view: S.chunk?.back || 'work', chunk: null, cur: null }); render(); if (from) focusSoon(from); };
 
 async function copy(text) {
@@ -2301,13 +2322,15 @@ async function main(id) {
     S.copied[id] = copyKey(t); render(); focusSoon(`[data-do="main"][data-id="${CSS.escape(id)}"]`);
     toast(s.kind === 'message' ? `Copied. Paste it in ${s.where}, then mark it sent.` : s.sheet === 'brief' ? `Brief copied. Paste it into ${s.to || 'your agent'}, then mark it started.` : COPIED[s.sheet] || 'Copied.'); return;
   }
-  if (s.kind === 'message') change(id, `Sent. Now waiting on ${s.to}.`, (x) => edit.sent(x), 'success');
-  else change(id, 'Started. It is in flight.', edit.started, 'success');
+  // a closed to-do's card offers its draft too: marking it sent or started is not held to open to-dos
+  if (s.kind === 'message') change(id, `Sent. Now waiting on ${s.to}.`, (x) => edit.sent(x), 'success', () => true);
+  else change(id, 'Started. It is in flight.', edit.started, 'success', () => true);
 }
 /** Start in agent, from the bar at a to-do's foot when no brief is ready: the first press copies the to-do for an
  * agent (handoff), the second says it was started. */
 async function agent(id) {
-  const t = item(id), text = handoff(t), key = `agent:${text}`;
+  const t = still(id, agentable); if (!t) return;
+  const text = handoff(t), key = `agent:${text}`;
   if (S.copied[id] !== key) {
     if (!(await copy(text))) { toast('Couldn’t copy from here.', { tone: 'error' }); return; }
     S.copied[id] = key; render(); focusSoon(`[data-do="agent"][data-id="${CSS.escape(id)}"]`);
@@ -2340,7 +2363,8 @@ const RUN = {
   // from Progress: a bar goes to its area, or to Work grouped the same way; a dot opens its to-do there. A grouping
   // that is not among the pills shown is a pill for this visit (workRows); the stored list controls stay as they are.
   go: (a) => { const kind = a.slice(0, a.indexOf(':')), label = a.slice(kind.length + 1); if (kind === 'area' && label !== 'No area') { S.shut.done = false; RUN.area(label); return; } RUN.view('work'); if (GROUPS[kind]) { S.group = kind; render(); } },
-  open: (a, id) => { RUN.view('work'); if (item(id)?.done) S.shut.done = false; for (const b of bandsOf(scope())) { const i = b.items.findIndex((t) => t.id === id); if (i < 0) continue; S.shut[b.key] = false; if (i >= shown(b.key)) S.more[b.key] = Math.ceil((i + 1) / PAGE) * PAGE; } Object.assign(S, { sel: id, cur: id }); render(); focusSoon('#card-title'); },
+  // (from search too) its group is unfolded, the Done and Snoozed ones as well, so its row is there beside its card
+  open: (a, id) => { RUN.view('work'); const t = item(id); if (!t) return; if (t.done) S.shut.done = false; if (t.snz) S.shut.snz = false; for (const b of bandsOf(scope())) { const i = b.items.findIndex((t) => t.id === id); if (i < 0) continue; S.shut[b.key] = false; if (i >= shown(b.key)) S.more[b.key] = Math.ceil((i + 1) / PAGE) * PAGE; } Object.assign(S, { sel: id, cur: id }); markSeen(id); render(); focusSoon('#card-title'); },
   completed: key => {
     if (item(key)) return RUN.open('', key);
     const x = closedAll().find(entry => entry.key === key);
@@ -2374,7 +2398,7 @@ const RUN = {
   person: (a) => walk(`With ${a}`, withPerson(a)),
   // on a phone a step is a swipe: the row of cards moves, and where it comes to rest is the one in focus
   leave, step: (a) => { const track = S.phone ? document.querySelector('.track') : null, el = track?.querySelector('[aria-current="true"]'), to = Number(a) < 0 ? el?.previousElementSibling : el?.nextElementSibling; if (to) track.scrollTo({ left: to.offsetLeft - track.firstElementChild.offsetLeft, behavior: duration('large') && !keyed() ? 'smooth' : 'auto' }); else if (!track) step(Number(a)); },
-  jump: (a, id) => { if (!inWalk(item(id))) return; S.cur = id; render(); },
+  jump: (a, id) => { const t = item(id); if (!t || !inWalk(t)) return; S.cur = id; render(); },
   show: (a, id) => {
     // Keep the order of No time yet when a narrow layout hides it behind the detail.
     S.poolOrder = S.view === 'calendar' && document.querySelector(`.pool .poolrow[data-id="${CSS.escape(id)}"]`)
@@ -2389,10 +2413,11 @@ const RUN = {
   fold: (a) => { S.open[a] = !S.open[a]; render(); },
   main: (a, id) => main(id), agent: (a, id) => agent(id),
   wake: (a, id) => change(id, 'Awake now', edit.wake),
-  mine: (a, id) => change(id, 'It’s yours now', edit.mine),
-  replied: (a, id) => change(id, 'Back with you', edit.replied),
+  mine: (a, id) => change(id, 'It’s yours now', edit.mine, undefined, (t) => isOpen(t) && !!t.start.ask),
+  replied: (a, id) => change(id, 'Back with you', edit.replied, undefined, (t) => isOpen(t) && t.state === 'waiting'),
   // the pup answers: the big one beside the list wags (cheers for the day's last); with none in view, the corner's is glad
   done: (a, id) => {
+    if (!still(id)) return;
     const due = (t) => live(t) && (t.due?.late || (inWalk(t) && onToday(t))), last = due(item(id)) && DB.items.filter(due).length === 1;
     change(id, 'Marked done', (x) => edit.done(x), 'success');
     const cheer = last || !DB.items.some(live);
@@ -2401,10 +2426,11 @@ const RUN = {
   gone: (a, id) => change(id, 'Marked not yours', edit.notMine),
   snooze: (a, id) => { const [day, min] = a.split('|'), w = { day, min: Number(min) }; change(id, `Snoozed until ${whenText(w, D.today)}`, (x) => edit.snooze(x, w)); },
   revert: (a, id) => {
+    if (!still(id, hasLine)) return;
     if (S.view === 'calendar' && S.page < 0) S.sel = S.cur = null;
     revert(id);
   },
-  plan: (a, id) => showPlan(id),
+  plan: (a, id) => { if (still(id, live)) showPlan(id); },
   keep: (a) => { const on = new Set(a ? [a] : pageDays().map((d) => d.key)), ids = DB.items.filter((t) => inWalk(t) && !t.slot?.set && on.has(slotOf(t)?.day)).map((t) => [t.id, slotOf(t)]); changes.change(`Kept ${plural(ids.length, 'suggestion')}`, (db) => { for (const [id, sl] of ids) edit.plan(db.items.find((x) => x.id === id), sl, D.today); }, { tone: 'success' }); },
 };
 /* Work: the list keeps one width whether or not a to-do is open beside it. The line between them drags (and takes
@@ -2442,7 +2468,8 @@ document.addEventListener('pointermove', (e) => {
 });
 const endGrip = () => {
   if (!grip) return; const g = grip; grip = null; gripEnded = Date.now();
-  if (g.e !== g.from) changes.change(`${span(g.e - g.s)} now, until ${hm(g.e)}`, (db) => edit.stretch(db.items.find((y) => y.id === g.id), g)); else render();
+  const t = item(g.id); // a read may have taken it away, or closed it, while its edge was held
+  if (g.e !== g.from && t && live(t)) changes.change(`${span(g.e - g.s)} now, until ${hm(g.e)}`, (db) => edit.stretch(db.items.find((y) => y.id === g.id), g)); else render();
 };
 document.addEventListener('pointerup', endGrip); document.addEventListener('pointercancel', endGrip);
 
@@ -2495,7 +2522,7 @@ document.addEventListener('openchange', (e) => {
 document.addEventListener('action', (e) => {
   const m = e.target.closest?.('ui-menu[data-for]'); if (!m) return;
   const id = m.dataset.for, v = String(e.detail?.value ?? '');
-  setTimeout(() => { if (v === 'notion') window.open(item(id).notion, '_blank', 'noopener'); else if (v.startsWith('state:')) change(id, `Set to ${NAME[v.slice(6)].toLowerCase()}`, (x) => edit.setState(x, v.slice(6))); else RUN[v]?.('', id); }, 0);
+  setTimeout(() => { if (v === 'notion') { const url = item(id)?.notion; if (url) window.open(url, '_blank', 'noopener'); } else if (v.startsWith('state:')) change(id, `Set to ${NAME[v.slice(6)].toLowerCase()}`, (x) => edit.setState(x, v.slice(6))); else RUN[v]?.('', id); }, 0);
 }, true);
 document.addEventListener('valuechange', (e) => { if (e.target.id === 'by') { const v = [].concat(e.detail?.value ?? [])[0]; if (v && v !== S.by) { S.by = v; render(); focusSoon(`#by ui-toggle[value="${CSS.escape(v)}"] button`); } return; } }, true);
 
@@ -2534,7 +2561,11 @@ document.addEventListener('keydown', (e) => {
 /** The to-dos a step moves through: the walk's, or those the view lists, in the order it lists them. */
 function markSeen(id) {
   const t = item(id);
-  if (t && !t.done && !t.gone) { t.unread = false; SRC.seen(id); }
+  if (!t || t.done || t.gone) return;
+  // seeing why it is back is what clears the reason in the record (SRC.seen): the card still says it, until the next read
+  const why = t.n?.wake;
+  t.unread = false; SRC.seen(id);
+  if (why) t.woke = why;
 }
 function stepIds() {
   if (S.view === 'walk') return walkList().filter(inWalk).map((t) => t.id);
@@ -2569,7 +2600,7 @@ document.addEventListener('dragover', (e) => { const z = e.target.closest?.('[da
 document.addEventListener('dragleave', (e) => { e.target.closest?.('[data-drop]')?.removeAttribute('data-over'); });
 document.addEventListener('drop', (e) => {
   const z = e.target.closest?.('[data-drop]'); if (!z) return; e.preventDefault(); z.removeAttribute('data-over');
-  const id = e.dataTransfer.getData('text/plain'), t = item(id); if (!t) return;
+  const id = e.dataTransfer.getData('text/plain'), t = item(id); if (!t || !live(t)) return; // gone, or closed, while it was dragged
   if (!z.dataset.drop) return clearPlan(id);
   const cur = slotOf(t), len = cur ? cur.e - cur.s : lenOf(t), box = z.getBoundingClientRect(), px = box.height / (H1 - H0);
   const s = Math.max(H0 * 60, Math.min(Math.round((((e.clientY - box.top) / px) * 60 + H0 * 60 - len / 2) / 15) * 15, H1 * 60 - len)), day = DAYS.find((x) => x.key === z.dataset.drop);
@@ -2618,9 +2649,42 @@ render();
 // typing or choosing (a field in focus, a menu, the planner, a popover or the search open, a drag under way) the data is
 // taken in at once but the redraw waits, so it never empties a field, moves the focus or closes a menu under them.
 const busy = () => !!(document.activeElement?.closest?.('input, textarea, [contenteditable]') || document.querySelector('ui-menu[data-open], ui-popover[data-open]:not(#keys-pop), ui-menu-content:not([hidden])') || planner.open || $('cmdk').open || grip || splitDrag || pull);
+/** What names a control across a redraw: its id, what it does and to which to-do, the group it folds, the menu it
+ * opens, where it links to. Null for one with no name of its own. */
+function nameOf(el) {
+  const d = el.dataset, q = (v) => CSS.escape(v), fold = el.closest('ui-collapsible-trigger') && el.closest('ui-collapsible[data-fold]'), menu = el.closest('ui-menu[data-for]');
+  if (el.id) return `#${q(el.id)}`;
+  if (d.do) return `[data-do="${d.do}"]${d.arg ? `[data-arg="${q(d.arg)}"]` : ''}${d.id ? `[data-id="${q(d.id)}"]` : ''}`;
+  if (fold) return `ui-collapsible[data-fold="${fold.dataset.fold}"][data-key="${q(fold.dataset.key)}"] ui-collapsible-trigger button`;
+  if (d.menu) return `[data-menu="${q(d.menu)}"]`;
+  if (d.snoozeFor) return `[data-snooze-for="${q(d.snoozeFor)}"]`;
+  if (menu) return `ui-menu[data-for="${q(menu.dataset.for)}"] ui-menu-trigger button`;
+  if (el.matches('a[href]')) return `a[href="${q(el.getAttribute('href'))}"]`;
+  return el.matches('.split-h, .glance-trigger') ? `.${el.classList[0]}` : null;
+}
+/** A redraw the page starts on its own replaces what has the keyboard's focus, and the browser then leaves the focus
+ * on nothing. So the control in focus is named before the redraw (nameOf) and its replacement takes the focus back,
+ * in the open card first when it was there. When it has no name, the mark at its place in the charts does; when the
+ * read took it away, the row beside it, else the open card's title, else the view's heading. Only while the keyboard
+ * is in use: after a press of the pointer nothing shows where the focus is, and a scripted focus would draw a ring. */
+function keepFocus(draw) {
+  const el = keyed() ? document.activeElement : null, box = el?.closest?.('#view, #nav');
+  if (!box) return draw();
+  const name = nameOf(el), inCard = !!el.closest('#card'), row = el.closest('.row'), tipWas = !!tipFor;
+  const near = row && [row.nextElementSibling, row.previousElementSibling].find((r) => r?.matches('.row'))?.querySelector('.row-t')?.dataset.id;
+  const place = name || !el.matches('[data-mark]') ? -1 : [...box.querySelectorAll('[data-mark]')].indexOf(el);
+  draw();
+  if (document.activeElement && document.activeElement !== document.body) return; // it was not replaced
+  const to = (name && ((inCard && $('card')?.querySelector(name)) || box.querySelector(name))) || box.querySelectorAll('[data-mark]')[place] ||
+    (near && document.querySelector(`#view .row-t[data-id="${CSS.escape(near)}"]`)) || (inCard && $('card-title')) || document.querySelector('#view h1');
+  if (!to) return;
+  if (to.matches('h1')) to.tabIndex = -1;
+  to.focus({ preventScroll: true });
+  if (!tipWas) hideTip(); // its tooltip shows again only when it was showing
+}
 /** A redraw that waits until the person is done typing or choosing (one at a time, however often it is asked for). */
 let freeTimer = 0;
-const renderFree = () => { clearTimeout(freeTimer); if (busy()) freeTimer = setTimeout(renderFree, 500); else render(); };
+const renderFree = () => { clearTimeout(freeTimer); if (busy()) freeTimer = setTimeout(renderFree, 500); else keepFocus(render); };
 // A message from the source, by its id when it has one (a later one with the same id takes its place): an error stays,
 // with Retry when there is something to try again; a note stays until it is answered; "ok" is a passing success.
 const say = (s) => toast(s.title, { tone: s.kind === 'ok' ? 'success' : s.kind === 'error' ? 'error' : undefined, ...(s.id ? { id: s.id } : {}), ...(s.kind === 'note' ? { duration: Infinity } : {}), ...(s.retry ? { action: { label: 'Retry', onAction: s.retry } } : {}) });
@@ -2628,7 +2692,7 @@ SRC.start({
   adopt: (d) => { adopt(d); renderFree(); },
   status: (s) => { if (s?.kind === 'note' || s?.kind === 'ok') { if (D) say(s); return; } S.status = s; if (!D) render(); else if (s?.kind === 'error') say(s); asOf(); },
   // preferences read late: the theme at once; the redraw they need waits while the person types or chooses
-  prefs: () => { readLists(); Object.assign(S.shut, SRC.pref('shut') || {}); keptTheme(); keptRange(); lateWin(); if (SRC.pref('navShut') != null) S.navShut = SRC.pref('navShut') !== false; const w = Number(SRC.pref('listW')); if (w > 0) S.listW = w; if (D) renderFree(); },
+  prefs: () => { readLists(); Object.assign(S.shut, SRC.pref('shut') || {}); if (D) Object.assign(S.shut, oldFolds(S.shut, DB.items)); keptTheme(); keptRange(); lateWin(); if (SRC.pref('navShut') != null) S.navShut = SRC.pref('navShut') !== false; const w = Number(SRC.pref('listW')); if (w > 0) S.listW = w; if (D) renderFree(); },
   // the data is taken down (the last visit's copy, when Notion's door turns out closed): the page says why, as before a first read
   drop: (s) => { planner.close(); $('cmdk').open = false; D = null; DB = { items: [] }; S.cur = S.sel = null; S.status = s; render(); asOf(); },
   asOf,
