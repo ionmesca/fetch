@@ -107,7 +107,8 @@ and checks the copies' hashes first.
 
 **Change the brand.** Edit `brand/open/`. Everything there must be openly licensed and named in [NOTICE](NOTICE). A
 build with another brand points `FETCH_BRAND` at an adapter module outside this repository; the interface is at the top
-of `brand/index.mjs`.
+of `brand/index.mjs`, with what an edition may also change (the pup's drawings, extra CSS, the colleague directory
+through `FETCH_PEOPLE`) and why it builds in a copy of the repository, never in a checkout.
 
 ## Rules that hold (must never break)
 

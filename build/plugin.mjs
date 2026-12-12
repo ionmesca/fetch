@@ -1,13 +1,16 @@
 // THE PLUGIN'S PAGE. Builds the page template (build/page.mjs --template) and writes it into the plugin, where it is
 // committed: plugins/fetch/skills/setup/assets/fetch-page/ (index.html and the four app files) and SHA256SUMS.
 //   node build/plugin.mjs            (pnpm build)
-// The template carries the brand the build was given (the open one unless FETCH_BRAND names another) and an empty
-// colleague directory (today-people.js is `{}`; faces fall back to initials).
+// The template carries the open brand and an empty colleague directory (today-people.js is `{}`; faces fall back to
+// initials), and nothing else: it is committed, so with FETCH_BRAND or FETCH_PEOPLE set this script stops before it
+// builds. An edition's template is built with `node build/page.mjs --template` in a copy of the repository.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 
 const here = (p) => new URL(p, import.meta.url).pathname;
+const edition = ['FETCH_BRAND', 'FETCH_PEOPLE'].filter((k) => process.env[k]);
+if (edition.length) { console.error(`build/plugin.mjs: ${edition.join(' and ')} set. This script writes the committed template, which holds the open brand and no directory; an edition builds with \`node build/page.mjs --template\` in a copy of the repository.`); process.exit(1); }
 execFileSync('node', [here('page.mjs'), '--template'], { stdio: 'inherit' });
 const page = here('../plugins/fetch/skills/setup/assets/fetch-page');
 rmSync(page, { recursive: true, force: true });
