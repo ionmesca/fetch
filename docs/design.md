@@ -27,9 +27,13 @@ record cannot say (a run that has not happened, a list it could not read), the p
 ## Work
 
 All three bars use a small title and quiet actions. Work and its open count share a baseline.
-Hover, focus or tap Work for a track of all open to-dos by area. Segment width shows the count, its colour
-matches the folder, and the key names every area, including work with no area. Escape dismisses the card.
-The count stays the same when the ball filters the list. An area opened from Search or Track progress
+Beside the open count a small track shows the shape of the open work by the grouping chosen (decided 13 Dec 2026;
+it was by area alone, and only in the card). Hover, focus or tap Work for the same track whole, with a key: a line a
+group, its mark, name and count, in the list's order. Segment width shows the count. Its colour is the one the page
+already draws the group in: an area's folder paper, a person's doodle paper, the late flag's red, the ink of the today
+sun, each state's box; Priority and Work type have no hue on the page, so they run from ink to pale. A group with no
+value is pale grey. Pressing a line of the key unfolds that group and brings it to the top of the list (clearing the
+ball's filter). Escape dismisses the card. The count stays the same when the ball filters the list. An area opened from Search or Track progress
 keeps its own name, folder, count and clear button.
 
 The sliders appear with the grouping pills. Focus, Person, Area and Priority start visible. Work type and Status
@@ -46,14 +50,19 @@ The first two groups start expanded, three for Person. A filtered list starts ex
 2. Ready or planned today takes a prepared item or a confirmed slot today. A suggested time alone does not qualify.
 3. In flight, Up next, Waiting on others and Maybe take the remainder by status.
 
-**Person** groups by the complete set of people. Ana + Mo has one row with stacked faces on the heading,
-outside both solo groups. One-off contacts get their own group. Just me means nobody else.
+**Person** is one person a group (decided 13 Dec 2026; it grouped the people together before). Each to-do sits
+once, under one person: while it waits, whom it waits on (one of its people the record's Waiting on names, or that name
+on its own); otherwise the first of its people, whom the agent lists first as who asked or whom it is for. The heading
+shows that person's face, name and count; everyone involved still shows in the opened to-do. Just me means nobody
+else. Two colleagues with the same first name share a group.
 Every grouping adds up to the open count. Snoozed and Done in the last 7 days start folded below a divider.
 The seven days include today and are independent of Track progress. Not mine stays out.
 
 **Go through** starts a walk through the group's remaining actions in list order, including rows beyond Show more.
-The heading shows the group count once. The quiet ghost button has a small play icon and the words Go through.
-It disappears when there are no actions left. The walk skips work already acted on in this sitting and keeps
+The heading shows the group count once. The quiet ghost button is the words Go through alone (decided 13 Dec 2026).
+Where a pointer hovers, it shows when the heading is hovered or holds keyboard focus, in room always kept for it, so
+the heading does not move and Tab and a screen reader still reach it; on touch it stays visible.
+It is not drawn when there are no actions left. The walk skips work already acted on in this sitting and keeps
 its index, the current to-do and the lines with Undo. Escape returns to the same group.
 
 **Spacing** in Fetch menus and lists uses xxs (4 px) between items, one xs (8 px) inset and s (12 px)
@@ -68,7 +77,10 @@ then high priority. Priority puts the priority levels first and uses Smart to br
 
 A row carries no type, area, person or tool (decided 12 Dec 2026): "On <name>" while it waits is the only name on it.
 Grouped by area, type or person, the group's heading wears the area's folder, the type's icon or the person's face;
-the opened to-do shows them all. With the latest activity on, a line under the title says who spoke
+the opened to-do shows them all. Every other heading wears a mark its rows show (decided 13 Dec 2026): in Focus the
+late flag in its red, the today sun, then each state's box; by Priority the bars at their level; Snoozed its moon and
+Done its tick. A group with no value (No area, No priority, Just me) has none. Every mark takes the same slot, so
+the names of one list's groups start on one line. A walk through a group wears the group's mark before its title. With the latest activity on, a line under the title says who spoke
 (their face, or the pup for Fetch) and where (the tool's mark), what was said, and how long ago.
 
 **The pup** beside the list suggests a starting point for Focus, a topic to ask someone about for Person, today's

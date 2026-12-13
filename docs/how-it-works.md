@@ -46,7 +46,7 @@ today. Type to find a to-do, including finished work, or pick a person to go thr
 
 - **Work** opens with Focus. Switch to Person, Area or Priority, or turn on Work type and Status in List controls.
   Drag a grip or use its arrow keys to move a pill. Choose a starting group, sort within groups or turn on latest activity.
-  Hover over Work or tap it to see open work by area. Find Waiting on others in Focus or Status.
+  Hover over Work or tap it to see open work by the grouping you chose. Find Waiting on others in Focus or Status.
   Search for Quick wins or For agents to go through those to-dos.
 - **Plan ahead** shows five working days by the hour, with earlier and later weeks a press away.
   No time yet groups to-dos by Area, Status or Work type. Open a to-do and press its plan to pick a day, start
@@ -54,7 +54,8 @@ today. Type to find a to-do, including finished work, or pick a person to go thr
 - **Track progress** shows what got done and for whom, what came in and what is stuck over a range you choose.
   Point at or tap a folder, a sticker or a day for its card. Every to-do named there opens in Work.
 
-Press **Go through** on a Work group to start a walk through its remaining actions. The heading shows the group count.
+Point at a Work group's heading and press **Go through** to start a walk through its remaining actions (on a phone
+it is always there). The heading shows the group count.
 The pup beside the list gives you one suggestion or update for the grouping you chose. Press the ball to
 filter Work to what Fetch brought since your last look. Press × to clear it. New and With news can be regrouped together. Done for you stays separate.
 

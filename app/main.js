@@ -10,7 +10,7 @@ import { toast } from '../vendor/kit/components/toast/behaviour.js';
 import { DAY_END, DAY_START, addDays, busyMinutes, dayLong, dayShort, daysApart, earlierPages, fit, hm, isWorkday, keyOf as dayKey, nextWorkday, parseSnooze, span, whenText, workdayFrom } from './days.mjs';
 import { IMPACT, LEVELS, shelfFit, waited } from './signals.mjs';
 import { RANGES, STATES, bundled, closedIn, marksOf, progressOf, rangeOf, startOf, unitFor } from './progress.mjs';
-import { palette, DOODLES, MOTIF_NAMES, THEMES, doodle, doodleAt, folder, folderOf, hash, jacket } from './sets.mjs';
+import { palette, DOODLES, MOTIF_NAMES, THEMES, doodle, doodleAt, doodlePaper, folder, folderOf, hash, jacket } from './sets.mjs';
 import { playPup } from './play.mjs';
 import { fetchedOf, isOpeningDay, lookOf, nothingFetched, toolsOf } from './fetched.mjs';
 import * as edit from './changes.mjs';
@@ -675,10 +675,12 @@ const pager = (i, count) => `<div class="pager">${iconBtn('Previous to-do', 'ste
 let walkSaw = null;
 function renderWalk() {
   const all = walkList(), left = all.filter(inWalk);
+  // a walk through one of Work's groups wears that group's mark in its title, as the group's heading does
+  const sign = S.chunk.group ? signOf(S.chunk.group) : '', name = `${sign ? `<span class="walk-sign">${sign}</span>` : ''}${esc(S.chunk.label)}`;
   if (!left.some((t) => t.id === S.cur) && !(S.cur && S.cur === S.keep && item(S.cur))) S.cur = left[0]?.id || null;
   const t = S.cur && item(S.cur), i = left.indexOf(t), next = left[i + 1], acted = all.filter((x) => !inWalk(x));
   if (t && walkSaw !== t.id) { walkSaw = t.id; markSeen(t.id); }
-  const head = `<header class="hello chunk"><button type="button" class="back" data-do="leave">${icon('arrow-left')}<span>${Object.fromEntries(VIEWS)[S.chunk.back] || 'Work'}</span></button><h1 class="k-display">${esc(S.chunk.label)}</h1></header>`;
+  const head = `<header class="hello chunk"><button type="button" class="back" data-do="leave">${icon('arrow-left')}<span>${Object.fromEntries(VIEWS)[S.chunk.back] || 'Work'}</span></button><h1 class="k-display">${name}</h1></header>`;
   const side = S.phone ? '' : `<nav class="index" data-pane="index" aria-label="This walk">${all.map((x) => `<button type="button" class="ix"${x.id === S.cur ? ' aria-current="true"' : ''}${inWalk(x) ? '' : ' data-acted'} data-do="jump" data-id="${esc(x.id)}">${markOf(x)}<span>${esc(x.title)}</span></button>`).join('')}</nav>`;
   const flight = DB.items.filter((x) => live(x) && x.state === 'flight').length, waiting = DB.items.filter((x) => live(x) && x.state === 'waiting').length, nm = TODAY.meetings.find((x) => x.s > S.now);
   // Desktop steps also name the next to-do.
@@ -698,7 +700,7 @@ function renderWalk() {
     const underneath = S.chunk.back === 'work' ? `<div inert class="behind">${renderWork()}</div>` : '';
     return `${underneath}<div class="scrim" data-do="leave"></div>
       <section class="sheet walk panel" role="dialog" aria-modal="true" aria-label="${esc(S.chunk.label)}">
-      ${handle()}<header class="walk-head" data-grab><strong title="${esc(S.chunk.label)}">${esc(S.chunk.label)}</strong><span data-position>${t ? pager(current, cards.length) : ''}</span><button type="button" class="back k-button" data-variant="ghost" data-icon data-do="leave" aria-label="End walk">${icon('xmark')}</button></header>
+      ${handle()}<header class="walk-head" data-grab><strong title="${esc(S.chunk.label)}">${name}</strong><span data-position>${t ? pager(current, cards.length) : ''}</span><button type="button" class="back k-button" data-variant="ghost" data-icon data-do="leave" aria-label="End walk">${icon('xmark')}</button></header>
       <section class="stage" data-pane="stage:${esc(S.cur || '')}" aria-label="In focus">${stage}${!t ? acted.map(actedLine).join('') : ''}</section></section>`;
   }
   return `${head}<div class="k-card sheet walk">${side}<section class="stage" data-pane="stage:${esc(S.cur || '')}" aria-label="In focus">${stage}${acted.length && !(S.phone && t) ? `<div class="acteds">${acted.map(actedLine).join('')}</div>` : ''}</section></div>`;
@@ -1049,11 +1051,20 @@ function applyRevealPill(moves) { for (const [strip, dx] of moves) strip.scrollL
 function revealPill() { applyRevealPill(readRevealPill()); }
 /** A list as groups (groups.mjs, groupsOf), by the grouping chosen for it, in its list controls' order. */
 const bandsOf = (list, which = 'work') => groupsOf(list, { which, by: which === 'work' ? S.group : S.poolBy, order: lists[which].order, today: D.today, slotOf });
-/** A group's mark beside its name: the faces of its people, its state's box, its area's folder, its kind of work. */
-const signOf = ({ by, id, names }) => (by === 'person' ? avatars({ people: names }) : by === 'state' ? pic(id) : by === 'area' ? areaMark(id) : by === 'type' ? typeMark(id) : '');
 /** A to-do's priority as Linear draws it: three bars, as many filled as the level (the agent sets it; not every
- * to-do has one). */
-const priMark = (level) => (PRI[level] ? `<span class="pri" data-pri="${level}" role="img" aria-label="${PRI[level]} priority" title="${PRI[level]} priority"><i></i><i></i><i></i></span>` : '');
+ * to-do has one). `said`: the words beside it already say the level, so it is a picture only. */
+const priMark = (level, said = false) => (PRI[level] ? `<span class="pri" data-pri="${level}" ${said ? 'aria-hidden="true"' : `role="img" aria-label="${PRI[level]} priority" title="${PRI[level]} priority"`}><i></i><i></i><i></i></span>` : '');
+/** A heading's mark that is no box, folder or face: one of the rows' own (the flag, the sun, the bars) in the slot a
+ * kind of work's icon takes. `over` is the late flag's red. */
+const signMark = (inner, over = false) => `<span class="sign-m"${over ? ' data-over' : ''} aria-hidden="true">${inner}</span>`;
+/** A group's mark beside its name, from what its rows show: its person's face, its state's box, its area's
+ * folder, its kind of work; in Focus the late flag, the today sun, then each state's box; the priority bars at its
+ * level. What has no value (No area, No priority, Just me) has none. */
+function signOf({ by, id }) {
+  if (by === 'focus') return id === 'due' ? signMark(icon('flag'), true) : id === 'ready' ? signMark(icon('sun-bright')) : pic(id);
+  if (by === 'priority') return PRI[id] ? signMark(priMark(id, true)) : '';
+  return by === 'person' ? avatars({ people: id ? [id] : [] }) : by === 'state' ? pic(id) : by === 'area' ? areaMark(id) : by === 'type' ? typeMark(id) : '';
+}
 /** The one thing a row says about time, in one place: late, due today, or on today. */
 function whenMark(t) {
   if (!live(t)) return '<span class="row-due"></span>';
@@ -1114,24 +1125,42 @@ function sideMoment(f, bands = bandsOf(scope(f))) {
   }
   return note(titleOf(next), 'Start here. ' + why(next));
 }
-// Each segment takes its folder’s paper colour and its share of the total.
+/** A track of parts, each { n, paper }: a segment takes its part's colour and its share of the total. `mini` is the
+ * same track small, beside a count. */
+const trackBar = (parts, mini = false) => `<${mini ? 'span' : 'div'} class="stats-track"${mini ? ' data-mini' : ''} aria-hidden="true">${parts.map(({ n, paper }) => `<i style="flex:${n};background:${paper}"></i>`).join('')}</${mini ? 'span' : 'div'}>`;
+/** The track with its key under it: a line a part, its mark, name and count, two lines abreast, or one where a name
+ * is long (Ready or planned today). A part with `go` (a group's key) is pressed to reach that group in the list. */
 function statsTrack(parts) {
-  const bar = parts.map(({ n, paper }) => `<i style="flex:${n};background:${paper}"></i>`).join('');
-  const key = parts.map(({ n, label, art }) => `<span>${art}<span>${esc(label)}</span><b>${num(n)}</b></span>`).join('');
-  return `<div class="stats-track" aria-hidden="true">${bar}</div><div class="stats-key">${key}</div>`;
+  const line = ({ n, label, art }) => `${art}<span>${esc(label)}</span><b>${num(n)}</b>`;
+  const key = parts.map((p) => (p.go == null ? `<span>${line(p)}</span>` : `<button type="button" data-do="togroup" data-arg="${esc(p.go)}">${line(p)}</button>`)).join('');
+  return `${trackBar(parts)}<div class="stats-key"${parts.some((p) => p.label.length > 18) ? ' data-long' : ''}>${key}</div>`;
 }
-function workTitle() {
+/* A group's colour in the title's breakdown: the one the page already draws it in. An area has its folder's paper and
+   a person their doodle's; Focus and Status take their marks' colours (the late flag's red, the ink of the today sun,
+   each state's box); Priority has no hue on the page, so its levels run from the bars' ink to pale, and so do the
+   kinds of work, largest first. What has no value is pale grey. */
+const TONE = { due: 'var(--ls-danger)', ready: 'var(--ls-neutral-9)', flight: 'var(--ls-cat-2)', todo: 'var(--ls-neutral-7)', waiting: 'var(--ls-warning)', maybe: 'var(--ls-neutral-5)',
+  high: 'var(--ls-neutral-9)', medium: 'var(--ls-neutral-7)', low: 'var(--ls-neutral-6)' };
+function toneOf({ by, id }, i, n) {
+  if (!id) return 'var(--ls-neutral-5)';
+  if (by === 'area') return palette[folderNo(id) % palette.length][1];
+  if (by === 'person') return doodlePaper(D.people[id]?.name || id);
+  if (by === 'type') return `color-mix(in srgb,var(--ls-neutral-8) ${Math.round(100 - (100 * i) / Math.max(1, n - 1))}%,var(--ls-neutral-5))`;
+  return TONE[id];
+}
+/** Work's title: the open count, and the open work's shape by the grouping chosen, small beside the count and whole
+ * in the card the title opens (the same groups as the list's, with their marks; a line goes to its group). An area
+ * opened on its own keeps its name, folder and count. `bands` is the list's own groups when it lists every open
+ * to-do, so they are grouped once. */
+function workTitle(bands) {
   const open = DB.items.filter(live);
-  const title = (label, n) => `<span class="set-name">${esc(label)}</span> <span class="set-count">${num(n)} open</span>`;
+  const title = (label, n, shape = '') => `<span class="set-name">${esc(label)}</span> <span class="set-count">${num(n)} open</span>${shape}`;
   if (S.area) return `<h1>${areaMark(S.area)}${title(S.area, scope().length)}</h1>`;
-  const areas = new Map();
-  for (const t of open) areas.set(t.area || '', (areas.get(t.area || '') || 0) + 1);
-  const parts = [...areas].sort((a,b) => b[1] - a[1]).map(([name,n]) => ({
-    n, label: name || 'No area', art: areaMark(name) || icon('folder'),
-    paper: name ? palette[folderNo(name) % palette.length][1] : 'var(--ls-neutral-6)'
-  }));
-  return `<h1><button type="button" class="glance-trigger" aria-expanded="false" aria-controls="glance" aria-describedby="glance">${title('Work', open.length)}</button></h1>
-    <div popover="manual" id="glance" class="glance-card k-material-float"><strong>${num(open.length)} open${open.length ? ' by area' : ''}</strong>${open.length ? statsTrack(parts) : ''}</div>`;
+  const groups = bands || bandsOf(open);
+  const parts = groups.map((g, i) => ({ n: g.items.length, label: g.label, paper: toneOf(g, i, groups.length), go: g.key,
+    art: `<span class="stats-m">${signOf(g) || (g.by === 'area' ? icon('folder') : `<i class="meter-k" style="background:${toneOf(g)}"></i>`)}</span>` }));
+  return `<h1><button type="button" class="glance-trigger" aria-expanded="false" aria-controls="glance" aria-describedby="glance">${title('Work', open.length, open.length ? trackBar(parts, true) : '')}</button></h1>
+    <div popover="manual" id="glance" class="glance-card k-material-float"><strong>${num(open.length)} open${open.length ? ` by ${GROUPS[S.group].toLowerCase()}` : ''}</strong>${open.length ? statsTrack(parts) : ''}</div>`;
 }
 // Reading a summary never moves focus off the title. Allow crossing the small gap to the card.
 let glanceTimer;
@@ -1172,12 +1201,15 @@ window.addEventListener('resize', () => glance(false));
 function workHead(f, bands) {
   const pupButton = !S.phone && innerWidth > 1100 ? '' : picker('moment', 'List summary', pup('pup'), sideMoment(f, bands), 'moment');
   const filter = S.area ? iconBtn('Clear area', 'cleararea', '', icon('xmark')) : fetchedButton(f);
-  return `<header class="vh merged work-head">${pupButton}${workTitle()}<div class="vh-actions">${filter}${scope(f).length ? controls('work') : ''}</div></header>`;
+  return `<header class="vh merged work-head">${pupButton}${workTitle(S.fetched ? null : bands)}<div class="vh-actions">${filter}${scope(f).length ? controls('work') : ''}</div></header>`;
 }
+/** One group of Work: its heading (the fold, its mark, name and count), then its rows. Go through is words alone at
+ * the heading's end; where a pointer hovers it shows with the pointer or keyboard focus on the heading (page.css), in
+ * room that is always kept for it. */
 function workBand({ key, label, sign = '', items, closed = false }, folded) {
   const selected = S.sel && items.some(x => (x.id || x.key) === S.sel);
   const open = !(S.shut[key] ?? (folded && !selected));
-  const walk = !closed && items.some(inWalk) ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="walkband" data-arg="${esc(key)}" aria-label="Go through ${esc(label)}">${icon('play-fill')}Go through</button>` : '';
+  const walk = !closed && items.some(inWalk) ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="walkband" data-arg="${esc(key)}" aria-label="Go through ${esc(label)}">Go through</button>` : '';
   const toggle = foldBtn(`<button type="button" class="bh-fold" data-arg="${esc(key)}" aria-expanded="${open}">${caret}${sign}<span class="bh-n">${esc(label)}</span><span class="soft">${num(items.length)}</span></button>`);
   const body = foldPanel(open, () => `<ul class="rows" role="list">${items.slice(0, shown(key)).map(closed ? doneRow : row).join('')}</ul>${more(key, items.length)}`);
   return `<section class="band">${foldOf('shut', key, open, `<div class="bh">${toggle}${walk}</div>${body}`)}</section>`;
@@ -1188,8 +1220,9 @@ function workRows(f, bands = bandsOf(scope(f))) {
   const done = got ? (got === true || got === 'done' ? f.done : []) :
     closedAll().filter(x => x.day >= since && x.day <= D.today && (!S.area || x.area === S.area));
   const sleeping = got ? [] : DB.items.filter(t => stateOf(t) === 'snz' && (!S.area || t.area === S.area));
-  const tail = (sleeping.length ? workBand({ key: 'snz', label: NAME.snz, items: sleeping }, true) : '') +
-    (done.length ? workBand({ key: got ? 'delivered' : 'done', label: got ? 'Done for you' : 'Done in the last 7 days', items: done, closed: true }, !got) : '');
+  // under the divider the headings wear their rows' marks too: the moon, the done tick
+  const tail = (sleeping.length ? workBand({ key: 'snz', label: NAME.snz, sign: pic('snz'), items: sleeping }, true) : '') +
+    (done.length ? workBand({ key: got ? 'delivered' : 'done', label: got ? 'Done for you' : 'Done in the last 7 days', sign: pic('done'), items: done, closed: true }, !got) : '');
   const open = bands.map((b,i) => workBand({ ...b, sign: signOf(b) }, !got && !S.area && i >= (S.group === 'person' ? 3 : 2))).join('');
   // the grouping in use is always among the pills: one reached from Track progress joins them until another is chosen
   const shownPills = lists.work.pills.includes(S.group) ? lists.work.pills : [...lists.work.pills, S.group];
@@ -1539,7 +1572,7 @@ function oldHTML(P) {
   if (!P.old.length) return P.open.length ? pagePart('old', `${claim('old', 'Nothing open over a week')}<span class="sleeper" data-glad aria-hidden="true">${pup('done')}</span>`, { wash: 'warm' }) : '';
   const { u, groups } = bundled(P.old, LEAVES), walkable = P.old.filter((x) => inWalk(x.t)).length;
   const leaf = (g, j) => { const { t, age } = g[0]; return `<li><button type="button" class="leaf" style="${inkOf(t.area)};--r:${[-4, 3, -2, 5, -3, 1][j % 6]}deg"${cardAttrs(u === 1 ? `old:${t.id}` : `oldg:${j}`, u === 1 ? `${t.title}, ${byArea(t)}, ${plural(age, 'day')} open` : `${plural(g.length, 'to-do')}, the oldest ${plural(age, 'day')} open`, !j)}><span><b>${num(age)}<small>d</small></b></span></button></li>`; };
-  return pagePart('old', `${claim('old', `${num(P.old.length)} open over a week`)}<div class="leaves-w"><ul class="leaves" role="list" ${ROVE} aria-label="Open more than a week, oldest first. Arrow keys move between them.">${groups.map(leaf).join('')}</ul><button type="button" class="sleeper"${cardAttrs('dog', `The oldest: ${P.old[0].t.title}, ${plural(P.old[0].age, 'day')} open`)}>${pup('asleep')}${pup('peek')}</button></div>${u > 1 ? `<p class="unit-key">1 page = up to ${num(u)} to-dos</p>` : ''}${walkable ? `<p class="old-walk"><button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="walkold" aria-label="Go through the oldest ${num(walkable)}">${icon('play-fill')}Go through</button></p>` : ''}`, { wash: 'warm' });
+  return pagePart('old', `${claim('old', `${num(P.old.length)} open over a week`)}<div class="leaves-w"><ul class="leaves" role="list" ${ROVE} aria-label="Open more than a week, oldest first. Arrow keys move between them.">${groups.map(leaf).join('')}</ul><button type="button" class="sleeper"${cardAttrs('dog', `The oldest: ${P.old[0].t.title}, ${plural(P.old[0].age, 'day')} open`)}>${pup('asleep')}${pup('peek')}</button></div>${u > 1 ? `<p class="unit-key">1 page = up to ${num(u)} to-dos</p>` : ''}${walkable ? `<p class="old-walk"><button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="walkold" aria-label="Go through the oldest ${num(walkable)}">Go through</button></p>` : ''}`, { wash: 'warm' });
 }
 
 /* ----- the cards: one for each object, built when it is shown from what the page last drew (PG) ----- */
@@ -2076,13 +2109,13 @@ function renderParts() {
 <div class="k-card sheet parts" data-pane="parts">
 <section><h2>A to-do’s box</h2><div class="marks">${BOX_KEY.map(([k, words]) => `<div class="markc" inert>${mark(k)}${pic(k)}<b>${NAME[k]}</b>${words === NAME[k] ? '' : `<span>${words}</span>`}</div>`).join('')}</div></section>
 <section class="list"><h2>A row</h2>${spec.filter(([label]) => label).map(([label, t]) => one(label, t)).join('')}${part('Done', rows(`<li class="row" data-done>${mark('done')}<span class="row-t">Ship the profile cards</span><span class="row-a">Shipped to everyone</span><span class="row-w">Today</span></li>`))}</section>
-<section class="list"><h2>Headings in the list</h2>${part('By status: the heading wears its state’s box', `<div class="bands-x">${head('Not started', 14, pic('todo'))}${head('In flight', 7, pic('flight'))}${head('Waiting', 8, pic('waiting'))}${head('Maybe', 5, pic('maybe'))}</div>`)}${part('By area', head('Design system', 6, `<span class="bh-s">${areaMark('Design system')}</span>`))}${part('By type', head('Review', 4, `<span class="bh-s">${typeMark('Review')}</span>`))}${part('By person', head('Mo', 3, `<span class="bh-s">${face('Mo')}</span>`))}${part('Folded', head('Snoozed', 2, pic('snz'), true))}</section>
+<section class="list"><h2>Headings in the list</h2>${part('By focus: the late flag, the today sun, then each state’s box', `<div class="bands-x">${head('Late or due today', 3, signOf({ by: 'focus', id: 'due' }))}${head('Ready or planned today', 7, signOf({ by: 'focus', id: 'ready' }))}${head('In flight', 3, signOf({ by: 'focus', id: 'flight' }))}</div>`)}${part('By priority: the bars at their level', `<div class="bands-x">${['high', 'medium', 'low'].map((k, i) => head(PRI[k], [2, 9, 4][i], signOf({ by: 'priority', id: k }))).join('')}</div>`)}${part('By status: the heading wears its state’s box', `<div class="bands-x">${head('Not started', 14, pic('todo'))}${head('In flight', 7, pic('flight'))}${head('Waiting', 8, pic('waiting'))}${head('Maybe', 5, pic('maybe'))}</div>`)}${part('By area', head('Design system', 6, `<span class="bh-s">${areaMark('Design system')}</span>`))}${part('By type', head('Review', 4, `<span class="bh-s">${typeMark('Review')}</span>`))}${part('By person', head('Mo', 3, `<span class="bh-s">${face('Mo')}</span>`))}${part('Folded', head('Snoozed', 2, pic('snz'), true))}${part('Done', head('Done in the last 7 days', 16, pic('done'), true))}</section>
 <section><h2>Stickers and chips</h2>${part('What is ready, on a row', `<div class="wrap">${Object.keys(RS).map((k) => `<span class="row-k">${readyArt(k)}</span>`).join('')}</div>`)}${part('Due', `<div class="wrap">${chip('', 'Due today', { tilt: false })}${chip('', 'Due Tue 1 Dec', { tint: 'danger', tilt: false })}</div>`)}${part('Areas, each its folder', `<div class="wrap">${['Planning', 'Design system', 'Dashboard', 'Website', 'Hiring', 'Help centre'].map(areaMark).join('')}</div>`)}</section>
 <section><h2>Track progress</h2>${(() => { const P = partProgress(); return `${part('The shelf: a sticker for each to-do done, a column a day, a band for each impact, a star on what mattered', `<div class="prog part-prog"><div class="pg-pic">${shelfHTML(P)}</div></div>`)}${part('The level, and what was earned', `<div class="prog part-prog">${awardsHTML(P)}</div>`)}${part('Open by state: a folder a to-do, its days open written on it', `<div class="prog part-prog">${boardHTML(P)}</div>`)}${part('Open over a week: a calendar page a to-do', `<div class="prog part-prog">${oldHTML(P)}</div>`)}`; })()}</section>
 <section class="choice-states"><h2>List controls</h2>
 ${part('Show as pills', `<div class="choice-tree">${choice('checkbox','data-mixed',false,'Groupings')}<div>${choice('checkbox','',true,'Focus')}${choice('checkbox','',false,'Area')}${choice('checkbox','disabled',true,'Person')}</div></div>`)}
 ${part('Order', `<div class="wrap">${choice('radio','name="sample"',true,'Smart')}${choice('radio','name="sample"',false,'Priority')}${choice('radio','name="sample" disabled',false,'Unavailable')}</div>`)}</section>
-<section><h2>Buttons and controls</h2>${part('The main button, once a view', `<div class="wrap">${btn('Copy brief', 'x', '', { variant: 'accent' })}</div>`)}${part('Second to it', `<div class="wrap">${btn('Not mine', 'x', '', { variant: 'secondary' })}</div>`)}${part('Quiet', `<div class="wrap">${btn('Go through', 'x', '', { variant: 'ghost', size: 's', ico: icon('play-fill') })}${iconBtn('Mark done', 'x', '', icon('check'))}${iconBtn('Snooze', 'x', '', icon('moon'))}${iconBtn('More', 'x', '', icon('ellipsis'))}${iconBtn('Close', 'x', '', icon('xmark'))}</div>`)}${part('The page’s mark: light, and dark once pressed', `<div class="wrap">${sky(false)}${sky(true)}</div>`)}${part('A key', `<div class="wrap keys-x"><kbd>⌘K</kbd><kbd>J</kbd><kbd>esc</kbd></div>`)}${part('Navigation: the open view’s icon filled', `<div class="nav-x"><div class="find"><span class="nav-i search-f">${icon('magnifying-glass')}<span class="nav-l">Search</span><kbd>⌘K</kbd></span></div><span class="nav-i" aria-current="page">${VIEW_ICON.work[1]}<span class="nav-l">Work</span><span class="soft">34</span></span><span class="nav-i">${VIEW_ICON.calendar[0]}<span class="nav-l">Plan ahead</span></span><span class="nav-i">${VIEW_ICON.progress[0]}<span class="nav-l">Track progress</span></span><span class="nav-i nav-t">${icon('sidebar')}</span></div>`)}</section>
+<section><h2>Buttons and controls</h2>${part('The main button, once a view', `<div class="wrap">${btn('Copy brief', 'x', '', { variant: 'accent' })}</div>`)}${part('Second to it', `<div class="wrap">${btn('Not mine', 'x', '', { variant: 'secondary' })}</div>`)}${part('Quiet', `<div class="wrap">${btn('Go through', 'x', '', { variant: 'ghost', size: 's' })}${iconBtn('Mark done', 'x', '', icon('check'))}${iconBtn('Snooze', 'x', '', icon('moon'))}${iconBtn('More', 'x', '', icon('ellipsis'))}${iconBtn('Close', 'x', '', icon('xmark'))}</div>`)}${part('The page’s mark: light, and dark once pressed', `<div class="wrap">${sky(false)}${sky(true)}</div>`)}${part('A key', `<div class="wrap keys-x"><kbd>⌘K</kbd><kbd>J</kbd><kbd>esc</kbd></div>`)}${part('Navigation: the open view’s icon filled', `<div class="nav-x"><div class="find"><span class="nav-i search-f">${icon('magnifying-glass')}<span class="nav-l">Search</span><kbd>⌘K</kbd></span></div><span class="nav-i" aria-current="page">${VIEW_ICON.work[1]}<span class="nav-l">Work</span><span class="soft">34</span></span><span class="nav-i">${VIEW_ICON.calendar[0]}<span class="nav-l">Plan ahead</span></span><span class="nav-i">${VIEW_ICON.progress[0]}<span class="nav-l">Track progress</span></span><span class="nav-i nav-t">${icon('sidebar')}</span></div>`)}</section>
 <section><h2>Plan ahead</h2>${part('A day: meetings, three at once, a focus block, a to-do you placed, one suggested', `<div class="cal-x"><div class="cal" style="--days:1;--hrs:${H1 - H0}">${hours()}${dayCol(day)}</div></div>`)}${part('How full a day is', `<div class="load-x">${dayLoad(day)}</div>`)}${part('With no time yet', `<div class="pool-x"><span class="poolrow">${mark('todo')}<span>Share the interview notes</span></span><span class="poolrow">${mark('waiting')}<span>Test the signup flow on a phone</span></span></div>`)}${part('The calendar’s key', `<p class="legend"><span><i data-kind="suggested"></i>Suggested</span><span><i data-kind="yours"></i>Yours</span><span><i data-kind="meeting"></i>Meeting</span></p>`)}</section>
 <section><h2>A to-do, opened</h2>${part('A message is ready', still(card(by.prep)))}${part('A brief for an agent', still(card(by.brief)))}${part('Waiting', still(card(by.waiting)))}</section>
 </div>`;
@@ -2575,7 +2608,7 @@ function readKeepHot() {
   // rows and bands are in the two list views; the sidebar is beside every view
   if (!HOVERS.matches || px < 0 || (S.view !== 'work' && S.view !== 'calendar' && !overNav)) return null;
   const at = document.elementFromPoint(px, py);
-  return [at?.closest('.row'), at?.closest('.band'), at?.closest('.nav-i'), at?.closest('.poolrow')].filter(Boolean);
+  return [at?.closest('.row'), at?.closest('.band'), at?.closest('.bands .bh'), at?.closest('.nav-i'), at?.closest('.poolrow')].filter(Boolean);
 }
 function applyKeepHot(els) { if (!els?.length) return; hasHot = true; for (const el of els) el.setAttribute('data-hot', ''); }
 /** Text cut short by its box gets a title with the whole of it, so there is always a way to read it. */
@@ -2653,8 +2686,9 @@ function change(id, message, fn, tone, fits) {
 const revert = (id) => changes.change('Put back', (db) => { edit.putBack(db.items[itemIndex.get(id)]); S.copied[id] = false; }, { ids: [id] });
 /** What Put back, or a line's Undo, is for: a closed to-do, or one with a line. */
 const hasLine = (t) => !!(t.done || t.gone || t.acted || t.snz);
-/** Any set of to-dos becomes a walk: one in focus, the rest a short index. Back returns to where it began. */
-function walk(label, items) { const ids = items.filter(inWalk).map((t) => t.id); if (!ids.length) { toast('Nothing left to go through there'); return; } walkSaw = null; Object.assign(S, { chunk: { label, ids, back: S.chunk?.back || S.view, origin: S.origin }, view: 'walk', sel: null, cur: ids[0] }); render(); scrollTo(0, 0); focusSoon('#card-title'); }
+/** Any set of to-dos becomes a walk: one in focus, the rest a short index. Back returns to where it began. `group` is
+ * the group of Work it goes through, when it is one ({ by, id }): its title wears the group's mark. */
+function walk(label, items, group = null) { const ids = items.filter(inWalk).map((t) => t.id); if (!ids.length) { toast('Nothing left to go through there'); return; } walkSaw = null; Object.assign(S, { chunk: { label, group, ids, back: S.chunk?.back || S.view, origin: S.origin }, view: 'walk', sel: null, cur: ids[0] }); render(); scrollTo(0, 0); focusSoon('#card-title'); }
 const leave = () => {
   const sheet = S.phone && document.querySelector('.walk');
   if (sheet) dismissSheet(sheet);
@@ -2706,6 +2740,9 @@ const RUN = {
   calday: (a) => { S.calDay = calGoing = Number(a); const el = document.querySelector('.cal-days'); el?.scrollTo({ left: rtl() * S.calDay * el.clientWidth, behavior: duration('large') && !keyed() ? 'smooth' : 'auto' }); markCalDay(); },
   cleararea: () => { S.area = S.sel = S.cur = null; render(); },
   group: a => { S.groupChosen = true; S.group = a; render(); },
+  // from the title's breakdown: the line's group, unfolded and brought to the top of the whole list; a press from the
+  // keyboard takes focus to the group's heading
+  togroup: (a) => { glance(false); S.fetched = false; S.shut[a] = false; render(); document.querySelector(`ui-collapsible[data-fold="shut"][data-key="${CSS.escape(a)}"]`)?.closest('.band')?.scrollIntoView({ block: 'start' }); if (keyed()) focusSoon(`.bh-fold[data-arg="${CSS.escape(a)}"]`); },
   poolgroup: a => { S.poolByChosen = true; S.poolBy = a; render(); },
   range: (a) => {
     if (RANGES[a] && a !== S.range) { S.range = a; S.pr = { folder: null, proof: false, more: false }; delete S.more.pf; prTop = 0; SRC.setPref('range', a); setRange(); }
@@ -2758,7 +2795,7 @@ const RUN = {
     render();
   },
   // a press on a group a read has since emptied does nothing
-  walkband: (a) => { const b = bandsOf(scope()).find((x) => x.key === a); if (b) walk(S.area ? `${S.area}: ${b.label}` : b.label, b.items); },
+  walkband: (a) => { const b = bandsOf(scope()).find((x) => x.key === a); if (b) walk(S.area ? `${S.area}: ${b.label}` : b.label, b.items, { by: b.by, id: b.id }); },
   person: (a) => walk(`With ${a}`, withPerson(a)),
   // on a phone a step is a swipe: the row of cards moves, and where it comes to rest is the one in focus
   leave, step: (a) => { const track = S.phone ? document.querySelector('.track') : null, el = track?.querySelector('[aria-current="true"]'), to = Number(a) < 0 ? el?.previousElementSibling : el?.nextElementSibling; if (to) track.scrollTo({ left: to.offsetLeft - track.firstElementChild.offsetLeft, behavior: duration('large') && !keyed() ? 'smooth' : 'auto' }); else if (!track) step(Number(a)); },

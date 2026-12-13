@@ -57,9 +57,22 @@ await w(900);
 const walks = page.locator('[data-do=walkband][data-arg="work:focus:ready"]');
 say('Work opens with Focus, Person, Area and Priority', await text('.set-name') === 'Work' && (await page.locator('.pills button').allTextContents()).join('|') === 'Focus|Person|Area|Priority');
 const readyCount = Number(await text('.bh-fold[data-arg="work:focus:ready"] .soft'));
-say('Go through has a play icon and leaves the count on the heading', readyCount > 1 && await walks.evaluate(b =>
-  b.dataset.variant === 'ghost' && b.textContent.trim() === 'Go through' && !!b.querySelector('.ico[aria-hidden=true]') &&
+say('Go through is words alone and leaves the count on the heading', readyCount > 1 && await walks.evaluate(b =>
+  b.dataset.variant === 'ghost' && b.textContent.trim() === 'Go through' && !b.querySelector('.ico') &&
   b.getAttribute('aria-label') === 'Go through Ready or planned today'));
+{ // this browser has a pointer that hovers: the words wait for it, or for keyboard focus, in room kept for them
+  const seen = () => walks.evaluate(b => getComputedStyle(b).opacity), place = () => walks.evaluate(b => JSON.stringify([b.getBoundingClientRect(), b.closest('.bh').querySelector('.bh-fold').getBoundingClientRect()]));
+  await page.mouse.move(width - 4, 4); await w();
+  const away = await seen(), at = await place();
+  await page.locator('.bh:has([data-arg="work:focus:ready"])').hover({ position: { x: 120, y: 12 } }); await w();
+  const hovered = await seen(), held = await place() === at;
+  await page.mouse.move(width - 4, 4); await w();
+  await page.locator('.bh-fold[data-arg="work:focus:ready"]').focus(); await page.keyboard.press('Tab'); await w();
+  const focused = await walks.evaluate(b => b === document.activeElement) && await seen();
+  await page.locator('.bh-fold[data-arg="work:focus:ready"]').focus(); await page.keyboard.press('Shift+Tab'); await w();
+  say('Go through shows when its heading is hovered or holds keyboard focus, hidden otherwise, and nothing in the heading moves', away === '0' && hovered === '1' && held && focused === '1' && await seen() === '0');
+  await page.evaluate(() => document.activeElement?.blur()); await page.mouse.move(width - 4, 4); await page.mouse.down(); await page.mouse.up(); await w();
+}
 say(phone ? 'Work scrolls under a masked blur' : 'Work keeps its divider and its list starts below the bar', await fades('.work-head') && await page.evaluate((phone) => {
   const list = document.querySelector('.bands').getBoundingClientRect().top, bar = document.querySelector('.work-head').getBoundingClientRect().bottom;
   return phone ? list < bar : list >= bar - 1; }, phone));
@@ -113,13 +126,13 @@ if (phone) {
   say('on a phone: the page itself never scrolls; the list does', await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.body.scrollHeight <= innerHeight + 1));
   const n = readyCount;
   await walks.click(); await w(600);
-  say('on a phone: a group opens in a sheet with its count, cards and actions', (await text('.walk-head strong')) === 'Ready or planned today' && await page.locator('.walk .tray').isVisible() && await page.evaluate((n) => { const t = document.querySelector('.track'), c = [...t.children], bar = document.querySelector('[data-bar]').getBoundingClientRect(); return c.length === n && c[1].getBoundingClientRect().left < innerWidth - 8 && c[0].getBoundingClientRect().right < innerWidth && bar.bottom <= document.querySelector('.tray').getBoundingClientRect().top + 1 && t.getBoundingClientRect().bottom > bar.bottom && new RegExp(`^1 of ${n}$`).test(document.querySelector('.pager .count').textContent); }, n));
+  say('on a phone: a group opens in a sheet with its mark, count, cards and actions', (await text('.walk-head strong')) === 'Ready or planned today' && await page.locator('.walk-head strong .walk-sign .sign-m').count() === 1 && await page.locator('.walk .tray').isVisible() && await page.evaluate((n) => { const t = document.querySelector('.track'), c = [...t.children], bar = document.querySelector('[data-bar]').getBoundingClientRect(); return c.length === n && c[1].getBoundingClientRect().left < innerWidth - 8 && c[0].getBoundingClientRect().right < innerWidth && bar.bottom <= document.querySelector('.tray').getBoundingClientRect().top + 1 && t.getBoundingClientRect().bottom > bar.bottom && new RegExp(`^1 of ${n}$`).test(document.querySelector('.pager .count').textContent); }, n));
   { const before = await title(); await page.locator('.track').evaluate((el) => el.scrollTo({ left: el.children[1].offsetLeft - el.children[0].offsetLeft })); await w(400); const moved = await title(); say('on a phone: a swipe puts the next card in focus, and the count and the button follow', moved !== before && /2 of \d+/.test(await text('.pager .count')) && (await page.locator('.track [aria-current="true"]').count()) === 1); await page.locator('.pager [data-arg="-1"]').click(); await w(700); say('on a phone: the arrows step the same row', (await title()) === before && /1 of \d+/.test(await text('.pager .count'))); }
   say('on a phone: the to-do in focus starts in the first screen', (await page.locator('#card-title').boundingBox()).y < 420);
 } else {
   const n = readyCount;
   await walks.click(); await w();
-  say('Go through opens just the ready group', await text('.hello.chunk h1') === 'Ready or planned today' && await page.locator('.index .ix').count() === n);
+  say('Go through opens just the ready group, its mark before the title', await text('.hello.chunk h1') === 'Ready or planned today' && await page.locator('.hello.chunk h1 .walk-sign .sign-m').count() === 1 && await page.locator('.index .ix').count() === n);
 }
 say('one to-do in focus, its one main thing marked, and no loud button but the walk\'s', (await page.locator('#card').count()) === 1 && (await page.locator(LEAD).count()) === 1 && (await page.locator('#card .k-button[data-variant="accent"]').count()) === 0);
 await shot('walk');
@@ -269,9 +282,19 @@ say('the Work bar has only ghost actions and no list menu', await page.evaluate(
   !document.querySelector('[data-menu=sets]') && [...document.querySelectorAll('.vh-actions button:not(.options *)')].every(b => b.matches('.k-button[data-variant=ghost]'))));
 if (!phone) {
   await page.locator('.glance-trigger').hover(); await w();
-  say('the title shows one track accounting for every open row', await page.locator('#glance').isVisible() &&
-    await page.evaluate(() => [...document.querySelectorAll('.stats-key b')].reduce((n,b) => n + Number(b.textContent),0) === parseInt(document.querySelector('.set-count').textContent)));
-  await page.keyboard.press('Escape'); await page.mouse.move(700,500);
+  say('the title shows one track accounting for every open row, by the grouping chosen: a line a group, with its mark', await page.locator('#glance').isVisible() &&
+    await page.evaluate(() => { const lines = [...document.querySelectorAll('#glance .stats-key > button')], heads = [...document.querySelectorAll('.bands > .band .bh-fold')];
+      return lines.reduce((n, b) => n + Number(b.querySelector('b').textContent), 0) === parseInt(document.querySelector('.set-count').textContent) && document.querySelector('#glance strong').textContent.endsWith(' open by focus') &&
+        lines.length === heads.length && lines.every((b, i) => b.dataset.arg === heads[i].dataset.arg && b.querySelector(':scope > span:not(.stats-m)').textContent === heads[i].querySelector('.bh-n').textContent && b.querySelector('.stats-m').firstElementChild.className === heads[i].children[1].className); }));
+  say('the same track sits small beside the open count, in the colours the page draws each group in', await page.evaluate(() => { const tone = (el) => [...el.children].map((i) => `${i.style.flexGrow} ${getComputedStyle(i).backgroundColor}`).join(), mini = document.querySelector('.glance-trigger .stats-track[data-mini]'), box = mini.getBoundingClientRect(), count = document.querySelector('.set-count').getBoundingClientRect();
+    const paint = (sel) => { const el = document.querySelector(sel), s = getComputedStyle(el); return s.boxShadow.match(/rgba?\([^)]+\)/)?.[0] || s.color; }, seg = [...mini.children].map((i) => getComputedStyle(i).backgroundColor);
+    return tone(mini) === tone(document.querySelector('#glance .stats-track')) && box.width >= 40 && box.width <= 56 && box.height >= 4 && box.height <= 6 && box.left > count.right && mini.getAttribute('aria-hidden') === 'true' &&
+      seg[0] === getComputedStyle(document.querySelector('.row-due[data-over]')).color && seg[2] === paint('.bh-fold[data-arg="work:focus:flight"] .st') && seg[4] === paint('.bh-fold[data-arg="work:focus:waiting"] .st'); }));
+  await page.locator('#glance .stats-key > button').last().click(); await w(500);
+  say('a line of the key goes to its group: the card put away, the group unfolded and brought up the list', await page.evaluate(() => { const fold = document.querySelector('.bands > .band:last-of-type .bh-fold'), list = document.querySelector('.bands');
+    return !document.querySelector('#glance').matches(':popover-open') && fold.getAttribute('aria-expanded') === 'true' && list.scrollTop > 0 && fold.getBoundingClientRect().bottom <= list.getBoundingClientRect().bottom; }));
+  await page.locator('.bands > .band:last-of-type .bh-fold').click(); await w(); await page.evaluate(() => { document.querySelector('.bands').scrollTop = 0; });
+  await page.mouse.move(700,500);
   await page.locator('.bands .row .row-t').first().click(); await w();
   await page.locator('[data-menu=controls]').click(); await w();
   const grip = page.locator('.pref[data-key=focus] .reorder');
@@ -669,15 +692,26 @@ if (!phone) {
   if (wide) {
     await groupBy('person'); await expand();
     // No colleague directory ships, so the invented record's people have no picture: each wears the doodle their name picks.
-    say('grouped by person, a heading for each of the record’s people with their doodle, cut clean by its circle; none on rows', (await page.locator('.bh', { hasText: 'Juno' }).count()) > 0 && await page.evaluate(() => [...document.querySelectorAll('.bh')].filter((b) => !/^(Just me|Snoozed|Done)/.test(b.textContent.trim())).every((b) => b.querySelector('.k-avatar .doodle'))) && (await page.locator('.row .k-avatar').count()) === 0 && await page.evaluate(() => getComputedStyle(document.querySelector('.bh .doodle')).clipPath.startsWith('circle')));
+    say('grouped by person, one person a heading, with their doodle, cut clean by its circle, and never the people together; none on rows', (await page.locator('.bh', { hasText: 'Juno' }).count()) === 1 && await page.evaluate(() => { const heads = [...document.querySelectorAll('.bands > .band .bh')], names = heads.map((b) => b.querySelector('.bh-n').textContent); return names.length > 3 && new Set(names).size === names.length && names.at(-1) === 'Just me' && heads.every((b, i) => !names[i].includes('+') && b.querySelectorAll('.k-avatar .doodle').length === (names[i] === 'Just me' ? 0 : 1)); })
+      && await page.evaluate(() => { const row = [...document.querySelectorAll('.bands .row')].find((r) => /^On Noor/.test(r.querySelector('.row-a')?.textContent || '')); return row?.closest('.band').querySelector('.bh-n').textContent === 'Noor'; }) && (await page.locator('.row .k-avatar').count()) === 0 && await page.evaluate(() => getComputedStyle(document.querySelector('.bh .doodle')).clipPath.startsWith('circle')));
 await activity();
     say('with the latest activity on, its line says who spoke with their doodle, the same one their heading wears', await page.evaluate(() => { const h = [...document.querySelectorAll('.bh')].find((b) => b.querySelector('.bh-n').textContent === 'Juno')?.querySelector('.doodle'), said = document.querySelector('.row-who[title="Juno Brandt"] .doodle'); return !!h && !!said && h.outerHTML === said.outerHTML; }) && (await page.locator('.row-act .row-src').count()) > 3);
 await activity();
+    say('the title’s breakdown follows the grouping: by person, a face a line, and Just me last', await page.evaluate(() => { const lines = [...document.querySelectorAll('#glance .stats-key > button')]; return document.querySelector('#glance strong').textContent.endsWith(' open by person') && lines.length > 3 && lines.slice(0, -1).every((b) => b.querySelector('.stats-m .k-avatar')) && lines.at(-1).textContent.startsWith('Just me') && lines.at(-1).dataset.arg === 'work:person:'; }));
     await groupBy('area');
     say('grouped by area, each heading wears its area’s folder', (await page.locator('.bh .area-m .folder').count()) >= (await page.locator('.bands > .band .bh').count()) - (await page.locator('.bh', { hasText: 'No area' }).count()));
     await groupBy('type');
     say('grouped by type, each heading wears its kind of work’s icon', (await page.locator('.bh .type-m .ico').count()) >= (await page.locator('.bands > .band .bh').count()) - (await page.locator('.bh', { hasText: 'No type' }).count()));
+    await groupBy('priority');
+    say('grouped by priority, each heading wears the bars at its level', await page.evaluate(() => { const heads = [...document.querySelectorAll('.bands > .band .bh-fold')].filter((b) => !/^No /.test(b.querySelector('.bh-n').textContent)); return heads.length > 1 && heads.every((b) => b.querySelector('.sign-m[aria-hidden=true] > .pri')?.dataset.pri === b.querySelector('.bh-n').textContent.toLowerCase()); }));
     await groupBy('focus'); await expand();
+    say('grouped by focus, each heading wears its rows’ mark: the late flag in red, the today sun, then each state’s box; Snoozed its moon and Done its tick', await page.evaluate(() => {
+      const sign = (key) => document.querySelector(`.bh-fold[data-arg="${key}"]`)?.children[1], red = (el) => getComputedStyle(el).color;
+      const flag = sign('work:focus:due'), late = document.querySelector('.row-due[data-over]');
+      return flag.matches('.sign-m[data-over]') && !!flag.querySelector('.ico') && red(flag) === red(late) && sign('work:focus:ready').matches('.sign-m:not([data-over])') &&
+        ['flight', 'todo', 'waiting', 'maybe'].every((k) => sign(`work:focus:${k}`).querySelector('.st')?.dataset.state === k) &&
+        sign('snz').querySelector('.st').dataset.state === 'snz' && sign('done').querySelector('.st').dataset.state === 'done' &&
+        new Set([...document.querySelectorAll('.bands .bh-fold')].map((b) => Math.round(b.querySelector('.bh-n').getBoundingClientRect().left))).size === 1; }));
     await page.keyboard.press('2'); await w();
     const groups = await page.locator('.pool .poolg').count();
     say(`"No time yet" is in groups by area (${groups}), each with its count`, groups > 1 && (await page.locator('.pool .poolg .bh-fold .soft').count()) === groups);

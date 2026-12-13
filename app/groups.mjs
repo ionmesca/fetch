@@ -13,12 +13,13 @@
 // Grouping:
 //   GROUPS, FOCUS, PRI       the groupings' names, Focus's groups in their order, the priorities' names
 //   focusKey(t, today)       the Focus group that takes a to-do: the first that matches
+//   personKey(t)             the Person group that takes a to-do: whom it waits on, else the first of its people
 //   byDay(today, slotOf)     the order of a day, as a comparator
-//   groupsOf(list, { which, by, order, today, slotOf })  the list as groups, each { id, key, by, label, names, items,
-//                            missing }, in the grouping's order
+//   groupsOf(list, { which, by, order, today, slotOf })  the list as groups, each { id, key, by, label, items,
+//                            missing }, in the grouping's order; by Person a group's id is its person's name
 //   scopeOf(items, f, fetched, area)  the to-dos Work lists: what was fetched, or the open ones (of one area)
 //   LISTS, listControls(which, saved)  the list controls as stored, made whole
-//   oldFolds(stored, items)  the folds a page of template version 7 stored, as the groups they meant
+//   oldFolds(stored, items)  the folds an earlier page stored, as the groups they meant
 
 /* ---------- a to-do's standing ---------- */
 export const live = (t) => !t.done && !t.gone && !t.snz;
@@ -66,9 +67,31 @@ export function focusKey(t, today) {
   if (readyOf(t) || (t.slot?.set && t.slot.day === today)) return 'ready';
   return partOf(t);
 }
+/** A name's first word, case folded: how a person the record wrote in full ("Noor Haddad", "Noor (the wording)")
+ * is told to be the one the page calls by a first name. */
+const firstWord = (name) => String(name || '').trim().split(/[\s(,:;/]+/)[0].toLowerCase();
+/**
+ * Person: the one person whose group takes a to-do (decided 13 Dec 2026: a person a group, never the people
+ * together). While it waits, whom it waits on: the one of its people `waitingOn` names first, or, with none of
+ * them named, `waitingOn` itself when it is a name on its own: one to three capitalised words (a note in brackets
+ * aside), by its first word as the page names people, or an address, as written. Otherwise the first of its people, in the record's order (the
+ * agent lists whoever asked, or whom it is for, first). '' with nobody: Just me. The record has no field for who
+ * asked, and two colleagues with one first name are one person here.
+ */
+export function personKey(t) {
+  const people = t.people || [], on = t.state === 'waiting' ? String(t.waitingOn || '').trim() : '';
+  if (on) {
+    const named = people.find((p) => p.toLowerCase() === on.toLowerCase() || firstWord(p) === firstWord(on));
+    if (named) return named;
+    const words = on.replace(/\s*\([^)]*\)/g, '').trim().split(/\s+/);
+    if (words.length <= 3 && words.every((w) => /^\p{Lu}[\p{L}\p{M}'’.-]*$/u.test(w))) return words[0];
+    if (words.length === 1 && /^[^@\s]+@[^@\s]+$/.test(words[0])) return words[0];
+  }
+  return people[0] || '';
+}
 /**
  * A list as groups, by the grouping `by` (a key of GROUPS): the live to-dos of `list`, each in one group. Person
- * groups a shared to-do once, under the names together. `which` ('work' or 'pool', No time yet) goes into each group's
+ * groups a to-do under one person alone (personKey); who else is on it shows in the opened to-do. `which` ('work' or 'pool', No time yet) goes into each group's
  * key, under which its fold is remembered; `order` is the list controls' order inside a group. Focus, Status and
  * Priority keep their own order of groups; the others put the largest first and what has no value last.
  */
@@ -77,13 +100,12 @@ export function groupsOf(list, { which = 'work', by, order = 'smart', today, slo
   const groups = new Map();
   for (const t of list) {
     if (!live(t)) continue;
-    const names = by === 'person' ? [...new Set(t.people)].sort() : [];
     const id = by === 'focus' ? focusKey(t, today) : by === 'state' ? partOf(t) : by === 'priority' ? t.pri || '' :
-      by === 'person' ? JSON.stringify(names) : t[by] || '';
+      by === 'person' ? personKey(t) : t[by] || '';
     if (!groups.has(id)) {
       const label = by === 'focus' ? FOCUS[id] : by === 'state' ? NAME[id] : by === 'priority' ? PRI[id] || 'No priority' :
-        by === 'person' ? names.join(' + ') || 'Just me' : id || 'No ' + by;
-      groups.set(id, { id, key: `${which}:${by}:${id}`, by, label, names, items: [], missing: !id || id === '[]' });
+        by === 'person' ? id || 'Just me' : id || 'No ' + by;
+      groups.set(id, { id, key: `${which}:${by}:${id}`, by, label, items: [], missing: !id });
     }
     groups.get(id).items.push(t);
   }
@@ -118,25 +140,35 @@ export function listControls(which, stored) {
 
 /* ---------- the folds ---------- */
 /**
- * The folds a page of template version 7 stored, as the groups they meant. That page kept Work's folded groups under
- * their names alone: a state's key (its one grouping by state, now Status), or an area's, a work type's or a person's
- * name; and No time yet's by their headings. `stored` is the folds as stored (page preferences, `shut`: a group's key →
- * folded); the answer is what to add to them, each folded old name as today's key of the same group, when the name
- * can mean only one grouping among `items` and that group has no fold of its own yet. The old names stay as stored
- * (a page put back to that version reads them); Done and Snoozed never changed their keys.
+ * The folds an earlier page stored, as the groups they meant. `stored` is the folds as stored (page preferences,
+ * `shut`: a group's key → folded); the answer is what to add to them, each old key as today's key of the same group,
+ * when that group has no fold of its own yet. The old keys stay as stored (a page put back to that version reads
+ * them); Done and Snoozed never changed their keys.
+ * - A page of template version 7 kept Work's folded groups under their names alone: a state's key (its one grouping
+ *   by state, now Status), or an area's, a work type's or a person's name; and No time yet's by their headings. A
+ *   folded name is taken over when it can mean only one grouping among `items`.
+ * - A page of version 8 before 13 Dec 2026 grouped by Person under the people together, keyed by their names as a
+ *   list (`work:person:["Lea","Mo"]`). One person's group, and Just me, keep their fold, open or folded, under
+ *   today's key (`work:person:Mo`, `work:person:`); a group of several has no group today, so its fold is left.
  */
 export function oldFolds(stored, items) {
   const names = { area: new Set(items.map((t) => t.area).filter(Boolean)), type: new Set(items.map((t) => t.type).filter(Boolean)), person: new Set(items.flatMap((t) => t.people || [])) };
-  const NONE = { 'No area': 'work:area:', 'No type': 'work:type:', 'No one else': 'work:person:[]', 'pool:area:No area': 'pool:area:', 'pool:type:No type': 'pool:type:' };
+  const NONE = { 'No area': 'work:area:', 'No type': 'work:type:', 'No one else': 'work:person:', 'pool:area:No area': 'pool:area:', 'pool:type:No type': 'pool:type:' };
   const state = (k) => Object.keys(NAME).find((s) => NAME[s] === k);
   const add = {};
+  for (const [k, folded] of Object.entries(stored || {})) {
+    if (!k.startsWith('work:person:[') || typeof folded !== 'boolean') continue;
+    let together; try { together = JSON.parse(k.slice(12)); } catch { continue; }
+    const key = Array.isArray(together) && together.length < 2 && `work:person:${together[0] ?? ''}`;
+    if (key && !(key in stored)) add[key] = folded;
+  }
   for (const [k, folded] of Object.entries(stored || {})) {
     if (folded !== true || ['done', 'snz', 'delivered'].includes(k)) continue;
     const as = NONE[k] ? [NONE[k]] : /^pool:state:/.test(k) ? [state(k.slice(11)) && `pool:state:${state(k.slice(11))}`] : /^(work|pool):/.test(k) ? [] :
       ['todo', 'flight', 'waiting', 'maybe'].includes(k) ? [`work:state:${k}`] :
-      [names.area.has(k) && `work:area:${k}`, names.type.has(k) && `work:type:${k}`, names.person.has(k) && `work:person:${JSON.stringify([k])}`];
+      [names.area.has(k) && `work:area:${k}`, names.type.has(k) && `work:type:${k}`, names.person.has(k) && `work:person:${k}`];
     const keys = as.filter(Boolean);
-    if (keys.length === 1 && !(keys[0] in stored)) add[keys[0]] = true;
+    if (keys.length === 1 && !(keys[0] in stored) && !(keys[0] in add)) add[keys[0]] = true;
   }
   return add;
 }

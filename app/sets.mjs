@@ -6,6 +6,7 @@
 //   folder(i, label, look)  one of the 64 folders, as markup; `look` 'plain' leaves its motif out
 //   jacket(i)          the same folder standing open, large: { back, front }, a slip of paper's place between them
 //   doodle(name)       a person's drawing, one of 24, picked from the name; nothing about a person is read from it
+//   doodlePaper(name)  the paper behind that drawing: the person's colour where a person is drawn as one
 //   hash(name, exact)  the stable number those picks are made from; with `exact`, of words as written
 // Pure: no DOM, nothing read. A name is a seed only, so two people may share a drawing.
 
@@ -114,3 +115,5 @@ const doodleIndex = (name) => (hash(name) >>> 3) % DOODLES;
 export const doodleAt = (n) => `<svg class="doodle" viewBox="0 0 48 48" aria-hidden="true" stroke="${INK}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${drawn(n)}</svg>`;
 /** A person's doodle, picked from their name. */
 export const doodle = (name) => doodleAt(doodleIndex(name));
+/** The paper behind a person's doodle, picked from their name with it. */
+export const doodlePaper = (name) => palette[CAST[doodleIndex(name)][2]][1];

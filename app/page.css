@@ -128,6 +128,11 @@ html,.side,.f-body,.cal,.ago,.bands,.stage,.pool,.index,.sheet,.keys{scrollbar-w
   .row[data-hot]:not([aria-current]){--fill:var(--ls-quiet)}
   .poolrow[data-hot]{background:var(--ls-quiet-strong);transition:none}
   .row[data-hot] .row-acts{opacity:1;transition:none}
+  /* A group's Go through, the same way: there with the pointer on its heading, or keyboard focus in it. Its room is
+     kept, so nothing in the heading moves, and it is always there for Tab and a screen reader. */
+  .bands .bh .k-button{opacity:0;transition-property:background-color,color,box-shadow,translate,opacity}
+  .bands .bh:is(:hover,:has(:focus-visible)) .k-button{opacity:1;transition-duration:var(--ls-hover-in)}
+  .bands .bh[data-hot] .k-button{opacity:1;transition:none}
   button.st:hover{box-shadow:inset 0 0 0 var(--ls-border-m) var(--ls-success);border-color:transparent;background:var(--ls-success-soft);color:var(--ls-success)}
   button.st:hover .ico{opacity:1}
   button.st[data-state="maybe"]:hover .maybe-q{visibility:hidden}
@@ -1524,10 +1529,11 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
 /* ---------- the drawn sets (app/sets.mjs): an area's folder, a person's doodle, a kind of work's icon ---------- */
 /* A folder sits where an area is named, a little bigger than the text's leading; a doodle fills its avatar's circle,
    cropped by the circle itself, with no line round it. */
-.area-m,.type-m{flex:none;display:inline-grid;place-items:center;inline-size:var(--art,var(--ls-leading-s));block-size:var(--art,var(--ls-leading-s))}
+.area-m,.type-m,.sign-m{flex:none;display:inline-grid;place-items:center;inline-size:var(--art,var(--ls-leading-s));block-size:var(--art,var(--ls-leading-s))}
 .area-m .folder{inline-size:100%;block-size:100%}
-.type-m{color:var(--ls-neutral-8)}
-.type-m .ico{margin:0}
+.type-m,.sign-m{color:var(--ls-neutral-8)}
+.sign-m[data-over]{color:var(--ls-danger)}
+:is(.type-m,.sign-m) .ico{margin:0}
 h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertical-align:-.15em}
 .bh-s{--art:calc(var(--ls-leading-s) + var(--ls-space-xxs))}
 .doodle{display:block;inline-size:100%;block-size:100%;clip-path:circle(50%)}
@@ -1653,13 +1659,23 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .stats-track{display:flex;gap:var(--ls-border-m);height:var(--ls-space-s);margin-block:var(--ls-space-s) var(--ls-space-m);border-radius:var(--ls-radius-full);overflow:hidden}
 .stats-track i{min-width:var(--ls-border-m);border-radius:var(--ls-radius-xs)}
 .stats-key{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ls-space-s) var(--ls-space-l)}
-.stats-key>span{display:flex;align-items:center;gap:var(--ls-space-xs);min-inline-size:0;color:var(--ls-neutral-9)}
-.stats-key>span>span:not(.area-m){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats-key>*{display:flex;align-items:center;gap:var(--ls-space-xs);min-inline-size:0;color:var(--ls-neutral-9)}
+.stats-key>*>span:not(.area-m,.stats-m){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stats-key .area-m{flex:none;--art:var(--ls-leading-m)}
+/* Work's title: a line of the key is its group's mark in one slot, the name and the count, and is pressed to reach
+   the group; the same track sits small beside the open count, quiet until the title is pointed at. */
+.stats-m{flex:none;display:inline-grid;place-items:center;inline-size:var(--ls-leading-m);block-size:var(--ls-leading-m)}
+.stats-key>button{appearance:none;border:0;background:none;font:inherit;text-align:start;cursor:pointer;margin:calc(-1 * var(--ls-space-xxs));padding:var(--ls-space-xxs);border-radius:var(--ls-radius-s);transition:background-color var(--ls-hover-out)}
+.stats-key>button:active{background:var(--ls-quiet-strong)}
+.stats-key[data-long]{grid-template-columns:minmax(0,1fr)}
+/* The small track gives way before the title does: beside a long count in a narrow bar it shortens, then is gone. */
+.glance-trigger .set-name{flex:none}
+.stats-track[data-mini]{flex:0 1 auto;inline-size:var(--ls-space-xxl);min-inline-size:0;align-self:center;block-size:calc(var(--ls-space-xxs) + var(--ls-border-s));margin:0 0 0 var(--ls-space-xxs);gap:var(--ls-border-s)}
+.stats-track[data-mini] i{min-width:var(--ls-border-s);border-radius:0}
 .stats-key b{margin-inline-start:auto;color:var(--ls-neutral-10)}
 @media (max-width:360px){
   .stats-key{font-size:var(--ls-text-xs);column-gap:var(--ls-space-s)}
-  .stats-key>span{gap:var(--ls-space-xxs)}
+  .stats-key>*{gap:var(--ls-space-xxs)}
   .stats-key .area-m{--art:var(--ls-leading-s)}
 }
 @media (prefers-reduced-motion:no-preference){
@@ -1726,20 +1742,25 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .archive{display:grid;gap:var(--ls-space-s);border-block-start:var(--ls-border-s) solid var(--hairline);padding-block-start:var(--ls-space-s)}
 .archive .bh{color:var(--ls-neutral-9);background:color-mix(in srgb,var(--ls-quiet) 60%,transparent)}
 .bands .bh{padding-inline:var(--ls-space-xs);gap:var(--ls-space-xxs)}
-.bands .bh .k-button{gap:var(--ls-space-xxs);font-weight:var(--ls-weight-heavy);flex:none;color:var(--ls-neutral-8);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);min-block-size:var(--ls-space-l);padding:var(--ls-space-xxs) var(--ls-space-xs);margin-inline-end:calc(-1 * var(--ls-space-xxs))}
-.bands .bh .k-button .ico{--k-icon:var(--ls-text-xs)}
+.bands .bh .k-button{font-weight:var(--ls-weight-heavy);flex:none;color:var(--ls-neutral-8);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);min-block-size:var(--ls-space-l);padding:var(--ls-space-xxs) var(--ls-space-xs);margin-inline-end:calc(-1 * var(--ls-space-xxs))}
 .bh-fold,.poolg .bh-fold{gap:var(--ls-space-xs);font-size:var(--ls-text-s)}
 .poolg .bh-fold{background:var(--ls-quiet);border-radius:var(--ls-radius-m);min-block-size:calc(var(--ls-space-xl) + var(--ls-space-xxs));padding-inline:var(--ls-space-xs);text-align:start}
 .pool .poolrow{background:none}
-.bh-fold>:is(.area-m,.type-m){flex:none}
+.bh-fold>:is(.area-m,.type-m,.sign-m){flex:none}
+/* Every mark takes the same slot in a heading, so the names of one list's groups start on one line: a state's box sits
+   in the middle of the slot a folder, an icon or the bars fill. */
+.bh-fold>.pic{inline-size:var(--ls-leading-s);justify-items:center}
+/* A walk through a group wears the group's mark before its title: at the list's size in a phone's sheet, larger
+   beside the display title. */
+.walk-sign{--k-font:var(--ls-text-s);display:inline-grid;vertical-align:middle;margin-inline-end:var(--ls-space-xs);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);letter-spacing:normal}
+.walk-sign .area-m{--art:var(--ls-leading-s);margin:0;vertical-align:baseline}
+.hello.chunk h1{display:flex;align-items:center;gap:var(--ls-space-s)}
+.hello.chunk h1 .walk-sign{flex:none;margin:0;zoom:1.5}
 .bands .bh-fold .soft{margin-inline-start:0}
 .bands .bh-fold>.ico,.poolg .bh-fold>.ico{flex:none}
-.bands .bh-fold .faces-n{display:none}
-.bands .bh-fold .faces{max-inline-size:calc(var(--ls-space-xxl) + var(--ls-space-xs))}
 .bands .bh-fold .faces .k-avatar{flex:none}
 @container list (max-width:350px){
   .bh .bh-fold{gap:var(--ls-space-xxs)}
-  .bh .bh-fold .faces .k-avatar+.k-avatar{margin-inline-start:calc(-1 * var(--ls-space-s))}
 }
 :is(.suggest,.catch) .k-empty-body:not(.fetched-side){align-items:center;gap:var(--ls-space-xs)}
 :is(.suggest,.catch) .k-empty-body{max-inline-size:100%;overflow-wrap:anywhere}
@@ -1814,7 +1835,7 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
   .pill-rows:has([data-moving]) .pref:not([data-moving]){transition:transform var(--ls-hover-in) var(--ls-ease-large)}
   :root:not([data-keyboard]) .slot-pill{transition:background-color var(--ls-hover-in),color var(--ls-hover-in)}
 }
-:root[data-keyboard] :is(.choice:has(:focus-visible) i,.segments .choice:has(:focus-visible),.reorder:focus-visible,.glance-trigger:focus-visible){outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
+:root[data-keyboard] :is(.choice:has(:focus-visible) i,.segments .choice:has(:focus-visible),.reorder:focus-visible,.glance-trigger:focus-visible,.stats-key>button:focus-visible){outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
 :root[data-keyboard] .segments .choice:has(:focus-visible) i{outline:none}
 .pool .poolrow[aria-current=true]{background:var(--ls-quiet-strong)}
 :root:not([data-keyboard]) :is(.pick,.option,.pref button,.pills button,.poolrow,.bh-fold):active{scale:97%}
@@ -1823,6 +1844,7 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
 }
 @media (hover:hover) and (pointer:fine){
   .pref:hover,.pool .poolrow:hover,.glance-trigger:hover{background:var(--ls-quiet)}
+  .stats-key>button:hover{background:var(--ls-quiet);transition-duration:var(--ls-hover-in)}
   .bands .bh .k-button:hover{background:var(--ls-neutral-1);color:var(--ls-neutral-10)}
 }
 :root:not([data-keyboard]) :is(button,input,select,a,h1,h2,[tabindex]):focus,:root:not([data-keyboard]) .row:has(.row-t:focus){outline:none}
