@@ -437,11 +437,11 @@ await page.mouse.move(1, 1); await page.mouse.down(); await page.mouse.up(); awa
   const bad = [];
   for (const key of kinds) {
     await pin(`.prog [data-card="${key.replace(/"/g, '\\"')}"]`);
-    const c = await card.evaluate((c) => { const r = c.getBoundingClientRect(), s = document.querySelector('.prog').getBoundingClientRect(), text = c.textContent; return { up: c.matches(':popover-open'), links: c.querySelectorAll('[data-do="open"],[data-do="completed"]').length, nested: c.querySelectorAll('[data-card]').length, inside: r.left >= s.left && r.right <= s.right && r.top >= s.top - 1 && r.bottom <= s.bottom + 1, none: /Nothing done|^[^·]*· \d+ open0 came in0 done/.test(text) }; });
-    if (!c.up || c.nested || !c.inside || (!c.links && !c.none)) bad.push(`${key}: ${JSON.stringify(c)}`);
+    const c = await card.evaluate((c) => { const r = c.getBoundingClientRect(), s = document.querySelector('.prog').getBoundingClientRect(), text = c.textContent; return { up: c.matches(':popover-open'), links: c.querySelectorAll('[data-do="open"],[data-do="completed"]').length, nested: c.querySelectorAll('[data-card]').length, inside: r.left >= s.left && r.right <= s.right && r.top >= s.top - 1 && r.bottom <= s.bottom + 1, clear: (() => { const h = document.querySelector('.prog [aria-controls="pcard"]')?.closest('.pg')?.querySelector('.claim')?.getBoundingClientRect(); return !h || r.right <= h.left || r.left >= h.right || r.bottom <= h.top || r.top >= h.bottom; })(), none: /Nothing done|^[^·]*· \d+ open0 came in0 done/.test(text) }; });
+    if (!c.up || c.nested || !c.inside || !c.clear || (!c.links && !c.none)) bad.push(`${key}: ${JSON.stringify(c)}`);
     await away();
   }
-  say(`each of the ${kinds.length} kinds of card opens inside the sheet, names its to-dos as links to them in Work, and holds no card of its own${bad.length ? ` (${bad.join('; ')})` : ''}`, kinds.length >= 15 && !bad.length);
+  say(`each of the ${kinds.length} kinds of card opens inside the sheet and clear of its own part's claim, names its to-dos as links to them in Work, and holds no card of its own${bad.length ? ` (${bad.join('; ')})` : ''}`, kinds.length >= 15 && !bad.length);
 }
 {
   const stk = page.locator('.shelf .stk').nth(3), named = (await stk.getAttribute('aria-label')).split(', done ')[0];

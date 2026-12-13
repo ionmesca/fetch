@@ -1739,6 +1739,7 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .pk-f{--box:calc(var(--ls-space-xxl) * 2);display:grid;place-items:end center;inline-size:var(--box);block-size:var(--box);font-size:calc(var(--box) * var(--s));line-height:0;rotate:-5deg}
 .pocket:nth-child(even) .pk-f{rotate:4deg}
 .pk-art .faces{margin-block-start:calc(-1 * var(--ls-space-m));position:relative}
+@container prog (width >= 720px){.pk-art .k-avatar{--k-size:var(--ls-space-l);inline-size:var(--k-size);block-size:var(--k-size)}}
 .pk-name{display:inline-flex;align-items:center;justify-content:center;gap:var(--ls-space-xxs);max-inline-size:100%;padding:var(--ls-space-xxs) var(--ls-space-xs);border-radius:var(--ls-radius-m);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);transition:background-color var(--ls-hover-out)}
 .pk-name b{min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--ls-weight-heavy)}
 .pk-n{display:inline-flex;align-items:center;gap:var(--ls-space-xxs);flex:none}

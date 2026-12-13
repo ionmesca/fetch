@@ -1524,16 +1524,16 @@ function cardHTML(key) {
 }
 /* The card is one element in the top layer, the surface Work's title uses for its counts (.glance-card): it follows
    the object under the pointer or in focus, and a press pins it so its links can be reached. It sits over or under
-   its object, wherever it does not cover the claim of the object's own part, inside the sheet and clear of a
-   phone's tab tray. Moving between objects moves the one card (a transition on its place, so a fast pointer only
+   its object (beside it in a window too short for either), wherever it does not cover the claim of the object's own
+   part, inside the sheet and clear of a phone's tab tray. Moving between objects moves the one card (a transition on its place, so a fast pointer only
    retargets it). Showing one reads the page before it writes, and never reads the card itself. */
 document.body.insertAdjacentHTML('beforeend', '<div popover="manual" id="pcard" class="glance-card pr-card k-material-float" role="group" aria-live="polite"></div>');
 let cardFor = null, cardPinned = false, cardTimer = 0, cardSeat = 0, cardMute = false;
 /** Where the card may go, read from the page as it stands (nothing is written between these reads): the sheet, the
- * object, the claim of its part, a phone's tab tray. */
+ * object (a folder with its name under it, so the card covers neither), the claim of its part, a phone's tab tray. */
 function cardRoom(el) {
   const sheet = document.querySelector('.prog'); if (!el?.isConnected || !sheet) return null;
-  const pane = sheet.getBoundingClientRect(), r = el.getBoundingClientRect(), gap = 8, tray = S.phone ? document.querySelector('.tray')?.getBoundingClientRect() : null;
+  const pane = sheet.getBoundingClientRect(), r = (el.closest('.pocket') || el).getBoundingClientRect(), gap = 8, tray = S.phone ? document.querySelector('.tray')?.getBoundingClientRect() : null;
   const top = pane.top + gap, end = Math.min(pane.bottom, tray?.top ?? Infinity) - gap, said = el.closest('.pg')?.querySelector('.claim');
   return r.bottom < top || r.top > end ? null : { pane, r, gap, top, end, c: said && !el.contains(said) ? said.getBoundingClientRect() : null };
 }
@@ -1544,9 +1544,12 @@ let cardAt = null, cardBox = { w: 0, h: 0 };
 function placeIt() {
   const card = $('pcard'), { w, h } = cardBox;
   if (!cardFor || !cardAt || !w) return;
-  const { pane, r, gap, top, end, c } = cardAt, x = Math.max(pane.left + gap, Math.min(r.left + r.width / 2 - w / 2, pane.right - w - gap));
-  const hits = (y) => !!c && x < c.right && x + w > c.left && y < c.bottom && y + h > c.top, fits = (y) => y >= top && y + h <= end, held = (y) => Math.max(top, Math.min(y, end - h));
-  const ways = [r.top - h - gap, r.bottom + gap], y = ways.find((v) => fits(v) && !hits(v)) ?? ways.find((v) => !hits(held(v))) ?? ways[0];
+  const { pane, r, gap, top, end, c } = cardAt, mid = Math.max(pane.left + gap, Math.min(r.left + r.width / 2 - w / 2, pane.right - w - gap));
+  const hits = (x, y) => !!c && x < c.right && x + w > c.left && y < c.bottom && y + h > c.top, held = (y) => Math.max(top, Math.min(y, end - h)), beside = held(r.top + r.height / 2 - h / 2);
+  const fits = ([x, y]) => x >= pane.left + gap && x + w <= pane.right - gap && y >= top && y + h <= end && !hits(x, y);
+  // over the object, else under it; where neither has room (a short window), beside it, so the card never covers its own object
+  const ways = [[mid, r.top - h - gap], [mid, r.bottom + gap], [r.right + gap, beside], [r.left - w - gap, beside]];
+  const [x, y] = ways.find(fits) ?? ways.slice(0, 2).find(([v, u]) => !hits(v, held(u))) ?? ways[0];
   card.style.translate = `${Math.round(x)}px ${Math.round(held(y))}px`;
 }
 new ResizeObserver(([e]) => { const b = e.borderBoxSize?.[0]; cardBox = b ? { w: b.inlineSize, h: b.blockSize } : { w: e.contentRect.width, h: e.contentRect.height }; placeIt(); }).observe($('pcard'));
