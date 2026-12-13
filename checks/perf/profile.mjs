@@ -115,7 +115,7 @@ export async function runProfile({ throttle = 4 } = {}) {
       await page.waitForTimeout(200);
       results['reread-many'] = await profileStep(cdp, async () => {
         const n = await page.evaluate(() => window.__perf.adopts);
-        await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+        await page.evaluate(() => document.querySelector('[data-do="refresh"]')?.click());
         await page.waitForFunction((k) => window.__perf.adopts > k, n, { timeout: 60_000 });
         await page.evaluate(() => window.__perf.waitNextPaint());
       });

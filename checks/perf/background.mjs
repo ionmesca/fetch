@@ -62,7 +62,7 @@ async function measureRereads(browser, baseUrl, { runs, throttle }) {
       });
 
       const stopTrace = await startTrace(cdp);
-      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await page.evaluate(() => document.querySelector('[data-do="refresh"]')?.click());
       await page.waitForFunction((n) => window.__perf.adopts > n, prevAdopts, { timeout: 60_000 });
       const info = await page.evaluate(async () => {
         const paintAt = await window.__perf.waitNextPaint();
@@ -202,7 +202,7 @@ async function measureMemory(browser, baseUrl) {
     // 20 background re-reads
     for (let i = 0; i < 20; i++) {
       const prev = await page.evaluate(() => window.__perf.adopts);
-      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await page.evaluate(() => document.querySelector('[data-do="refresh"]')?.click());
       await page.waitForFunction((n) => window.__perf.adopts > n, prev, { timeout: 60_000 });
       await waitIdle(page, 20);
     }

@@ -141,6 +141,7 @@ const toasts = () => page.locator('ui-toast').allTextContents().then((a) => a.jo
 async function readNow() {
   for (let round = 0; round < 2; round++) {
     const n = await adopts();
+    await page.clock.fastForward(21e3);
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     for (let i = 0; i < 40 && (await adopts()) === n; i++) { await page.clock.fastForward(1000); await w(60); }
   }
@@ -230,6 +231,7 @@ await w(3000);
 /** One read, as when the person comes back to the tab, waited for until it is taken in. */
 async function readOnce() {
   const n = await adopts();
+  await page.clock.fastForward(21e3);
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   for (let i = 0; i < 40 && (await adopts()) === n; i++) { await page.clock.fastForward(1000); await w(60); }
   return (await adopts()) > n;
@@ -312,9 +314,19 @@ async function fresh({ delay = 0, seed = {}, viewport = { width: 1440, height: 9
   await q.waitForSelector('#card-title');
   const title0 = (await q.locator('#card-title').textContent()).trim();
   const id = await q.evaluate((tt) => JSON.parse(document.getElementById('today-data').textContent).items.find((x) => x.title.trim() === tt)?.id, title0);
+  await on(21);
   await q.evaluate((i) => { const [T, P] = Object.values(window.__notionRows), t = T.find((x) => x.url.endsWith(i)); t['date:Do on:start'] = null; t['date:Plan start:start'] = null; t['date:Plan end:start'] = null; t['Plan set by'] = null; for (const r of P) if (JSON.parse(r['To-do'])[0] === t.url) r.State = 'Used'; document.dispatchEvent(new Event('visibilitychange')); }, id);
   await on(15);
   say('second review, finding 8: an open to-do in a walk of today\'s quick wins that leaves today on a refresh stays in focus', (await q.evaluate(() => window.__adopts)) > 0 && (await q.locator('#card-title').textContent()).trim() === title0);
+  // 20-second return cooldown: a quick tab switch skips re-reading, after 20s it reads, and Fetch again always reads at once
+  const a0 = await q.evaluate(() => window.__adopts);
+  await q.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await on(3);
+  const skippedQuick = (await q.evaluate(() => window.__adopts)) === a0;
+  await q.locator('#status [data-do="refresh"]').click();
+  await on(3);
+  const manualImmediate = (await q.evaluate(() => window.__adopts)) > a0;
+  say('becoming-visible re-read waits 20s while Fetch again fetches at once', skippedQuick && manualImmediate);
   await c.close();
 }
 /* finding 2: a status change on a started to-do leaves its session and brief alone */

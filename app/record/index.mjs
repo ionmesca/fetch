@@ -65,10 +65,10 @@
 //     as not finished, the newer change takes its place (the page says so), worked out from what the screen shows.
 // A save cannot be made conditional on what Notion holds, so between the read and the write a narrow window remains,
 // and a write that answers late, after the page has read it as missing, can still land.
-import { todayKey } from '../days.mjs';
+import { dayLabel, keyOf, tm, todayKey } from '../days.mjs';
 import { STATUS, actionQuery, clearWake, dsId, inputOf, iso, list, lostLink, mendLinks, multi, pageId, queries, rowQuery, statusOf, toPage, toWrites } from './shape.mjs';
 
-const SERVER = 'Notion', EVERY = 5 * 60e3, QUIET = 8e3;
+const SERVER = 'Notion', EVERY = 5 * 60e3, QUIET = 8e3, RETURN_COOLDOWN = 20e3;
 // The connector's call cache, for the window's list reads only (never one row by its id, never a write). A read of
 // Notion as it is now runs every call and leaves its answers there (FRESH); the first read of a visit takes the
 // answers left by the last one (KEPT), when the connector still has them. The window's edges are days, so the kept
@@ -95,7 +95,7 @@ export function openRecord(host, config, { directory = {} } = {}) {
 const CFG = { ...config, ...(config?.notion || {}) };
 const DIRECTORY = directory || {};
 let app = null, mcp = null, doc = null, last = null, latest = [];
-let queue = Promise.resolve(), pending = 0, lastChange = 0;
+let queue = Promise.resolve(), pending = 0, lastChange = 0, lastReadAt = 0, lastAdoptedAt = 0, lastRawSig = null;
 // rev: counts what the page has learned about the record (a write that landed, a row read back); a read that began
 // before the last of it is not taken in
 let rev = 0;
@@ -376,15 +376,30 @@ function read(why) {
         raw.sessions = await withMade(qs.find((q) => q.key === 'sessions'), raw.sessions || []);
         if (raw.todos) raw.todos = await mendRows(raw.todos);
         const twice = once(raw);
-        const data = toPage(raw, { person: CFG.personName, directory: DIRECTORY, readAt, seen: priv.seen, since: priv.since });
-        data.took = { ms: Date.now() - began, calls: note.calls, slow: PART[slow.key] || 'to-dos', slowCalls: slow.calls };
-        if (stale) data.kept = 'updating'; // main.js says so in the footer, until the read that follows lands
         if (last) { const until = Date.now() + 60e3; while ((pending || Date.now() - lastChange < QUIET) && Date.now() < until) await sleep(1000); }
         // the person changed something while it ran, or the page learned something newer about a row: read again
         if (lastChange > began || pending || rev !== known) continue;
         // a to-do whose change is still being saved or checked stays as the page has it; one shown as not finished,
         // and every other, as Notion has it
         const moving = [...held.values()].filter((u) => u.phase !== 'open').map((u) => u.todo);
+        const rawSig = !stale && !missed.length && !moving.length ? JSON.stringify([todayKey(), priv.since || null, raw]) : null;
+        if (last && !stale && !last.kept && !missed.length && !readFailed && !moving.length && lastChange <= lastAdoptedAt && rawSig && rawSig === lastRawSig) {
+          const nowAt = new Date();
+          last.now = nowAt.getHours() * 60 + nowAt.getMinutes();
+          last.asOf = `${dayLabel(keyOf(readAt))}, ${tm(readAt)}`;
+          last.took = { ms: Date.now() - began, calls: note.calls, slow: PART[slow.key] || 'to-dos', slowCalls: slow.calls };
+          Object.assign(listed, lists);
+          for (const [id, p, n] of agreed) if (pins.get(id) === p && p.versions.length === n) pins.delete(id);
+          lastReadAt = Date.now();
+          app.adopt(last, { unchanged: true });
+          window.dispatchEvent(new CustomEvent('fetch:adopted', { detail: last }));
+          console.info(`Today: read Notion (${why}) unchanged in ${Date.now() - began} ms, ${note.calls} calls.`);
+          try { localStorage.setItem(DAY, todayKey()); } catch { /* this device keeps nothing */ }
+          return;
+        }
+        const data = toPage(raw, { person: CFG.personName, directory: DIRECTORY, readAt, seen: priv.seen, since: priv.since });
+        data.took = { ms: Date.now() - began, calls: note.calls, slow: PART[slow.key] || 'to-dos', slowCalls: slow.calls };
+        if (stale) data.kept = 'updating'; // main.js says so in the footer, until the read that follows lands
         if (moving.length) {
           const mine = new Map(latest.map((t) => [t.id, t]));
           data.items = [...data.items.filter((t) => !moving.includes(t.id)), ...moving.map((id) => mine.get(id)).filter(Boolean)];
@@ -392,6 +407,9 @@ function read(why) {
         Object.assign(listed, lists);
         for (const [id, p, n] of agreed) if (pins.get(id) === p && p.versions.length === n) pins.delete(id); // the lists agree
         readFailed = !stale && missed.length > 0;
+        lastRawSig = rawSig;
+        lastAdoptedAt = Date.now();
+        if (!stale) lastReadAt = lastAdoptedAt;
         last = data; latest = data.items; app.adopt(data); // the page redraws when the person is not typing or choosing
         window.dispatchEvent(new CustomEvent('fetch:adopted', { detail: data }));
         const news = twice.filter((k) => !reported.has(k)); news.forEach((k) => reported.add(k));
@@ -409,7 +427,7 @@ function read(why) {
       readFailed = true;
       const t = trouble(e);
       // the last visit's copy, and Notion's door is closed (not connected, not allowed): the copy is taken down
-      if (last?.kept && t.scene === 'door') { last = null; latest = []; app.drop({ kind: 'error', ...t }); }
+      if (last?.kept && t.scene === 'door') { last = null; latest = []; lastRawSig = null; lastReadAt = 0; app.drop({ kind: 'error', ...t }); }
       else if (!last) app.status({ kind: 'error', ...t });
       else {
         const turned = last.kept === 'updating'; // the copy stays, now with the time it is from
@@ -798,7 +816,7 @@ async function boot() {
   mcp = await host.use('mcp');
   if (!mcp) { app.status({ kind: 'error', scene: 'door', title: 'Notion is not reachable from here', text: 'Open this page on claude.ai, signed in to your work account, with the Notion connector added.' }); return; }
   await read('open');
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && last) read('return'); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && last && Date.now() - lastReadAt >= RETURN_COOLDOWN) read('return'); });
   setInterval(() => { if (!document.hidden && last) read('timer'); }, EVERY);
 }
 

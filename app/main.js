@@ -2956,7 +2956,14 @@ const renderFree = () => { clearTimeout(freeTimer); if (busy()) freeTimer = setT
 // with Retry when there is something to try again; a note stays until it is answered; "ok" is a passing success.
 const say = (s) => toast(s.title, { tone: s.kind === 'ok' ? 'success' : s.kind === 'error' ? 'error' : undefined, ...(s.id ? { id: s.id } : {}), ...(s.kind === 'note' ? { duration: Infinity } : {}), ...(s.retry ? { action: { label: 'Retry', onAction: s.retry } } : {}) });
 SRC.start({
-  adopt: (d) => { adopt(d); renderFree(); },
+  adopt: (d, opts) => {
+    if (opts?.unchanged && D) {
+      D.asOf = d.asOf; D.now = d.now; D.took = d.took; S.now = SRC.now();
+      asOf();
+      return;
+    }
+    adopt(d); renderFree();
+  },
   status: (s) => { if (s?.kind === 'note' || s?.kind === 'ok') { if (D) say(s); return; } S.status = s; if (!D) render(); else if (s?.kind === 'error') say(s); asOf(); },
   // preferences read late: the theme at once; the redraw they need waits while the person types or chooses
   prefs: () => { readLists(); Object.assign(S.shut, SRC.pref('shut') || {}); if (D) Object.assign(S.shut, oldFolds(S.shut, DB.items)); keptTheme(); keptRange(); lateWin(); if (SRC.pref('navShut') != null) S.navShut = SRC.pref('navShut') !== false; const w = Number(SRC.pref('listW')); if (w > 0) S.listW = w; if (D) renderFree(); },
