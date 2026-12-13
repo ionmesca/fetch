@@ -2055,14 +2055,16 @@ function commandItems(typed) {
   }
   const people = new Set(open.filter(inWalk).flatMap(t => t.people));
   const areas = [...new Set(open.map(t => t.area).filter(Boolean))].sort();
+  const byId = new Map(DB.items.map(t => [t.id, t]));
   return [
     group('To-dos', DB.items.filter(t => !t.done && !t.gone).map(todo)),
     group('People', [...people].map(p => ({ value: 'person:' + p, label: D.people[p]?.name || p, keywords: [p, 'Go through'], glyph: face(p), hint: 'Go through' }))),
     group('Go to', [...views, ...areas.map(a => ({ value: 'area:' + a, label: a, glyph: areaMark(a), keywords: ['area'] }))]),
     group('Actions', actions),
-    group('Done', closedAll().map(x => ({ value: 'completed:' + x.key, label: x.title, glyph: mark('done'), hint: x.day === D.today ? 'Done today' : 'Done ' + dayShort(x.day), keywords: [x.area, x.type, ...(item(x.key)?.people || [])].filter(Boolean) }))),
+    group('Done', closedAll().map(x => ({ value: 'completed:' + x.key, label: x.title, glyph: mark('done'), hint: x.day === D.today ? 'Done today' : 'Done ' + dayShort(x.day), keywords: [x.area, x.type, ...(byId.get(x.key)?.people || [])].filter(Boolean) }))),
   ];
 }
+const CMD_PAGE = 50;
 const command = $('command'), searchInput = $('cmdk-input'), results = command.querySelector('ui-command-list');
 command.setAttribute('filter', 'contains');
 searchInput.placeholder = 'Search work and actions…';
@@ -2070,16 +2072,52 @@ searchInput.setAttribute('aria-label', 'Find a to-do, person or action');
 command.insertAdjacentHTML('beforeend', '<template><ui-command-item><ui-command-item-icon></ui-command-item-icon><ui-command-item-text></ui-command-item-text><span class="cmd-tail"></span></ui-command-item></template><div class="cmd-foot" hidden><span role="status"></span><span aria-hidden="true"><kbd>↑</kbd> <kbd>↓</kbd> move　<kbd>↵</kbd> open</span></div>');
 const resultFoot = command.querySelector('.cmd-foot');
 const filled = new WeakMap();
-let commands, searching;
-function indexCommands(typed) {
-  searching = typed;
-  const groups = commandItems(typed).filter(g => g.items.length);
-  commands = new Map(groups.flatMap(g => g.items.map(row => [row.value, row])));
-  command.items = groups;
-  // Identical labels can survive a reopen with different counts or times.
+let commands, searching, cmdAll = null, cmdMatches = null, cmdTotal = 0, cmdShown = 0, cmdLimit = CMD_PAGE;
+const prepSearch = (groups) => groups.map(g => ({ ...g, items: g.items.map(row => ({ ...row, _q: `${row.label}\0${(row.keywords || []).join('\0')}`.toLowerCase() })) }));
+function applyCommandSlice(resetScroll) {
+  const prevTop = resetScroll ? 0 : results.scrollTop;
+  const prevVal = resetScroll ? null : command.value;
+  const sliced = [];
+  let shownCount = 0;
+  for (const g of cmdMatches) {
+    const left = cmdLimit - shownCount;
+    if (left <= 0) break;
+    const take = g.items.length <= left ? g.items : g.items.slice(0, left);
+    sliced.push({ type: 'group', label: g.label, items: take });
+    shownCount += take.length;
+  }
+  cmdShown = shownCount;
+  commands = new Map(sliced.flatMap(g => g.items.map(row => [row.value, row])));
+  command.items = sliced;
+  if (prevVal && commands.has(prevVal)) command.value = prevVal;
   fillCommands();
-  resultFoot.hidden = !typed;
-  results.scrollTop = 0;
+  resultFoot.hidden = false;
+  results.scrollTop = prevTop;
+}
+function updateSearchResults(rawQuery) {
+  const typed = !!rawQuery;
+  if (!typed) {
+    searching = false; cmdMatches = null; cmdTotal = 0; cmdShown = 0; cmdLimit = CMD_PAGE;
+    const groups = commandItems(false).filter(g => g.items.length);
+    commands = new Map(groups.flatMap(g => g.items.map(row => [row.value, row])));
+    command.items = groups;
+    fillCommands();
+    resultFoot.hidden = true;
+    results.scrollTop = 0;
+    return;
+  }
+  searching = true;
+  if (!cmdAll) cmdAll = prepSearch(commandItems(true).filter(g => g.items.length));
+  cmdLimit = CMD_PAGE;
+  const q = rawQuery.trim().toLowerCase(), matched = [];
+  let total = 0;
+  for (const g of cmdAll) {
+    const items = q ? g.items.filter(row => row._q.includes(q)) : g.items;
+    if (items.length) { matched.push({ type: 'group', label: g.label, items }); total += items.length; }
+  }
+  cmdMatches = matched;
+  cmdTotal = total;
+  applyCommandSlice(true);
 }
 // UI SDK builds only the matching groups. Fill the row's icon and hint slots without changing its searchable label.
 function fillCommands() {
@@ -2093,23 +2131,40 @@ function fillCommands() {
       (entry.hint ? `<span class="cmd-hint"${entry.late ? ' data-late' : ''} title="${esc(entry.hint)}">${esc(entry.hint)}</span>` : '') +
       (entry.key ? `<kbd>${entry.key}</kbd>` : '');
   }
-  resultFoot.firstElementChild.textContent = plural(rows.length, 'result');
+  resultFoot.firstElementChild.textContent = searching && cmdTotal > cmdShown
+    ? `Showing ${num(cmdShown)} of ${num(cmdTotal)} results`
+    : plural(searching ? cmdTotal : rows.length, 'result');
 }
 new MutationObserver(fillCommands).observe(results, { childList: true });
+results.addEventListener('scroll', () => {
+  if (!searching || cmdShown >= cmdTotal) return;
+  if (results.scrollTop + results.clientHeight >= results.scrollHeight - 120) {
+    cmdLimit += CMD_PAGE;
+    applyCommandSlice(false);
+  }
+}, { passive: true });
 searchInput.addEventListener('input', () => {
-  if (!!searchInput.value !== searching) indexCommands(!searching);
-  results.scrollTop = 0;
-});
+  updateSearchResults(searchInput.value);
+}, true);
 searchInput.addEventListener('keydown', e => {
   if (e.isComposing || e.altKey || e.shiftKey) return;
+  if (e.key === 'ArrowDown' && searching && cmdShown < cmdTotal) {
+    const items = results.querySelectorAll('ui-command-item:not([disabled])');
+    const active = results.querySelector('ui-command-item[aria-selected="true"], ui-command-item[data-highlighted]');
+    if (items.length && active && (active === items[items.length - 1] || active === items[items.length - 2])) {
+      cmdLimit += CMD_PAGE;
+      applyCommandSlice(false);
+    }
+  }
   if (!searchInput.value && !e.metaKey && !e.ctrlKey && /^[123]$/.test(e.key)) {
     e.preventDefault(); runCommand('view:' + VIEWS[e.key - 1][0]);
   } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !searchInput.value && changes.canUndo()) {
     e.preventDefault(); e.stopPropagation(); runCommand('undo:');
   }
-});
+}, true);
 function openSearch() {
-  indexCommands(false);
+  cmdAll = null;
+  updateSearchResults('');
   command.query = '';
   command.value = 'view:work';
   $('cmdk').open = true;
