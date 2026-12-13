@@ -9,6 +9,7 @@
 import { chromium } from '@playwright/test';
 import { queries, toPage } from '../app/record/shape.mjs';
 import { setNow, todayKey } from '../app/days.mjs';
+import { hash } from '../app/sets.mjs';
 process.env.TZ = 'Europe/Berlin'; // the page's own time zone, for working out what Notion holds as the page would show it
 const here = (p) => new URL(p, import.meta.url).pathname;
 const browser = await chromium.launch();
@@ -48,6 +49,8 @@ const work = async q => {
   const closed = q.locator('.bands > .band .bh-fold[aria-expanded=false]');
   while (await closed.count()) { await closed.first().click(); await q.waitForTimeout(80); }
 };
+/** Work as it opens, its folds as they are. */
+const work0 = async q => { await q.locator('.nav-i[data-arg=work]').click(); await q.waitForTimeout(150); };
 const walkReady = async q => { await work(q); await q.locator('[data-do=walkband][data-arg="work:focus:ready"]').click(); await q.waitForTimeout(150); };
 const onRow = async (title) => { await work(page); await w(); const id = await idOf(title); await page.evaluate((i) => document.querySelector(`.row-t[data-id="${CSS.escape(i)}"]`)?.click(), id); await w(500); return id; };
 /** The Undo of the latest change's toast (what a person presses within its few seconds). */
@@ -260,11 +263,12 @@ say('second review, finding 1: the card kept in focus shows the to-do closed, wi
 from = await mark(); if (await reopen.count()) await reopen.click(); p = props(updateOf(await sent(from), focusUrl));
 say('… Put back returns it to Not started and clears Done at, so no closed to-do is left half open', p.Status === 'Not started' && p['date:Done at:start'] === null && locks(p, 'Status'));
 /* ---------- the second review (9293b15): the page's part ---------- */
-/** A page of its own over a fresh stand-in, read, its private state there before it opens (read after `delay`). */
-async function fresh({ delay = 0 } = {}) {
-  const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Europe/Berlin', locale: 'en-GB', permissions: ['clipboard-read', 'clipboard-write'] });
+/** A page of its own over a fresh stand-in, read, its private state there before it opens (read after `delay`; `seed`:
+ * more of it), on a screen of its own size when one is given. */
+async function fresh({ delay = 0, seed = {}, viewport = { width: 1440, height: 900 } } = {}) {
+  const c = await browser.newContext({ viewport, timezoneId: 'Europe/Berlin', locale: 'en-GB', permissions: ['clipboard-read', 'clipboard-write'] });
   const q = await c.newPage(); q.on('pageerror', (e) => errs.push(e.message)); q.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-  await q.addInitScript((d) => { window.__dbGetDelay = d; window.__dbSeed = { 'data/users/u-stand-in/today': { theme: 'dark', since: '2026-12-01T00:00:00Z' } }; }, delay);
+  await q.addInitScript(([d, more]) => { window.__dbGetDelay = d; window.__dbSeed = { 'data/users/u-stand-in/today': { theme: 'dark', since: '2026-12-01T00:00:00Z', ...more } }; }, [delay, seed]);
   await q.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') }); await q.goto(`file://${here('../dist/fetch-stand-in.html')}`);
   for (let i = 0; i < 30 && !(await q.$('#today-data')); i++) { await q.clock.fastForward(1000); await q.waitForTimeout(30); }
   await q.evaluate(() => { window.__adopts = 0; window.addEventListener('fetch:adopted', () => window.__adopts++); });
@@ -465,6 +469,149 @@ say('finding 4: while the private state is slow to read, nothing is written over
 await p2.clock.fastForward(20e3); await p2.waitForTimeout(200); await p2.clock.fastForward(3000); await p2.waitForTimeout(200);
 const doc2 = await p2.evaluate((k) => window.__dbDocs.get(k), KEPT);
 say('… once read, what the person opened meanwhile is added to it, and his theme comes back', doc2?.theme === 'dark' && doc2.listW === 520 && doc2.seen?.[FIRST] && doc2.seen?.[SECOND] && doc2.extra === 'kept' && (await p2.evaluate(() => document.documentElement.dataset.theme)) === 'dark');
+/* ---------- the two reviews before version 8: the page's part, each failing before its fix ---------- */
+/** One read, as when the person comes back to the tab, waited for until it is taken in. */
+const readIn = async (q) => { const n = await q.evaluate(() => window.__adopts); await q.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); for (let i = 0; i < 40 && (await q.evaluate(() => window.__adopts)) === n; i++) await tick(q, 1000); };
+const writesOf = (q, from) => q.evaluate((n) => window.__notionCalls.slice(n).filter((c) => c.tool !== 'query-data-sources' && c.tool !== 'fetch').length, from);
+const rowOfUrl = (q, u) => q.evaluate((u) => { const r = Object.values(window.__notionRows)[0].find((x) => x.url === u); return r && { status: r.Status, snooze: r['date:Snooze until:start'] || null, before: r['State before snooze'] || null }; }, u);
+/* 2. a control a read left behind: the redraw waits while the snooze popover or a menu is open, the data does not */
+{
+  const { q, c } = await fresh();
+  const [A, B] = (await dataOf(q)).items.filter(picks.plain);
+  await rowIn(q, A.id); await q.locator('#card [data-snooze-for]').click(); await q.waitForTimeout(200);
+  await q.evaluate((u) => { const r = Object.values(window.__notionRows)[0].find((x) => x.url === u); r.Status = 'Done'; r['date:Done at:start'] = new Date().toISOString(); }, A.n.url);
+  await tick(q, 21e3); await readIn(q);
+  const waited = await q.locator('.snz-pick').first().isVisible(), from = await q.evaluate(() => window.__notionCalls.length);
+  await q.locator('.snz-pick').first().click(); await tick(q, 3000);
+  const row = await rowOfUrl(q, A.n.url);
+  say('review before version 8, 2: a snooze picked after a read brought its to-do closed changes nothing: no write, no snooze on the closed row, and the card shows it closed, with Put back', waited && (await writesOf(q, from)) === 0 && row.status === 'Done' && !row.snooze && !row.before && (await q.locator('.snz-pick').count()) === 0 && (await q.locator('#card [data-lead]', { hasText: 'Put back' }).count()) === 1, JSON.stringify(row));
+  // … and a state chosen from the menu of a to-do the read took away altogether
+  await rowIn(q, B.id); await q.locator('#card ui-menu button').first().click(); await q.waitForTimeout(200);
+  await q.evaluate((u) => { Object.values(window.__notionRows)[0].find((x) => x.url === u).__trash = true; }, B.n.url);
+  await tick(q, 21e3); await readIn(q);
+  const open = await q.locator('ui-menu-item[value="state:flight"]').first().isVisible(), from2 = await q.evaluate(() => window.__notionCalls.length), e0 = errs.length;
+  await q.locator('ui-menu-item[value="state:flight"]').first().click(); await tick(q, 3000);
+  say('… and a state chosen after a read took its to-do away changes nothing and breaks nothing: the page shows what it holds now', open && errs.length === e0 && (await writesOf(q, from2)) === 0 && (await q.locator('#card').count()) === 0 && (await q.locator(`.row-t[data-id="${B.id}"]`).count()) === 0, errs.slice(e0).join(' | '));
+  await c.close();
+}
+/** Search, typed into and one of its results chosen. */
+const search = async (q, words, value) => { await q.keyboard.press('ControlOrMeta+k'); await q.locator('#cmdk-input').fill(words); await q.locator(`ui-command-item[value="${value}"]`).click(); await q.waitForTimeout(250); };
+const asleepNot = (d) => d.items.find((x) => picks.plain(x) && !x.n.wake);
+const keptSeen = (q) => q.evaluate(() => Object.keys(window.__dbDocs.get('data/users/u-stand-in/today')?.seen || {}));
+const focusOn = (q) => q.evaluate(() => { const a = document.activeElement; return a && a !== document.body ? `${a.dataset.do || a.id || a.tagName}:${a.dataset.arg || ''}:${a.dataset.id || ''}:${a.closest('#card') ? 'card' : a.closest('.row') ? 'row' : ''}` : 'nothing'; });
+/* 4. Plan ahead on its earliest week, which a read then takes away */
+{
+  const { q, c } = await fresh();
+  await q.locator('.nav-i', { hasText: 'Plan ahead' }).click(); await q.waitForTimeout(150);
+  const earlier = q.locator('.cal-strip [data-do="page"][data-arg="-1"]');
+  let back = 0; while (!(await earlier.isDisabled()) && back < 12) { await earlier.click(); await q.waitForTimeout(80); back++; }
+  const first = await q.locator('[data-menu="dates"] .range').textContent();
+  await q.evaluate(() => { Object.values(window.__notionRows)[0].find((r) => r.Title === 'One from four weeks back').__trash = true; });
+  await tick(q, 21e3);
+  const n = await q.evaluate(() => window.__adopts), e0 = errs.length;
+  await q.locator('#status [data-do="refresh"]').click(); // Fetch again reads the to-dos done before the window too
+  for (let i = 0; i < 40 && (await q.evaluate(() => window.__adopts)) === n; i++) await tick(q, 1000);
+  await tick(q, 1000);
+  const now = (await q.locator('[data-menu="dates"] .range').count()) ? await q.locator('[data-menu="dates"] .range').textContent() : '';
+  say('review before version 8, 4: Plan ahead on an earlier week the record no longer reaches shows the earliest week it has, and nothing breaks', back > 2 && (await q.evaluate(() => window.__adopts)) > n && errs.length === e0 && !!now && now !== first && await earlier.isDisabled() && (await q.locator('.history .agod').count()) > 0, `${back} weeks back; "${first}" → "${now}"; ${errs.slice(e0).join(' | ')}`);
+  await c.close();
+}
+/* 5, 6 and 8. For agents, what counts as seen, and a snoozed to-do opened from search */
+{
+  const { q, c } = await fresh();
+  const d = await dataOf(q), byId = new Map(d.items.map((x) => [x.id, x]));
+  await search(q, 'For agents', 'shortwalk:agents'); await q.waitForSelector('#card-title');
+  const walked = (await q.locator('.index .ix').evaluateAll((l) => l.map((b) => b.dataset.id))).map((id) => byId.get(id));
+  say('review before version 8, 5: For agents goes through to-dos with a brief for an agent, never a prep or a decision sheet', walked.length > 0 && walked.every((x) => x.start.sheet === 'brief') && d.items.some((x) => x.start.sheet === 'prep' && x.ready), walked.map((x) => `${x.title} (${x.start.sheet})`).join(', '));
+  await tick(q, 2000);
+  say('review before version 8, 6: the to-do a walk puts in focus counts as seen', walked[0].unread && (await keptSeen(q)).includes(walked[0].id), `${walked[0].title}: unread ${walked[0].unread}`);
+  await q.locator('.back').first().click(); await q.waitForTimeout(150);
+  const fresh1 = d.items.find((x) => x.unread && x.state === 'todo' && !x.snz && !walked.includes(x) && !x.start.prep);
+  await search(q, fresh1.title, `open:${fresh1.id}`); await tick(q, 2000);
+  say('… and so does one opened from search: its row loses its dot, and the look is kept', (await q.locator('#card-title').textContent()).trim() === fresh1.title && (await q.locator(`.row:has(.row-t[data-id="${fresh1.id}"])`).count()) === 1 && (await q.locator(`.row[data-unread]:has(.row-t[data-id="${fresh1.id}"])`).count()) === 0 && (await keptSeen(q)).includes(fresh1.id), fresh1.title);
+  // seeing a to-do that is back for a reason clears the reason in the record, and its card says it all the same
+  const back = d.items.find((x) => x.n.wake);
+  await search(q, back.title, `open:${back.id}`);
+  const told = await q.locator('#card .cue[data-tone="info"]').allTextContents();
+  await rowIn(q, asleepNot(d).id); await rowIn(q, back.id);
+  say('… a to-do back for a reason says why on its card, opened from search or from its row, as the reason is cleared in the record', told.join() === `Back: ${back.n.wake}` && (await q.locator('#card .cue[data-tone="info"]').count()) === 1 && (await q.evaluate((u) => Object.values(window.__notionRows)[0].find((r) => r.url === u)['Wake reason'], back.n.url)) == null, told.join());
+  const asleep = d.items.find((x) => x.snz);
+  await search(q, asleep.title, `open:${asleep.id}`);
+  say('review before version 8, 8: a snoozed to-do opened from search has its row beside its card: Snoozed is unfolded', (await q.locator('#card-title').textContent()).trim() === asleep.title && await q.locator(`.row-t[data-id="${asleep.id}"]`).isVisible() && (await q.locator('.bh-fold[data-arg="snz"]').getAttribute('aria-expanded')) === 'true', asleep.title);
+  await c.close();
+}
+/* 7. a group folded on a page of version 7, kept under its name alone */
+{
+  const { q, c } = await fresh({ seed: { shut: { Website: true, waiting: true } } });
+  await work0(q);
+  await q.locator('[data-do=group][data-arg="area"]').click(); await q.waitForTimeout(150);
+  const first = await q.locator('.bands > .band .bh-fold').first().evaluate((b) => [b.dataset.arg, b.getAttribute('aria-expanded')]);
+  say('review before version 8, 7: a group folded under its old name is still folded: the largest area, which Work would open', first.join() === 'work:area:Website,false', first.join());
+  await c.close();
+}
+/* 10. a phone: the list ends with the fetched time, after a list control is changed too */
+{
+  const { q, c } = await fresh({ viewport: { width: 390, height: 844 } });
+  const foot = () => q.locator('.list-foot [data-asof]').textContent();
+  const before = (await foot()).trim();
+  await q.locator('[data-menu="controls"]').click(); await q.waitForTimeout(200);
+  await q.locator('[data-options="controls"] label', { hasText: 'Show latest activity' }).click(); await q.waitForTimeout(200);
+  say('review before version 8, 10: on a phone, changing a list control leaves the fetched time at the list’s end', /^Fetched \d\d:\d\d/.test(before) && (await foot()).trim() === before && (await q.locator('.bands .row[data-act]').count()) > 0, `"${before}" → "${(await foot()).trim()}"`);
+  await c.close();
+}
+/* 11. a prep marked read before case counted stays read; marked again, a change of its capitals alone asks for it to be read again */
+{
+  const peek = await fresh(), p = (await dataOf(peek.q)).days[0].meetings.find((m) => m.prep).prep; await peek.c.close();
+  const { q, c } = await fresh({ seed: { prepRead: { [`${p.id}/${p.day}/${hash(p.text)}`]: '2026-12-03T10:00:00.000Z' } } });
+  await q.locator('.nav-i', { hasText: 'Plan ahead' }).click(); await q.waitForTimeout(150);
+  const block = q.locator(`.prep-open[data-arg="${p.id}"]`), pressed = () => q.locator('.cal-prep [data-do="readprep"]').getAttribute('aria-pressed');
+  const kept = /, read$/.test(await block.getAttribute('aria-label'));
+  await block.click(); await q.waitForTimeout(200);
+  const shown = await pressed();
+  await q.locator('.cal-prep [data-do="readprep"]').click(); await q.waitForTimeout(200); const unread = await pressed();
+  await q.locator('.cal-prep [data-do="readprep"]').click(); await q.waitForTimeout(200); const again = await pressed();
+  say('review before version 8, 11: a prep marked read on an earlier page is still read, and can be marked unread and read again', kept && shown === 'true' && unread === 'false' && again === 'true', `${kept} ${shown} ${unread} ${again}`);
+  await q.evaluate((id) => { const m = Object.values(window.__notionRows)[4].find((r) => r.url.endsWith(id)); m.Prep = m.Prep.toUpperCase(); }, p.id);
+  await tick(q, 21e3); await readIn(q);
+  say('… and a prep whose capitals alone changed since is to be read again', (await pressed()) === 'false' && /[A-Z]{4}/.test(await q.locator('.cal-prep .draft').textContent()), await pressed());
+  await c.close();
+}
+/* 15. a read's redraw gives the keyboard its place back: a pill, a card's action, a row, and the row beside one the read took */
+{
+  const { q, c } = await fresh();
+  const d = await dataOf(q), [A, B] = d.items.filter(picks.plain);
+  await work0(q);
+  await rowIn(q, A.id); await q.keyboard.press('Tab'); // the keyboard is in use from here on
+  await q.locator('[data-do=group][data-arg="area"]').focus(); await readIn(q);
+  const pill = await focusOn(q);
+  await q.locator('#card .f-bar [data-do="done"]').focus(); await readIn(q);
+  const action = await focusOn(q);
+  await q.locator(`.row-t[data-id="${B.id}"]`).focus(); await readIn(q);
+  const row = await focusOn(q);
+  const beside = await q.locator(`.row:has(.row-t[data-id="${B.id}"])`).evaluate((r) => [r.nextElementSibling, r.previousElementSibling].find((x) => x?.matches('.row'))?.querySelector('.row-t')?.dataset.id);
+  await q.evaluate((u) => { Object.values(window.__notionRows)[0].find((x) => x.url === u).__trash = true; }, B.n.url);
+  await tick(q, 21e3); await readIn(q);
+  const after = await focusOn(q);
+  say('review before version 8, 15: a redraw after a read leaves the keyboard where it was: on its pill, its action in the card, its row; and beside a row the read took away', pill === 'group:area::' && action === `done::${A.id}:card` && row === `show::${B.id}:row` && !!beside && after === `show::${beside}:row`, [pill, action, row, after].join(' | '));
+  await c.close();
+}
+/* a reply planned for another day, and one taken off its day: both as the owner left them after a read */
+{
+  const { q, c } = await fresh();
+  const [A, B] = (await dataOf(q)).items.filter((x) => picks.message(x) && !x.day && !x.slot);
+  const today = (id) => q.locator(`.row:has(.row-t[data-id="${id}"]) .row-due`).textContent();
+  await rowIn(q, A.id); const was = (await today(A.id)).trim();
+  await planThirdDay(q); await q.waitForTimeout(300);
+  const planned = (await today(A.id)).trim();
+  await tick(q, 25e3); await readIn(q);
+  say('a reply the owner planned for another day is not on today, before a read and after it', was === 'Today' && planned === '' && (await today(A.id)).trim() === '', `"${was}" → "${planned}" → "${(await today(A.id)).trim()}"`);
+  await rowIn(q, B.id); await q.locator('#card [data-do=plan]').click(); await q.locator('.planner [data-unplan]').click(); await q.waitForTimeout(300);
+  const off = (await today(B.id)).trim();
+  await tick(q, 25e3); await readIn(q);
+  await q.locator('.nav-i', { hasText: 'Plan ahead' }).click(); await q.waitForTimeout(200);
+  say('… and a reply taken off its day (No time yet) stays off it through a read: no suggested time comes back', off === '' && (await q.locator(`.col .blk[data-id="${B.id}"]`).count()) === 0 && (await q.locator(`.pool .poolrow[data-id="${B.id}"]`).count()) === 1, off);
+  await c.close();
+}
 console.log(errs.length ? `ERRORS\n${[...new Set(errs)].join('\n')}` : 'no errors logged');
 await browser.close();
 process.exit(fails || errs.length ? 1 : 0);

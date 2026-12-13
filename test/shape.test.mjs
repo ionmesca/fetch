@@ -64,6 +64,28 @@ test('a prep linked to its meeting: the meeting\'s title, day, times and link', 
   assert.equal(byTitle('Tidy the icon set').meet, undefined);
 });
 
+test('a prep draft on a to-do linked to two meetings goes to the meeting it is for; when that cannot be told, each keeps its own prep', () => {
+  const url = (n) => `https://www.notion.so/${String(n).padStart(32, '0')}`, at = (h, m = 0) => new Date(`2026-12-04T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00+01:00`).toISOString();
+  const meeting = (n, title, h, more = {}) => ({ url: url(n), Title: title, 'date:Start:start': at(h), 'date:End:start': at(h, 45), 'All day': '__NO__', Kind: 'Meeting', Attendees: '[]', RSVP: 'Accepted', Prep: `What ${n} is about.`, 'Meeting URL': `https://zoom.us/j/${n}`, ...more });
+  const todo = { url: url(1), Title: 'Bring the numbers', Status: 'Not started', Type: 'Meeting prep', Meeting: JSON.stringify([url(11), url(12)]) };
+  const draft = (more = {}) => ({ url: url(21), 'To-do': JSON.stringify([url(1)]), Kind: 'Prep', Text: 'The numbers to bring.', Where: 'Meeting "Budget review"', State: 'Ready', 'date:Made at:start': at(8), ...more });
+  const read = (p, meetings) => { const P = toPage({ todos: [todo], prepared: [p], sessions: [], events: [], meetings }, { person: PERSON }), all = P.days.flatMap((d) => d.meetings); return { meet: P.items[0].meet?.title, on: (title, h) => all.find((m) => m.title === title && m.s === h * 60)?.prep }; };
+  // told by the title its Where names: the second of the two linked meetings
+  let got = read(draft(), [meeting(11, 'Design review', 11), meeting(12, 'Budget review', 14)]);
+  assert.deepEqual([got.on('Budget review', 14).text, got.on('Budget review', 14).draft, got.on('Budget review', 14).todo], ['The numbers to bring.', pageId(url(21)), pageId(url(1))]);
+  assert.deepEqual([got.on('Design review', 11).text, got.on('Design review', 11).draft], ['What 11 is about.', undefined], 'the other meeting keeps its own prep');
+  assert.equal(got.meet, 'Budget review', 'and the to-do shows the meeting its draft is for');
+  // told by its target, where the titles are the same
+  got = read(draft({ Where: 'Meeting "Review"', 'Target URL': 'https://zoom.us/j/12' }), [meeting(11, 'Review', 11), meeting(12, 'Review', 14)]);
+  assert.deepEqual([got.on('Review', 11).draft, got.on('Review', 14).draft], [undefined, pageId(url(21))]);
+  // not to be told (one title, one link): the draft is on neither, and the to-do names no meeting
+  got = read(draft({ Where: 'Meeting "Review"', 'Target URL': 'https://zoom.us/j/0' }), [meeting(11, 'Review', 11, { 'Meeting URL': 'https://zoom.us/j/0' }), meeting(12, 'Review', 14, { 'Meeting URL': 'https://zoom.us/j/0' })]);
+  assert.deepEqual([got.on('Review', 11).text, got.on('Review', 14).text, got.meet], ['What 11 is about.', 'What 12 is about.', undefined]);
+  // an occurrence that is over is no candidate: the one still to come has the draft
+  got = read(draft({ Where: 'Meeting "Review"', 'Target URL': 'https://zoom.us/j/0' }), [meeting(11, 'Review', 8, { 'Meeting URL': 'https://zoom.us/j/0' }), meeting(12, 'Review', 14, { 'Meeting URL': 'https://zoom.us/j/0' })]);
+  assert.deepEqual([got.on('Review', 14).draft, got.meet], [pageId(url(21)), 'Review']);
+});
+
 test('sessions as the record holds them: tool, state, who started it, when, result and link, oldest first', () => {
   const [r] = byTitle('Migrate the old banners').runs;
   assert.deepEqual([r.tool, r.logo, r.state, r.by, r.when, r.url], ['Claude Code', 'claude-code', 'finished', 'runner', '07:40', 'https://claude.ai/code/session_banners']);
@@ -430,6 +452,21 @@ test('impact: read from the To-dos property onto open and done to-dos, empty whe
   assert.equal(byTitle('Decide the empty state wording').impact, 'high');
   assert.equal(todoOf({ url: 'https://www.notion.so/x', Impact: ' medium ' }).impact, 'medium');
   assert.equal(todoOf({ url: 'https://www.notion.so/x', Impact: 'Huge' }).impact, null);
+});
+
+test('a done to-do for Track progress: who it was with, the tool it came through, where the automation closed it, and what it moved', () => {
+  const shown = D.closed.filter((x) => x.moved);
+  assert.deepEqual(shown.map((x) => [x.title, x.impact, x.moved.logo, x.moved.date === x.day, x.people.includes(x.moved.who), x.moved.person.startsWith(`${x.moved.who} `)]), [['Fix the tooltip delay', 'high', 'slack', true, true, true], ['Reply about the logo', 'high', 'slack', true, true, true]], 'two whole lines of evidence, each naming one of the to-do\'s people; the one with parts missing is none');
+  assert.match(shown[0].moved.headline, /^\w+ closed 4 support tickets after your fix\.$/); assert.match(shown[0].moved.url, /^https:\/\/example\.slack\.com\//);
+  const today = D.closed.filter((x) => x.day === D.today);
+  assert.ok(today.length && today.every((x) => x.closedIn === 'github'), 'closed by the automation today: its closing names the tool');
+  assert.ok(D.closed.some((x) => !x.closedIn && x.entry), 'closed by the person: no closing tool, only the one it came through');
+  assert.ok(D.closed.some((x) => x.people.length === 2) && D.closed.some((x) => !x.people.length) && D.closed.every((x) => !x.people.includes('Robin')));
+  assert.equal(todoOf({ url: 'https://www.notion.so/x' }).reasons, null, 'a record without Field reasons reads as none');
+  const row = { url: 'https://www.notion.so/00000000000000000000000000000001', Title: 'Done with the owner on it', Status: 'Done', People: JSON.stringify([PERSON, 'Nora Reed']), 'date:Done at:start': '2026-12-03T10:00:00+01:00', Impact: 'High', 'Field reasons': `Moved: You shipped it. | ${PERSON} | 2026-12-03 | "Mine." | https://example.com/m` };
+  const own = toPage({ todos: [row] }, { person: PERSON }).closed[0];
+  assert.deepEqual([own.people, own.moved], [['Nora'], null], 'the owner is never among the people, nor the one who was moved');
+  assert.equal(toPage({ todos: [], past: [{ ...row, Area: 'Old area', 'Area sticker': '🧭' }] }, { person: PERSON }).areas['Old area'], '🧭', 'an area only earlier done work is in keeps its sticker');
 });
 
 test('the working days behind: each one\'s meetings counted and its longest stretch free of them, 9:00 to 18:00', () => {

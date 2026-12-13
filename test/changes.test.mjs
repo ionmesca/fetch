@@ -78,16 +78,64 @@ test('No time yet clears the time, the day and being on today', () => {
   assert.deepEqual([t.slot, t.day, t.ready], [null, null, false]);
 });
 
-test('put back: a to-do is as it was before the sitting’s first change, whatever came after', () => {
+test('No time yet holds through a re-read: a drafted reply is not put back on today, until it is planned or the record gives it a day', () => {
+  // a reply with no day: the record has nothing to write for "not today", and reads it as prepared for today each time
+  const held = [message('a')]; edit.unplan(held[0]);
+  const again = () => read({ items: [message('a')] });
+  let [a] = edit.merge(held, again(), false);
+  assert.deepEqual([a.ready, a.slot, a.day], [false, null, null], 'still off today after the read');
+  [a] = edit.merge([a], again(), false);
+  assert.equal(a.ready, false, 'and after the next');
+  // the record gives it a day, or the owner's own time (set elsewhere): the record is followed again
+  assert.equal(edit.merge([a], read({ items: [message('a', { day: TODAY })] }), false)[0].ready, true);
+  const planned = edit.merge([a], read({ items: [message('a', { day: '2026-12-07', slot: { day: '2026-12-07', s: 600, e: 660, set: true } })] }), false)[0];
+  assert.deepEqual([planned.ready, planned.slot.day], [true, '2026-12-07']);
+  assert.equal(edit.merge([planned], again(), false)[0].ready, true, 'the hold ended with it');
+  // planned again on the page, it is no longer set aside
+  edit.plan(a, { day: TODAY, s: 600, e: 630 }, TODAY);
+  assert.equal(edit.merge([a], again(), false)[0].ready, true);
+});
+
+test('put back on a closed to-do undoes the close alone: a message sent or a session started before it stays', () => {
   const t = message('a', { day: TODAY });
-  const before = structuredClone(t);
   make(t, (x) => edit.sent(x, '2026-12-04T09:40:00.000Z'));
-  make(t, (x) => edit.snooze(x, { day: '2026-12-07', min: 540 }));
   make(t, (x) => edit.done(x, 1234));
   edit.putBack(t);
-  assert.deepEqual([t.state, t.waitingOn, t.waitingSince, t.start, t.ready, t.day, t.slot, t.flightBy], [before.state, null, null, before.start, true, TODAY, null, null]);
-  assert.deepEqual([t.done, t.doneAt, t.gone, t.snz, t.acted, t.ended, t.was], [null, null, false, null, null, false, undefined]);
-  const s = make(todo('b'), edit.started); edit.putBack(s);
+  assert.deepEqual([t.state, t.waitingOn, t.waitingSince, t.start.kind, t.acted], ['waiting', 'Mo', '2026-12-04T09:40:00.000Z', 'do', 'Sent · waiting on Mo'], 'it waits again, its message still sent');
+  assert.deepEqual([t.done, t.doneAt, t.gone, t.ended], [null, null, false, false]);
+  // its line is back with it, and that line's Undo is what takes the send back
+  edit.putBack(t);
+  assert.deepEqual([t.state, t.waitingOn, t.waitingSince, t.start.kind, t.ready, t.day, t.acted, t.was], ['todo', null, null, 'message', true, TODAY, null, undefined]);
+  const s = make(make(todo('b'), edit.started), edit.notMine); edit.putBack(s);
+  assert.deepEqual([s.state, s.flightBy, s.gone], ['flight', 'you', false], 'started, then not mine, then put back: still started');
+  const m = make(make(todo('c', { state: 'maybe', start: { kind: 'do', ask: true } }), edit.mine), (x) => edit.done(x, 1234)); edit.putBack(m);
+  assert.deepEqual([m.state, m.start.ask, m.done], ['todo', false, null], 'taken as mine, then done, then put back: still mine');
+  const z = make(make(todo('d'), (x) => edit.snooze(x, { day: '2026-12-07', min: 540 })), (x) => edit.done(x, 1234)); edit.putBack(z);
+  assert.deepEqual([z.snz, z.done], [null, null], 'put back, a to-do is awake');
+});
+
+test('undo on a line: as it was before the change that gave the to-do its line, whatever was done before that', () => {
+  // sent, then snoozed: the line says it was sent, and its Undo takes both back
+  const t = message('a', { day: TODAY });
+  make(t, (x) => edit.sent(x, '2026-12-04T09:40:00.000Z'));
+  make(t, (x) => edit.snooze(x, { day: '2026-12-07', min: 540 }));
+  edit.putBack(t);
+  assert.deepEqual([t.state, t.waitingOn, t.start.kind, t.snz, t.acted, t.was], ['todo', null, 'message', null, null, undefined]);
+  // sent, they replied (the line is gone), then snoozed: Undo on the snoozed line wakes it, and the message stays sent
+  const u = message('b');
+  make(u, (x) => edit.sent(x, '2026-12-04T09:40:00.000Z'));
+  make(u, edit.replied);
+  make(u, (x) => edit.snooze(x, { day: '2026-12-07', min: 540 }));
+  edit.putBack(u);
+  assert.deepEqual([u.state, u.start.kind, u.snz], ['todo', 'do', null]);
+  // snoozed and woken, planned, then started: Undo of the start keeps the plan made in between
+  const v = todo('c');
+  make(v, (x) => edit.snooze(x, { day: '2026-12-07', min: 540 })); make(v, edit.wake);
+  edit.plan(v, { day: '2026-12-07', s: 600, e: 660 }, TODAY);
+  make(v, edit.started);
+  edit.putBack(v);
+  assert.deepEqual([v.state, v.flightBy, v.slot, v.day], ['todo', null, { day: '2026-12-07', s: 600, e: 660, set: true }, '2026-12-07']);
+  const s = make(todo('d'), edit.started); edit.putBack(s);
   assert.deepEqual([s.state, s.flightBy], ['todo', null], 'a to-do started here had no session before');
 });
 

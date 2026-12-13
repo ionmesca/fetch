@@ -1035,7 +1035,6 @@ html,body{overscroll-behavior:none}
   }
 }
 /* A quiet button at a row's end keeps its label, not its box, on the edge. */
-.keyrow>.k-button[data-variant="ghost"]{margin-inline-end:calc(-1 * var(--ls-space-m))}
 .main{min-inline-size:0;padding-block:var(--ls-space-xxl) calc(var(--ls-space-xxl) * 2)}
 /* The frame (kit gap), as in Linear: on a wide screen the page itself never scrolls. The navigation, and each part
    of a view's sheet, scroll on their own, the sheet runs to the foot of the window, and a thin footer sits under
@@ -1063,20 +1062,20 @@ html,body{overscroll-behavior:none}
 .swap>*{grid-area:1/1}
 .swap>[aria-hidden]{visibility:hidden}
 /* Scroll bars: thin, in the theme's greys, darker while the pointer is over what scrolls. */
-html,.side,.f-body,.ages,.cal,.ago,.bands,.stage,.pool,.index,.sheet,.keys{scrollbar-width:thin;scrollbar-color:var(--ls-neutral-5) transparent}
+html,.side,.f-body,.cal,.ago,.bands,.stage,.pool,.index,.sheet,.keys{scrollbar-width:thin;scrollbar-color:var(--ls-neutral-5) transparent}
 /* A sheet (kit gap): the one white surface a view's content sits on, under its heading. The kit's Card without its
    padding, since a sheet's parts bring their own. It may hold two parts side by side, a hairline between them: a list or
    a grid, and the to-do that was opened from it. */
 .app .sheet{--k-pad:0;--k-pad-top:0;--k-pad-bottom:0;--k-gap:0;padding:0;gap:0;margin-block-start:var(--ls-space-l);min-inline-size:0}
 .f-title,.k-display{text-wrap:balance}
-.ctx,.ans,.ev-x,.draft p{text-wrap:pretty}
+.ctx,.ev-x,.draft p{text-wrap:pretty}
 @media (hover:hover) and (pointer:fine){
   .blk:hover .grip::after{opacity:1;transition-duration:var(--ls-hover-in)}
   .nav-i:hover:not([aria-current="page"]),.ix:hover:not([aria-current="true"]),.upnext:hover,.snz-pick:hover{background:var(--ls-quiet);transition-duration:var(--ls-hover-in)}
   .row:hover:not([aria-current="true"]){--fill:var(--row-bg)}
   .row-snz:hover{color:var(--ls-neutral-10);background:var(--ls-quiet-strong)}
   :is(.bands,.bands-x) .bh:hover{background:var(--ls-quiet-strong)}
-  :is(.side,.f-body,.ages,.bands,.stage,.pool,.index,.cal,.sheet):hover{scrollbar-color:var(--ls-neutral-7) transparent}
+  :is(.side,.f-body,.bands,.stage,.pool,.index,.cal,.sheet):hover{scrollbar-color:var(--ls-neutral-7) transparent}
   /* What is not needed until the pointer is there: a row's snooze, the tick a mark would become. */
   .row .row-acts{display:flex;opacity:0;transition:opacity var(--ls-hover-out)}
   .row:hover .row-acts,.row-acts:focus-within{opacity:1;transition-duration:var(--ls-hover-in)}
@@ -1092,18 +1091,16 @@ html,.side,.f-body,.ages,.cal,.ago,.bands,.stage,.pool,.index,.sheet,.keys{scrol
   @media (prefers-reduced-motion:no-preference){.sky[aria-checked="false"]:hover .sun .tilt,.sky[aria-checked="true"]:hover .moon .tilt{rotate:-8deg}}
   .split-h:hover::after{inset-inline-start:calc(50% - var(--ls-border-l) / 2);inline-size:var(--ls-border-l);background:var(--ls-neutral-7);transition-duration:var(--ls-hover-in)}
   :is(.kb,.poolrow):hover{background:var(--ls-quiet-strong)}
-  .dot:hover{background:var(--ls-quiet-strong)}
 }
 /* Pressed: the answer a finger gets the moment it lands, since touch has no hover (and a mouse gets one step more
    than its hover). A fill for what has one, the tick gives a little, a plain word darkens. A row is pressed through
    its title, which covers it, so pressing its tick or its snooze does not light the row. */
-:is(.nav-i:not([aria-current="page"]),.ix:not([aria-current="true"]),.upnext,.snz-pick,.row-snz,.kb,.poolrow,.dot,.mix-r,.pc,.ic,.bdg:not([aria-pressed="true"]),button.shelf-day:not([aria-pressed="true"]),.place:not([aria-pressed="true"]),.urgent-l,a.rel):active{background:var(--ls-quiet-strong);transition-duration:var(--ls-hover-in)}
+:is(.nav-i:not([aria-current="page"]),.ix:not([aria-current="true"]),.upnext,.snz-pick,.row-snz,.kb,.poolrow,.urgent-l,a.rel):active{background:var(--ls-quiet-strong);transition-duration:var(--ls-hover-in)}
 .row:not([aria-current="true"]):has(button.row-t:active){--fill:var(--ls-quiet-strong)}
 :is(.bands,.bands-x) .bh:has(button.bh-fold:active){background:var(--ls-quiet-strong)}
 button.k-chip:active{background-color:var(--ls-neutral-5)}
 button.st:active{scale:96%}
 :is(.bh-fold,.back,button.agob,a.ev-w,.k-toggle-group button):active{color:var(--ls-neutral-10)}
-:is(button.dl-t,.head-say a):active{text-decoration-color:currentColor}
 :is(.prep,.cue) .k-button[data-variant="ghost"]:active{background-color:var(--ls-neutral-5)}
 .blk:active:not(:has(>.grip:active)){translate:0 var(--ls-press)}
 
@@ -1138,11 +1135,6 @@ button.st .ico{opacity:0;transition:opacity var(--ls-hover-out)}
 /* ---------- the day's sentence, and a walk's head ---------- */
 .hello{display:flex;flex-direction:column;gap:var(--ls-space-m)}
 [data-part="meet"]{background:var(--ls-neutral-6)}
-.keyrow{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-xs) var(--ls-space-l);margin:0;font-size:var(--ls-text-m);line-height:var(--ls-leading-m);color:var(--ls-neutral-9)}
-.key{display:inline-flex;align-items:center;gap:var(--ls-space-xs);padding:0;border:0;background:none;color:inherit;white-space:nowrap;font-variant-numeric:tabular-nums}
-.key b{font-weight:var(--ls-weight-medium);color:var(--ls-neutral-10)}
-.key i{flex:none;inline-size:var(--ls-space-s);block-size:var(--ls-space-s);border-radius:var(--ls-radius-xs)}
-.keyrow .k-button,.keyrow .more{margin-inline-start:auto}
 .hello.chunk{gap:var(--ls-space-xs)}
 .back{align-self:flex-start;display:inline-flex;align-items:center;gap:var(--ls-space-xs);padding:0;border:0;background:none;color:var(--ls-neutral-9);font-weight:var(--ls-weight-medium);cursor:pointer}
 /* A walk's sheet: the walk's index, and beside it the to-do in focus. */
@@ -1172,7 +1164,7 @@ button.st .ico{opacity:0;transition:opacity var(--ls-hover-out)}
 /* the state, and the menu that sets it: its box and its name, a quiet button that reads as a property */
 .st-pick{--k-font:var(--ls-text-s);display:inline-flex;align-items:center;gap:var(--ls-space-xs);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-medium);color:var(--ls-neutral-10)}
 .f-top .k-button.st-pick{padding-inline:var(--ls-space-s);margin-inline-start:calc(-1 * var(--ls-space-s))}
-span.st-pick{padding:var(--ls-space-xxs) var(--ls-space-s)}
+span.st-pick{padding:var(--ls-space-xxs) var(--ls-space-s);white-space:nowrap}
 .st-pick .ico{color:var(--ls-neutral-8)}
 .focus .f-title{margin:0;font-size:var(--ls-text-l);line-height:var(--ls-leading-l);font-weight:var(--ls-weight-heavy);letter-spacing:var(--ls-tracking-tight);overflow-wrap:anywhere;text-wrap:balance;outline:none}
 /* The properties: one line of what it is, one of when (its plan, then its due day). */
@@ -1282,8 +1274,7 @@ dialog.planner{--gap:var(--ls-space-m);--width:calc(9 * var(--ls-space-xxl));pos
 /* Where it stands, said once: snoozed, waiting, back for a reason (blue). Waiting's fill is mixed from the waiting box's
    own colour, so it is one amber in both themes (kit gap: the theme's warning-soft is another hue on a dark page). */
 .cue{--k-font:var(--ls-text-s);display:flex;align-items:center;gap:var(--ls-space-s);padding:var(--ls-space-s) var(--ls-space-s) var(--ls-space-s) var(--ls-space-m);border-radius:var(--ls-radius-l);background:var(--ls-quiet);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9)}
-.cue p{flex:1 1 auto;margin:0;min-block-size:var(--ls-space-l);display:flex;align-items:center}
-.cue p{display:block;padding-block:calc((var(--ls-space-l) - var(--ls-leading-s)) / 2)}
+.cue p{flex:1 1 auto;margin:0;min-block-size:var(--ls-space-l);padding-block:calc((var(--ls-space-l) - var(--ls-leading-s)) / 2)}
 .cue b{font-weight:var(--ls-weight-medium);color:var(--ls-neutral-10)}
 .cue[data-tone="info"]{background:var(--ls-cat-2-soft)}
 .cue>.k-button{flex:none}
@@ -1446,8 +1437,6 @@ ui-popover-content.options:is([data-options=dates],[data-options=ranges]){inline
   .pick:not(.k-button):hover,.option:hover{background:var(--ls-quiet)}
 }
 .pick:not(.k-button):active,.picker[data-open] .pick:not(.k-button),.option:active{background:var(--ls-quiet-strong)}
-#pr-imp .qh{gap:var(--ls-space-xxs)}
-#pr-imp .picker{margin:0}
 .pick.impact-help{justify-content:center;inline-size:var(--ls-space-xl);padding:0}
 .impact-help span{display:grid;place-items:center;inline-size:var(--ls-leading-s);block-size:var(--ls-leading-s);border:var(--ls-border-m) solid currentColor;border-radius:var(--ls-radius-full);color:var(--ls-neutral-8);font-size:var(--ls-text-xs);font-weight:var(--ls-weight-heavy)}
 ui-popover-content.options[data-options="impact"]{padding:var(--ls-space-m);gap:var(--ls-space-s);inline-size:min(calc(7 * var(--ls-space-xxl)),100vw - var(--ls-space-m))}
@@ -1682,387 +1671,462 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
   .row-a{visibility:hidden}
 }
 
-/* ---------- Progress (kit gap: charts): one long page that scrolls under its header, the only view that does (the
-   frame, below). One sheet: the sentence, then the sections full width, one under the other, a hairline between, each
-   opening the same way: its question, the answer xxs under it, its key s under that, its picture l under, its list
-   after. Between sections there is twice xxl and a hairline: a page with room. Every picture has two columns, the
-   label column (--gut) and the chart, so the charts share one left edge, and the charts that run over the range share
-   their day columns too. */
-/* --ink: the sticker set's outline (pup/stickers/). The shelf's lengths come from signals.mjs (SHELF, shelfFit) through main.js. */
-.prog{--gut:calc(var(--ls-space-xxl) * 5);--paper:#fff;--ink:#11192A;container:prog/inline-size}
-.app .sheet.prog{display:flex;flex-direction:column}
-.gut{display:grid;grid-template-columns:var(--gut) minmax(0,1fr);column-gap:var(--ls-space-xl);align-items:end}
-.pr{overflow-wrap:anywhere;display:flex;flex-direction:column;min-inline-size:0;padding:var(--ls-space-xxl) var(--ls-space-xl);border-block-start:var(--ls-border-s) solid var(--ls-border-color)}
-.qh{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-xs) var(--ls-space-m);min-block-size:var(--ls-space-xl)}
-.qh>:not(h2){margin-inline-start:auto}
-.pr h2{font-size:var(--ls-text-l);line-height:var(--ls-leading-l);font-weight:var(--ls-weight-heavy);letter-spacing:var(--ls-tracking-tight);outline:none}
-.ans{margin-block-start:var(--ls-space-xxs);font-size:var(--ls-text-m);line-height:var(--ls-leading-m);color:var(--ls-neutral-9);max-inline-size:68ch}
-.ans b{font-weight:var(--ls-weight-medium);color:var(--ls-neutral-10)}
-.ans .art{font-size:var(--ls-text-l);vertical-align:-.3em}
-.good,.ans b.good{color:var(--ls-success)}
-.pr figure{margin:var(--ls-space-l) 0 0;min-inline-size:0}
-.keyrow.small{font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
-.pr .keyrow{gap:var(--ls-space-xs) var(--ls-space-m)}
-/* What a part means, the same names as Work's bar: done is green, what came in a grey, the pile itself ink. */
-[data-part="done"]{background:var(--ls-success)}
-[data-part="came"]{background:var(--ls-neutral-6)}
-[data-part="asked"]{background:var(--ls-neutral-9);color:var(--ls-neutral-1)}
-[data-part="own"]{background:var(--ls-neutral-5);color:var(--ls-neutral-10)}
-.key i[data-part="open"]{inline-size:var(--ls-space-m);block-size:0;border-radius:0;border-block-start:var(--ls-border-l) solid var(--ls-neutral-10)}
-/* One focus ring for every mark on the page. */
-:is(.stk,.shelf-day,.place,.bdg,.pc,.ic,.dot,.dl-t,.split-p,.src,.fast-c,.dl-pr a,.head-say a):focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
-.mix-r:focus-visible{outline:var(--ls-focus-ring);outline-offset:calc(-1 * var(--ls-focus-offset))}
+/* ---------- Track progress (kit gaps: a spotlight, a sticker shelf, paper stacks, calendar pages). One long sheet
+   that scrolls under its header, the only view that does (the frame, below): nine parts, one under the other, each
+   a claim and a picture. A part keeps the sheet's own surface or takes one of two quiet washes (the page's grey, the
+   accent's soft tint), so the parts read apart without a line between them. The claim is the one place the app
+   speaks this large: it runs between two steps of the type scale with the sheet's width. Everything else is the
+   app's: its text sizes, spacing, corners, fills on hover and press, its float surface for the card, its timings.
+   An object's hover is a lift (transform only, the kit's duration and ease), so a fast pointer retargets it. */
+.prog{container:prog/inline-size;--paper:var(--ls-neutral-3);--edge:var(--ls-neutral-7)}
+.app .sheet.prog{display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;font-variant-numeric:tabular-nums}
+/* The sheet itself scrolls, and a card's two rim layers (::before, ::after, a sheet tall) would scroll with what is
+   in it, a faint line through the page: this one sheet goes without them. Its head, shadow and corners are as ever. */
+.app .sheet.prog::before,.app .sheet.prog::after{content:none}
+/* How far a drawing moves under the pointer, pinned and pressed. With reduced motion nothing grows or lifts: the fill says it. */
+.prog{--grow:1.1;--pin:1.14;--give:.96;--rise:calc(-1 * var(--ls-space-xxs))}
+@media (prefers-reduced-motion:reduce){.prog{--grow:1;--pin:1;--give:1;--rise:0px}}
+.prog>*{flex:none}
+.prog :is(ul,ol){margin:0;padding:0;list-style:none}
+/* A part out of sight is not laid out or painted until it is scrolled to (the sheet is nine screens long); its room
+   is kept, at a guess until it has been seen once. */
+.pg{padding:calc(var(--ls-space-xxl) * 2) var(--ls-space-xl)}
+.pg[data-wash="grey"]{background:var(--ls-neutral-3)}
+.pg[data-wash="warm"]{background:var(--ls-accent-soft)}
+.pg-in{display:flex;flex-direction:column;align-items:center;gap:var(--ls-space-xxl);max-inline-size:calc(var(--ls-space-xxl) * 21);margin-inline:auto;text-align:center}
+.prog .claim{margin:0;max-inline-size:14em;font-size:clamp(var(--ls-text-l),1rem + 4cqi,var(--ls-text-xxl));line-height:110%;font-weight:var(--ls-weight-heavy);letter-spacing:var(--ls-tracking-tight);text-wrap:balance;overflow-wrap:anywhere;outline:none}
+.prog .claim[data-long]{font-size:clamp(var(--ls-text-l),.75rem + 2.5cqi,var(--ls-text-xl))}
+.prog .sub{margin:var(--ls-space-s) 0 0;font-size:var(--ls-text-m);line-height:var(--ls-leading-m);color:var(--ls-neutral-9)}
+/* A claim with its tools beside it; a claim with its picture beside it. Narrow, each goes over the other. */
+.pg-top,.pg-pair{display:flex;align-items:center;justify-content:space-between;gap:var(--ls-space-l) var(--ls-space-xxl);inline-size:100%;text-align:start}
+.pg-say{min-inline-size:0;max-inline-size:9.5em;font-size:clamp(var(--ls-text-l),1rem + 4cqi,var(--ls-text-xxl));line-height:110%;text-wrap:balance}
+.prog .pg-say .claim{display:inline;max-inline-size:none;font-size:1em}
+.pg-say .picker{display:inline-block;vertical-align:.12em;margin-inline-start:var(--ls-space-xxs);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);letter-spacing:0}
+.pg-pair>:first-child{flex:none;inline-size:34%}
+.pg-pair>:last-child{flex:1 1 0;min-inline-size:0}
+.pg-pair p{margin:var(--ls-space-m) 0 0}
+.pg-pic{inline-size:100%}
+/* One focus ring for every object on the page. */
+:is(.pk-art,.pk-name,.stk,.sh-day,.wk,.tally-b,.fkey,.medal,.bdg,.time,.wg-row,.stream,.pt,.tk,.leaf,.sleeper,.todo-l,.strip-l):focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
+:is(.pk-art,.pk-name,.stk,.sh-day,.wk,.tally-b,.fkey,.medal,.bdg,.time,.wg-row,.stream,.pt,.tk,.leaf,.sleeper){padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
+/* How many a mark stands for, when it stands for more than one; and what hatching means. */
+.unit-key{display:inline-flex;align-items:center;gap:var(--ls-space-xs);margin:0;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8)}
+.unit-key .art-f{font-size:var(--ls-text-m)}
+.unit-key .coin{--coin:var(--ls-space-l)}
+.hatch,.sh-col[data-before],.pt[data-before] .stack,.wk[data-before] .wk-bar{background:repeating-linear-gradient(135deg,var(--ls-neutral-5) 0 var(--ls-border-s),transparent var(--ls-border-s) var(--ls-space-xs))}
+.hatch{inline-size:var(--ls-space-m);block-size:var(--ls-space-m);border-radius:var(--ls-radius-xs)}
 
-/* The sentence at the head: the range in four facts, each a link to its section; the level rides in it as a sticker. */
-.head-say{margin:0;padding:var(--ls-space-xxl) var(--ls-space-xl);max-inline-size:calc(68ch + var(--ls-space-xl) * 2);font-size:var(--ls-text-l);line-height:var(--ls-leading-l);color:var(--ls-neutral-9);text-wrap:pretty}
-.head-say a{white-space:nowrap;color:var(--ls-neutral-10);font-weight:var(--ls-weight-medium);text-decoration-line:underline;text-decoration-thickness:var(--ls-border-s);text-underline-offset:.2em;text-decoration-color:var(--ls-neutral-6);border-radius:var(--ls-radius-xs)}
-.head-say a .good{color:var(--ls-success)}
-.head-lv>.art{font-size:var(--ls-text-l);vertical-align:-.2em;rotate:-6deg;filter:var(--lift)}
-.head-say+.pr{border-block-start:var(--ls-border-s) solid var(--ls-border-color)}
-
-/* Before the record began: hatched, said once in place. */
-.before{grid-row:1;grid-column:1/span var(--span);align-self:stretch;display:flex;justify-content:center;padding-block-start:var(--ls-space-s);border-radius:var(--ls-radius-m);background:repeating-linear-gradient(135deg,var(--ls-neutral-4) 0 var(--ls-border-s),transparent var(--ls-border-s) var(--ls-space-xs));pointer-events:none}
-.before span{align-self:flex-start;max-inline-size:calc(100% - var(--ls-space-s));padding:var(--ls-space-xxs) var(--ls-space-xs);border-radius:var(--ls-radius-s);background:var(--ls-neutral-1);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8);text-align:center}
-
-/* The win (kit gaps: a sticker shelf, a level ladder, a burst). The loud part of the page: the done to-dos as House
-   line stickers on a ledge, each tilted its own way, stacked a sticker a to-do so a day's pile is as tall as its count.
-   The level beside it, its medal a sticker too, the ladder under the medal. Colour is the stickers' own and the success
-   green of the ladder; the tools' marks are grey. */
-.places{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-xxs);margin:var(--ls-space-s) 0 0;font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-8)}
-.places-l{margin-inline-end:var(--ls-space-xxs)}
-.place{display:inline-flex;align-items:center;gap:var(--ls-space-xs);padding:var(--ls-space-xxs) var(--ls-space-xs);border:0;border-radius:calc((var(--ls-leading-s) + var(--ls-space-xs)) * .3);background:none;color:var(--ls-neutral-9);font:inherit;cursor:pointer;transition:background-color var(--ls-hover-out),opacity var(--ls-hover-out)}
-.place .tm{color:var(--ls-neutral-8)}
-.place-n{color:var(--ls-neutral-7);font-variant-numeric:tabular-nums}
-.place[aria-pressed="true"]{background:var(--ls-quiet-strong);color:var(--ls-neutral-10)}
-.places:has([aria-pressed="true"]) .place[aria-pressed="false"]{opacity:.55}
-.win{margin-block-start:var(--ls-space-l)}
 /* A sticker stuck on the sheet: a drawing's own white rim is its die-cut edge (pup/stickers/; pup.mjs draws them into
-   these styles as .art[data-art]); an area's emoji gets a paper rim traced round its shape, in both themes, as a chip's
-   sticker does. A short tight shadow lifts either off the page. A tool's mark (.tm) is its own logo. */
-.art,.art-emo{--lift:drop-shadow(0 1px 1px color-mix(in srgb,#000 18%,transparent))}
-:is(.stk,.medal,.confetti,.k-chip-sticker,.bdg,.slot,.lv-r)>.art{filter:var(--lift)}
-.art-emo{--out:max(1px,.06em);display:inline-grid;place-items:center;flex:none;inline-size:1em;block-size:1em;color:var(--paper,#fff);line-height:1;vertical-align:-.15em;filter:drop-shadow(var(--out) 0 0 currentColor) drop-shadow(calc(var(--out) * -1) 0 0 currentColor) drop-shadow(0 var(--out) 0 currentColor) drop-shadow(0 calc(var(--out) * -1) 0 currentColor) var(--lift)}
-.art-emo>span{font-size:.86em;line-height:1}
-/* The blank sticker, the unit's key: a paper disc ringed in the set's ink. */
-.art-blank{display:inline-block;flex:none;inline-size:1em;block-size:1em;border-radius:50%;background:var(--paper,#fff);box-shadow:inset 0 0 0 .075em var(--ink,#11192A),0 0 0 .055em var(--paper,#fff);vertical-align:-.15em}
+   these styles as .art[data-art]). A short tight shadow lifts it off the page. A tool's mark (.tm) is its own logo. */
+.art{--lift:drop-shadow(0 1px 1px color-mix(in srgb,#000 18%,transparent))}
+:is(.medal,.k-chip-sticker,.bdg,.tile,.pk-f,.jacket,.op-h,.pc-l)>.art{filter:var(--lift)}
 .tm{display:inline-grid;place-items:center;flex:none;inline-size:1em;block-size:1em;line-height:0;vertical-align:-.125em}
 .tm>svg{inline-size:100%;block-size:100%}
-/* The level, a plaque standing on the shelf's ledge at its left end: the medal stuck over its top edge, bigger than it
-   (two fifths above the edge, as a chip's sticker hangs past its pill), the level's name, then the ladder, its rungs'
-   stickers in the set's colours, quieter until reached, and the green track to the mark that says the count. Flat at
-   the foot, where the ledge runs on under it to the shelf. */
-/* The win is the container the shelf measures its columns in (a container cannot be a subgrid, so not the shelf). Its
-   first row is as tall as the shelf (main.js, --hr rows) or the plaque with its medal, whichever is taller. */
-.win{container-type:inline-size;grid-template-rows:auto auto;align-items:stretch}
-.lv{--medal:calc(var(--ls-space-xxl) * 2 - var(--ls-space-xs));--lvr:calc((var(--ls-space-xxl) + var(--ls-space-m)) * .3);grid-row:1;align-self:end;position:relative;margin-block-start:calc(var(--medal) * .4);display:flex;flex-direction:column;gap:var(--ls-space-s);min-inline-size:0;padding:calc(var(--medal) * .6 + var(--ls-space-s)) var(--ls-space-l) var(--ls-space-l);border-radius:var(--lvr) var(--lvr) 0 0;background:var(--ls-quiet)}
-.lv::after{content:"";position:absolute;inset-inline:0 calc(-1 * var(--ls-space-xl));inset-block-end:0;border-block-end:var(--ls-border-l) solid var(--ls-neutral-4);pointer-events:none}
-/* the medal's disc lines up with the level's name: the art's air and its tilt put the ink about .17 of it inside its box */
-.medal{position:absolute;inset-block-start:calc(var(--medal) * -.4);inset-inline-start:calc(var(--ls-space-l) - var(--medal) * .17);display:grid;font-size:var(--medal);line-height:0;rotate:-8deg}
-.lv-n{margin:0;font-size:var(--ls-text-m);line-height:var(--ls-leading-m);font-weight:var(--ls-weight-heavy);color:var(--ls-neutral-10)}
-.lv-n span{font-weight:var(--ls-weight-regular);color:var(--ls-neutral-8)}
-.ladder{--rung:var(--ls-text-l);position:relative;block-size:calc(var(--rung) + var(--ls-space-s) + var(--ls-space-xs) + var(--ls-space-xxs) + var(--ls-leading-xs));margin-inline:calc(var(--rung) / 2)}
-.lv-r{position:absolute;inset-block-start:0;inset-inline-start:calc(var(--x) * 100%);translate:-50% 0;font-size:var(--rung);line-height:0;filter:saturate(.4);opacity:.65}
-.lv-r[data-on]{filter:none;opacity:1}
-/* on the dark sheet a desaturated gold turns khaki: locked rungs keep more of their hue and step back by opacity */
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .lv-r:not([data-on]){filter:saturate(.7);opacity:.55}}
-:root[data-theme="dark"] .lv-r:not([data-on]){filter:saturate(.7);opacity:.55}
-.ladder-t{position:absolute;inset-inline:0;inset-block-start:calc(var(--rung) + var(--ls-space-s));block-size:var(--ls-space-xs);border-radius:var(--ls-radius-full);background:var(--ls-quiet-strong)}
-.ladder-t i{display:block;inline-size:calc(var(--at) * 100%);block-size:100%;border-radius:inherit;background:var(--ls-success)}
-.ladder-t::after{content:"";position:absolute;inset-block-start:50%;inset-inline-start:calc(var(--at) * 100%);inline-size:var(--ls-space-s);block-size:var(--ls-space-s);translate:-50% -50%;border-radius:var(--ls-radius-full);background:var(--ls-neutral-10);box-shadow:0 0 0 var(--ls-border-l) var(--ls-neutral-1)}
-.ladder-m{position:absolute;inset-block-end:0;inset-inline-start:calc(var(--at) * 100%);translate:-50% 0;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8);white-space:nowrap;font-variant-numeric:tabular-nums}
-.ladder-m b{font-weight:var(--ls-weight-heavy);color:var(--ls-neutral-10)}
-.confetti{position:absolute;z-index:2;font-size:var(--ls-text-l);line-height:0;pointer-events:none}
-/* The shelf: a column a day, each sticker one cell of the same size across the shelf, stacked from the ledge; --k
-   abreast when the tallest would not fit, the same --k for every column. The cell shrinks to the column when the
-   columns are narrow. A row of room is left above the tallest pile. One light gridline, its value just left of the
-   chart, where B keeps the values of a chart's lines. */
-/* The shelf's rule is signals.mjs's (SHELF, shelfFit): main.js gives the size the rows allow (--cap: 44 px, smaller as
-   the tallest column fills, 28 once a row holds more than one) and the shelf's height in rows (--hr); here the cell is
-   also held to its column's width less a gutter of 8 px, which gives way to 4 before a sticker goes under 28 (--sh-off:
-   what sits beside the shelf in the win). */
-.shelf{--sh-off:calc(var(--gut) + var(--ls-space-xl));--col:calc((100cqi - var(--sh-off)) / var(--n));--cell:min(var(--cap),calc(max(var(--col) - var(--ls-space-s),min(var(--ls-space-xl) - var(--ls-space-xxs),var(--col) - var(--ls-space-xxs))) / var(--k)));grid-row:1/span 2;grid-column:2;position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-template-rows:subgrid;min-inline-size:0}
-.shelf-st{grid-row:1;grid-column:var(--i);position:relative;z-index:1;min-block-size:calc(var(--hr) * var(--cell));display:flex;flex-wrap:wrap-reverse;justify-content:center;align-content:flex-start;padding-inline:max(0px,calc((100% - var(--cell) * var(--k)) / 2));border-block-end:var(--ls-border-l) solid var(--ls-neutral-4)}
-.shelf-grid{font-style:normal;grid-row:1;grid-column:1/-1;align-self:end;position:relative;margin-block-end:calc(var(--g) * var(--cell) + var(--ls-border-l));border-block-start:var(--ls-border-s) solid var(--ls-neutral-4);pointer-events:none}
-.shelf-grid b{white-space:nowrap;position:absolute;inset-block-end:0;inset-inline-end:calc(100% + var(--ls-space-xs));translate:0 50%;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);font-weight:var(--ls-weight-regular);color:var(--ls-neutral-7);font-variant-numeric:tabular-nums}
-.stk{position:relative;display:grid;place-items:center;inline-size:var(--cell);block-size:var(--cell);padding:0;border:0;border-radius:var(--ls-radius-full);background:none;font-size:calc(var(--cell) * 1.04);line-height:0;rotate:var(--r);cursor:pointer;transition:scale var(--ls-duration) var(--ls-ease),rotate var(--ls-duration) var(--ls-ease),opacity var(--ls-duration) var(--ls-ease),filter var(--ls-duration) var(--ls-ease)}
-/* The tool a sticker happened in: a small grey mark on a white tab at its lower corner, held upright. It shows while
-   the shelf is pointed at, and on the stickers a press has lit: the stickers stay clean the rest of the time. */
-.stk-at{position:absolute;inset-inline-end:calc(var(--cell) * -.06);inset-block-end:calc(var(--cell) * -.04);display:grid;place-items:center;inline-size:max(var(--ls-space-m),calc(var(--cell) * .42));block-size:max(var(--ls-space-m),calc(var(--cell) * .42));border-radius:var(--ls-radius-full);background:var(--ls-neutral-1);box-shadow:0 0 0 var(--ls-border-s) var(--ls-border-color);color:var(--ls-neutral-8);font-size:max(var(--ls-text-xxs),calc(var(--cell) * .26));line-height:0;rotate:calc(var(--r) * -1);opacity:0;transition:opacity var(--ls-hover-out)}
-.shelf[data-pick] .stk[data-in] .stk-at,.stk:focus-visible .stk-at{opacity:1}
-.stk:active{scale:.96}
-.stk[aria-pressed="true"]{scale:1.2;rotate:0deg;z-index:1}
-.shelf[data-pick] .stk:not([data-in]){opacity:.3;filter:grayscale(1)}
-/* What is left over a unit: a whole sticker (or mark) drawn at its share of one, never under .45, sitting on the stack.
-   The column's count is printed under it. */
-.stk[data-rest]>:is(.art,.art-emo),.dot[data-rest]>*{scale:max(.45,var(--f));transform-origin:50% 100%}
-/* The unit, at the shelf's foot under the level, where the eye reads the scale: a blank sticker and its worth. */
-.unit-key{display:inline-flex;align-items:center;gap:var(--ls-space-xs);margin:0;font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9);white-space:nowrap}
-.unit-key .art-blank{font-size:var(--ls-text-m);rotate:-6deg}
-.win>.unit-key{grid-row:2;grid-column:1;align-self:start;margin-block-start:calc(var(--ls-space-xs) + var(--ls-space-xxs))}
-.ag-g .unit-key{margin-block-start:var(--ls-space-xs);color:var(--ls-neutral-8)}
-.stk-slot{inline-size:calc(var(--cell) * .8);block-size:calc(var(--cell) * .8);margin:calc(var(--cell) * .1);border:var(--ls-border-m) dashed var(--ls-neutral-5);rotate:0deg;color:var(--ls-neutral-7);font-size:var(--ls-text-s)}
-/* Under the ledge: each day's name and its count, pressable; it lists that day. */
-.shelf-day{grid-row:2;grid-column:var(--i);justify-self:center;display:flex;flex-direction:column;align-items:center;margin-block-start:var(--ls-space-xs);padding:var(--ls-space-xxs) var(--ls-space-xs);border:0;border-radius:calc((var(--ls-leading-xs) * 2 + var(--ls-space-xs)) * .3);background:none;color:var(--ls-neutral-8);font:inherit;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);white-space:nowrap}
-.shelf-day b{font-weight:var(--ls-weight-medium);color:var(--ls-neutral-10);font-variant-numeric:tabular-nums}
-.shelf-day:is(:disabled,span) b{font-weight:var(--ls-weight-regular);color:var(--ls-neutral-7)}
-button.shelf-day:not(:disabled){cursor:pointer;transition:background-color var(--ls-hover-out)}
-.shelf-day[aria-pressed="true"]{background:var(--ls-quiet-strong);color:var(--ls-neutral-10)}
-.shelf-st[data-today]+.shelf-day{color:var(--ls-neutral-10);font-weight:var(--ls-weight-medium)}
-/* The badges as cards, under the shelf: the sticker, the name, the number with its noun. */
-/* The badges as cards, the chip's sticker form at a card's size: the sticker bigger than its card and stuck over its
-   leading edge, two fifths of it hanging past, standing out above and below, tilted 8 degrees back. Each card leaves
-   room before it for the hang and the tilt's swing, so the first sticker's ink starts on the section's edge and a
-   sticker never covers the card before it. */
-.bdgs{--st:calc(var(--ls-space-xxl) * 1.75);--hang:round(calc(var(--st) * .4),1px);--swing:round(calc(var(--st) * .065),1px);display:flex;flex-wrap:wrap;gap:var(--ls-space-l) var(--ls-space-m);margin-block-start:calc(var(--ls-space-xl) + var(--ls-space-s))}
-.bdg{--h:calc(var(--ls-space-xxl) + var(--ls-space-m));position:relative;display:grid;align-content:center;min-block-size:var(--h);margin-inline-start:calc(var(--hang) + var(--swing));padding:var(--ls-space-s) var(--ls-space-l) var(--ls-space-s) calc(var(--st) - var(--hang) + var(--ls-space-s));border:0;border-radius:calc(var(--h) * .3);background:var(--ls-quiet);color:var(--ls-neutral-10);font:inherit;text-align:start;cursor:pointer;transition:background-color var(--ls-hover-out),opacity var(--ls-hover-out)}
-.bdg>.art{position:absolute;inset-inline-start:calc(-1 * var(--hang));inset-block-start:50%;translate:0 -50%;font-size:var(--st);rotate:var(--r);transition:rotate var(--ls-hover-out) var(--ls-ease),scale var(--ls-hover-out) var(--ls-ease)}
-.bdg-n{font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-heavy)}
-.bdg-w{font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-8);font-variant-numeric:tabular-nums}
-.bdg[aria-pressed="true"]{background:var(--ls-quiet-strong);box-shadow:inset 0 0 0 var(--ls-border-l) var(--ls-neutral-10)}
-.bdgs:has([aria-pressed="true"]) .bdg[aria-pressed="false"]{opacity:.55}
-/* Every one done, by area or work type: the day's name and count in the label column, its to-dos beside it; a chip says what a press
-   filtered it to, and lets it go. */
-.dl{margin-block-start:var(--ls-space-xxl)}
-.dl-f{margin-block-end:var(--ls-space-m)}
-.dl-f .k-chip .ico{display:inline-block;vertical-align:-.1em;margin-inline-start:var(--ls-space-xxs);inline-size:.75em;block-size:.75em;color:var(--ls-neutral-8)}
-.dl-d{align-items:start;padding-block:var(--ls-space-s);border-block-start:var(--ls-border-s) solid var(--ls-border-color)}
-.dl-h{display:flex;flex-direction:column;align-items:flex-start;gap:var(--ls-space-s);margin:0;padding-block:var(--ls-space-xs);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
-.dl-h p{margin:0}
-p.dl-h{flex-direction:row;align-items:baseline;gap:var(--ls-space-xs)}
-.dl-h b{font-weight:var(--ls-weight-medium)}
-.dl-h .soft{font-variant-numeric:tabular-nums}
-.dl-l{margin:0;padding:0;list-style:none}
-.dl-r{display:grid;grid-template-columns:auto minmax(0,1fr) fit-content(40%);align-items:start;column-gap:var(--ls-space-s);padding-block:var(--ls-space-xs);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
-.dl-r>:is(.slot,.st){margin-block-start:calc((var(--ls-leading-s) - var(--ls-text-l)) / 2)}
-.dl-r>.st{margin:calc((var(--ls-leading-s) - var(--b)) / 2) calc((var(--ls-text-l) - var(--b)) / 2) 0}
-.slot{display:inline-grid;place-items:center;flex:none;inline-size:var(--ls-text-l);block-size:var(--ls-text-l);font-size:var(--ls-text-l);line-height:0}
-.slot>.art{rotate:-5deg}
-.dl-b{display:flex;flex-direction:column;gap:var(--ls-space-xxs);min-inline-size:0;max-inline-size:68ch}
-.dl-t{padding:0;border:0;border-radius:var(--ls-radius-xs);background:none;color:var(--ls-neutral-10);font:inherit;text-align:start;text-wrap:pretty}
-button.dl-t{cursor:pointer;text-decoration-line:underline;text-decoration-color:transparent;text-underline-offset:.2em;transition:text-decoration-color var(--ls-hover-out)}
-.dl-pr{display:flex;flex-wrap:wrap;gap:0 var(--ls-space-s);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
-.dl-pr a{color:var(--ls-neutral-9);text-decoration-line:underline;text-decoration-thickness:from-font;text-underline-position:from-font;white-space:nowrap;border-radius:var(--ls-radius-xs)}
-/* A row's details stay on one line at most two fifths of the row wide: a long area name ends in an ellipsis (its
-   whole name on hover), so the title keeps its width. */
-.dl-m{display:flex;align-items:center;gap:var(--ls-space-xs);justify-content:flex-end;min-inline-size:0;font-size:var(--ls-text-xs);line-height:var(--ls-leading-s);color:var(--ls-neutral-8);text-align:end;white-space:nowrap}
-.dl-m>*{flex:none}
-.dl-m>.dl-ma{flex:0 1 auto;min-inline-size:0;overflow:hidden;text-overflow:ellipsis}
-.dl-m .slot{inline-size:var(--ls-text-m);block-size:var(--ls-text-m);font-size:var(--ls-text-m)}
-.dl-at{display:inline-grid;place-items:center;color:var(--ls-neutral-8);font-size:var(--ls-text-s)}
-.dl-more{display:flex;align-items:center;gap:var(--ls-space-s);margin:var(--ls-space-xs) 0 0}
-.dl-more.gut{display:grid;grid-template-columns:var(--gut) auto auto;justify-content:start;column-gap:var(--ls-space-xl)}
-.dl-more .k-button{margin-inline-start:calc(-1 * var(--ls-space-xs))}
-/* under the done list the button's words start where the rows' titles do, after their sticker */
-.dl-more.gut .k-button{margin-inline-start:calc(var(--ls-text-l) + var(--ls-space-s) - var(--k-pad));margin-inline-end:calc(var(--ls-space-s) - var(--ls-space-xl))}
-.win-empty{margin:0}
-/* Nothing done in the range: the pup, one line and Go to Today on the ledge where the plaque stands, over the empty shelf. */
-.lv-none{grid-row:1;grid-column:1/-1;justify-self:start;align-self:end;position:relative;z-index:2;min-inline-size:calc(var(--gut) + var(--ls-space-xl));padding-block-end:var(--ls-space-l)}
-.lv-none::after{content:"";position:absolute;inset-inline:0;inset-block-end:0;border-block-end:var(--ls-border-l) solid var(--ls-neutral-4);pointer-events:none}
-.pr-first{display:grid;place-items:center;min-block-size:calc(var(--ls-space-xxl) * 8);padding:var(--ls-space-xxl) var(--ls-space-xl)}
-.part-score{max-inline-size:var(--gut,calc(var(--ls-space-xxl) * 5))}
-.part-shelf{max-inline-size:calc(var(--ls-space-xxl) * 12)}
+/* A done to-do's sticker (kit gap): its area's folder, with a star over its corner when it mattered. */
+.tile{position:relative;display:inline-grid;place-items:center;flex:none;inline-size:1em;block-size:1em;line-height:0}
+.tile>:first-child{font-size:1em}
+.tile>.art[data-art="star"]{position:absolute;inset-inline-end:-18%;inset-block-end:-8%;font-size:.55em}
+/* A folder with nothing on it, in grey, for what has no area. */
+.art-f[data-none] .folder{fill:var(--ls-neutral-3);stroke:var(--ls-neutral-7)}
+/* A tool's mark on a white disc (kit gap: a coin). */
+.coin{--coin:var(--ls-space-xl);display:inline-grid;place-items:center;flex:none;inline-size:var(--coin);block-size:var(--coin);border-radius:var(--ls-radius-full);background:var(--ls-neutral-1);box-shadow:var(--ls-shadow-s);color:var(--ls-neutral-8);font-size:calc(var(--coin) * .6);line-height:0}
+.coin .ico{inline-size:1em;block-size:1em}
+/* A count drawn to scale ends in the share of one more mark (main.js, share): the mark stays whole and faint, and is
+   filled only to its share ([data-share]). A coin keeps its tool's mark; a folder is drawn twice, the share over the faint whole. */
+.coin[data-share]{background:linear-gradient(to right,var(--ls-neutral-1) calc(var(--f) * 100%),transparent 0);box-shadow:inset 0 0 0 var(--ls-border-s) var(--ls-neutral-6)}
+.art-f[data-share]{position:relative}
+.art-f[data-share]>.folder:first-child{fill:none;opacity:.4}
+.art-f[data-share]>.folder:last-child{position:absolute;inset:0;clip-path:inset(0 calc((1 - var(--f)) * 100%) 0 0)}
+/* Whether a working day was focused: a green dot; scattered, an amber ring. */
+.pc-f .fdot{margin-inline-end:var(--ls-space-xs)}
+.fdot{display:inline-block;flex:none;inline-size:var(--ls-space-s);block-size:var(--ls-space-s);border-radius:var(--ls-radius-full)}
+.fdot[data-focus="focused"]{background:var(--ls-success)}
+.fdot[data-focus="scattered"]{box-shadow:inset 0 0 0 var(--ls-border-l) var(--ls-warning)}
 
-/* The pile: two bands on the day columns, one crosshair. Above, the open count at each column's end as a line over two
-   light gridlines, zero at its foot; under it, what came in rises from a zero line and what was done hangs from it. The
-   label column names each band and gives the gridlines their values. A column pointed at lights through both bands. */
-.pile{--plh:calc(var(--ls-space-xxl) * 4.5);--bh:calc(var(--ls-space-xxl) + var(--ls-space-l));align-items:start}
-.pl-g{display:grid;grid-template-rows:var(--plh) var(--bh) var(--bh);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9)}
-.pl-gl{position:relative}
-.pl-tk{position:absolute;inset-inline-end:0;inset-block-end:calc(var(--y) * 100%);translate:0 50%;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-7);font-variant-numeric:tabular-nums}
-.pl-gu{align-self:end;padding-block-end:var(--ls-space-s)}
-.pl-gd{align-self:start;padding-block-start:var(--ls-space-s)}
-.pl-x{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-template-rows:var(--plh) var(--bh) var(--bh) auto;min-inline-size:0}
-.pl-x .before{grid-row:1/span 3}
-.pl-plot{grid-row:1;grid-column:1/-1;position:relative;z-index:1;border-block-end:var(--ls-border-s) solid var(--ls-neutral-5);pointer-events:none}
-.pl-grid{position:absolute;inset-inline:0;inset-block-end:calc(var(--y) * 100%);border-block-start:var(--ls-border-s) solid var(--ls-neutral-4)}
-.pl-plot svg{position:absolute;inset:0;inline-size:100%;block-size:100%;overflow:visible}
-.pl-line{fill:none;stroke:var(--ls-neutral-10);stroke-width:var(--ls-border-l);stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
-.pl-dot{position:absolute;inset-inline-start:calc(var(--x) * 100%);inset-block-end:calc(var(--y) * 100%);inline-size:var(--ls-space-xs);block-size:var(--ls-space-xs);translate:-50% 50%;border-radius:var(--ls-radius-full);background:var(--ls-neutral-10);box-shadow:0 0 0 var(--ls-border-l) var(--ls-neutral-1)}
-.pl-v{position:absolute;inset-block-end:calc(var(--y) * 100% + var(--ls-space-xs));padding-inline:var(--ls-space-xxs);border-radius:var(--ls-radius-xs);background:var(--ls-neutral-1);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9);white-space:nowrap}
-.pl-v b{font-weight:var(--ls-weight-heavy);color:var(--ls-neutral-10);font-variant-numeric:tabular-nums}
-.pl-v[data-at="start"]{inset-inline-start:calc(var(--x) * 100% - var(--ls-space-xxs))}
-.pl-v[data-at="end"]{inset-inline-end:calc(-1 * var(--ls-space-xxs))}
-/* where the line climbs away from a point (or comes down into it), its label goes under it, never on the line */
-.pl-v[data-below]{inset-block-end:auto;inset-block-start:calc((1 - var(--y)) * 100% + var(--ls-space-xs))}
-/* when the record begins inside the range, the first point's label sits beside it, over the hatched days before it */
-.pl-v[data-left]{inset-inline:auto calc((1 - var(--x)) * 100% + var(--ls-space-s));inset-block-end:calc(var(--y) * 100%);translate:0 50%}
-.pc{grid-row:1/span 4;grid-column:var(--i);display:grid;grid-template-rows:var(--plh) var(--bh) var(--bh) auto;justify-items:center;min-inline-size:0;padding:0;border:0;border-radius:var(--ls-radius-m);background:none;color:var(--ls-neutral-8);font:inherit;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);font-variant-numeric:tabular-nums;cursor:default;transition:background-color var(--ls-hover-out)}
-.pc-up,.pc-dn{display:flex;flex-direction:column;align-items:center;gap:var(--ls-space-xxs);inline-size:100%}
-.pc-up{grid-row:2;justify-content:flex-end;padding-block-end:var(--ls-border-l);border-block-end:var(--ls-border-s) solid var(--ls-neutral-6)}
-.pc-dn{grid-row:3;padding-block-start:var(--ls-border-l)}
-.pc b{font-weight:var(--ls-weight-medium);color:var(--ls-neutral-10)}
-.pc i{inline-size:min(var(--ls-space-l),60%);flex:0 0 calc(var(--v) * (var(--bh) - var(--ls-leading-xs) - var(--ls-space-xs)))}
-.pc-up i{border-radius:var(--ls-radius-xs) var(--ls-radius-xs) 0 0}
-.pc-dn i{border-radius:0 0 var(--ls-radius-xs) var(--ls-radius-xs)}
-.pc small{grid-row:4;padding-block:var(--ls-space-xs) var(--ls-space-xxs);font-size:inherit;white-space:nowrap}
-/* past seven columns a day's name and date stack, so neighbours never run together */
-[data-dense] :is(.shelf-day>span,.pc small){inline-size:min-content;white-space:normal;overflow-wrap:normal;word-break:normal;text-align:center}
-.pc[data-today] small{color:var(--ls-neutral-10);font-weight:var(--ls-weight-medium)}
-.pc[data-before] .pc-up{border-color:transparent}
+/* 1. The rack: an area a folder, as big as its share of what was done, the faces of who it was with over its foot. Six
+   to a row (three when narrow); an opened folder's panel takes the whole row under its own (--o6, --o3: its row). */
+.rack{display:flex;flex-wrap:wrap;justify-content:center;row-gap:var(--ls-space-l);inline-size:100%}
+.pocket{order:var(--o6);display:flex;flex-direction:column;align-items:center;gap:var(--ls-space-xs);inline-size:calc(100% / 6);min-inline-size:0}
+.pk-art{position:relative;display:flex;flex-direction:column;align-items:center;border-radius:var(--ls-radius-l)}
+.pk-f{--box:calc(var(--ls-space-xxl) * 2);display:grid;place-items:end center;inline-size:var(--box);block-size:var(--box);font-size:calc(var(--box) * var(--s));line-height:0;rotate:-5deg}
+.pocket:nth-child(even) .pk-f{rotate:4deg}
+.pk-art .faces{margin-block-start:calc(-1 * var(--ls-space-m));position:relative}
+@container prog (width >= 720px){.pk-art .k-avatar{--k-size:var(--ls-space-l);inline-size:var(--k-size);block-size:var(--k-size)}}
+.pk-name{display:inline-flex;align-items:center;justify-content:center;gap:var(--ls-space-xxs);max-inline-size:100%;padding:var(--ls-space-xxs) var(--ls-space-xs);border-radius:var(--ls-radius-m);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);transition:background-color var(--ls-hover-out)}
+.pk-name b{min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--ls-weight-heavy)}
+.pk-n{display:inline-flex;align-items:center;gap:var(--ls-space-xxs);flex:none}
+.pk-name .ico{flex:none;color:var(--ls-neutral-8)}
+.pk-name[aria-expanded="true"]{background:var(--ls-quiet-strong)}
+.pk-name[aria-expanded="true"] .ico{rotate:180deg}
+.rack-more{margin:0}
+.pg-pup{display:block;inline-size:calc(var(--ls-space-xxl) * 2.75);block-size:calc(var(--ls-space-xxl) * 2.75);margin-block-end:calc(-1 * var(--ls-space-l))}
+.pg-pup .pup{inline-size:100%;block-size:100%}
+.pg-hero .sub{margin:calc(-1 * var(--ls-space-l)) 0 0}
+.prog button.k-chip{display:inline-flex;align-items:center;gap:var(--ls-space-xxs);cursor:pointer;white-space:nowrap}
+.prog button.k-chip .ico{flex:none}
+.prog button.k-chip[aria-expanded="true"] .ico{rotate:180deg}
+/* The spotlight: the area's folder standing open, the message a slip of paper in it, beside what it moved. */
+.spot{display:flex;align-items:center;justify-content:center;gap:calc(var(--ls-space-xxl) * 1.25);inline-size:100%}
+.rack[data-solo]{flex:none;inline-size:auto}
+.rack[data-solo] .pocket{inline-size:calc(var(--ls-space-xxl) * 4.5)}
+.spot-say{inline-size:min(54%,calc(var(--ls-space-xxl) * 11));text-align:start}
+.spot-say p{margin:var(--ls-space-l) 0 0}
+.pocket[data-big] .pk-art{inline-size:100%;padding-block-start:var(--ls-space-xl)}
+.jacket{position:relative;display:block;inline-size:100%;aspect-ratio:220/160;rotate:-5deg}
+.jacket>svg{position:absolute;inset:0;inline-size:100%;block-size:100%;overflow:visible}
+.jacket-f{transform-origin:50% 95%}
+.jacket>.art{position:absolute;inset-inline-end:-5%;inset-block-start:12%;font-size:calc(var(--ls-space-xxl) * 1.25);rotate:15deg}
+.jacket>.art[data-art="paw"]{position:static;font-size:calc(var(--ls-space-xxl) * 3)}
+.slip{position:absolute;inset-inline:8%;inset-block-start:-19%;block-size:79%;display:flex;align-items:flex-start;gap:8%;padding:7% 6%;border:var(--ls-border-l) solid var(--edge);border-radius:var(--ls-radius-xl);background:color-mix(in srgb,var(--paper) 12%,var(--ls-neutral-1));rotate:9deg;font-size:var(--ls-space-l)}
+.slip i{flex:1;block-size:var(--ls-space-xxs);margin-block-start:var(--ls-space-xs);border-radius:var(--ls-radius-full);background:var(--paper);box-shadow:0 var(--ls-space-s) 0 var(--paper)}
+.pocket[data-big] .faces{margin-block-start:calc(-1 * var(--ls-space-l))}
+.pocket[data-big] .k-avatar{--k-size:var(--ls-space-xl);inline-size:var(--k-size);block-size:var(--k-size)}
 
-/* What mattered (kit gap: a stacked column chart): a column a day on the shelf's time axis, done weighted by impact,
-   high at the foot in the success green, medium lighter, low and the unrated quiet; under each working day a dot,
-   filled green when the day was focused and an amber ring when it was scattered. */
-.imp{align-items:start}
-.ic-g{display:grid;grid-template-rows:var(--ich) auto;font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9)}
-.imp{--ich:calc(var(--ls-space-xxl) * 2.5)}
-.ic-gk,.ic-gf{display:flex;flex-direction:column;align-items:flex-start;gap:var(--ls-space-xxs)}
-.ic-gk{align-self:end}
-.ic-gf{padding-block-start:var(--ls-space-xs)}
-.ic-g .key i[data-imp]{inline-size:var(--ls-space-s);block-size:var(--ls-space-s);border-radius:var(--ls-radius-xs)}
-[data-imp="high"]{background:var(--ls-success)}
-[data-imp="medium"]{background:color-mix(in srgb,var(--ls-success) 50%,var(--ls-neutral-1))}
-[data-imp="low"]{background:var(--ls-neutral-5)}
-[data-imp="none"]{background:var(--ls-neutral-4);box-shadow:inset 0 0 0 var(--ls-border-s) var(--ls-neutral-5)}
-.ic-x{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-template-rows:var(--ich) auto auto;min-inline-size:0}
-.ic-x[data-flat]{--ich:0px}
-.ic-x .before{grid-row:1/span 2}
-/* the shelf above says what the hatching means; here it is drawn only */
-.ic-x .before span{display:none}
-.ic{grid-row:1/span 3;grid-column:var(--i);display:grid;grid-template-rows:var(--ich) auto auto;justify-items:center;min-inline-size:0;padding:0;border:0;border-radius:var(--ls-radius-m);background:none;color:var(--ls-neutral-8);font:inherit;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);font-variant-numeric:tabular-nums;cursor:default;transition:background-color var(--ls-hover-out)}
-.ic-b{grid-row:1;display:flex;flex-direction:column-reverse;gap:var(--ls-border-s);inline-size:min(var(--ls-space-l),60%);block-size:100%;border-block-end:var(--ls-border-s) solid var(--ls-neutral-6)}
-.ic-x .ic-b{inline-size:100%;align-items:center;border-block-end:0;box-shadow:0 var(--ls-border-s) 0 var(--ls-neutral-6)}
-.ic-b i{flex:none;inline-size:min(var(--ls-space-l),60%);block-size:calc(var(--v) * (var(--ich) - var(--ls-space-xs)))}
-.ic-b i:last-child{border-radius:var(--ls-radius-xs) var(--ls-radius-xs) 0 0}
-.ic-fr{grid-row:2;display:grid;place-items:center;min-block-size:calc(var(--ls-leading-xs) + var(--ls-space-xs));padding-block-start:var(--ls-space-xs)}
-.ic-f{display:inline-block;inline-size:var(--ls-space-s);block-size:var(--ls-space-s);border-radius:var(--ls-radius-full)}
-.ic-f[data-focus="focused"]{background:var(--ls-success)}
-.ic-f[data-focus="scattered"]{box-shadow:inset 0 0 0 var(--ls-border-l) var(--ls-warning)}
-.key .ic-f{inline-size:var(--ls-space-s);block-size:var(--ls-space-s);border-radius:var(--ls-radius-full)}
-.ic-n{font-size:var(--ls-text-xs);color:var(--ls-neutral-9)}
-.ic small{grid-row:3;padding-block:var(--ls-space-xxs);font-size:inherit;white-space:nowrap}
-.ic[data-today] small{color:var(--ls-neutral-10);font-weight:var(--ls-weight-medium)}
-[data-dense] .ic small{inline-size:min-content;white-space:normal;overflow-wrap:normal;word-break:normal;text-align:center}
-.ic:focus-visible{background:var(--ls-quiet)}
+/* What opens in place (kit gap: a disclosure panel): an area's folder under its row, the message under the claim. The
+   sheet's own surface with a hairline, the folder's in a wash of its paper under a strip of it. */
+.opened{order:var(--o6);position:relative;display:flex;flex-direction:column;gap:var(--ls-space-m);inline-size:min(100%,calc(var(--ls-space-xxl) * 16));margin-inline:auto;padding:var(--ls-space-l);border-radius:var(--ls-radius-xl);background:var(--ls-neutral-1);box-shadow:inset 0 0 0 var(--ls-border-s) var(--ls-border-color);text-align:start;font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
+.rack>.opened{flex:none;margin-block-start:var(--ls-space-xs)}
+.opened[data-kind="folder"]{background:color-mix(in srgb,var(--paper) 9%,var(--ls-neutral-1));box-shadow:inset 0 0 0 var(--ls-border-s) color-mix(in srgb,var(--edge) 28%,transparent),inset 0 var(--ls-space-xxs) 0 var(--paper)}
+.opened[data-kind="proof"]{inline-size:min(100%,calc(var(--ls-space-xxl) * 12))}
+.op-h{display:flex;align-items:center;gap:var(--ls-space-xs);min-block-size:var(--ls-space-xl);font-size:var(--ls-text-m);line-height:var(--ls-leading-m)}
+.op-h>:is(.art-f,.art){font-size:var(--ls-space-xl)}
+.op-h>.k-button{margin-inline-start:auto;margin-block:calc(-1 * var(--ls-space-xxs));margin-inline-end:calc(-1 * var(--ls-space-xs))}
+.op-h b{min-inline-size:0;overflow-wrap:anywhere}
+.op-who{display:flex;flex-direction:column;min-inline-size:0}
+.op-who small{display:flex;align-items:center;gap:var(--ls-space-xxs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8)}
+.op-who .tm{margin-inline-end:var(--ls-space-xxs)}
+.op-h .k-avatar{--k-size:var(--ls-space-xl);inline-size:var(--k-size);block-size:var(--k-size)}
+.opened blockquote{margin:0;font-size:var(--ls-text-l);line-height:var(--ls-leading-l);letter-spacing:var(--ls-tracking-tight);text-wrap:pretty}
+.op-sum{display:flex;align-items:center;justify-content:space-between;gap:var(--ls-space-m) var(--ls-space-xl);flex-wrap:wrap}
+.op-sum .strip{font-size:var(--ls-space-xl)}
+.op-meter{flex:1 1 calc(var(--ls-space-xxl) * 4);max-inline-size:calc(var(--ls-space-xxl) * 7)}
+.op-meter .stats-track{margin-block:0 var(--ls-space-xs)}
+.op-more{margin:0}
+.op-more .k-button{margin-inline-start:calc(-1 * var(--ls-space-m))}
+/* A to-do named on the page (kit gap: a row that is a link): what leads it, its title, what follows, the way in. */
+.todo-ls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ls-space-xs)}
+.todo-l{display:flex;align-items:center;gap:var(--ls-space-xs);inline-size:100%;min-block-size:calc(var(--ls-space-xl) + var(--ls-space-s));padding:var(--ls-space-xs) var(--ls-space-s);border:0;border-radius:var(--ls-radius-l);background:var(--ls-quiet);color:var(--ls-neutral-10);font:inherit;font-weight:var(--ls-weight-medium);text-align:start;cursor:pointer;transition:background-color var(--ls-hover-out)}
+.opened[data-kind="folder"] .todo-l{background:var(--ls-neutral-1)}
+/* The title has two lines to say which to-do it is; what follows it (a day, a star, a tool) stands beside it on a wide
+   sheet and under it on a narrow one, where the tool's coin, already on the folder, is left out. */
+.todo-w{flex:1 1 0;min-inline-size:0;display:flex;align-items:center;gap:var(--ls-space-xs)}
+.todo-t{flex:1 1 0;min-inline-size:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.todo-m{flex:none;display:inline-flex;align-items:center;gap:var(--ls-space-xs);font-weight:var(--ls-weight-regular);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8)}
+.todo-m .art{font-size:var(--ls-text-m)}
+.todo-m .coin{--coin:var(--ls-space-l)}
+.todo-l>.ico{flex:none;color:var(--ls-neutral-8)}
+.todo-l>.tile{font-size:var(--ls-space-l)}
+.todo-l>.coin{--coin:var(--ls-space-l);box-shadow:none}
+.todo-l>.pic{flex:none}
+/* To-dos as stickers in a row, each a link. */
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-xxs);font-size:var(--ls-space-l)}
+.strip-l{display:grid;place-items:center;padding:var(--ls-space-xxs);border:0;border-radius:var(--ls-radius-m);background:none;font:inherit;line-height:0;cursor:pointer;transition:background-color var(--ls-hover-out)}
+.strip[data-big]{font-size:calc(var(--ls-space-xl) + var(--ls-space-xxs));flex-wrap:nowrap}
+.strip[data-big] .strip-l{position:relative}
+.strip[data-big] .coin{--coin:calc(var(--ls-text-s) + var(--ls-space-xxs));position:absolute;inset-inline-start:calc(-1 * var(--ls-space-xxs));inset-block-end:calc(-1 * var(--ls-space-xxs));font-size:var(--ls-text-s);box-shadow:0 0 0 var(--ls-border-s) var(--ls-neutral-4)}
+.pc-facts{align-items:center}
+.pc-facts .pc-f{display:inline-flex;align-items:center;font-weight:var(--ls-weight-medium)}
+.strip>.soft{margin-inline-start:var(--ls-space-xxs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
 
-/* What is stuck: a column a day of age across the width, every open to-do one status mark stacked in its column. Past
-   a week the columns sit on a quiet band that says how many in place. The label column holds the marks' key. */
-.ag-g{display:flex;flex-direction:column;align-items:flex-start;gap:var(--ls-space-xs);padding-block-end:calc(var(--ls-leading-xs) + var(--ls-space-xs));font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9)}
-.ag-g .st{--b:var(--ls-leading-xs);--k-font:var(--ls-text-xxs)}
-.ages{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-template-rows:auto auto;align-items:end;padding-block-start:calc(var(--ls-leading-xs) + var(--ls-space-s) * 2);min-inline-size:0}
-.ages-old{grid-row:1;grid-column:9/span var(--old);align-self:stretch;position:relative;margin-block-start:calc(-1 * (var(--ls-leading-xs) + var(--ls-space-s) * 2));border-radius:var(--ls-radius-m) var(--ls-radius-m) 0 0;background:var(--ls-quiet)}
-.ages-old span{position:absolute;inset-block-start:var(--ls-space-s);inset-inline-start:var(--ls-space-s);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-9);white-space:nowrap}
-.ages-old b{font-weight:var(--ls-weight-heavy);color:var(--ls-neutral-10);font-variant-numeric:tabular-nums}
-.agest{grid-row:1;grid-column:var(--i);position:relative;display:flex;flex-direction:column-reverse;align-items:center;gap:var(--ls-border-l);padding-block-end:var(--ls-space-xxs);border-block-end:var(--ls-border-s) solid var(--ls-neutral-6)}
-.agest[data-unknown]{margin-inline-start:var(--ls-space-m)}
-.ages>small{grid-row:2;grid-column:var(--i);justify-self:center;display:flex;justify-content:center;inline-size:0;padding-block-start:var(--ls-space-xs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8);white-space:nowrap}
-.dot{display:grid;padding:0;border:0;border-radius:var(--ls-radius-s);background:none;line-height:0;cursor:pointer}
-.stuck-l{margin-block-start:var(--ls-space-xl)}
-.stuck-l .dl-h .k-button{margin-inline-start:calc(-1 * var(--ls-space-xxs))}
+/* 2. The shelf: a column a day, a band for each impact, a sticker a to-do stacked up from the band's foot. Its rule is
+   signals.mjs's (SHELF, shelfFit): main.js gives a sticker's size (--cell) and how many stand abreast (--k). */
+.tally{display:flex;flex-wrap:wrap;gap:var(--ls-space-xs)}
+.tally-b{display:inline-flex;align-items:center;gap:var(--ls-space-xs);border-radius:var(--ls-radius-full);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);transition:background-color var(--ls-hover-out)}
+.tally-b{padding:var(--ls-space-xxs) var(--ls-space-s) var(--ls-space-xxs) var(--ls-space-xxs)}
+.tally{align-items:center}
+.tally-w{font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9)}
+.tally-w b{color:var(--ls-neutral-10)}
+.tally-b[data-said]{padding:var(--ls-space-xxs) var(--ls-space-xxs) var(--ls-space-xxs) var(--ls-space-s)}
+.shelf{display:flex;inline-size:100%}
+.shelf+.shelf{margin-block-start:var(--ls-space-xl)}
+.sh-names{flex:none;display:flex;flex-direction:column;inline-size:calc(var(--ls-space-xxl) * 2);text-align:start;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8)}
+.sh-names span,.sh-tier{box-sizing:content-box;block-size:calc(var(--rows) * (var(--cell) + var(--ls-space-xs)));padding-block:var(--ls-space-xs)}
+.sh-names span{display:flex;align-items:center}
+.sh-names span+span,.sh-tier+.sh-tier{border-block-start:var(--ls-border-s) dashed var(--ls-neutral-5)}
+.sh-cols{flex:1 1 0;display:flex;min-inline-size:0}
+.sh-col{flex:1 1 0;display:flex;flex-direction:column;min-inline-size:0;border-radius:var(--ls-radius-l)}
+.sh-tier{display:flex;flex-flow:row wrap-reverse;align-content:flex-start;justify-content:center;gap:var(--ls-space-xs) 0}
+.stk{position:relative;display:grid;place-items:center;inline-size:calc(100% / var(--k));block-size:var(--cell);border-radius:var(--ls-radius-full);font-size:calc(var(--cell) * .92);line-height:0}
+.stk .tile{rotate:var(--r);transition:scale var(--ls-duration) var(--ls-ease),rotate var(--ls-duration) var(--ls-ease)}
+.sh-day{display:grid;justify-items:center;gap:var(--ls-space-xxs);inline-size:100%;margin-block-start:auto;padding-block:var(--ls-space-xs);border-block-start:var(--ls-border-l) solid var(--ls-neutral-5);border-radius:0 0 var(--ls-radius-l) var(--ls-radius-l);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8)}
+.sh-day b{color:var(--ls-neutral-10);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
+.sh-day[aria-expanded="true"]{background:var(--ls-neutral-1);border-block-start-color:var(--ls-neutral-10)}
+.fkeys{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--ls-space-xs) var(--ls-space-m);margin-block-start:calc(-1 * var(--ls-space-l))}
+.fkey{display:inline-flex;align-items:center;gap:var(--ls-space-xs);border-radius:var(--ls-radius-full);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9);transition:background-color var(--ls-hover-out)}
+.fkey{padding:var(--ls-space-xxs) var(--ls-space-s)}
+.pg-wins .picker{flex:none}
+/* Five weeks: a week a row, a bar in the areas' colours as long as its count. */
+.weeks{display:grid;gap:var(--ls-space-xxs);inline-size:100%}
+.wk{display:grid;grid-template-columns:calc(var(--ls-space-xxl) * 1.5) minmax(0,1fr) var(--ls-space-xl) var(--ls-space-xxl);align-items:center;gap:var(--ls-space-s);inline-size:100%;min-block-size:var(--ls-space-xxl);border-radius:var(--ls-radius-l);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);text-align:start;color:var(--ls-neutral-9);transition:background-color var(--ls-hover-out)}
+.wk{padding-inline:var(--ls-space-s)}
+li.wk{padding-inline:var(--ls-space-s)}
+.wk b{color:var(--ls-neutral-10);text-align:end}
+.wk-bar{display:flex;block-size:var(--ls-space-xl);border-radius:var(--ls-radius-s)}
+.wk-bar i{container-type:inline-size;display:grid;place-items:center;overflow:hidden;min-inline-size:var(--ls-space-xs);border:var(--ls-border-m) solid var(--edge);border-radius:var(--ls-radius-s);background:var(--paper)}
+.wk-bar i .folder{block-size:var(--ls-space-l);inline-size:var(--ls-space-l)}
+@container (width < 32px){.wk-bar i .folder{display:none}}
+.wk-bar i.wk-rest{min-inline-size:0;border:0;background:none}
+.wk-hi{display:inline-flex;align-items:center;gap:var(--ls-space-xxs)}
+.wk-hi .art{font-size:var(--ls-text-l);filter:var(--lift)}
 
-/* Where the work went (kit gap: a butterfly chart): the name in the label column, then done growing left from a centre
-   line and still open growing right in its states, on one scale. Each half is as wide as its share of that scale, so
-   the centre sits where the numbers put it, and the scale's steps are drawn as faint lines with their values under. */
-.mix-k{margin-block-start:var(--ls-space-s)}
-.mix-w{display:block}
-.mix{--sd:calc(1 / var(--d,1));--so:calc(1 / var(--o,1));display:flex;flex-direction:column;margin-block-start:var(--ls-space-l)}
-.mix-r{display:grid;grid-template-columns:var(--gut) minmax(0,1fr);column-gap:var(--ls-space-xl);align-items:stretch;inline-size:calc(100% + var(--ls-space-s) * 2);min-block-size:var(--ls-space-xl);margin-inline:calc(-1 * var(--ls-space-s));padding:0 var(--ls-space-s);border:0;border-radius:calc(var(--ls-space-xl) * .3);background:none;color:inherit;font:inherit;font-size:var(--ls-text-m);line-height:var(--ls-leading-m);text-align:start;cursor:pointer;transition:background-color var(--ls-hover-out)}
-.mix-l{display:flex;align-items:center;gap:var(--ls-space-xs);min-inline-size:0;padding-block:var(--ls-space-xxs)}
-.mix-l>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mix[data-large] .mix-a{padding-inline-end:6ch}
-.mix-a{display:flex;min-inline-size:0;font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-variant-numeric:tabular-nums}
-.mix-d,.mix-o{position:relative;display:flex;align-items:center;min-inline-size:0}
-.mix-d{flex:var(--d) 1 0;justify-content:flex-end;padding-inline-end:var(--ls-space-xxs)}
-.mix-o{flex:var(--o) 1 0;padding-inline-start:var(--ls-space-xxs);border-inline-start:var(--ls-border-s) solid var(--ls-neutral-6)}
-.mix-r .mix-d{background:repeating-linear-gradient(to left,transparent 0 calc(var(--step) * var(--sd) * 100% - var(--ls-border-s)),var(--ls-neutral-3) 0 calc(var(--step) * var(--sd) * 100%))}
-.mix-r .mix-o{background:repeating-linear-gradient(to right,transparent 0 calc(var(--step) * var(--so) * 100% - var(--ls-border-s)),var(--ls-neutral-3) 0 calc(var(--step) * var(--so) * 100%))}
-.mix-d i,.mix-s{position:relative;block-size:var(--ls-space-m);inline-size:calc(var(--v) * 100%);min-inline-size:var(--ls-space-xxs)}
-.mix-d i{border-radius:var(--ls-radius-xs) 0 0 var(--ls-radius-xs)}
-.mix-s{display:flex;gap:var(--ls-space-xxs);min-inline-size:max-content}
-.mix-s i{flex:var(--n) 1 0;min-inline-size:var(--ls-space-xxs)}
-.mix-s i[data-part="todo"]{background:var(--ls-quiet-strong)}
-.mix-s i:last-of-type{border-radius:0 var(--ls-radius-xs) var(--ls-radius-xs) 0}
-.mix :is(i,b){font-style:normal}
-.mix b{position:absolute;inset-block-start:50%;translate:0 -50%;font-weight:var(--ls-weight-medium);color:var(--ls-neutral-10);white-space:nowrap}
-.mix-d b{right:calc(100% + var(--ls-space-xs))}
-.mix-s b{left:calc(100% + var(--ls-space-xs))}
-.mix-clear{display:inline-flex;align-items:center;padding-inline-start:var(--ls-space-xs);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-medium);color:var(--ls-neutral-9)}
-.mix-clear .art{margin-inline-end:var(--ls-space-xs);font-size:var(--ls-text-m)}
-.mix-x{align-items:start;block-size:var(--ls-leading-xs);margin-block-start:var(--ls-space-xs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-7)}
-.mix-x .mix-o{border-color:transparent}
-.mix-x i{position:absolute;inset-block-start:0}
-.mix-x .mix-d i{inset-inline-end:calc(var(--x) * 100%);translate:50% 0}
-.mix-x .mix-o i{inset-inline-start:calc(var(--x) * 100%);translate:-50% 0}
-.mix-x b{position:static;translate:none;font-weight:var(--ls-weight-regular);color:inherit}
+/* 3. The level and what was earned: the medal beside its name, then each badge a sticker over its number. */
+.win-row{display:flex;align-items:center;justify-content:space-between;gap:var(--ls-space-xl) var(--ls-space-xxl);inline-size:100%}
+.prize{display:flex;align-items:center;gap:var(--ls-space-l);text-align:start;min-inline-size:0}
+.medal{flex:none;display:grid;place-items:center;border-radius:var(--ls-radius-full);font-size:calc(var(--ls-space-xxl) * 2.25);line-height:0}
+.medal>.art{rotate:-6deg;transition:scale var(--ls-duration) var(--ls-ease),rotate var(--ls-duration) var(--ls-ease)}
+.prize .sub{margin-block-start:var(--ls-space-xs)}
+.badges{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--ls-space-l) var(--ls-space-xl)}
+.bdg{display:grid;justify-items:center;gap:var(--ls-space-xxs);min-inline-size:calc(var(--ls-space-xxl) * 2);border-radius:var(--ls-radius-l);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8)}
+.bdg{padding:var(--ls-space-xs)}
+.bdg>.art{font-size:calc(var(--ls-space-xxl) * 1.25);rotate:var(--r);margin-block-end:var(--ls-space-xs);transition:scale var(--ls-duration) var(--ls-ease),rotate var(--ls-duration) var(--ls-ease)}
+.bdg b{font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-10)}
 
-/* Signals: three questions side by side, each with its answer and a small chart, counted over the range. */
-.pr-sigs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ls-space-xl) var(--ls-space-xxl);align-items:start}
-.sig{display:flex;flex-direction:column;min-inline-size:0}
-.sig h3{font-size:var(--ls-text-m);line-height:var(--ls-leading-m);font-weight:var(--ls-weight-heavy)}
-.sig .ans{font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
-.split{display:flex;gap:var(--ls-space-xxs);block-size:var(--ls-space-l);margin-block-start:var(--ls-space-l)}
-.split-p{flex:var(--v) 1 0;min-inline-size:var(--ls-space-xl);display:flex;align-items:center;padding-inline:var(--ls-space-xs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);font-variant-numeric:tabular-nums}
-.split-p:first-child{border-start-start-radius:calc(var(--ls-space-l) * .3);border-end-start-radius:calc(var(--ls-space-l) * .3)}
-.split-p:last-child{border-start-end-radius:calc(var(--ls-space-l) * .3);border-end-end-radius:calc(var(--ls-space-l) * .3)}
-.split-p b{font-weight:var(--ls-weight-medium)}
-.sig .keyrow{margin-block-start:var(--ls-space-s)}
-.srcs{display:flex;flex-direction:column;gap:var(--ls-space-xs);margin-block-start:var(--ls-space-l)}
-.src{display:grid;grid-template-columns:auto calc(var(--ls-space-xxl) * 1.5) minmax(0,1fr);align-items:center;column-gap:var(--ls-space-xs);border-radius:var(--ls-radius-xs);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-variant-numeric:tabular-nums}
-.src-m{display:inline-grid;color:var(--ls-neutral-8);font-size:var(--ls-text-m)}
-.src-t{display:flex;align-items:center;gap:var(--ls-space-xs);min-inline-size:0}
-.src-t i{flex:none;block-size:var(--ls-space-xs);inline-size:calc(var(--v) * (100% - 6ch));min-inline-size:var(--ls-space-xxs);border-radius:0 var(--ls-radius-xs) var(--ls-radius-xs) 0;background:var(--ls-neutral-7)}
-.src-t b{font-weight:var(--ls-weight-medium);white-space:nowrap}
-.fast{--dot:max(var(--ls-space-xxs),min(var(--ls-space-xs),calc(var(--ls-space-xxl) * 3 / var(--m) - var(--ls-border-l))));position:relative;block-size:max(calc(var(--ls-space-xxl) * 2),calc(var(--m) * (var(--dot) + var(--ls-border-l)) + var(--ls-space-xs)));margin-block:calc(var(--ls-space-l) + var(--ls-leading-xs)) var(--ls-space-l);border-block-end:var(--ls-border-s) solid var(--ls-neutral-6)}
-.fast-c{position:absolute;inset-block-end:var(--ls-space-xxs);inset-inline-start:calc(var(--x) * (100% - var(--ls-space-xs)) + (var(--ls-space-xs) - var(--dot)) / 2);display:flex;flex-direction:column-reverse;gap:min(var(--ls-border-l),calc(var(--dot) / 3));border-radius:var(--ls-radius-xs)}
-.fast-c i{inline-size:var(--dot);block-size:var(--dot);border-radius:var(--ls-radius-full);background:var(--ls-success)}
-/* past twelve dots in a column, every column is a bar with its number on top */
-.fast[data-bars] .fast-c{align-items:center;gap:var(--ls-space-xxs)}
-.fast[data-bars] .fast-c i{block-size:max(var(--ls-border-l),calc(var(--v) * var(--m) * (var(--dot) + var(--ls-border-l))));border-radius:var(--ls-radius-xs) var(--ls-radius-xs) 0 0}
-.fast[data-bars] .fast-c b{font-size:var(--ls-text-xxs);line-height:1;font-weight:var(--ls-weight-medium);color:var(--ls-neutral-9);font-variant-numeric:tabular-nums}
-.fast-mid{position:absolute;inset-block:0;inset-inline-start:calc(var(--x) * (100% - var(--ls-space-xs)) + var(--ls-space-xs) / 2);border-inline-start:var(--ls-border-s) dashed var(--ls-neutral-7);pointer-events:none}
-.fast-mid b{position:absolute;inset-block-end:100%;inset-inline-start:calc(-1 * var(--ls-space-xs));font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);font-weight:var(--ls-weight-medium);color:var(--ls-neutral-10);white-space:nowrap}
-.fast-ax{position:absolute;inset-block-start:calc(100% + var(--ls-space-xxs));inset-inline:0;display:flex;justify-content:space-between;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-7)}
+/* 4. Closing times: a row for each time it took, its to-dos' stickers in a run that closes up as it fills. */
+.times{display:grid;gap:var(--ls-space-xxs)}
+.time{display:grid;grid-template-columns:calc(var(--ls-space-xxl) * 2) minmax(0,1fr) var(--ls-space-xl);align-items:center;gap:var(--ls-space-s);inline-size:100%;min-block-size:var(--ls-space-xxl);border-radius:var(--ls-radius-l);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);transition:background-color var(--ls-hover-out)}
+.time{padding-inline:var(--ls-space-s)}
+.time-l{text-align:end;color:var(--ls-neutral-9)}
+.time b{text-align:end}
+.run{display:flex;min-inline-size:0;padding-inline-end:var(--ls-space-xl);font-size:var(--ls-space-xl)}
+.run>span{flex:0 1 calc(var(--ls-space-xl) + var(--ls-space-xxs));min-inline-size:var(--ls-space-xxs);rotate:var(--r)}
 
+/* 5. Done against open: a row for each area (each type), a small folder a to-do, filled when done, an outline while
+   open, spilling either way from the area's own folder. */
+.wings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ls-space-xl) var(--ls-space-xxl);inline-size:100%;align-items:start}
+.wing ul{display:grid;gap:var(--ls-space-xxs)}
+.wg-h,.wg-row{display:grid;grid-template-columns:minmax(0,1fr) calc(var(--ls-space-xxl) * 2.5) minmax(0,1fr);align-items:center;gap:var(--ls-space-s)}
+.wg-h{margin-block-end:var(--ls-space-xs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8)}
+.wg-h span:first-child{text-align:end}
+.wg-h span:last-child{text-align:start}
+.wg-h b{color:var(--ls-neutral-10)}
+.wg-row{inline-size:100%;min-block-size:calc(var(--ls-space-xxl) + var(--ls-space-xs));border-radius:var(--ls-radius-l);transition:background-color var(--ls-hover-out)}
+.wg-row{padding:var(--ls-space-xxs) var(--ls-space-xs)}
+.wg-pivot{display:grid;justify-items:center;gap:0;min-inline-size:0;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);font-weight:var(--ls-weight-medium)}
+.wg-pivot>:is(.art-f,.art){font-size:var(--ls-space-l)}
+.wg-type{display:grid;place-items:center;block-size:var(--ls-space-l);color:var(--ls-neutral-8)}
+.wg-name{max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wg-tag{font-size:var(--ls-text-xxs);line-height:var(--ls-leading-xxs);font-weight:var(--ls-weight-heavy);color:var(--ls-neutral-10)}
+.wg-run{display:flex;min-inline-size:0;font-size:calc(var(--ls-space-l) - var(--ls-space-xxs))}
+.wg-run[data-side="done"],.wg-run[data-side="done"] .wg-m{flex-direction:row-reverse}
+.wg-run{align-items:center}
+.wg-m{display:flex;flex:0 1 auto;min-inline-size:0}
+.wg-run[data-side="done"] .art-f[data-share]>.folder:last-child{clip-path:inset(0 0 0 calc((1 - var(--f)) * 100%))}
+.wg-run .art-f[data-share]{flex:none}
+.wg-n{flex:none;margin-inline:var(--ls-space-xs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);font-weight:var(--ls-weight-medium);color:var(--ls-neutral-9)}
+.wg-row[data-named] .wg-name{font-weight:var(--ls-weight-heavy);color:var(--ls-neutral-10)}
+.wg-row[data-named~="done"] .wg-run[data-side="done"],.wg-row[data-named~="open"] .wg-run[data-side="open"]{font-size:calc(var(--ls-space-l) + var(--ls-space-xxs))}
+.wg-run .art-f{flex:0 1 auto;min-inline-size:var(--ls-space-xs)}
+.wg-run[data-side="open"] .folder{fill:color-mix(in oklab,var(--paper) 12%,transparent);stroke:color-mix(in oklab,var(--edge) 40%,var(--paper))}
+.wg-run[data-side="open"] .folder path{vector-effect:non-scaling-stroke;stroke-width:var(--ls-border-m)}
+.wg-run[data-side="open"] .art-f[data-none] .folder{stroke:var(--ls-neutral-8)}
+
+/* 6. What came in: a coin for each, in the group that says who started it. */
+.streams{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--ls-space-l) var(--ls-space-xxl);inline-size:100%;text-align:start}
+.stream{display:grid;gap:var(--ls-space-s);align-content:start;border-radius:var(--ls-radius-l);text-align:start;transition:background-color var(--ls-hover-out)}
+.stream{padding:var(--ls-space-xs);margin:calc(-1 * var(--ls-space-xs))}
+.stream:first-child{flex:2 1 0}
+.stream{flex:1 1 0;min-inline-size:calc(var(--ls-space-xxl) * 4)}
+.stream b{font-size:var(--ls-text-m);line-height:var(--ls-leading-m)}
+.coins{display:flex;flex-wrap:wrap;gap:var(--ls-space-xs)}
+.coins[data-scaled]{gap:var(--ls-space-s) var(--ls-space-m)}
+.coin-run{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-xs);max-inline-size:100%}
+.coin-run b{font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-heavy)}
+
+/* 7. The pile: a stack of paper at each day's end, as tall as its count, its number on the top sheet. */
+.stacks{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));align-items:end}
+.pt{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:var(--ls-space-s);inline-size:100%;block-size:100%;border-radius:var(--ls-radius-l);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8);transition:background-color var(--ls-hover-out)}
+.pt{padding-block:var(--ls-space-xs)}
+.stack{--sheet:calc(var(--ls-space-xxl) * 3.25 * var(--tall,1) / var(--per,1));position:relative;display:block;inline-size:80%;max-inline-size:calc(var(--ls-space-xxl) + var(--ls-space-xs));block-size:calc(var(--v) * var(--tall,1) * var(--ls-space-xxl) * 3.25 + var(--ls-space-xl));border:var(--ls-border-m) solid var(--edge);border-radius:var(--ls-radius-s);background:repeating-linear-gradient(to top,var(--edge) 0 var(--ls-border-s),var(--paper) var(--ls-border-s) max(var(--sheet),var(--ls-space-xxs)));--paper:var(--ls-neutral-4);transition:translate var(--ls-duration) var(--ls-ease)}
+.stack b{position:absolute;inset:calc(-1 * var(--ls-border-m)) calc(-1 * var(--ls-border-m)) auto;display:grid;place-items:center;block-size:var(--ls-space-xl);border:var(--ls-border-l) solid var(--edge);border-radius:var(--ls-radius-s);background:var(--ls-neutral-1);color:var(--ls-neutral-10);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
+.stack-d{position:absolute;inset-inline:0;inset-block-start:calc(var(--ls-space-xl) + var(--ls-space-xxs));display:grid;justify-items:center;gap:var(--ls-space-xxs);opacity:0;transition:opacity var(--ls-hover-out)}
+.stack-d em{padding-inline:var(--ls-space-xxs);border-radius:var(--ls-radius-xs);background:var(--ls-neutral-1);box-shadow:0 0 0 var(--ls-border-s) var(--edge);color:var(--ls-neutral-10);font-style:normal;font-size:var(--ls-text-xxs);line-height:var(--ls-leading-xxs);font-weight:var(--ls-weight-heavy)}
+.stack-d em+em{color:var(--ls-success)}
+.pt[aria-expanded="true"]{background:var(--ls-quiet-strong)}
+.pt[aria-expanded="true"] .stack-d{opacity:1}
+.stack b{white-space:nowrap}
+/* A stack too short to hold what came in and what went under its number leaves them to its card, which says both.
+   5rem is the number's box and the two changes: --ls-space-xl and --ls-space-xxl. */
+.stack{container:stack/size}
+@container stack (height < 5rem){.stack-d{display:none}}
+.pt[data-before] .stack{border-style:dashed;block-size:var(--ls-space-xl)}
+
+/* 8. Open by state: a folder a to-do in its area's colours, the days it has been open written on it. */
+.trays{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:var(--ls-space-l) var(--ls-space-xxl);inline-size:100%;text-align:start;align-items:start}
+.trays[data-one]{grid-template-columns:minmax(0,1fr)}
+.pg-board .pg-in{align-items:flex-start;text-align:start}
+.tray-s:first-child{grid-row:1/span 4}
+.tray-s h3{display:flex;align-items:center;gap:var(--ls-space-xs);margin:0 0 var(--ls-space-s);font-size:var(--ls-text-m);line-height:var(--ls-leading-m);font-weight:var(--ls-weight-heavy)}
+.tray-s h3 .soft{font-weight:var(--ls-weight-regular)}
+.tickets{display:flex;flex-wrap:wrap;gap:var(--ls-space-xs)}
+.tk{position:relative;display:grid;place-items:center;border-radius:var(--ls-radius-m);font-size:var(--ls-space-xxl);line-height:0}
+.tk .art-f{transition:scale var(--ls-duration) var(--ls-ease),rotate var(--ls-duration) var(--ls-ease)}
+.tk:nth-child(odd) .art-f{rotate:-4deg}
+.tk:nth-child(even) .art-f{rotate:3deg}
+.tk b{position:absolute;inset-block-start:54%;inset-inline:0;translate:0 -50%;text-align:center;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);font-weight:var(--ls-weight-heavy);color:var(--edge);pointer-events:none}
+.tk small,.leaf small{font-size:var(--ls-text-xxs);font-weight:var(--ls-weight-medium);color:inherit}
+
+/* 9. Open over a week: a calendar page a to-do, in its area's colours, the pup asleep on top until one is lifted. */
+.leaves-w{display:flex;flex-direction:column;align-items:center;inline-size:100%}
+.sleeper{position:relative;display:grid;inline-size:calc(var(--ls-space-xxl) * 2.25);block-size:calc(var(--ls-space-xxl) * 2.25);margin-block-end:calc(-1 * var(--ls-space-s));border-radius:var(--ls-radius-full)}
+.sleeper .pup{grid-area:1/1;inline-size:100%;block-size:100%;transition:opacity var(--ls-hover-out)}
+/* The pup comes after the pages in the page's order and stands over them (order), so the pages can wake it with a
+   sibling's rule: no selector here looks up the tree. */
+.sleeper{order:-1}
+.sleeper .pup+.pup,.leaves:focus-within+.sleeper .pup:first-child,.sleeper[aria-expanded="true"] .pup:first-child{opacity:0}
+.leaves:focus-within+.sleeper .pup+.pup,.sleeper[aria-expanded="true"] .pup+.pup{opacity:1}
+.sleeper[data-glad]{margin:0}
+.leaves{display:flex;flex-wrap:wrap;justify-content:center;inline-size:100%;max-inline-size:calc(var(--ls-space-xxl) * 17)}
+.leaves li{inline-size:calc(100% / 9);min-inline-size:0}
+.leaf{display:grid;place-items:center;inline-size:100%;min-block-size:calc(var(--ls-space-xxl) * 2)}
+.leaf>span{position:relative;display:grid;place-items:center;inline-size:calc(var(--ls-space-xxl) + var(--ls-space-m));max-inline-size:86%;aspect-ratio:1/1.1;padding-block-start:20%;border:var(--ls-border-l) solid var(--edge);border-radius:var(--ls-radius-m);background:var(--ls-neutral-1);box-shadow:0 var(--ls-border-l) 0 var(--edge);rotate:var(--r);font-size:var(--ls-text-m);line-height:var(--ls-leading-m);color:var(--ls-neutral-10);transition:translate var(--ls-duration) var(--ls-ease),scale var(--ls-duration) var(--ls-ease),rotate var(--ls-duration) var(--ls-ease)}
+.leaf>span::before{content:"";position:absolute;inset:0 0 auto;block-size:22%;border-radius:var(--ls-radius-xs) var(--ls-radius-xs) 0 0;background:var(--paper);border-block-end:var(--ls-border-m) solid var(--edge)}
+.leaf>span::after{content:"";position:absolute;inset-block-start:-8%;block-size:18%;inline-size:52%;border-inline:var(--ls-border-l) solid var(--edge)}
+.old-walk{margin:0}
+
+/* The card (the surface Work's title uses for its counts, .glance-card): one in the top layer, placed by main.js
+   (seatCard) with `translate`, so going from one object to the next moves it rather than drawing another. */
+.pr-card{inset:0 auto auto 0;flex-direction:column;gap:var(--ls-space-s);inline-size:min(calc(var(--ls-space-xxl) * 6.5),100vw - var(--ls-space-m));text-align:start}
+.pr-card:popover-open{display:flex}
+.pc-h{display:flex;align-items:flex-start;gap:var(--ls-space-xs);min-inline-size:0}
+.pc-h strong{flex:1 1 0;min-inline-size:0;display:flex;align-items:center;gap:var(--ls-space-xs);overflow-wrap:anywhere;font-weight:var(--ls-weight-heavy)}
+.pc-st{display:inline-flex;align-items:center;gap:var(--ls-space-xs)}
+.pc-h .k-button{flex:none;margin:calc(-1 * var(--ls-space-xs)) calc(-1 * var(--ls-space-xs)) calc(-1 * var(--ls-space-xs)) 0}
+.pc-l{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-xs);margin:0;min-inline-size:0;color:var(--ls-neutral-9);overflow-wrap:anywhere}
+.pc-l>.art{font-size:var(--ls-space-l)}
+.pc-l .coin{--coin:var(--ls-space-l);box-shadow:none;background:var(--ls-quiet)}
+.pc-l .k-button[data-variant="ghost"]{margin-inline-start:calc(-1 * var(--ls-space-m));margin-block:calc(-1 * var(--ls-space-xxs))}
+.chips{display:flex;flex-wrap:wrap;gap:var(--ls-space-xxs)}
+.pr-card a.k-chip{text-decoration:none;color:inherit}
+.pr-card .stats-track{margin-block:0 var(--ls-space-xs)}
+.pr-card .stats-key{gap:var(--ls-space-xxs) var(--ls-space-m)}
+.meter-k{flex:none;inline-size:var(--ls-space-xs);block-size:var(--ls-space-xs);border-radius:var(--ls-radius-full)}
+.pc-flow{display:flex;align-items:center;justify-content:space-between;gap:var(--ls-space-s)}
+.tool-row{display:inline-flex;flex-wrap:wrap;gap:var(--ls-space-xxs) var(--ls-space-s);color:var(--ls-neutral-9)}
+.tool-row>span{display:inline-flex;align-items:center;gap:var(--ls-space-xxs)}
+.tool-row .coin{--coin:var(--ls-leading-s);box-shadow:none;background:none}
+.pc-days{display:flex;flex-wrap:wrap;gap:var(--ls-space-xxs) var(--ls-space-s);color:var(--ls-neutral-9)}
+.pc-days span{display:inline-flex;align-items:center;gap:var(--ls-space-xxs)}
+.pc-cal{display:flex;align-items:center;gap:var(--ls-space-m);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
+.pc-cal .range-grid{inline-size:calc(var(--ls-space-xxl) * 1.5)}
+
+/* Hover and press, as everywhere: a fill for what has one, a lift for what is a drawing. */
 @media (hover:hover) and (pointer:fine){
-  .mix-r:hover,.pc:hover,.ic:hover{background:var(--ls-quiet);transition-duration:var(--ls-hover-in)}
-  button.shelf-day:not(:disabled):hover:not([aria-pressed="true"]),.place:hover:not([aria-pressed="true"]){background:var(--ls-quiet);transition-duration:var(--ls-hover-in)}
-  .bdg:hover:not([aria-pressed="true"]){background:var(--ls-quiet-strong);transition-duration:var(--ls-hover-in)}
-  .stk:hover:not(.stk-slot,[aria-pressed="true"]){scale:1.1;rotate:0deg;z-index:1}
-  .bdg:hover:not([aria-pressed="true"])>.art{rotate:calc(var(--r) * .6);scale:1.05;transition-duration:var(--ls-hover-in)}
-  .stk:hover:active:not(.stk-slot){scale:1.04}
-  .stk-slot:hover{border-color:var(--ls-neutral-8);color:var(--ls-neutral-10)}
-  .shelf:hover .stk-at{opacity:1;transition-duration:var(--ls-hover-in)}
-  button.dl-t:hover{text-decoration-color:currentColor;transition-duration:var(--ls-hover-in)}
-  .head-say a:hover{text-decoration-color:currentColor}
+  :is(.pk-name,.tally-b,.fkey,.wk,.time,.wg-row,.stream,button.pt,.sh-day,.strip-l):hover{background:var(--ls-quiet);transition-duration:var(--ls-hover-in)}
+  .todo-l:hover{background:var(--ls-quiet-strong);transition-duration:var(--ls-hover-in)}
+  .opened[data-kind="folder"] .todo-l:hover{background:color-mix(in srgb,var(--paper) 22%,var(--ls-neutral-1))}
+  .sh-col:hover:not([data-before]){background:var(--ls-quiet)}
+  .stk:hover .tile,.tk:hover .art-f{scale:var(--grow);rotate:0deg}
+  .bdg:hover>.art,.medal:hover>.art{scale:1.05;rotate:calc(var(--r,-6deg) * .5)}
+  .leaf:hover>span{translate:0 var(--rise);scale:1.06;rotate:0deg}
+  button.pt:hover .stack{translate:0 calc(-1 * var(--ls-border-l))}
+  button.pt:hover .stack-d{opacity:1;transition-duration:var(--ls-hover-in)}
+  .pk-art:hover .pk-f{translate:0 calc(-1 * var(--ls-space-xxs));scale:1.05;rotate:0deg}
+  .pk-art:hover .faces{translate:0 calc(-1 * var(--ls-space-xxs))}
+  .pk-art:hover .jacket-f{transform:perspective(calc(var(--ls-space-xxl) * 7)) rotateX(-26deg)}
+  .pk-art:hover .slip{translate:0 -16%;rotate:3deg}
+  .leaves:hover+.sleeper .pup:first-child{opacity:0}
+  .leaves:hover+.sleeper .pup+.pup{opacity:1}
 }
-.pc:focus-visible{background:var(--ls-quiet)}
-.bdg:active>.art{scale:.96}
-/* a press from the keyboard changes the win at once (main.js, pressWin) */
-.prog[data-instant] :is(.stk,.stk-at,.bdg,.bdg>.art,.place){transition:none}
-@media (max-width:1100px){
-  .prog{--gut:calc(var(--ls-space-xxl) * 4)}
-  .pr-sigs{grid-template-columns:minmax(0,1fr)}
-  .ladder{--rung:calc(var(--ls-text-l) * .8)}
+:is(.pk-name,.tally-b,.fkey,.wk,.time,.wg-row,.stream,button.pt,.sh-day,.strip-l,.todo-l):active{background:var(--ls-quiet-strong);transition-duration:var(--ls-hover-in)}
+li.pt{cursor:default}
+.stk[aria-expanded="true"] .tile,.tk[aria-expanded="true"] .art-f{scale:var(--pin);rotate:0deg}
+.leaf[aria-expanded="true"]>span{translate:0 var(--rise);scale:1.06;rotate:0deg;background:var(--paper);color:var(--edge)}
+/* Pinned (its card stays): the quiet fill under the drawing. Pressed comes last, so it shows over hover and pinned
+   alike: the drawing gives a little, then settles back in the transition it already has. */
+:is(.stk,.tk,.leaf)[data-pinned]{background:var(--ls-quiet-strong)}
+.leaf[data-pinned]{border-radius:var(--ls-radius-l)}
+:is(.stk,.tk):active :is(.tile,.art-f),:is(.bdg,.medal):active>.art,.leaf:active>span{scale:var(--give)}
+:is(.tally-b,.fkey,.wk,.time,.wg-row,.stream)[aria-expanded="true"]{background:var(--ls-quiet-strong)}
+.pk-art[aria-expanded="true"] .pk-f,.pocket[data-open] .pk-f{translate:0 calc(-1 * var(--ls-space-xxs));scale:1.05;rotate:0deg}
+.pk-art[aria-expanded="true"] .jacket-f,.pocket[data-open] .jacket-f{transform:perspective(calc(var(--ls-space-xxl) * 7)) rotateX(-26deg)}
+.pk-art[aria-expanded="true"] .slip,.pocket[data-open] .slip{translate:0 -16%;rotate:3deg}
+.pk-f,.pk-art .faces,.jacket-f,.slip{transition:translate var(--ls-duration) var(--ls-ease),scale var(--ls-duration) var(--ls-ease),rotate var(--ls-duration) var(--ls-ease),transform var(--ls-duration) var(--ls-ease)}
+@media (prefers-reduced-motion:no-preference){
+  :root:not([data-keyboard]) .pr-card:popover-open{transition:opacity var(--ls-hover-in),scale var(--ls-hover-in) var(--ls-ease-large),translate var(--ls-duration) var(--ls-ease)}
+  :root:not([data-keyboard]) .pr-card[data-fresh]:popover-open{transition-property:opacity,scale}
 }
-/* A narrow window (a half screen): the label column is a narrow one, the level plaque lies across the top of the win
-   with its medal over its leading edge, and a row's details go under its title. The shelf and the pile keep one axis. */
-@container prog (width < 640px){
-  .prog>*{--gut:calc(var(--ls-space-xxl) * 2)}
-  .win{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;column-gap:0;row-gap:var(--ls-space-l)}
-  .lv{--medal:calc(var(--ls-space-xxl) + var(--ls-space-m));grid-row:1;grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:var(--ls-space-l);margin-inline-start:calc(var(--medal) * .4);padding:var(--ls-space-s) var(--ls-space-l) var(--ls-space-s) calc(var(--medal) * .6 + var(--ls-space-s));border-radius:var(--lvr)}
-  .lv::after,.lv-none::after{content:none}
-  .medal{inset-block-start:50%;inset-inline-start:calc(var(--medal) * -.4);translate:0 -50%}
-  .ladder{grid-column:2;grid-row:1}
-  .lv-n{grid-column:1}
-  .shelf{--sh-off:0px;grid-row:2/span 2;grid-column:1;row-gap:0}
-  .lv-none{grid-column:1}
-  .lv{margin-block-start:0}
-  .win>.unit-key{grid-row:4;margin-block-start:calc(var(--ls-space-l) * -1)}
-  .dl-r{grid-template-columns:auto minmax(0,1fr)}
-  .dl-m{grid-column:2;justify-content:flex-start}
-  .ages>small[data-end]{visibility:hidden}
-  .pl-x .before span{display:none}
-  /* the pile's line says what it is at both ends, so its key gives way to the ticks; a start label sits under its dot
-     when the line climbs away from it (main.js, data-up), clear of the line */
-  .pl-gl>.key{display:none}
-  .pl-v[data-at="start"][data-up]:not([data-left]){inset-block-end:auto;inset-block-start:calc((1 - var(--y)) * 100% + var(--ls-space-xs))}
-  /* the stuck list's heading and its one action over the list, not in the label column */
-  .stuck-l{grid-template-columns:minmax(0,1fr);row-gap:var(--ls-space-xs)}
-  .stuck-l>.dl-h{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between}
-}
+@media (prefers-reduced-motion:reduce){.prog :is(.pk-f,.faces,.jacket-f,.slip,.tile,.art-f,.art,.leaf>span,.stack,.stack-d,.pup){transition:none}}
+:root[data-keyboard] .prog :is(.pk-f,.faces,.jacket-f,.slip,.tile,.art-f,.art,.leaf>span,.stack,.stack-d){transition:none}
 
-.app .sheet.prog{overflow-y:auto;overscroll-behavior:contain}
-.prog>*{flex:none}
+/* Narrower: a claim over its picture, the rack three to a row, the two wings one under the other. */
+@container prog (width < 880px){
+  .pg-top,.pg-pair{flex-direction:column;align-items:flex-start;gap:var(--ls-space-l)}
+  .pg-pair>:first-child,.pg-pair>:last-child{inline-size:100%;flex:none}
+  .wings{grid-template-columns:minmax(0,1fr)}
+  .win-row{flex-direction:column;align-items:flex-start}
+  .leaves li{inline-size:calc(100% / 6)}
+  .trays{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .tray-s:first-child{grid-row:auto;grid-column:1/-1}
+}
+@container prog (width < 720px){
+  .pg{padding:var(--ls-space-xxl) var(--ls-space-m)}
+  .pg-in{gap:var(--ls-space-xl)}
+  .spot{flex-direction:column;gap:var(--ls-space-m)}
+  .spot-say{inline-size:100%;text-align:center}
+  .spot-say .claim{margin-inline:auto}
+  .rack[data-solo] .pocket{inline-size:calc(var(--ls-space-xxl) * 3)}
+  .jacket>.art{font-size:var(--ls-space-xl)}
+  .slip{border-width:var(--ls-border-m);font-size:var(--ls-space-m)}
+  .pocket,.opened{order:var(--o3)}
+  .pocket{inline-size:calc(100% / 3)}
+  .pk-f{--box:calc(var(--ls-space-xxl) * 1.5)}
+  .pk-name{flex-wrap:wrap;padding-inline:var(--ls-space-xxs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
+  .pk-name b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:break-word;text-align:center}
+  .opened{padding:var(--ls-space-m)}
+  .todo-ls{grid-template-columns:minmax(0,1fr)}
+  .todo-w{flex-direction:column;align-items:flex-start;gap:0}
+  .todo-t{flex:none;inline-size:100%}
+  .todo-m .coin{display:none}
+  .opened blockquote{font-size:var(--ls-text-m);line-height:var(--ls-leading-m)}
+  .sh-names{inline-size:var(--ls-space-xxl)}
+  .medal{font-size:calc(var(--ls-space-xxl) * 1.75)}
+  .badges{inline-size:100%;justify-content:space-around;gap:var(--ls-space-m)}
+  .bdg{min-inline-size:0}
+  .time{grid-template-columns:calc(var(--ls-space-xxl) * 1.5) minmax(0,1fr) var(--ls-space-l)}
+  .time-l{text-align:start}
+  .run{font-size:var(--ls-space-l);padding-inline-end:var(--ls-space-m)}
+  .run>span{flex-basis:calc(var(--ls-space-l) + var(--ls-space-xxs))}
+  .wg-h,.wg-row{grid-template-columns:minmax(0,1fr) calc(var(--ls-space-xxl) * 2) minmax(0,1fr);gap:var(--ls-space-xs)}
+  .wg-run{font-size:var(--ls-space-m)}
+  /* to scale, a run's count goes under its folders: a side of a narrow row has no room for both abreast */
+  .wg-run[data-scaled]{flex-direction:column;align-items:flex-start;gap:0}
+  .wg-run[data-scaled][data-side="done"]{align-items:flex-end}
+  .wg-run[data-scaled] .wg-m{max-inline-size:100%}
+  .wg-run[data-scaled] .wg-n{margin-inline:0}
+  .wg-row[data-named~="done"] .wg-run[data-side="done"],.wg-row[data-named~="open"] .wg-run[data-side="open"]{font-size:calc(var(--ls-space-m) + var(--ls-space-xxs))}
+  .coin{--coin:calc(var(--ls-space-xl) + var(--ls-space-xxs))}
+  /* the tools stand in equal columns (five to a row; six or more in two rows), so none is left alone on a line */
+  .tally{display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:var(--ls-space-xxs);inline-size:100%}
+  .tally>.tally-w{grid-column:1/-1}
+  .tally-b{justify-content:center;gap:var(--ls-space-xxs);padding:var(--ls-space-xxs);min-inline-size:0}
+  .tally-b[data-said]{grid-column:1/-1;justify-self:start;padding-inline-start:var(--ls-space-s)}
+  .tally .coin{--coin:var(--ls-space-xl)}
+  .stacks{grid-template-columns:repeat(min(var(--n),8),minmax(0,1fr));row-gap:var(--ls-space-l)}
+  .stack{inline-size:84%}
+  .tk{font-size:calc(var(--ls-space-xxl) - var(--ls-space-xs))}
+  .sleeper{inline-size:calc(var(--ls-space-xxl) * 1.75);block-size:calc(var(--ls-space-xxl) * 1.75)}
+  .leaf{min-block-size:calc(var(--ls-space-xxl) * 1.5)}
+  .leaf>span{inline-size:var(--ls-space-xxl);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
+}
+/* A count of four figures does not fit a stack an eighth of a phone wide: four stacks to a row, on one height scale. */
+@container prog (width < 480px){
+  .stacks[data-wide]{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+/* The narrowest sheets: under every folder its name on one line and its count and caret on the next, so the labels of
+   a row share their baselines (the room comes from the gap between rows); a tool's count goes under its coin. */
+@container prog (width < 400px){
+  .pk-name{flex-direction:column;flex-wrap:nowrap;gap:0}
+  .rack{row-gap:var(--ls-space-m)}
+}
+@container prog (width < 360px){
+  .tally-b:not([data-said]){flex-direction:column;gap:0;border-radius:var(--ls-radius-l)}
+}
+/* Before the record has a day: the pup and one line where the page will be. */
+.win-empty{margin:0}
+.pr-first{display:grid;place-items:center;min-block-size:calc(var(--ls-space-xxl) * 8);padding:var(--ls-space-xxl) var(--ls-space-xl)}
+/* On Every part the pieces stand on the page's own sheet, without a part's room round them. */
+.part-prog .pg{padding:var(--ls-space-m) 0;background:none}
+.part-prog .pg-in{margin:0;align-items:flex-start;gap:var(--ls-space-m)}
 
 /* ---------- toasts (kit gap: a stack). The newest is in front; up to two older ones show as edges behind it, and
    anything older is out of sight. One width for all, so the stack is one object. ---------- */
@@ -2371,38 +2435,8 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .agol .st{--b:var(--ls-leading-s);--k-font:var(--ls-text-xs)}
   button.agob{align-items:center;min-block-size:var(--bar);padding:var(--ls-space-xs) var(--ls-space-m)}
 
-  /* The Progress card owns its scroll, including links to folded sections. */
+  /* The Progress card owns its scroll. */
   .app .main>.sheet.prog{overflow-y:auto;overscroll-behavior:contain}
-  .pr{padding-inline:var(--ls-space-l)}
-  .pr{padding-block:var(--ls-space-xl)}
-  .pr[data-fold]{padding-block:var(--ls-space-m)}
-  .head-say{padding:var(--ls-space-l)}
-  .pr-sigs{row-gap:var(--ls-space-l)}
-  /* the charts over days take the whole width, as the shelf does, with their keys in a row over them; the pile's line
-     says its numbers at both ends, so its ticks give way */
-  .gut:is(.imp,.pile){grid-template-columns:minmax(0,1fr);row-gap:var(--ls-space-m)}
-  .ic-g,.ic-gk,.ic-gf{display:flex;flex-flow:row wrap;align-items:center;gap:var(--ls-space-xxs) var(--ls-space-m)}
-  .ic-gk,.ic-gf{align-self:auto;padding:0}
-  .pl-g{display:flex;flex-wrap:wrap;gap:var(--ls-space-xxs) var(--ls-space-m)}
-  .pl-gl{display:none}
-  .pl-gu,.pl-gd{align-self:auto;padding:0}
-  .dl-more .soft{white-space:nowrap}
-  /* What is stuck: its key in a row over its chart. A list's day over its rows, so a title and where it came from
-     keep their width. */
-  #pr-stuck figure.gut{grid-template-columns:minmax(0,1fr);row-gap:var(--ls-space-m)}
-  .ag-g{flex-flow:row wrap;align-items:center;column-gap:var(--ls-space-m);padding:0}
-  .dl-d,.dl-more.gut{grid-template-columns:minmax(0,1fr);row-gap:var(--ls-space-xxs)}
-  .dl-more.gut{grid-template-columns:auto auto;column-gap:var(--ls-space-s);align-items:center}
-  .dl-more.gut>span:empty{display:none}
-  .dl-d>.dl-h{padding-block-end:0}
-  .pr-fold{display:flex;align-items:center;justify-content:space-between;gap:var(--ls-space-s);inline-size:100%;min-block-size:var(--tap);margin-block:calc((var(--ls-leading-l) - var(--tap)) / 2);padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent}
-  .pr-fold .ico{flex:none;color:var(--ls-neutral-8)}
-  .pr-fold[aria-expanded="false"]>.ico{rotate:-90deg}
-  .pr-fold:active{color:var(--ls-neutral-9)}
-  .pr-fold:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
-  .pr[data-fold]>.qh>h2{flex:1 0 100%;min-inline-size:0}
-  .pr[data-fold]>.qh>:not(h2){margin-inline-start:0}
-  .sig[data-fold] h3{display:flex}
 
   /* Leave room only at the end, including when a focused row scrolls into view. */
   .app :is(.bands,.pool-body,.cal-y,.agos,.sheet.prog,.sheet.parts,.track .f-body,.walk>.stage:not(:has(.track))),#cmdk ui-command-list{
@@ -2414,9 +2448,6 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   ui-toast-region.k-toasts{inset-block-end:calc(var(--toast-lift,calc(var(--bar) + env(safe-area-inset-bottom,0px))) + var(--ls-space-s) + var(--retry-space,0px))}
   /* Keep the failed read's toast clear of Try again at the foot of Work. */
   ui-toast-region.k-toasts[data-retry-space]{--retry-space:calc(var(--bar) + var(--ls-leading-s))}
-}
-@media (max-width:359px){
-  .lv .ladder{grid-column:1/-1;grid-row:2}
 }
 /* Let the actions keep their words on small phones. Snooze keeps its moon and accessible name. */
 @container actions (width < 356px){
@@ -2626,7 +2657,6 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .main .prog,.history .agos{scroll-padding-block-start:var(--fade)}
 .main .plan-column>.cal>:is(.calh,span:first-child)::after{inset-block-start:100%;block-size:var(--ls-space-m)}
 @media (max-height:600px){.main .plan-column>.cal>:is(.calh,span:first-child)::after{content:none}}
-.prog>.pr:first-child{border-block-start:0}
 @media (max-width: 640px){
   .main{--surface:var(--ls-neutral-1)}
   .main>.merged:has(+ .prog,+ .history){border-radius:0}
@@ -2681,9 +2711,6 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .destination{margin:0;font-size:var(--ls-text-s)}
 .destination .k-chip{max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;background:var(--ls-neutral-1)}
 .destination .k-avatar{inline-size:100%;block-size:100%}
-.dl .pills{margin-block-end:var(--ls-space-s)}
-.dl .dl-l{display:grid;gap:var(--ls-space-xxs)}
-.dl-days .dl-h{flex-wrap:wrap;overflow-wrap:anywhere}
 /* Kit gaps: reorderable checks and compact segmented radios. */
 ui-popover-content.options:has(.settings),ui-popover-content.options[data-options=moment]{inline-size:min(calc(7 * var(--ls-space-xxl)),100vw - var(--ls-space-m));max-block-size:min(var(--available-height),100dvh - var(--ls-space-l));overflow-y:auto;overscroll-behavior:contain}
 .k-menu,.k-popover,.k-command{--ls-border-color:var(--hairline);overscroll-behavior:contain}

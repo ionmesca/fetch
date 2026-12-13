@@ -132,7 +132,7 @@ Recorded, not resolved: behaviour is unchanged until each is decided.
     whose due day has passed as urgent (`app/record/shape.mjs`, `toPage`).
 34. **Fields the schema says the page uses.** `notion-schema.md` says the page needs `Who can do it` and `Effort` for
     lenses, and names surfaces such as "Fix my calendar". The page reads neither field and has no such surface; its
-    For agents walk uses today’s startable work outside Quick wins.
+    For agents walk uses today’s work that has a brief, outside Quick wins.
 35. **"Came in" counts two times.** Track progress counts a to-do as come in when its row was written; the Daily
     Roll-up counts from `Created at`, the source's time. Charts that join the two disagree at the seam.
 36. **Kinds read and never written.** The page reads a `Decision` draft and a `doc` line in `Related work`; no step of
@@ -144,3 +144,10 @@ Recorded, not resolved: behaviour is unchanged until each is decided.
 39. **Tool names differ by store.** `To-dos.Source` says `Calendar`; `Events.Tool` says `Google Calendar`.
 40. **"Twice a day."** The set-up skill's default schedule is twice a day, while each owner sets their own and the page
     promises no next run. Keep wording that names twice a day as the default, not a promise.
+41. **Nothing writes the evidence line yet.** Track progress opens on a spotlight only when a finished to-do's
+    `Field reasons` holds a whole `Moved:` line ([GLOSSARY.md](../GLOSSARY.md), evidence line). The page reads it;
+    no step of the automation writes it, so every real page opens on the count and the folders until the template
+    teaches it (a `CHANGES.md` entry of its own). The stand-in's record carries two such lines.
+42. **Where a to-do was closed is known for few.** The record keeps the tool of the automation's own closing and
+    merged pull requests; a to-do the owner closed on the page has neither, so Track progress's "closed in" tools
+    cover only part of what was done, and say so by their counts.

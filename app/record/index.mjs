@@ -48,7 +48,8 @@
 // session started or cancelled), its line in Events. The units run one at a time, each worked out by shape.mjs (toWrites) only when
 // its turn comes, so it builds on what the saves before it did (the session they made).
 //   - The to-do is read first. Gone, or closed or reopened elsewhere since the page read it: nothing is sent, and the
-//     page shows what Notion holds. Its locks are the ones Notion holds now, with this change's added.
+//     page shows what Notion holds. A snooze is never written to a to-do Notion holds closed. Its locks are the ones
+//     Notion holds now, with this change's added.
 //   - A draft, brief or session is written only while it is as the change expects (shape.mjs, `need`): a session a
 //     runner has taken, or that has a result, is not cancelled (and its brief stays used), and the page says so.
 //   - A read that fails sends nothing: the change is not finished, with Retry.
@@ -144,20 +145,24 @@ async function nameOf(tool) {
   return !have.has(tool) && have.has(other) ? other : tool;
 }
 /** One call to a Notion tool. A read that failed in a way that may pass is tried once more, after a short wait. A call
- * refused as not declared is tried once by its other spelling (a refused call did nothing, so a write may be too). */
+ * refused as not declared is tried once by its other spelling (a refused call did nothing, so a write may be too),
+ * and a read by that spelling has the same second try. */
 async function call(tool, input, { write = false, cache = false } = {}) {
   let name = await nameOf(tool);
   const once = () => bounded(mcp.callTool(SERVER, name, input, { cache }), write ? LIMIT.write : LIMIT.read);
+  const again = async (e) => {
+    if (write || !e?.retryable) throw e;
+    await sleep(Math.min(e.retryAfterMs || 0, 10e3) + 400 + Math.random() * 600);
+    return once();
+  };
   try { return await once(); }
   catch (e) {
     if (REFUSED.has(e?.code) && !spelt.has(tool)) {
       name = otherOf(name);
-      try { const r = await once(); spelt.set(tool, name); return r; }
+      try { const r = await once().catch(again); spelt.set(tool, name); return r; }
       catch (e2) { throw REFUSED.has(e2?.code) ? e : e2; }
     }
-    if (write || !e?.retryable) throw e;
-    await sleep(Math.min(e.retryAfterMs || 0, 10e3) + 400 + Math.random() * 600);
-    return once();
+    return again(e);
   }
 }
 const payloadOf = (res) => { const p = res?.payload ?? res; if (typeof p === 'string') { try { return JSON.parse(p); } catch { return {}; } } return p || {}; };
@@ -521,6 +526,8 @@ async function drive(u) {
   if (!row) return moot(u, 'deleted', null);
   // closed or reopened elsewhere: Notion holds this change only when it holds the very status asked for
   if (main?.state !== 'done' && closedOf(row.Status) !== u.wasClosed) return moot(u, row.Status === u.wants ? 'already' : closedOf(row.Status) ? (u.willClose ? 'closedAs' : 'closed') : 'reopened', row);
+  // a snooze is for an open to-do: one Notion holds closed is not snoozed, whatever the page took it for
+  if (main && main.state !== 'done' && closedOf(row.Status) && !('Status' in main.op.input.properties) && main.op.input.properties['date:Snooze until:start']) return moot(u, 'closed', row);
   for (const p of u.parts) {
     if (p.state === 'left') continue;
     if (p.state === 'sent') return halt(u, u.err);

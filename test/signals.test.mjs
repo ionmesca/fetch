@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS, SHELF, ageColumns, bestDay, breakdown, cleared, focusOf, levelOf, median, pile, shelfFit, streak, waited, weightOf } from '../app/signals.mjs';
+import { IMPACT, LEVELS, SHELF, bestDay, cleared, focusOf, levelOf, median, pile, shelfFit, streak, waited } from '../app/signals.mjs';
 import { daysApart, longestFree } from '../app/days.mjs';
 
 test('daysApart counts whole days, across a month end', () => {
@@ -8,29 +8,9 @@ test('daysApart counts whole days, across a month end', () => {
   assert.equal(daysApart('2026-12-04', '2026-12-04'), 0);
 });
 
-test('breakdown puts the most done first and keeps a key that only has open work', () => {
-  const got = breakdown([{ a: 'Web' }, { a: 'Web' }, { a: 'Kit' }], [{ a: 'Kit' }, { a: 'Help' }, { a: 'Help' }], (x) => x.a);
-  assert.deepEqual(got, [{ label: 'Web', done: 2, open: 0 }, { label: 'Kit', done: 1, open: 1 }, { label: 'Help', done: 0, open: 2 }]);
-});
-
 test('pile counts what had come in by each day and had not yet left, with no first day counting from the start', () => {
   const things = [{ seen: '2026-11-20', left: '2026-12-02' }, { seen: '2026-12-01', left: null }, { seen: null, left: null }, { seen: '2026-12-02', left: '2026-12-02' }];
   assert.deepEqual(pile(['2026-11-30', '2026-12-01', '2026-12-02'], things), [2, 3, 2]);
-});
-
-test('breakdown with a part counts each key\'s open ones by that part, and leaves done ones out of it', () => {
-  const got = breakdown([{ a: 'Web', s: 'todo' }], [{ a: 'Web', s: 'flight' }, { a: 'Web', s: 'waiting' }, { a: 'Web', s: 'flight' }], (x) => x.a, (x) => x.s);
-  assert.deepEqual(got, [{ label: 'Web', done: 1, open: 3, parts: { flight: 2, waiting: 1 } }]);
-});
-
-test('ageColumns has a column for every day up to the oldest, at least a week of them, and keeps unknown ages apart', () => {
-  const young = ageColumns([{ id: 'a', seen: '2026-12-03' }, { id: 'b', seen: null }], '2026-12-04');
-  assert.equal(young.cols.length, 8);
-  assert.deepEqual(young.cols.map((c) => c.items.map((t) => t.id)).slice(0, 2), [[], ['a']]);
-  assert.deepEqual(young.unknown.map((t) => t.id), ['b']);
-  const old = ageColumns([{ id: 'c', seen: '2026-11-24' }], '2026-12-04');
-  assert.equal(old.cols.length, 11);
-  assert.equal(old.cols[10].items[0].id, 'c');
 });
 
 test('median is the middle value, the mean of the two middles, or null for none', () => {
@@ -39,15 +19,6 @@ test('median is the middle value, the mean of the two middles, or null for none'
   assert.equal(median([]), null);
 });
 
-test('ageColumns stops at a cap: older to-dos share the last column, which says there is more', () => {
-  const { cols } = ageColumns([{ id: 'a', seen: '2026-10-01' }, { id: 'b', seen: '2026-11-20' }, { id: 'c', seen: '2026-12-03' }], '2026-12-04');
-  assert.equal(cols.length, 15);
-  assert.deepEqual(cols[14].items.map((t) => t.id), ['a', 'b']);
-  assert.equal(cols[14].more, true);
-  assert.equal(cols[1].more, false);
-});
-
-// 4 Dec 2026 is a Friday; 28 and 29 Nov are a weekend.
 test('a streak counts back from today, a weekend with nothing done does not break it, a working day does', () => {
   const got = streak(['2026-12-03', '2026-12-02', '2026-11-30', '2026-11-29', '2026-11-27', '2026-11-25'], '2026-12-04');
   assert.deepEqual(got, { n: 2, days: ['2026-12-03', '2026-12-02'], today: false }); // Tue 1 Dec had nothing: it ends there
@@ -102,10 +73,6 @@ test('the shelf: a sticker never grows when one more is done, is never under 28 
   assert.equal(shelfFit(13, 150).hr, 8);
 });
 
-test('impact weighs a done to-do: high 3, medium 2, low 1, none rated as a medium one', () => {
-  assert.deepEqual(['high', 'medium', 'low', null, undefined].map((impact) => weightOf({ impact })), [3, 2, 1, 2, 2]);
-});
-
 test('a day is focused with two free hours and at most two switches between areas; the longest free stretch counts overlaps once', () => {
   assert.equal(longestFree([], 540, 1080), 540);
   assert.equal(longestFree([{ s: 600, e: 660 }, { s: 630, e: 700 }, { s: 960, e: 1000 }], 540, 1080), 260);
@@ -113,4 +80,8 @@ test('a day is focused with two free hours and at most two switches between area
   assert.deepEqual(focusOf({ n: 1, free: 240 }, ['Web', 'Web', 'Kit']), { meetings: 1, free: 240, switches: 1, focused: true });
   assert.equal(focusOf({ n: 1, free: 240 }, ['Web', 'Kit', 'Web', 'Kit']).focused, false);
   assert.equal(focusOf({ n: 5, free: 90 }, []).focused, false);
+});
+
+test('impact has its three ratings and what is not rated, which weighs as a medium one', () => {
+  assert.deepEqual(IMPACT.map(([k, , w]) => [k, w]), [['high', 3], ['medium', 2], ['low', 1], ['none', 2]]);
 });

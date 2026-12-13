@@ -2,7 +2,7 @@
 //   node --test test/groups.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FOCUS, GROUPS, LISTS, byDay, focusKey, groupsOf, inWalk, listControls, live, onToday, overdue, partOf, readyOf, scopeOf, stateOf } from '../app/groups.mjs';
+import { FOCUS, GROUPS, LISTS, byDay, focusKey, groupsOf, inWalk, listControls, live, oldFolds, onToday, overdue, partOf, readyOf, scopeOf, stateOf } from '../app/groups.mjs';
 
 const TODAY = '2026-12-04';
 const todo = (id, over = {}) => ({ id, title: `To-do ${id}`, state: 'todo', pri: null, area: 'Design system', type: 'Review', people: [], due: null, ready: false, slot: null, start: { kind: 'do' }, ...over });
@@ -26,6 +26,10 @@ test('on today: prepared for today, or planned into it by the owner; late is pas
   assert.equal(onToday(todo('b', { slot: at(600) }), TODAY), true);
   assert.ok(!onToday(todo('c', { slot: at(600, '2026-12-07') }), TODAY));
   assert.ok(!onToday(todo('d', { slot: { day: TODAY, s: 600, e: 630 } }), TODAY), 'a slot the owner did not set is a suggestion');
+  // the owner's plan comes before being prepared: a reply drafted is prepared at every read, wherever it was planned
+  assert.equal(onToday(todo('e', { ready: true, slot: at(600, '2026-12-07') }), TODAY), false, 'prepared, and planned by the owner for a later day');
+  assert.equal(onToday(todo('f', { ready: true, slot: at(600) }), TODAY), true, 'prepared, and planned today');
+  assert.equal(onToday(todo('g', { ready: true, slot: at(600, '2026-12-02') }), TODAY), true, 'prepared, its plan on a day gone by: still to do today');
   assert.deepEqual([todo('a', { due: late }), todo('b', { due: dueToday }), todo('c')].map(overdue), [true, false, false]);
 });
 
@@ -70,16 +74,14 @@ test('the heading sums: every live to-do is in exactly one group, in every group
   }
 });
 
-// As it stands, and not as the rule above byDay says it: within late, due today, on today and the rest, a to-do with
-// no time comes ahead of those with one, because the stand-in for "no time" (`~`) collates before digits.
-test('inside a group: late, due today, on today, the rest; no time first, then by time; high priority; then as they came', () => {
+test('inside a group: late, due today, on today, the rest; in each, by time, then what has no time; high priority; then as they came', () => {
   const list = [
     todo('rest-2'), todo('rest-high', { pri: 'high' }), todo('today-1100', { slot: at(660) }), todo('today-no-time', { ready: true }), todo('today-0900', { slot: at(540) }),
     todo('due-today', { due: dueToday }), todo('late', { due: late }), todo('rest-1'), todo('rest-monday', { slot: at(540, '2026-12-07') }), todo('today-suggested', { ready: true }),
   ];
   const slotOf = slots({ 'today-suggested': { day: TODAY, s: 600, e: 630 } });
-  assert.deepEqual(group(list, 'area', { slotOf })[0].items.map((t) => t.id), ['late', 'due-today', 'today-no-time', 'today-0900', 'today-suggested', 'today-1100', 'rest-high', 'rest-2', 'rest-1', 'rest-monday']);
-  assert.deepEqual([...list].sort(byDay(TODAY, slotOf)).map((t) => t.id).slice(0, 3), ['late', 'due-today', 'today-no-time'], 'the same order outside a group');
+  assert.deepEqual(group(list, 'area', { slotOf })[0].items.map((t) => t.id), ['late', 'due-today', 'today-0900', 'today-suggested', 'today-1100', 'today-no-time', 'rest-monday', 'rest-high', 'rest-2', 'rest-1']);
+  assert.deepEqual([...list].sort(byDay(TODAY, slotOf)).map((t) => t.id).slice(0, 3), ['late', 'due-today', 'today-0900'], 'the same order outside a group');
 });
 
 test('inside a group, ordered by priority: high, medium, low, none, each in the day’s order', () => {
@@ -136,4 +138,17 @@ test('stored list controls: unknown keys dropped, missing ones filled in, the st
   assert.deepEqual(listControls('pool', { pills: ['focus', 'type'], sequence: ['type', 'focus'] }), { pills: ['type'], sequence: ['type', 'area', 'state'], first: 'type', order: 'smart', activity: false });
   // with no stored sequence, the pills shown lead it
   assert.deepEqual(listControls('work', { pills: ['priority', 'focus'] }).sequence, ['priority', 'focus', 'person', 'area', 'type', 'state']);
+});
+
+test('folds a version 7 page stored are read as the groups they meant, when a name can mean only one', () => {
+  const items = [todo('a', { area: 'Website', type: 'Review', people: ['Mo'] }), todo('b', { area: 'Planning', type: 'Planning', people: ['Lea', 'Mo'] }), todo('c', { area: '', type: null })];
+  const stored = { done: true, snz: false, waiting: true, maybe: false, Website: true, Review: true, Mo: true, Planning: true, 'No area': true, 'No one else': true, 'Gone since': true, 'pool:area:Website': true, 'pool:area:No area': true, 'pool:state:Not started': true, 'pool:type:No type': true, 'work:focus:due': true };
+  assert.deepEqual(oldFolds(stored, items), { 'work:state:waiting': true, 'work:area:Website': true, 'work:type:Review': true, 'work:person:["Mo"]': true, 'work:area:': true, 'work:person:[]': true, 'pool:area:': true, 'pool:state:todo': true, 'pool:type:': true },
+    'Planning is an area and a work type, so it is left; an open group, a name no to-do has, Done and Snoozed add nothing');
+  // each key is the one the group has today
+  const key = (by, id, which = 'work') => groupsOf(items, { which, by, today: TODAY, slotOf: slots() }).find((g) => g.id === id).key;
+  assert.deepEqual([key('area', 'Website'), key('area', ''), key('type', 'Review'), key('person', '["Mo"]'), key('person', '[]'), key('state', 'todo', 'pool'), key('type', '', 'pool')], ['work:area:Website', 'work:area:', 'work:type:Review', 'work:person:["Mo"]', 'work:person:[]', 'pool:state:todo', 'pool:type:']);
+  // a group folded or opened since keeps what it was given: the old name does not come back over it
+  assert.deepEqual(oldFolds({ Website: true, 'work:area:Website': false, waiting: true, 'work:state:waiting': true }, items), {});
+  assert.deepEqual(oldFolds(undefined, items), {});
 });

@@ -40,6 +40,7 @@
 // an array), a checkbox as "__YES__" / "__NO__". Times are read in the reader's own time zone (the browser's).
 import { DAY_END, DAY_START, addDays, at, dIdx, dayLabel, hasTime, isWorkday, keyOf, longestFree, minOfDay, now, stamp, tm, todayKey, weekday, workdays } from '../days.mjs';
 import { ago, whereShort } from '../text.mjs';
+import { movedOf } from '../progress.mjs';
 
 const PAGE = 50;
 /** A data source's collection:// URL, from its id or its URL. */
@@ -183,7 +184,7 @@ function todoOf(r) {
     next: txt(r['Next step']), context: txt(r.Context), decided: semis(r.Decided), open: semis(r['Still open']), outcome: txt(r.Outcome),
     links: lines(r.Links), related: lines(r['Related work']),
     partOf: list(r['Part of']).map(pageId), parts: list(r.Parts).map(pageId), follows: list(r.Follows).map(pageId), meeting: list(r.Meeting).map(pageId),
-    locked: list(r['Person-locked fields']), created: date(r, 'Created at') || valid(r.createdTime), doneAt: date(r, 'Done at'),
+    locked: list(r['Person-locked fields']), reasons: txt(r['Field reasons']), created: date(r, 'Created at') || valid(r.createdTime), doneAt: date(r, 'Done at'),
     came: valid(r.createdTime) || date(r, 'Created at'), // when the row was written: `Created at` is the source's time, which can be days before
   };
 }
@@ -295,6 +296,19 @@ export function toPage(raw, opts = {}) {
   const sessions = (raw.sessions || []).map(sessionOf).filter((s) => s.todo).sort((a, b) => String(a.updated || '').localeCompare(String(b.updated || '')));
   const calendar = (raw.meetings || []).map(meetingOf).filter((m) => m.start);
   const meetingsById = new Map(calendar.filter((m) => m.id).map((m) => [m.id, m]));
+  /** A meeting still to come that the calendar draws: the ones a prep can show on. */
+  const coming = (m) => !m.focus && !/^declined$/i.test(m.rsvp || '') && !!m.end && new Date(m.end) > nowAt;
+  /** The meeting a to-do's Prep draft `p` is for, among those the to-do is linked to that are still to come (when none
+   * is, among them all): the only one; of several, the one whose link is the draft's target, else the one its `Where`
+   * names (`Meeting "<title>"`), when that is exactly one. Null when it cannot be told: the draft is then shown on no
+   * meeting, and each keeps its own prep. With no draft to tell by, the first. */
+  const meetingFor = (t, p) => {
+    const linked = t.meeting.map((id) => meetingsById.get(id)).filter(Boolean), ahead = linked.filter(coming), among = ahead.length ? ahead : linked;
+    if (among.length < 2 || !p) return among[0] || null;
+    const named = /^Meeting\s+["“](.*)["”]\s*$/i.exec(p.where || '')?.[1].trim().toLowerCase();
+    for (const is of [(m) => !!p.target && m.link === p.target, (m) => named != null && m.title.trim().toLowerCase() === named]) { const got = among.filter(is); if (got.length === 1) return got[0]; }
+    return null;
+  };
   /** Who said it, as the activity names them: the person as "You", the automation as Fetch, a runner as an agent, anyone
    * else by the name the record holds. `key`: the directory's key for their picture. */
   const speaker = (e) => (e.mine ? { who: 'You', key: null } : /^automation$/i.test(e.who || '') ? { who: 'Fetch', key: null, bot: true } : /^runner$/i.test(e.who || '') ? { who: 'Agent', key: null, bot: true } : { who: e.who || null, key: e.who ? who(e.who) : null });
@@ -332,7 +346,7 @@ export function toPage(raw, opts = {}) {
     const people = [...new Set(t.people.filter(notMe).map(who))];
     const lastSeen = seen[t.id] || since;
     const news = of(others, t.id).filter((e) => e.wrote).sort((a, b) => String(a.wrote).localeCompare(String(b.wrote))).pop() || null;
-    const meet = t.meeting.map((id) => meetingsById.get(id)).find(Boolean);
+    const meet = meetingFor(t, /^prep$/i.test(sheet?.kind || '') ? sheet : null);
     return {
       id: t.id, title: t.title, area: t.area, type: t.type, impact: t.impact, emoji: '',
       state: t.state, pri: t.priority ? t.priority.toLowerCase() : null, est: t.estimate,
@@ -370,9 +384,15 @@ export function toPage(raw, opts = {}) {
   // Newest first, by the instant each was done: the page writes `Done at` in UTC and the automation with the person's
   // offset, so the texts do not sort as times.
   const at_ = (v) => Date.parse(v) || 0;
+  /** What a finished to-do moved, when its Field reasons hold the whole line of evidence and name one of its People:
+   * the parts as written, the person as the page names them, and the mark of the tool the link leads to. */
+  const provenOf = (t) => { const m = movedOf(t.reasons, t.people.filter(notMe)); return m ? { ...m, who: who(m.person), logo: toolOf(m.url) } : null; };
   const closed = [...todos, ...past].filter((t) => t.state === 'done' && t.doneAt && !t.partOf.some((p) => known.has(p))).map((t) => ({ t, day: keyOf(t.doneAt) }))
     .filter(({ day }) => day && day <= t0).sort((a, b) => b.day.localeCompare(a.day) || at_(b.t.doneAt) - at_(a.t.doneAt))
-    .map(({ t, day }) => ({ id: t.id, title: t.title, area: t.area, type: t.type, impact: t.impact, outcome: t.outcome, when: dayName(day, t0), day, at: closedBy(t)?.wrote || null, tool: (() => { const e = closedBy(t); return e ? logoOf(e.tool, e.url) : logoOf(t.source ? t.source.split(/[:(]/)[0].trim() : ''); })(), seen: t.created ? keyOf(t.created) : null, origin: t.origin ? t.origin.toLowerCase() : null, source: t.source ? t.source.split(/[ :(]/)[0].toLowerCase() : null, prs: shippedOf(t.related) }));
+    .map(({ t, day }) => ({ id: t.id, title: t.title, area: t.area, type: t.type, impact: t.impact, outcome: t.outcome, when: dayName(day, t0), day, at: closedBy(t)?.wrote || null, tool: (() => { const e = closedBy(t); return e ? logoOf(e.tool, e.url) : logoOf(t.source ? t.source.split(/[:(]/)[0].trim() : ''); })(), seen: t.created ? keyOf(t.created) : null, origin: t.origin ? t.origin.toLowerCase() : null, source: t.source ? t.source.split(/[ :(]/)[0].toLowerCase() : null, prs: shippedOf(t.related),
+      // for Track progress: who it was with (never the owner), the tool it came in through, the tool the automation
+      // closed it in (its own closing; the owner's leaves none), and the evidence of what it moved (progress.mjs, movedOf)
+      people: [...new Set(t.people.filter(notMe).map(who))], entry: logoOf(t.source ? t.source.split(/[:(]/)[0].trim() : ''), closedIn: (() => { const e = closedBy(t); return e ? logoOf(e.tool, e.url) : null; })(), moved: provenOf(t) }));
   const done = closed.filter((x) => x.day > week).map(({ id, title, area, outcome, when, day }) => ({ id, title, area, outcome, when, day }));
 
   // The calendar: fifteen working days; meetings by the minute (not declined, not all day), all-day ones by title, and
@@ -380,12 +400,14 @@ export function toPage(raw, opts = {}) {
   const cal = calendar.filter((m) => !/^declined$/i.test(m.rsvp || ''));
   const meetings = cal.filter((m) => !m.focus || m.allDay || !hasTime(m.start)), focus = cal.filter((m) => m.focus && !m.allDay && hasTime(m.start));
   // Read a meeting's own prep or the live draft on its linked to-do. A review of an unrelated
-  // document can also have Kind = Prep, so only use drafts addressed to the meeting.
+  // document can also have Kind = Prep, so only use drafts addressed to the meeting. A to-do linked to several
+  // meetings gives its draft to the one the draft is for (meetingFor), never to them all.
   const meetingDrafts = new Map();
   for (const p of prepared) {
     const t = byId.get(p.todo);
     if (!t || CLOSED.has(t.state) || p.kind !== 'Prep' || !p.text || !/^Meeting /i.test(p.where || '')) continue;
-    for (const id of t.meeting) if (!meetingDrafts.has(id)) meetingDrafts.set(id, p);
+    const m = meetingFor(t, p);
+    if (m && !meetingDrafts.has(m.id)) meetingDrafts.set(m.id, p);
   }
   const block = (k) => (m) => {
     const s = minOfDay(m.start), e = m.end && keyOf(m.end) === k ? minOfDay(m.end) : m.end ? 24 * 60 : s + 30;
@@ -413,10 +435,10 @@ export function toPage(raw, opts = {}) {
     met.push({ day: k, n: blocks.length, free: longestFree(blocks, DAY_START, DAY_END) });
   }
 
-  const named = new Set(items.flatMap((t) => [...t.people, t.start.to].filter(Boolean)));
+  const named = new Set([...items.flatMap((t) => [...t.people, t.start.to]), ...closed.flatMap((x) => [...x.people, x.moved?.who])].filter(Boolean));
   const people = Object.fromEntries([...named].filter((n) => directory[n]).map((n) => [n, directory[n]]));
   const areas = {};
-  for (const t of todos) if (t.area && !areas[t.area]) areas[t.area] = t.sticker || null;
+  for (const t of [...todos, ...past]) if (t.area && !areas[t.area]) areas[t.area] = t.sticker || null; // an area only earlier done work is in keeps its sticker too
   for (const a of Object.keys(areas)) areas[a] ||= areaMark(a);
   const readAt = opts.readAt || nowAt.toISOString();
   const run = runOf(raw.runs || []);

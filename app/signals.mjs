@@ -1,12 +1,9 @@
-// SIGNALS. What Progress draws, worked out from plain lists so it can be tested without a page. A "thing" is any to-do,
+// SIGNALS. The rules Track progress counts by (progress.mjs puts them together into the page), worked out from plain
+// lists so they can be tested without a page. A "thing" is any to-do,
 // open or done, as { seen, day, area, type, origin, source }: `seen` the day it first showed in the record, `day` the
 // day it was done (done ones only). Days are 'YYYY-MM-DD' keys.
 //   pile(days, things)           how many were open at the end of each day; a thing is { seen, left }, `left` the day
 //                                it left the pile (done, or set aside) or null while it is open
-//   breakdown(done, open, key, part)  done and open counted under each key (an area, a type), most done first; with
-//                                `part`, each row also counts its open ones by part (a state): { parts: { flight: 2 } }
-//   ageColumns(open, today)      { cols, unknown }: open to-dos in a column for each day of age, 0 (today) to the
-//                                oldest; those with no first day apart
 //   median(numbers)              the middle value, or null for none
 // The game on Track progress, each rule a plain count of to-dos done, so every score can show which ones it counts:
 //   streak(days, today)          the days in a row, back from today, with something done; a weekend day with nothing
@@ -15,7 +12,8 @@
 //   LEVELS, levelOf(n)           a ladder of round counts for the week; where n stands on it and what the next step is
 //   waited(x)                    the days between a done to-do's first day and the day it was done, or null
 //   cleared(done, open, key)     the keys (areas) with something done and nothing open now
-//   IMPACT, weightOf(x)          how much a done to-do weighs by its Impact (high 3, medium 2, low 1; none rated: 2)
+//   IMPACT                       the impacts a done to-do may have, each with its name and its weight (high 3, medium 2,
+//                                low 1; none rated: 2)
 //   focusOf(met, areas)          one working day, focused or scattered: from its meetings (how many, the longest free
 //                                stretch) and the areas its done to-dos went through, in the order they were done
 //   SHELF, shelfFit(top, colW)   how the shelf of done stickers holds a lot: the unit, how many abreast, the rows, the
@@ -24,21 +22,6 @@ import { addDays, daysApart, isWorkday } from './days.mjs';
 
 /** A thing with no first day was there before the record began: it counts from the first day. */
 export const pile = (days, things) => days.map((k) => things.filter((x) => (x.seen || '') <= k && !(x.left && x.left <= k)).length);
-
-export function breakdown(done, open, key, part) {
-  const m = new Map(), at = (k) => m.get(k) || m.set(k, { label: k, done: 0, open: 0, ...(part ? { parts: {} } : {}) }).get(k);
-  for (const x of done) at(key(x)).done++;
-  for (const x of open) { const r = at(key(x)); r.open++; if (part) r.parts[part(x)] = (r.parts[part(x)] || 0) + 1; }
-  return [...m.values()].sort((a, b) => b.done - a.done || b.open - a.open || a.label.localeCompare(b.label));
-}
-
-/** At least a week of columns, so a young pile still reads as young, and at most `cap` days of them: anything older
- * sits in the last column, marked `more`. A to-do with no first day is of unknown age: kept apart, never shown as new. */
-export function ageColumns(open, today, cap = 14) {
-  const aged = open.filter((t) => t.seen).map((t) => ({ t, age: Math.max(0, daysApart(t.seen, today)) }));
-  const top = Math.min(cap, Math.max(7, ...aged.map((x) => x.age)));
-  return { cols: Array.from({ length: top + 1 }, (_, age) => ({ age, more: age === cap && aged.some((x) => x.age > cap), items: aged.filter((x) => (age === top ? x.age >= age : x.age === age)).map((x) => x.t) })), unknown: open.filter((t) => !t.seen) };
-}
 
 export function median(list) {
   if (!list.length) return null;
@@ -103,7 +86,6 @@ export function shelfFit(top, colW = Infinity) {
 /** Impact as the To-dos property has it (the automation sets it by the person's rules), its name and its weight. A
  * to-do with none (done before the record had the property, or by a rule that left it) weighs as a medium one. */
 export const IMPACT = [['high', 'High', 3], ['medium', 'Medium', 2], ['low', 'Low', 1], ['none', 'Not rated', 2]];
-export const weightOf = (x) => (IMPACT.find(([k]) => k === (x.impact || 'none'))?.[2] ?? 2);
 
 /** A focused day has a stretch of at least FOCUS.free minutes with no meeting, and its done to-dos change area at most
  * FOCUS.switches times; any other working day is scattered. `met` is { n, free } (shape.mjs, `met`), `areas` the areas of

@@ -18,6 +18,7 @@
 //                            missing }, in the grouping's order
 //   scopeOf(items, f, fetched, area)  the to-dos Work lists: what was fetched, or the open ones (of one area)
 //   LISTS, listControls(which, saved)  the list controls as stored, made whole
+//   oldFolds(stored, items)  the folds a page of template version 7 stored, as the groups they meant
 
 /* ---------- a to-do's standing ---------- */
 export const live = (t) => !t.done && !t.gone && !t.snz;
@@ -25,7 +26,9 @@ export const live = (t) => !t.done && !t.gone && !t.snz;
 export const inWalk = (t) => live(t) && !t.acted;
 export const stateOf = (t) => (t.done ? 'done' : t.gone ? 'gone' : t.snz ? 'snz' : t.state);
 export const NAME = { maybe: 'Maybe', todo: 'Not started', flight: 'In flight', waiting: 'Waiting', snz: 'Snoozed', done: 'Done', gone: 'Not mine' };
-export const onToday = (t, today) => t.ready || (t.slot?.set && t.slot.day === today);
+/** Prepared for today, or planned into it by the owner. The owner's plan comes first: planned for a later day, a to-do
+ * is not on today for being prepared (a reply drafted is prepared at every read, wherever it was planned). */
+export const onToday = (t, today) => (t.slot?.set && t.slot.day >= today ? t.slot.day === today : !!t.ready);
 /** Past its day, not merely due today: the only lateness that is red. */
 export const overdue = (t) => !!t.due?.late && !/today/i.test(t.due.text);
 /** The part of the pile an open to-do is in, by the names Work's bar uses. */
@@ -47,12 +50,12 @@ export const GROUPS = { focus: 'Focus', person: 'Person', area: 'Area', priority
 export const FOCUS = { due: 'Late or due today', ready: 'Ready or planned today', flight: 'In flight', todo: 'Up next', waiting: 'Waiting on others', maybe: 'Maybe' };
 /** In a band, the order of a day: Late, then Due today, then on today, then the rest. Inside each, what has a time in
  * Calendar comes by that time, ahead of what has none; then high priority; then as they came. `slotOf(t)` is the
- * to-do's time, the owner's or a suggested one, or null. (As it stands, what has no time comes first, not last: `~`
- * collates before digits in localeCompare. test/groups.test.mjs states it; the order is the page's until decided.) */
+ * to-do's time, the owner's or a suggested one, or null. */
 export function byDay(today, slotOf) {
   const rank = (t) => (overdue(t) ? 0 : t.due?.late ? 1 : onToday(t, today) ? 2 : 3);
-  const timeOf = (t) => { const sl = slotOf(t); return sl ? `${sl.day} ${String(sl.s).padStart(4, '0')}` : '~'; };
-  return (a, b) => rank(a) - rank(b) || timeOf(a).localeCompare(timeOf(b)) || (a.pri === 'high' ? 0 : 1) - (b.pri === 'high' ? 0 : 1);
+  // a day and a start as text sort as times do; no time is said outright, never left to how a stand-in for it collates
+  const timeOf = (t) => { const sl = slotOf(t); return sl ? `${sl.day} ${String(sl.s).padStart(4, '0')}` : ''; };
+  return (a, b) => { const x = timeOf(a), y = timeOf(b); return rank(a) - rank(b) || !x - !y || x.localeCompare(y) || (a.pri === 'high' ? 0 : 1) - (b.pri === 'high' ? 0 : 1); };
 }
 const priorityRank = t => ({ high: 0, medium: 1, low: 2 }[t.pri] ?? 3);
 /** The order inside a group: the day's ('smart'), or by priority first. */
@@ -111,4 +114,29 @@ export function listControls(which, stored) {
   const savedOrder = Array.isArray(saved.sequence) ? saved.sequence : pills;
   const sequence = [...new Set([...savedOrder.filter(k => choices.includes(k)), ...choices])];
   return { pills, sequence, first, order: saved.order === 'priority' ? 'priority' : 'smart', activity: !!saved.activity };
+}
+
+/* ---------- the folds ---------- */
+/**
+ * The folds a page of template version 7 stored, as the groups they meant. That page kept Work's folded groups under
+ * their names alone: a state's key (its one grouping by state, now Status), or an area's, a work type's or a person's
+ * name; and No time yet's by their headings. `stored` is the folds as stored (page preferences, `shut`: a group's key →
+ * folded); the answer is what to add to them, each folded old name as today's key of the same group, when the name
+ * can mean only one grouping among `items` and that group has no fold of its own yet. The old names stay as stored
+ * (a page put back to that version reads them); Done and Snoozed never changed their keys.
+ */
+export function oldFolds(stored, items) {
+  const names = { area: new Set(items.map((t) => t.area).filter(Boolean)), type: new Set(items.map((t) => t.type).filter(Boolean)), person: new Set(items.flatMap((t) => t.people || [])) };
+  const NONE = { 'No area': 'work:area:', 'No type': 'work:type:', 'No one else': 'work:person:[]', 'pool:area:No area': 'pool:area:', 'pool:type:No type': 'pool:type:' };
+  const state = (k) => Object.keys(NAME).find((s) => NAME[s] === k);
+  const add = {};
+  for (const [k, folded] of Object.entries(stored || {})) {
+    if (folded !== true || ['done', 'snz', 'delivered'].includes(k)) continue;
+    const as = NONE[k] ? [NONE[k]] : /^pool:state:/.test(k) ? [state(k.slice(11)) && `pool:state:${state(k.slice(11))}`] : /^(work|pool):/.test(k) ? [] :
+      ['todo', 'flight', 'waiting', 'maybe'].includes(k) ? [`work:state:${k}`] :
+      [names.area.has(k) && `work:area:${k}`, names.type.has(k) && `work:type:${k}`, names.person.has(k) && `work:person:${JSON.stringify([k])}`];
+    const keys = as.filter(Boolean);
+    if (keys.length === 1 && !(keys[0] in stored)) add[keys[0]] = true;
+  }
+  return add;
 }
