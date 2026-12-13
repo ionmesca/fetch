@@ -228,7 +228,7 @@ Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to
 ### 8-14 · page · Faster on a full record: search answers as you type and shows 50 results at a time (scroll or arrow down for more), Plan ahead's No time yet list shows 50 per group with Show more, and the page opens a little sooner
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
-### 8-19 · page · Order today yourself: in Focus, drag a row of Ready or planned today by its grip (or use the arrow keys), and put any other to-do on today with Today on its row. Times follow your order: a planned time shows on its row, and the rest take the suggested times in the order you set
+### 8-19 · page · Order today yourself: in Focus, drag a row of Ready or planned today by its grip (or use the arrow keys), and put any other to-do on today with Today on its row. Times follow your order: a planned time shows on its row, and the rest take the suggested times in the order you set. In Track progress, an opened area lists what you finished by kind of work, each with what came of it and its pull requests, and a busy day's stickers stay together
 **Files:** `app.css`, `app.js`
 
 ### 8-15 · automation · Files to-dos by what each area covers instead of creating areas on its own, keeps open rows' area stickers matching Settings, and notes recurring subjects in Other in the run report

@@ -880,6 +880,13 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
    sheet and under it on a narrow one, where the tool's coin, already on the folder, is left out. */
 .todo-w{flex:1 1 0;min-inline-size:0;display:flex;align-items:center;gap:var(--ls-space-xs)}
 .todo-t{flex:1 1 0;min-inline-size:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+/* An opened area: its done to-dos by kind of work, each kind under its name and count; under a title, what came of
+   it (the record's outcome), and beside it how many pull requests it carried. */
+.op-type{display:flex;align-items:center;gap:var(--ls-space-xs);margin:var(--ls-space-xs) 0 0;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-9)}
+.op-type b{font-weight:var(--ls-weight-medium);color:var(--ls-neutral-10)}
+.todo-w:has(.todo-o){flex-wrap:wrap;row-gap:calc(var(--ls-space-xxs) / 2)}
+.todo-o{flex:1 0 100%;min-inline-size:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-weight:var(--ls-weight-regular);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8)}
+.todo-pr{white-space:nowrap}
 .todo-m{flex:none;display:inline-flex;align-items:center;gap:var(--ls-space-xs);font-weight:var(--ls-weight-regular);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8)}
 .todo-m .art{font-size:var(--ls-text-m)}
 .todo-m .coin{--coin:var(--ls-space-l)}
