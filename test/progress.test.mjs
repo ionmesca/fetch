@@ -119,6 +119,10 @@ test('what came in: everything first seen in the range, by the tool it came thro
   assert.equal(P.came.all.length, 4, 'a snoozed one still came in; an old one done this week did not');
   assert.deepEqual(P.came.tools.map(([t, l]) => [t, l.length]), [['slack', 2], ['linear', 1], [null, 1]]);
   assert.deepEqual([P.came.origins.asked.length, P.came.origins.own.length, P.came.origins.unknown.length], [2, 1, 1]);
+  // a record that began inside the range: what it held that first day is where the count starts, not what came in
+  const young = page({ open: [todo('a', '2026-12-02'), todo('b', '2026-12-02'), todo('c', '2026-12-03')] });
+  assert.equal(young.start, '2026-12-02');
+  assert.deepEqual([young.came.all.map((x) => x.id), young.pile.came.map((x) => x.id)], [['c'], ['c']], 'the same count as the pile\'s');
 });
 
 test('the pile at each day\'s end, and what moved it beyond what came in and what was done, with no cause given', () => {
@@ -146,5 +150,5 @@ test('nothing done, one to-do, nothing at all: every part is still there, empty'
   const none = page({});
   assert.deepEqual([none.done.length, none.areas.length, none.spot, none.shelf.tiers.length, none.win.lv.at, none.win.badges.length, none.speed.rows.length, none.mix.area.length, none.came.all.length, none.states.length, none.old.length, none.pile.net], [0, 0, null, 0, null, 0, 0, 0, 0, 0, 0, 0]);
   const one = page({ open: [todo('a', TODAY)] });
-  assert.deepEqual([one.states.length, one.pile.now, one.came.all.length, one.mix.area[0].open.length], [1, 1, 1, 1]);
+  assert.deepEqual([one.states.length, one.pile.now, one.came.all.length, one.mix.area[0].open.length], [1, 1, 0, 1]);
 });

@@ -1689,11 +1689,13 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .pg[data-wash="warm"]{background:var(--ls-accent-soft)}
 .pg-in{display:flex;flex-direction:column;align-items:center;gap:var(--ls-space-xxl);max-inline-size:calc(var(--ls-space-xxl) * 21);margin-inline:auto;text-align:center}
 .prog .claim{margin:0;max-inline-size:14em;font-size:clamp(var(--ls-text-l),1rem + 4cqi,var(--ls-text-xxl));line-height:110%;font-weight:var(--ls-weight-heavy);letter-spacing:var(--ls-tracking-tight);text-wrap:balance;overflow-wrap:anywhere;outline:none}
+.prog .claim[data-long]{font-size:clamp(var(--ls-text-l),.75rem + 2.5cqi,var(--ls-text-xl))}
 .prog .sub{margin:var(--ls-space-s) 0 0;font-size:var(--ls-text-m);line-height:var(--ls-leading-m);color:var(--ls-neutral-9)}
 /* A claim with its tools beside it; a claim with its picture beside it. Narrow, each goes over the other. */
 .pg-top,.pg-pair{display:flex;align-items:center;justify-content:space-between;gap:var(--ls-space-l) var(--ls-space-xxl);inline-size:100%;text-align:start}
-.pg-say{display:flex;align-items:center;gap:var(--ls-space-xs);min-inline-size:0}
-.prog .pg-say .claim{max-inline-size:9.5em}
+.pg-say{min-inline-size:0;max-inline-size:9.5em;font-size:clamp(var(--ls-text-l),1rem + 4cqi,var(--ls-text-xxl));line-height:110%;text-wrap:balance}
+.prog .pg-say .claim{display:inline;max-inline-size:none;font-size:1em}
+.pg-say .picker{display:inline-block;vertical-align:.12em;margin-inline-start:var(--ls-space-xxs);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);letter-spacing:0}
 .pg-pair>:first-child{flex:none;inline-size:34%}
 .pg-pair>:last-child{flex:1 1 0;min-inline-size:0}
 .pg-pair p{margin:var(--ls-space-m) 0 0}
@@ -1724,6 +1726,7 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .coin{--coin:var(--ls-space-xl);display:inline-grid;place-items:center;flex:none;inline-size:var(--coin);block-size:var(--coin);border-radius:var(--ls-radius-full);background:var(--ls-neutral-1);box-shadow:var(--ls-shadow-s);color:var(--ls-neutral-8);font-size:calc(var(--coin) * .6);line-height:0}
 .coin .ico{inline-size:1em;block-size:1em}
 /* Whether a working day was focused: a green dot; scattered, an amber ring. */
+.pc-f .fdot{margin-inline-end:var(--ls-space-xs)}
 .fdot{display:inline-block;flex:none;inline-size:var(--ls-space-s);block-size:var(--ls-space-s);border-radius:var(--ls-radius-full)}
 .fdot[data-focus="focused"]{background:var(--ls-success)}
 .fdot[data-focus="scattered"]{box-shadow:inset 0 0 0 var(--ls-border-l) var(--ls-warning)}
@@ -1738,6 +1741,7 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .pk-art .faces{margin-block-start:calc(-1 * var(--ls-space-m));position:relative}
 .pk-name{display:inline-flex;align-items:center;justify-content:center;gap:var(--ls-space-xxs);max-inline-size:100%;padding:var(--ls-space-xxs) var(--ls-space-xs);border-radius:var(--ls-radius-m);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);transition:background-color var(--ls-hover-out)}
 .pk-name b{min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--ls-weight-heavy)}
+.pk-n{display:inline-flex;align-items:center;gap:var(--ls-space-xxs);flex:none}
 .pk-name .ico{flex:none;color:var(--ls-neutral-8)}
 .pk-name[aria-expanded="true"]{background:var(--ls-quiet-strong)}
 .pk-name[aria-expanded="true"] .ico{rotate:180deg}
@@ -1835,8 +1839,9 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 li.wk{padding-inline:var(--ls-space-s)}
 .wk b{color:var(--ls-neutral-10);text-align:end}
 .wk-bar{display:flex;block-size:var(--ls-space-xl);border-radius:var(--ls-radius-s)}
-.wk-bar i{display:grid;place-items:center;min-inline-size:var(--ls-space-xs);border:var(--ls-border-m) solid var(--edge);border-radius:var(--ls-radius-s);background:var(--paper)}
-.wk-bar i .folder{block-size:var(--ls-space-m);inline-size:var(--ls-space-m);fill:none}
+.wk-bar i{container-type:inline-size;display:grid;place-items:center;overflow:hidden;min-inline-size:var(--ls-space-xs);border:var(--ls-border-m) solid var(--edge);border-radius:var(--ls-radius-s);background:var(--paper)}
+.wk-bar i .folder{block-size:var(--ls-space-l);inline-size:var(--ls-space-l)}
+@container (width < 32px){.wk-bar i .folder{display:none}}
 .wk-bar i.wk-rest{min-inline-size:0;border:0;background:none}
 .wk-hi{display:inline-flex;align-items:center;gap:var(--ls-space-xxs)}
 .wk-hi .art{font-size:var(--ls-text-l);filter:var(--lift)}
@@ -1879,9 +1884,10 @@ li.wk{padding-inline:var(--ls-space-s)}
 .wg-pivot>span:last-child{max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wg-run{display:flex;min-inline-size:0;font-size:calc(var(--ls-space-l) - var(--ls-space-xxs))}
 .wg-run[data-side="done"]{flex-direction:row-reverse}
+.wg-row[data-named] .wg-pivot>span:last-child{font-weight:var(--ls-weight-heavy);color:var(--ls-neutral-10)}
+.wg-row[data-named~="done"] .wg-run[data-side="done"],.wg-row[data-named~="open"] .wg-run[data-side="open"]{font-size:calc(var(--ls-space-l) + var(--ls-space-xxs))}
 .wg-run .art-f{flex:0 1 auto;min-inline-size:var(--ls-space-xs)}
-.wg-run[data-side="open"] .folder{fill:var(--ls-neutral-1)}
-.wg-run[data-side="open"] .art-f{opacity:.72}
+.wg-run[data-side="open"] .folder{fill:none;stroke:color-mix(in oklab,var(--edge) 45%,var(--paper))}
 
 /* 6. What came in: a coin for each, in the group that says who started it. */
 .streams{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--ls-space-l) var(--ls-space-xxl);inline-size:100%;text-align:start}
@@ -1896,7 +1902,7 @@ li.wk{padding-inline:var(--ls-space-s)}
 .stacks{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));align-items:end}
 .pt{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:var(--ls-space-s);inline-size:100%;block-size:100%;border-radius:var(--ls-radius-l);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8);transition:background-color var(--ls-hover-out)}
 .pt{padding-block:var(--ls-space-xs)}
-.stack{--sheet:calc(var(--ls-space-xxl) * 3.25 / var(--per,1));position:relative;display:block;inline-size:80%;max-inline-size:calc(var(--ls-space-xxl) + var(--ls-space-xs));block-size:calc(var(--v) * var(--ls-space-xxl) * 3.25 + var(--ls-space-xl));border:var(--ls-border-m) solid var(--edge);border-radius:var(--ls-radius-s);background:repeating-linear-gradient(to top,var(--edge) 0 var(--ls-border-s),var(--paper) var(--ls-border-s) max(var(--sheet),var(--ls-space-xxs)));--paper:var(--ls-neutral-4);transition:translate var(--ls-duration) var(--ls-ease)}
+.stack{--sheet:calc(var(--ls-space-xxl) * 3.25 * var(--tall,1) / var(--per,1));position:relative;display:block;inline-size:80%;max-inline-size:calc(var(--ls-space-xxl) + var(--ls-space-xs));block-size:calc(var(--v) * var(--tall,1) * var(--ls-space-xxl) * 3.25 + var(--ls-space-xl));border:var(--ls-border-m) solid var(--edge);border-radius:var(--ls-radius-s);background:repeating-linear-gradient(to top,var(--edge) 0 var(--ls-border-s),var(--paper) var(--ls-border-s) max(var(--sheet),var(--ls-space-xxs)));--paper:var(--ls-neutral-4);transition:translate var(--ls-duration) var(--ls-ease)}
 .stack b{position:absolute;inset:calc(-1 * var(--ls-border-m)) calc(-1 * var(--ls-border-m)) auto;display:grid;place-items:center;block-size:var(--ls-space-xl);border:var(--ls-border-l) solid var(--edge);border-radius:var(--ls-radius-s);background:var(--ls-neutral-1);color:var(--ls-neutral-10);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
 .stack-d{position:absolute;inset-inline:0;inset-block-start:calc(var(--ls-space-xl) + var(--ls-space-xxs));display:grid;justify-items:center;gap:var(--ls-space-xxs);opacity:0;transition:opacity var(--ls-hover-out)}
 .stack-d em{padding-inline:var(--ls-space-xxs);border-radius:var(--ls-radius-xs);background:var(--ls-neutral-1);box-shadow:0 0 0 var(--ls-border-s) var(--edge);color:var(--ls-neutral-10);font-style:normal;font-size:var(--ls-text-xxs);line-height:var(--ls-leading-xxs);font-weight:var(--ls-weight-heavy)}
@@ -1908,6 +1914,7 @@ li.wk{padding-inline:var(--ls-space-s)}
 /* 8. Open by state: a folder a to-do in its area's colours, the days it has been open written on it. */
 .trays{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:var(--ls-space-l) var(--ls-space-xxl);inline-size:100%;text-align:start;align-items:start}
 .trays[data-one]{grid-template-columns:minmax(0,1fr)}
+.pg-board .pg-in{align-items:flex-start;text-align:start}
 .tray-s:first-child{grid-row:1/span 4}
 .tray-s h3{display:flex;align-items:center;gap:var(--ls-space-xs);margin:0 0 var(--ls-space-s);font-size:var(--ls-text-m);line-height:var(--ls-leading-m);font-weight:var(--ls-weight-heavy)}
 .tray-s h3 .soft{font-weight:var(--ls-weight-regular)}
@@ -1917,7 +1924,7 @@ li.wk{padding-inline:var(--ls-space-s)}
 .tk:nth-child(odd) .art-f{rotate:-4deg}
 .tk:nth-child(even) .art-f{rotate:3deg}
 .tk b{position:absolute;inset-block-start:54%;inset-inline:0;translate:0 -50%;text-align:center;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);font-weight:var(--ls-weight-heavy);color:var(--edge);pointer-events:none}
-.tk small,.leaf small{font-size:var(--ls-text-xxs);font-weight:var(--ls-weight-medium)}
+.tk small,.leaf small{font-size:var(--ls-text-xxs);font-weight:var(--ls-weight-medium);color:inherit}
 
 /* 9. Open over a week: a calendar page a to-do, in its area's colours, the pup asleep on top until one is lifted. */
 .leaves-w{display:flex;flex-direction:column;align-items:center;inline-size:100%}
@@ -2020,7 +2027,8 @@ li.wk{padding-inline:var(--ls-space-s)}
   .pocket,.opened{order:var(--o3)}
   .pocket{inline-size:calc(100% / 3)}
   .pk-f{--box:calc(var(--ls-space-xxl) * 1.5)}
-  .pk-name{font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
+  .pk-name{flex-wrap:wrap;padding-inline:var(--ls-space-xxs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
+  .pk-name b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:break-word;text-align:center}
   .opened{padding:var(--ls-space-m)}
   .todo-ls{grid-template-columns:minmax(0,1fr)}
   .opened blockquote{font-size:var(--ls-text-m);line-height:var(--ls-leading-m)}
@@ -2034,6 +2042,7 @@ li.wk{padding-inline:var(--ls-space-s)}
   .run>span{flex-basis:calc(var(--ls-space-l) + var(--ls-space-xxs))}
   .wg-h,.wg-row{grid-template-columns:minmax(0,1fr) calc(var(--ls-space-xxl) * 2) minmax(0,1fr);gap:var(--ls-space-xs)}
   .wg-run{font-size:var(--ls-space-m)}
+  .wg-row[data-named~="done"] .wg-run[data-side="done"],.wg-row[data-named~="open"] .wg-run[data-side="open"]{font-size:calc(var(--ls-space-m) + var(--ls-space-xxs))}
   .coin{--coin:calc(var(--ls-space-xl) + var(--ls-space-xxs))}
   .stacks{grid-template-columns:repeat(min(var(--n),8),minmax(0,1fr));row-gap:var(--ls-space-l)}
   .stack{inline-size:84%}

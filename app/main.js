@@ -1233,7 +1233,7 @@ const tile = (x) => `<span class="tile">${sticker(x.area)}${x.impact === 'high' 
 const inkOf = (a) => { if (!hasArea(a)) return ''; const [, paper, ink] = palette[folderNo(a) % palette.length]; return `--paper:${paper};--edge:${ink}`; };
 /** A small folder with nothing drawn on it, in its area's colours: one to-do in a row of them, or the paper an age is
  * written on. No area: the same folder in grey. */
-const blank = (a) => `<span class="art-f"${hasArea(a) ? '' : ' data-none'} aria-hidden="true">${folder(hasArea(a) ? folderNo(a) : 0, '', 'plain')}</span>`;
+const blank = (a) => `<span class="art-f"${hasArea(a) ? ` style="${inkOf(a)}"` : ' data-none'} aria-hidden="true">${folder(hasArea(a) ? folderNo(a) : 0, '', 'plain')}</span>`;
 /** A tool as a coin: its mark on a white disc; a tool the page has no mark for is the inbox. */
 const coin = (t) => `<span class="coin" aria-hidden="true">${t && tool(t) ? `<span class="tm">${tool(t)}</span>` : icon('inbox')}</span>`;
 /** A tool's name: the label its mark carries, else its own name written as a name. */
@@ -1272,7 +1272,7 @@ const signed = (n) => `${n > 0 ? '+' : '−'}${num(Math.abs(n))}`;
 /** A part of the page: a section of the sheet with its claim, the page's one large line. (Not a "moment": that is
  * the glossary's word for what the owner's day calls for.) */
 const pagePart = (id, body, { wash = '' } = {}) => `<section class="pg pg-${id}" id="pg-${id}"${wash ? ` data-wash="${wash}"` : ''} aria-labelledby="pg-${id}-h"><div class="pg-in">${body}</div></section>`;
-const claim = (id, words, extra = '') => `<h2 class="claim" id="pg-${id}-h" tabindex="-1">${words}</h2>${extra}`;
+const claim = (id, words, extra = '') => `<h2 class="claim" id="pg-${id}-h" tabindex="-1"${words.replace(/<[^>]+>|&\w+;/g, '·').length > 56 ? ' data-long' : ''}>${words}</h2>${extra}`; // a long claim (a long area name, a long headline) is set a size down
 /** The empty places' one action: walk through what is on today, when anything is. */
 const walkToday = () => { const n = todayLeft().length; return n ? btn(`Walk through today’s ${num(n)}`, 'today', '', { variant: 'secondary', size: 's' }) : ''; };
 
@@ -1288,7 +1288,7 @@ function pocket(a, { first = false, at = 0, top = 1, lead = null } = {}) {
     const j = hasArea(a.area) ? jacket(folderNo(a.area)) : null;
     art = `<span class="jacket" aria-hidden="true">${j ? j.back : ''}<span class="slip">${lead.moved.logo && tool(lead.moved.logo) ? `<span class="tm">${tool(lead.moved.logo)}</span>` : ''}<i></i></span>${j ? j.front : sticker('')}${drawn('star')}</span>`;
   }
-  return `<li class="pocket"${lead ? ' data-big' : ''}${open ? ' data-open' : ''} style="--o6:${Math.floor(at / 6)};--o3:${Math.floor(at / 3)};${inkOf(a.area)}"><button type="button" class="pk-art"${cardAttrs(`folder:${a.area}`, said, first)}>${art}${facesOf(a.people)}</button><button type="button" class="pk-name" data-do="prfolder" data-arg="${esc(a.area)}" aria-expanded="${open}" aria-controls="pr-folder" aria-label="${esc(name)}, ${num(n)} done. ${open ? 'Close' : 'Open'} the folder"><b>${esc(name)}</b><span class="soft">${num(n)}</span>${caret}</button></li>`;
+  return `<li class="pocket"${lead ? ' data-big' : ''}${open ? ' data-open' : ''} style="--o6:${Math.floor(at / 6)};--o3:${Math.floor(at / 3)};${inkOf(a.area)}"><button type="button" class="pk-art"${cardAttrs(`folder:${a.area}`, said, first)}>${art}${facesOf(a.people)}</button><button type="button" class="pk-name" data-do="prfolder" data-arg="${esc(a.area)}" aria-expanded="${open}" aria-controls="pr-folder" aria-label="${esc(name)}, ${num(n)} done. ${open ? 'Close' : 'Open'} the folder"><b>${esc(name)}</b><span class="pk-n"><span class="soft">${num(n)}</span>${caret}</span></button></li>`;
 }
 /** An area's folder, opened in place: its done to-dos as stickers, done against open, then each to-do a link with who
  * it was with, the day and where it was closed. */
@@ -1352,13 +1352,14 @@ function shelfHTML(P, cols = P.shelf.cols) {
   };
   return `<div class="shelf" style="--cell:${cell.toFixed(1)}px;--k:${k}"><div class="sh-names" aria-hidden="true">${tiers.map((t) => `<span style="--rows:${rowsOf(t)}">${t.label}</span>`).join('')}</div><ul class="sh-cols" role="list" ${ROVE} aria-label="Done each day by impact, a sticker for ${u > 1 ? `every ${num(u)}` : 'each'}. Arrow keys move between them.">${cols.map(col).join('')}</ul></div>`;
 }
-/** Over five weeks a week is a row: a bar in the areas' colours as long as its count, the count, and how many mattered. */
+/** Over five weeks a week is a row: a bar in the areas' colours as long as its count (an area's folder on its stretch
+ * where the stretch has room for it), the count, and how many mattered. */
 function weeksHTML(P) {
   const top = Math.max(1, ...P.shelf.cols.map((c) => c.items.length));
   return `<ul class="weeks" role="list" ${ROVE} aria-label="Done each week. Arrow keys move between the weeks.">${P.shelf.cols.map((c, i) => {
     const high = c.by.high.length, parts = P.areas.map((a) => [a.area, c.items.filter((x) => (x.area || '') === a.area).length]).filter(([, n]) => n);
     if (c.before) return `<li class="wk" data-before title="${esc(c.title)}: before Fetch kept a record"><span>${esc(c.week && c.now ? 'Now' : c.label)}</span><span class="wk-bar"></span><b>–</b><span></span></li>`;
-    return `<li><button type="button" class="wk"${cardAttrs(`d:${c.key}`, `${c.title}, ${num(c.items.length)} done, ${num(high)} high impact`, !i)}><span>${esc(c.now ? 'Now' : c.label)}</span><span class="wk-bar" aria-hidden="true">${parts.map(([a, n]) => `<i style="flex:${n};${inkOf(a)}">${n >= 3 && hasArea(a) ? folder(folderNo(a)) : ''}</i>`).join('')}<i class="wk-rest" style="flex:${top - c.items.length}"></i></span><b>${num(c.items.length)}</b><span class="wk-hi">${high ? `${drawn('star')}${num(high)}` : ''}</span></button></li>`;
+    return `<li><button type="button" class="wk"${cardAttrs(`d:${c.key}`, `${c.title}, ${num(c.items.length)} done, ${num(high)} high impact`, !i)}><span>${esc(c.now ? 'Now' : c.label)}</span><span class="wk-bar" aria-hidden="true">${parts.map(([a, n]) => `<i style="flex:${n};${inkOf(a)}">${hasArea(a) ? folder(folderNo(a)) : ''}</i>`).join('')}<i class="wk-rest" style="flex:${top - c.items.length}"></i></span><b>${num(c.items.length)}</b><span class="wk-hi">${high ? `${drawn('star')}${num(high)}` : ''}</span></button></li>`;
   }).join('')}</ul>`;
 }
 function winsHTML(P) {
@@ -1390,34 +1391,36 @@ function speedHTML(P) {
   return pagePart('speed', `<div class="pg-pair"><div>${claim('speed', words)}${known > 1 && slow ? `<p class="sub">Slowest took ${plural(slow, 'day')}</p>` : ''}</div><ul class="times" role="list" ${ROVE} aria-label="How long done to-dos were open. Arrow keys move between the rows.">${rows.map((r, i) => row(spanWords(r), r.items, i, i)).join('')}${unknown.length ? row('Unknown', unknown, 'u', rows.length) : ''}</ul></div>`, { wash: 'warm' });
 }
 
-/* ----- 5. done against open, by area and by type: a small folder a to-do, filled when done, an outline while open ----- */
+/* ----- 5. done against open, by area and by type: a small folder a to-do, filled when done, an outline while open.
+   The rows the claim names stand out: their name heavier, the side it speaks of drawn larger ----- */
 const WING = 12; // the most folders one side of a row draws; past it one folder stands for several
-function wingHTML(P, prop) {
+function wingHTML(P, prop, named = {}) {
   const rows = P.mix[prop], peak = Math.max(1, ...rows.flatMap((r) => [r.done.length, r.open.length])), u = UNITS.find((v) => Math.ceil(peak / v) <= WING) || UNITS[UNITS.length - 1];
   const run = (list, side) => `<span class="wg-run" data-side="${side}" aria-hidden="true">${chunk(list, u).map((g) => blank(g[0].area)).join('')}</span>`;
   const name = (r) => r.label || (prop === 'area' ? 'No area' : 'No type');
-  return `<div class="wing"><div class="wg-h" aria-hidden="true"><span>Done</span><b>${prop === 'area' ? 'Area' : 'Work type'}</b><span>Open</span></div><ul role="list" ${ROVE} aria-label="Done and open by ${prop === 'area' ? 'area' : 'work type'}. Arrow keys move between the rows.">${rows.map((r, i) => `<li><button type="button" class="wg-row"${cardAttrs(`${prop}:${r.label}`, `${name(r)}, ${num(r.done.length)} done, ${num(r.open.length)} open`, !i)}>${run(r.done, 'done')}<span class="wg-pivot">${prop === 'area' ? (r.label ? sticker(r.label) : '') : r.label ? `<span class="wg-type">${typeIcon(r.label)}</span>` : ''}<span>${esc(name(r))}</span></span>${run(r.open, 'open')}</button></li>`).join('')}</ul>${u > 1 ? `<p class="unit-key">${blank('')}1 folder = ${num(u)} to-dos</p>` : ''}</div>`;
+  return `<div class="wing"><div class="wg-h" aria-hidden="true"><span>Done</span><b>${prop === 'area' ? 'Area' : 'Work type'}</b><span>Open</span></div><ul role="list" ${ROVE} aria-label="Done and open by ${prop === 'area' ? 'area' : 'work type'}. Arrow keys move between the rows.">${rows.map((r, i) => `<li><button type="button" class="wg-row"${r === named.done || r === named.open ? ` data-named="${[r === named.done ? 'done' : '', r === named.open ? 'open' : ''].join(' ').trim()}"` : ''}${cardAttrs(`${prop}:${r.label}`, `${name(r)}, ${num(r.done.length)} done, ${num(r.open.length)} open`, !i)}>${run(r.done, 'done')}<span class="wg-pivot">${prop === 'area' ? (r.label ? sticker(r.label) : '') : r.label ? `<span class="wg-type">${typeIcon(r.label)}</span>` : ''}<span>${esc(name(r))}</span></span>${run(r.open, 'open')}</button></li>`).join('')}</ul>${u > 1 ? `<p class="unit-key">${blank('')}1 folder = ${num(u)} to-dos</p>` : ''}</div>`;
 }
 function compareHTML(P) {
   const rows = P.mix.area; if (!rows.length) return '';
   const name = (r) => r.label || 'No area', topDone = rows.filter((r) => r.done.length)[0], topOpen = rows.filter((r) => r.open.length).sort((a, b) => b.open.length - a.open.length)[0];
   const words = topDone && topOpen ? (topDone === topOpen ? `Most done and most open in ${esc(name(topDone))}` : `Most done in ${esc(name(topDone))}, most open in ${esc(name(topOpen))}`) : topDone ? `Most done in ${esc(name(topDone))}` : `Most open in ${esc(name(topOpen))}`;
-  return pagePart('compare', `${claim('compare', words)}<div class="wings">${wingHTML(P, 'area')}${wingHTML(P, 'type')}</div>`);
+  return pagePart('compare', `${claim('compare', words)}<div class="wings">${wingHTML(P, 'area', { done: topDone, open: topOpen })}${wingHTML(P, 'type')}</div>`);
 }
 
 /* ----- 6. what came in: by the tool it came through, and by who started it, a coin a to-do ----- */
 const COINS = 60; // the most coins one group draws
 function arriveHTML(P) {
-  const { all, tools, origins } = P.came, R = rangeNow();
-  if (!all.length) return pagePart('arrive', claim('arrive', `Nothing came in ${R.in}`), { wash: 'warm' });
+  const { all, tools, origins } = P.came, R = rangeNow(), young = P.start && P.start > (P.shelf.cols[0]?.days[0] || '') ? P.start : ''; // the record began inside the range: the count is from that day
+  if (!all.length) return pagePart('arrive', claim('arrive', young ? `Nothing came in since ${esc(dayOn(young))}` : `Nothing came in ${R.in}`), { wash: 'warm' });
   const [t0, l0] = tools[0], words = t0 ? `${num(l0.length)} of ${num(all.length)} from ${esc(toolTitle(t0))}` : `${num(all.length)} came in`;
   const u = UNITS.find((v) => Math.ceil(all.length / v) <= COINS) || UNITS[UNITS.length - 1];
   const stream = ([k, label], i) => { const list = origins[k]; return list.length ? `<button type="button" class="stream"${cardAttrs(`origin:${k}`, `${num(list.length)} ${label}: ${byEntry(list).map(([t, l]) => `${toolWord(t)} ${num(l.length)}`).join(', ')}`, !i)}><b>${num(list.length)} ${label}</b><span class="coins" aria-hidden="true">${byEntry(list).map(([t, l]) => coin(t).repeat(Math.ceil(l.length / u))).join('')}</span></button>` : ''; };
-  return pagePart('arrive', `<div class="pg-top"><div class="pg-say">${claim('arrive', words)}</div>${tally(tools, 'src', 'Where it came in')}</div><div class="streams" ${ROVE} role="group" aria-label="Who started it. Arrow keys move between the groups.">${[['asked', 'asked of you'], ['own', 'you started'], ['unknown', 'unknown']].map(stream).join('')}</div>${u > 1 ? `<p class="unit-key">${coin('')}1 mark = ${num(u)} to-dos</p>` : ''}`, { wash: 'warm' });
+  return pagePart('arrive', `<div class="pg-top"><div class="pg-say">${claim('arrive', words)}</div>${tally(tools, 'src', 'Where it came in')}</div><div class="streams" ${ROVE} role="group" aria-label="Who started it. Arrow keys move between the groups.">${[['asked', 'asked of you'], ['own', 'you started'], ['unknown', 'unknown']].map(stream).join('')}</div>${u > 1 ? `<p class="unit-key">${coin('')}1 mark = ${num(u)} to-dos</p>` : ''}${young ? `<p class="unit-key"><i class="hatch"></i>Counted from ${esc(dayOn(young))}</p>` : ''}`, { wash: 'warm' });
 }
 
 /* ----- 7. the pile: how many were open at each day's end, a stack of paper as tall as its count (a sheet a to-do
-   while forty fit; past that a stack keeps its share of the height and its sheets are a texture) ----- */
+   while forty fit; past that a stack keeps its share of the height and its sheets are a texture; a pile of under
+   twelve stands only as tall as its sheets) ----- */
 function pileHTML(P) {
   const { points, from, net, came, done, other } = P.pile, shown = points, top = Math.max(1, ...points.filter((p) => p.known).map((p) => p.level));
   const words = net > 0 ? `The pile is ${num(net)} heavier` : net < 0 ? `The pile is ${num(-net)} lighter` : 'The pile is the same size';
@@ -1428,7 +1431,7 @@ function pileHTML(P) {
     return p.i > from ? `<li><button type="button" class="pt"${last ? ' data-today' : ''}${cardAttrs(`pt:${p.i}`, `${c.title}, ${num(p.level)} open at the end, ${num(p.came.length)} came in, ${num(p.done.length)} done`, p.i === from + 1)}>${body}</button></li>` : `<li class="pt" aria-label="${c ? esc(c.title) : 'At the start'}, ${num(p.level)} open">${body}</li>`;
   };
   const flow = `${num(came.length)} came in · ${num(done.length)} done${other ? ` · ${signed(other)} unexplained` : ''}`;
-  return pagePart('pile', `<div class="pg-pair"><div>${claim('pile', words)}<p><button type="button" class="k-chip"${cardAttrs('net', flow)}>${flow}</button></p></div><ul class="stacks" role="list" style="--n:${shown.length};--per:${Math.min(top, 40)}" ${ROVE} aria-label="Open to-dos at the end of each ${points[1]?.col?.week ? 'week' : 'day'}. Arrow keys move between them.">${shown.map(stack).join('')}</ul></div>`);
+  return pagePart('pile', `<div class="pg-pair"><div>${claim('pile', words)}<p><button type="button" class="k-chip"${cardAttrs('net', flow)}>${flow}</button></p></div><ul class="stacks" role="list" style="--n:${shown.length};--per:${Math.min(top, 40)};--tall:${Math.min(1, top / 12).toFixed(2)}" ${ROVE} aria-label="Open to-dos at the end of each ${points[1]?.col?.week ? 'week' : 'day'}. Arrow keys move between them.">${shown.map(stack).join('')}</ul></div>`);
 }
 
 /* ----- 8. what is open, by state: a folder a to-do, the days it has been open written on it ----- */
@@ -1482,7 +1485,7 @@ function cardHTML(key) {
   if (kind === 'd') {
     const c = P.shelf.cols.find((y) => y.key === arg); if (!c) return '';
     const parts = IMPACT.map(([k, label]) => [label, c.by[k].length]).filter(([, n]) => n), f = c.focus, list = IMPACT.flatMap(([k]) => c.by[k]);
-    return `${cardHead(`${esc(c.title)} · ${num(c.items.length)} done`)}${list.length ? `${strip(list)}${chips(parts.map(([label, n]) => chip('', `${num(n)} ${label}`, { tilt: false })))}` : line('<span class="soft">Nothing done</span>')}${c.week ? (f.length ? line(`${fdot({ focused: true })}${num(f.filter((x) => x.focused).length)} of ${plural(f.length, 'day')} focused`) : '') : f[0] ? line(`${fdot(f[0])}${esc(focusWords(f[0]))}`) : ''}${links(list)}${andMore(list)}`;
+    return `${cardHead(`${esc(c.title)} · ${num(c.items.length)} done`)}${list.length ? `${strip(list)}${chips(parts.map(([label, n]) => chip('', `${num(n)} ${label}`, { tilt: false })))}` : line('<span class="soft">Nothing done</span>')}${c.week ? (f.length ? line(`${fdot({ focused: true })}${num(f.filter((x) => x.focused).length)} of ${plural(f.length, 'day')} focused`) : '') : f[0] ? line(`<span class="pc-f">${fdot(f[0])}${esc(focusWords(f[0]))}</span>`) : ''}${links(list)}${andMore(list)}`;
   }
   if (kind === 'tool') { const list = (P.shelf.tools.find(([t]) => t === arg) || [])[1] || [], who = [...new Set(list.flatMap((x) => x.people || []))]; return `${cardHead(`Closed in ${esc(toolTitle(arg))} · ${num(list.length)}`)}${strip(list)}${who.length ? line(`${facesOf(who, 6)}`) : ''}${links(list)}${andMore(list)}`; }
   if (kind === 'focus') {
@@ -1496,7 +1499,7 @@ function cardHTML(key) {
   if (kind === 'b') {
     const b = P.win.badges.find((y) => y.key === arg); if (!b) return '';
     const { st, reach, best } = P.win;
-    if (arg === 'streak') { const on = new Set(st.days), start = rangeOf('weeks', D.today).days[0]; return `${cardHead(`${num(st.n)}${reach ? '+' : ''} days in a row`)}<div class="pc-cal">${daysGrid(Array.from({ length: 35 }, (_, i) => addDays(start, i)), (d) => on.has(d))}<span class="soft">Days with something done, to today. A weekend with nothing done never breaks it.${reach ? ' Fetch reads five weeks back, so it may be longer.' : ''}</span></div>${strip(b.items)}`; }
+    if (arg === 'streak') { const on = new Set(st.days), start = rangeOf('weeks', D.today).days[0]; return `${cardHead(`${num(st.n)}${reach ? '+' : ''} days in a row`)}<div class="pc-cal">${daysGrid(Array.from({ length: 35 }, (_, i) => addDays(start, i)), (d) => on.has(d))}<span>Since ${reach ? 'before ' : ''}${esc(dayShort(st.days.at(-1)))}</span></div>${strip(b.items)}`; }
     const words = arg === 'best' ? `${esc(dayShort(best.day))} · ${num(best.n)} done` : arg === 'quick' ? `Done the day ${b.items.length === 1 ? 'it' : 'they'} came in · ${num(b.items.length)}` : arg === 'clear' ? 'Nothing left open' : `Done after more than a week · ${num(b.items.length)}`;
     return `${cardHead(words)}${arg === 'clear' ? chips(b.areas.map((a) => chip(areaMark(a), a))) : ''}${strip(b.items)}${links(b.items)}${andMore(b.items)}`;
   }

@@ -129,8 +129,9 @@ export function progressOf({ today, days, cols, open, aside = [], record, met = 
     rescued.length && { key: 'rescue', items: rescued },
   ].filter((b) => b && b.items.length);
 
-  // 6. What came in: everything the page knows that first showed in the range, whatever became of it.
-  const came = all.filter((x) => inRange(x.seen));
+  // 6. What came in: everything the page knows that first showed in the range, whatever became of it. What was there
+  //    on the record's first day is where the count starts, as for the pile: when it came in is not known.
+  const came = all.filter((x) => inRange(x.seen) && x.seen !== start);
   const origins = { asked: came.filter((x) => x.origin === 'asked'), own: came.filter((x) => x.origin === 'self-started'), unknown: came.filter((x) => x.origin !== 'asked' && x.origin !== 'self-started') };
 
   // 7. The pile at the end of each column, from the day before the range. A done to-do leaves it on its day; one set

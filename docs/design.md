@@ -254,9 +254,12 @@ say, the page says so or leaves the part out.
 4. **Closing times.** A row for each number of days from coming in to done, its to-dos' stickers in a run; past five
    different times the rows are spans. A to-do with no first day is Unknown, never Same day.
 5. **Done against open** by area and by work type: a small folder a to-do, filled when done, an outline while open,
-   either side of the area's own folder.
+   either side of the area's own folder. The rows the claim names stand out: their name heavier, the side it speaks
+   of drawn larger.
 6. **What came in.** By the tool it came through, and a coin for each in the group that says who started it: asked of
-   you, you started, unknown. To-dos snoozed or set aside since still came in.
+   you, you started, unknown. To-dos snoozed or set aside since still came in. What the record held on its first day is
+   where the count starts, as for the pile: when the record began inside the range, the part says the day it counts
+   from.
 7. **The pile.** A stack of paper for the day before the range and for each day's end, as tall as its count. The chip
    says what came in, what was done and what neither explains (snoozes, Not mine, put back: the record keeps no day
    for them), without naming a cause.
