@@ -54,7 +54,8 @@ today. Type to find a to-do, including finished work, or pick a person to go thr
 - **Track progress** shows what got done and for whom, what came in and what is stuck over a range you choose.
   Point at or tap a folder, a sticker or a day for its card. Every to-do named there opens in Work.
 
-Press **Go through** on a Work group to start a walk through its remaining actions. The heading shows the group count.
+Point at a Work group's heading and press **Go through** to start a walk through its remaining actions (on a phone
+it is always there). The heading shows the group count.
 The pup beside the list gives you one suggestion or update for the grouping you chose. Press the ball to
 filter Work to what Fetch brought since your last look. Press × to clear it. New and With news can be regrouped together. Done for you stays separate.
 

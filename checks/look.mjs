@@ -57,9 +57,22 @@ await w(900);
 const walks = page.locator('[data-do=walkband][data-arg="work:focus:ready"]');
 say('Work opens with Focus, Person, Area and Priority', await text('.set-name') === 'Work' && (await page.locator('.pills button').allTextContents()).join('|') === 'Focus|Person|Area|Priority');
 const readyCount = Number(await text('.bh-fold[data-arg="work:focus:ready"] .soft'));
-say('Go through has a play icon and leaves the count on the heading', readyCount > 1 && await walks.evaluate(b =>
-  b.dataset.variant === 'ghost' && b.textContent.trim() === 'Go through' && !!b.querySelector('.ico[aria-hidden=true]') &&
+say('Go through is words alone and leaves the count on the heading', readyCount > 1 && await walks.evaluate(b =>
+  b.dataset.variant === 'ghost' && b.textContent.trim() === 'Go through' && !b.querySelector('.ico') &&
   b.getAttribute('aria-label') === 'Go through Ready or planned today'));
+{ // this browser has a pointer that hovers: the words wait for it, or for keyboard focus, in room kept for them
+  const seen = () => walks.evaluate(b => getComputedStyle(b).opacity), place = () => walks.evaluate(b => JSON.stringify([b.getBoundingClientRect(), b.closest('.bh').querySelector('.bh-fold').getBoundingClientRect()]));
+  await page.mouse.move(width - 4, 4); await w();
+  const away = await seen(), at = await place();
+  await page.locator('.bh:has([data-arg="work:focus:ready"])').hover({ position: { x: 120, y: 12 } }); await w();
+  const hovered = await seen(), held = await place() === at;
+  await page.mouse.move(width - 4, 4); await w();
+  await page.locator('.bh-fold[data-arg="work:focus:ready"]').focus(); await page.keyboard.press('Tab'); await w();
+  const focused = await walks.evaluate(b => b === document.activeElement) && await seen();
+  await page.locator('.bh-fold[data-arg="work:focus:ready"]').focus(); await page.keyboard.press('Shift+Tab'); await w();
+  say('Go through shows when its heading is hovered or holds keyboard focus, hidden otherwise, and nothing in the heading moves', away === '0' && hovered === '1' && held && focused === '1' && await seen() === '0');
+  await page.evaluate(() => document.activeElement?.blur()); await page.mouse.move(width - 4, 4); await page.mouse.down(); await page.mouse.up(); await w();
+}
 say(phone ? 'Work scrolls under a masked blur' : 'Work keeps its divider and its list starts below the bar', await fades('.work-head') && await page.evaluate((phone) => {
   const list = document.querySelector('.bands').getBoundingClientRect().top, bar = document.querySelector('.work-head').getBoundingClientRect().bottom;
   return phone ? list < bar : list >= bar - 1; }, phone));

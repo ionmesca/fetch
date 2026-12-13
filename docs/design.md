@@ -52,8 +52,10 @@ Every grouping adds up to the open count. Snoozed and Done in the last 7 days st
 The seven days include today and are independent of Track progress. Not mine stays out.
 
 **Go through** starts a walk through the group's remaining actions in list order, including rows beyond Show more.
-The heading shows the group count once. The quiet ghost button has a small play icon and the words Go through.
-It disappears when there are no actions left. The walk skips work already acted on in this sitting and keeps
+The heading shows the group count once. The quiet ghost button is the words Go through alone (decided 13 Dec 2026).
+Where a pointer hovers, it shows when the heading is hovered or holds keyboard focus, in room always kept for it, so
+the heading does not move and Tab and a screen reader still reach it; on touch it stays visible.
+It is not drawn when there are no actions left. The walk skips work already acted on in this sitting and keeps
 its index, the current to-do and the lines with Undo. Escape returns to the same group.
 
 **Spacing** in Fetch menus and lists uses xxs (4 px) between items, one xs (8 px) inset and s (12 px)

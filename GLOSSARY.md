@@ -433,7 +433,8 @@ _Avoid_: ready, today's
 
 **Walk**:
 Going through one group's remaining actions in list order. **Go through** starts the walk.
-The group heading carries the count. The button shows a play icon and the words alone.
+The group heading carries the count. The button is the words alone; where a pointer hovers, it shows on hover or
+keyboard focus.
 _Avoid_: queue, flow, focus mode
 
 **Detail**:

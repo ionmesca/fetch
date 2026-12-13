@@ -128,6 +128,11 @@ html,.side,.f-body,.cal,.ago,.bands,.stage,.pool,.index,.sheet,.keys{scrollbar-w
   .row[data-hot]:not([aria-current]){--fill:var(--ls-quiet)}
   .poolrow[data-hot]{background:var(--ls-quiet-strong);transition:none}
   .row[data-hot] .row-acts{opacity:1;transition:none}
+  /* A group's Go through, the same way: there with the pointer on its heading, or keyboard focus in it. Its room is
+     kept, so nothing in the heading moves, and it is always there for Tab and a screen reader. */
+  .bands .bh .k-button{opacity:0;transition-property:background-color,color,box-shadow,translate,opacity}
+  .bands .bh:is(:hover,:has(:focus-visible)) .k-button{opacity:1;transition-duration:var(--ls-hover-in)}
+  .bands .bh[data-hot] .k-button{opacity:1;transition:none}
   button.st:hover{box-shadow:inset 0 0 0 var(--ls-border-m) var(--ls-success);border-color:transparent;background:var(--ls-success-soft);color:var(--ls-success)}
   button.st:hover .ico{opacity:1}
   button.st[data-state="maybe"]:hover .maybe-q{visibility:hidden}
@@ -1716,8 +1721,7 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .archive{display:grid;gap:var(--ls-space-s);border-block-start:var(--ls-border-s) solid var(--hairline);padding-block-start:var(--ls-space-s)}
 .archive .bh{color:var(--ls-neutral-9);background:color-mix(in srgb,var(--ls-quiet) 60%,transparent)}
 .bands .bh{padding-inline:var(--ls-space-xs);gap:var(--ls-space-xxs)}
-.bands .bh .k-button{gap:var(--ls-space-xxs);font-weight:var(--ls-weight-heavy);flex:none;color:var(--ls-neutral-8);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);min-block-size:var(--ls-space-l);padding:var(--ls-space-xxs) var(--ls-space-xs);margin-inline-end:calc(-1 * var(--ls-space-xxs))}
-.bands .bh .k-button .ico{--k-icon:var(--ls-text-xs)}
+.bands .bh .k-button{font-weight:var(--ls-weight-heavy);flex:none;color:var(--ls-neutral-8);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);min-block-size:var(--ls-space-l);padding:var(--ls-space-xxs) var(--ls-space-xs);margin-inline-end:calc(-1 * var(--ls-space-xxs))}
 .bh-fold,.poolg .bh-fold{gap:var(--ls-space-xs);font-size:var(--ls-text-s)}
 .poolg .bh-fold{background:var(--ls-quiet);border-radius:var(--ls-radius-m);min-block-size:calc(var(--ls-space-xl) + var(--ls-space-xxs));padding-inline:var(--ls-space-xs);text-align:start}
 .pool .poolrow{background:none}
