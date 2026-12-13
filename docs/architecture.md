@@ -22,6 +22,7 @@ app/                               the page's source
   start.mjs                        reads the config and directory from the markup, opens the record, starts the page
   main.js                          the three views and the walk, state, every control
   body.html, page.css              markup and the page's own styles over the kit's tokens
+  folders.gen.mjs                  an edition's own folder pictures (generated, committed; the open build has none)
   days.mjs                         every date: day keys, the injectable clock, the page's reckoning
   signals.mjs                      the rules Track progress counts by, pure
   progress.mjs                     what Track progress shows, counted from plain lists, pure
@@ -35,11 +36,13 @@ pup/                               the pup: marks.html, scenes.html (the drawing
                                    pictures), pup.mjs, scene-defs.gen.mjs (generated, committed)
 host/                              the stand-in for Claude's artifact runtime: stand-in.mjs, stand-in-entry.mjs, fixtures.mjs (invented)
 brand/                             the brand seam: index.mjs picks the adapter; open/ is the only one here
-build/                             page.mjs (one build, writes dist/), plugin.mjs (the template into the plugin), people.mjs (an edition's directory)
+build/                             page.mjs (one build, writes dist/), plugin.mjs (the template into the plugin), people.mjs (an edition's directory),
+                                   folders.mjs (an edition's folder pictures, checked)
 vendor/kit/                        the design kit's slice, copied by scripts/vendor-kit.mjs; VENDOR.json; vendor/kit.patch
 test/                              node --test: days, signals, progress, fetched, changes, groups, text, shape, the save checks
 checks/                            browser checks over the stand-in: look, writes, phone shots, phone board, detail shots
-scripts/                           vendor-kit.mjs (copy the kit, or --verify it), check-open.mjs (the open-source guard)
+scripts/                           vendor-kit.mjs (copy the kit, or --verify it), check-open.mjs (the open-source guard),
+                                   area-pictures.mjs (the instructions' table of folder pictures)
 private/                           git-ignored; one person's own settings
 dist/, shots/                      git-ignored build output and screenshots
 ```
@@ -75,18 +78,30 @@ top of `brand/index.mjs`: `name`, `font { family, stack, file(weight) }`, `colou
   licensed to read.
 
 **An edition** is a build of this code with another adapter, for a group that has its own font, icons and colleague
-directory. Three things make one, none of them used by this repository's own builds:
+directory. Four things make one, none of them used by this repository's own builds:
 
 - **The pup and extra CSS**, two optional members of the adapter: `pup(sheet, text)` is handed each of the pup's
   drawings (`'marks'`, `'scenes'`, `'peek'`) before `pup/pup.mjs` packs it and returns the text to use, for a bandana
   in another colour or a mark drawn on it; `css` goes after `app/page.css`, for what another font or icon set needs
   moved.
+- **Folder pictures for its own areas**, a third optional member: `folders` is a list of `{ name, d, words, emoji,
+  gloss, pair? }`: the picture's name, its path data (one stroked path on the 24 grid, drawn as the page's own are),
+  the lower-case whole words in an area's name that choose it (a team's name), the stickers that choose it (may be
+  empty), what it suits (for `area-pictures.md`), and which of the eight pairs it wears (0 to 7; without it a stable
+  pick from its name). `build/folders.mjs` checks every entry (`d` holds path commands and numbers only and is under
+  600 characters, the name is no picture's already, the words are lower-case) and a bad one stops the build with its
+  name. `build/page.mjs` writes the checked list into `app/folders.gen.mjs`, which `app/sets.mjs` reads: the page
+  takes path data from nowhere else. The pictures are appended after the page's own (`folderSet(own)`, from `OWN`
+  on), so every other folder keeps its number, and none is ever picked by chance: an area wears one only when its
+  sticker is one of the picture's emoji or its name holds one of its words, and those are tried before the area's
+  own sticker and the page's words, so an area named for a team wears the team's picture. In such a build
+  `scripts/area-pictures.mjs` lists them after the page's own, and Every mark shows them in a row of their own.
 - **The colleague directory**: `FETCH_PEOPLE=<path>` names a JSON file, first name → `{ name, title, img }`
   (`build/people.mjs`), which becomes `today-people.js`. Unset, the directory is `{}`.
 - **Nothing licensed in a tracked file.** An edition builds with `node build/page.mjs --template` in a copy of the
   repository made by `git archive`. `build/plugin.mjs`, which writes the committed template, stops when `FETCH_BRAND`
   or `FETCH_PEOPLE` is set, and `build/page.mjs` stops rather than write drawings an adapter changed into a
-  checkout's `pup/scene-defs.gen.mjs`.
+  checkout's `pup/scene-defs.gen.mjs`, or the folder pictures it brings into a checkout's `app/folders.gen.mjs`.
 
 The kit reaches the seam through one module, `vendor/kit/lib/brand-source.mjs`. That file is Fetch's, at the path
 the kit imports its brand from; with the patches to `lib/kit.mjs` and `lib/theme.mjs` it is the only edit to the kit's
@@ -105,7 +120,7 @@ record store other than Notion has no second adapter in sight; `shape.mjs` stays
 | `app/record/index.mjs` | `openRecord(host, config, { directory })` → the page's source: `now()`, `pref`, `setPref`, `seen`, `save(before, after)`, `refresh()`, `retry()`, `readFailed()`, `start(app)` | Reading (paging, the call cache, side-by-side reads, retries), the save queue and its checks, private prefs, Notion's lag |
 | `app/record/shape.mjs` | `queries`, `rowQuery`, `actionQuery`, `inputOf`, `answer`, `toPage`, `toWrites`, `clearWake`, `statusOf`, `STATUS`, `lostLink`, `mendLinks`, and the value writers (`pageId`, `iso`, `list`, `multi`, `dsUrl`, `dsId`) | The schema: which rows the page reads and the SQL for them, rows to page data, a change to the writes that save it. Pure. Its `answer` is what lets the stand-in reply exactly as Notion's SQL would |
 | `app/days.mjs` | day keys, `now()`, `setNow()`, `todayKey()`, and the reckoning (`fit`, `parseSnooze`, `whenText`, `busyMinutes`, `earlierPages`) | Time zones and the clock; every reckoning takes "now" as an argument so it is tested without waiting |
-| `app/sets.mjs` | `palette`, `hash`, `folderOf`, `folder`, `jacket`, `THEMES`, `MOTIF_NAMES`, `PICTURES`, `PLAIN_STICKERS`, `NEUTRAL`, `PLAIN`, `doodle`, `doodleAt`, `DOODLES` | The drawn sets: an area's folder (the picture its sticker or a word of its name names, the one place words and emoji become pictures) and a person's doodle, picked from names, on one palette. `hash` is the stable number they are picked by, and with `exact` the number a meeting prep's read mark is kept under. Pure |
+| `app/sets.mjs` | `palette`, `hash`, `folderOf`, `folder`, `jacket`, `THEMES`, `MOTIF_NAMES`, `PICTURES`, `PLAIN_STICKERS`, `NEUTRAL`, `PLAIN`, `pairOf`, `nameOf`, `folderSet`, `OWN`, `OWN_PICTURES`, `doodle`, `doodleAt`, `DOODLES` | The drawn sets: an area's folder (the picture its sticker or a word of its name names, the one place words and emoji become pictures) and a person's doodle, picked from names, on one palette. `hash` is the stable number they are picked by, and with `exact` the number a meeting prep's read mark is kept under. Pure |
 | `app/play.mjs` | `playPup()` → `{ react, schedule }` | The big pup of an empty place: following the pointer, the throw and the catch, its answers to a to-do done |
 | `app/signals.mjs` | `pile`, `median`, `streak`, `bestDay`, `LEVELS`, `levelOf`, `waited`, `cleared`, `IMPACT`, `focusOf`, `SHELF`, `UNITS`, `shelfFit` | The rules Track progress counts by and its game's, from plain lists |
 | `app/progress.mjs` | `progressOf({ today, days, cols, open, aside, record, met })`, `RANGES`, `rangeOf`, `movedOf`, `spotlightOf`, `startOf`, `bundled`, `closedIn`, `STATES` | Everything Track progress shows, each number with the to-dos it counts: the spotlight and its evidence line, people per area, the shelf by impact, the level and badges, closing times, done against open, what came in, the pile and what nothing explains, open by state, open over a week. Pure; `main.js` draws it (the block headed "Track progress") and `shape.mjs` reads the evidence line with its `movedOf` |

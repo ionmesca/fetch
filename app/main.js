@@ -10,7 +10,7 @@ import { toast } from '../vendor/kit/components/toast/behaviour.js';
 import { DAY_END, DAY_START, addDays, busyMinutes, dayLong, dayShort, daysApart, earlierPages, fit, hm, isWorkday, keyOf as dayKey, nextWorkday, parseSnooze, span, whenText, workdayFrom } from './days.mjs';
 import { IMPACT, LEVELS, shelfFit, waited } from './signals.mjs';
 import { RANGES, STATES, bundled, closedIn, marksOf, progressOf, rangeOf, startOf, unitFor } from './progress.mjs';
-import { palette, DOODLES, MOTIF_NAMES, PLAIN, THEMES, doodle, doodleAt, folder, folderOf, hash, jacket } from './sets.mjs';
+import { palette, DOODLES, MOTIF_NAMES, OWN, OWN_PICTURES, PLAIN, THEMES, doodle, doodleAt, folder, folderOf, hash, jacket, pairOf } from './sets.mjs';
 import { playPup } from './play.mjs';
 import { fetchedOf, isOpeningDay, lookOf, nothingFetched, toolsOf } from './fetched.mjs';
 import * as edit from './changes.mjs';
@@ -1305,7 +1305,7 @@ const hasArea = (a) => !!a && !/^No /.test(a);
 const sticker = (a) => (hasArea(a) ? `<span class="art-f" aria-hidden="true">${folder(folderNo(a))}</span>` : drawn('paw'));
 const tile = (x) => `<span class="tile">${sticker(x.area)}${x.impact === 'high' ? drawn('star') : ''}</span>`;
 /** An area's two colours (sets.mjs, palette), for what is drawn in them: a calendar page, a small folder. */
-const inkOf = (a) => { if (!hasArea(a)) return ''; const [, paper, ink] = palette[folderNo(a) % palette.length]; return `--paper:${paper};--edge:${ink}`; };
+const inkOf = (a) => { if (!hasArea(a)) return ''; const [, paper, ink] = palette[pairOf(folderNo(a))]; return `--paper:${paper};--edge:${ink}`; };
 /** The share of one more mark, for a count drawn to scale (progress.mjs, marksOf): a sliver at the least, so a count
  * is never drawn as nothing. A mark given a share `f` stays whole and faint, filled only to its share ([data-share]), so a
  * tool's coin still shows whose it is. */
@@ -2096,7 +2096,7 @@ function renderSets() {
 <div class="k-card sheet sets" data-pane="sets">
 ${sec('A to-do’s box', `<div class="set-g">${BOX_KEY.map(([k]) => one(mark(k), NAME[k])).join('')}</div>`)}
 ${sec('Ready', `<div class="set-g">${Object.keys(RS).map((k) => one(readyArt(k), RS[k])).join('')}</div>`)}
-${sec('Areas', `${areas.length ? `<div class="set-g">${areas.map((a) => one(areaMark(a), a)).join('')}</div>` : ''}<div class="set-f">${THEMES.map((th, r) => `<span class="set-th">${th}</span>${MOTIF_NAMES.slice(r * 8, r * 8 + 8).map((m, c) => `<span title="${m}">${folder(r * 8 + c)}</span>`).join('')}`).join('')}<span class="set-th">Plain</span>${palette.map((_, c) => `<span title="Plain">${folder(PLAIN + c)}</span>`).join('')}</div>`)}
+${sec('Areas', `${areas.length ? `<div class="set-g">${areas.map((a) => one(areaMark(a), a)).join('')}</div>` : ''}<div class="set-f">${THEMES.map((th, r) => `<span class="set-th">${th}</span>${MOTIF_NAMES.slice(r * 8, r * 8 + 8).map((m, c) => `<span title="${m}">${folder(r * 8 + c)}</span>`).join('')}`).join('')}<span class="set-th">Plain</span>${palette.map((_, c) => `<span title="Plain">${folder(PLAIN + c)}</span>`).join('')}${OWN_PICTURES.length ? `<span class="set-th set-own">Own</span>${OWN_PICTURES.map((x, n) => `<span title="${esc(x.name)}"${n % 8 ? '' : ' data-first'}>${folder(OWN + n)}</span>`).join('')}` : ''}</div>`)}
 ${sec('People', `<div class="set-p">${Array.from({ length: DOODLES }, (_, i) => doodleAt(i)).join('')}</div>`)}
 ${sec('Kinds of work', `<div class="set-g">${TYPE_NAMES.map((t) => one(typeMark(t), t)).join('')}</div>`)}
 ${sec('Tools', `<div class="set-g">${SET_TOOLS.filter((t) => tool(t)).map((t) => one(tool(t), logoLabel(t))).join('')}${one(icon('inbox'), 'Any other')}</div>`)}

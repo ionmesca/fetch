@@ -1581,6 +1581,7 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .set-f{display:grid;grid-template-columns:calc(var(--ls-space-xxl) * 1.5) repeat(8,var(--ls-space-xl));gap:var(--ls-space-xxs) var(--ls-space-s);align-items:center;justify-content:start}
 .set-f .folder{display:block;inline-size:var(--ls-space-xl);block-size:var(--ls-space-xl)}
 .set-th{font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8)}
+.set-own ~ [data-first]{grid-column-start:2}
 .set-p{display:grid;grid-template-columns:repeat(12,var(--ls-space-xl));gap:var(--ls-space-s)}
 .set-p .doodle{inline-size:var(--ls-space-xl);block-size:var(--ls-space-xl)}
 @media not (--phone){.app .sheet.sets{overflow-y:auto;overscroll-behavior:contain}}
