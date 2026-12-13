@@ -1016,6 +1016,32 @@ if (!file) for (const [data, what, test] of [
   await other.screenshot({ path: here(`../shots/polish/progress-${data}-${tag}.png`) });
   await other.close();
 }
+/* A day off: Plan ahead shows working days only, so what is prepared for today is planned into the first of them, from
+   its start. Work still lists it as today's, each row saying the day; Keep counts the suggestions and keeps them. */
+for (const [name, time] of [['Saturday', '2026-12-05T10:40:00+01:00'], ['Sunday', '2026-12-06T10:40:00+01:00']]) {
+  const off = await ctx.newPage(); off.on('pageerror', (e) => errs.push(`${name}: ${e.message}`)); off.on('console', (m) => { if (m.type() === 'error') errs.push(`${name}: ${m.text()}`); });
+  await off.clock.install({ time: new Date(time) });
+  await off.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
+  await off.waitForSelector('#today-data', { state: 'attached', timeout: 15e3 }); await off.waitForTimeout(900);
+  const monday = '2026-12-07';
+  const ready = await off.evaluate(() => [...document.querySelectorAll('.band:has([data-arg="work:focus:ready"]) .row')].map((r) => [r.querySelector('.row-t').textContent, r.querySelector('.row-due').textContent]));
+  const onMonday = ready.filter(([, day]) => day === 'Mon').map(([title]) => title);
+  say(`on a ${name}: Work lists what is prepared as today's, each row saying Mon`, onMonday.length > 2 && ready.every(([, day]) => day !== 'Today'));
+  if (phone) await off.locator('.views .nav-i[data-arg="calendar"]').click(); else await off.locator('.nav-i', { hasText: 'Plan ahead' }).click();
+  await off.waitForTimeout(600);
+  const col = off.locator(`${phone ? '.cal-days' : '.cal'} .col[data-drop="${monday}"]`), keep = off.locator(phone ? '.cal-line [data-do=keep]' : '.plan-column .vh-actions > [data-do=keep]');
+  const suggested = await col.locator('.blk[data-suggested] .blk-t').allTextContents(), all = await off.locator('.col .blk[data-suggested]').count();
+  const first = await col.locator('.blk[data-suggested]').first().getAttribute('title');
+  say(`on a ${name}: Plan ahead opens on Monday and suggests times there for what is prepared, from the day's start`, await off.locator('.col').first().getAttribute('data-drop') === monday &&
+    suggested.filter((title) => onMonday.includes(title)).length > 2 && /^Suggested · 9:00–/.test(first));
+  say(`on a ${name}: Keep counts those suggestions`, (await keep.textContent()) === (phone ? `Keep ${suggested.length}` : `Keep ${all} suggestion${all === 1 ? '' : 's'}`) && all >= suggested.length);
+  await off.screenshot({ path: here(`../shots/polish/plan-${name.toLowerCase()}-${tag}.png`) });
+  await keep.click(); await off.waitForTimeout(500);
+  // (a to-do the day had no room for in its turn may now be suggested in a gap: only those kept are looked at)
+  const own = await col.locator('.blk[data-kind="todo"]:not([data-suggested]) .blk-t').allTextContents();
+  say(`on a ${name}: kept, they are the person's own times on Monday`, suggested.every((title) => own.includes(title)));
+  await off.close();
+}
 console.log(errs.length ? `ERRORS\n${[...new Set(errs)].join('\n')}` : 'no errors logged');
 await browser.close();
 process.exit(fails || errs.length ? 1 : 0);

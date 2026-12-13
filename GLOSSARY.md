@@ -428,7 +428,8 @@ A choice of grouping below the list bar. In **Work** the choices are Focus, Pers
 Person groups a shared to-do once under the names together. Just me means no other people.
 
 **On Today**:
-A **to-do** whose **do on** or **plan** is today, or that has a Ready **draft**.
+A **to-do** whose **do on** or **plan** is today, or that has a Ready **draft**. On a Saturday or a Sunday it is still
+today's work in **Work**, its row names the next working day, and **Plan ahead** suggests its time there.
 _Avoid_: ready, today's
 
 **Walk**:

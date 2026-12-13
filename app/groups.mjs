@@ -8,6 +8,7 @@
 //   stateOf(t), NAME         where it stands, closed and snoozed included, and each standing's name
 //   partOf(t)                the part of the pile an open to-do is in: todo, flight, waiting, maybe
 //   onToday(t, today)        prepared for today, or planned into it by the owner
+//   dayOf(t, today)          the day it is on, where Plan ahead shows it: from a day off, the next working day
 //   overdue(t)               past its due day, not merely due today
 //   readyOf(t), RS           what is ready for it, from its draft's kind, and each kind's words
 // Grouping:
@@ -20,6 +21,8 @@
 //   LISTS, listControls(which, saved)  the list controls as stored, made whole
 //   oldFolds(stored, items)  the folds a page of template version 7 stored, as the groups they meant
 
+import { workdayFrom } from './days.mjs';
+
 /* ---------- a to-do's standing ---------- */
 export const live = (t) => !t.done && !t.gone && !t.snz;
 /** Still to be met in a walk: live, and not yet acted on in this sitting (sent, started). */
@@ -29,6 +32,15 @@ export const NAME = { maybe: 'Maybe', todo: 'Not started', flight: 'In flight', 
 /** Prepared for today, or planned into it by the owner. The owner's plan comes first: planned for a later day, a to-do
  * is not on today for being prepared (a reply drafted is prepared at every read, wherever it was planned). */
 export const onToday = (t, today) => (t.slot?.set && t.slot.day >= today ? t.slot.day === today : !!t.ready);
+/** The day a to-do is on, where Plan ahead shows it: the owner's own day when they planned it (a day off included);
+ * else today when it is prepared for today, else the coming day it was put on, else none. Plan ahead shows working
+ * days only, so what falls on a day off is done on the next working day: on a Saturday or a Sunday what is prepared
+ * for today is still today's work in Work (onToday), and is planned into Monday. */
+export const dayOf = (t, today) => {
+  if (t.slot?.set && t.slot.day >= today) return t.slot.day;
+  const day = t.ready ? today : t.day && t.day > today ? t.day : null;
+  return day && workdayFrom(day);
+};
 /** Past its day, not merely due today: the only lateness that is red. */
 export const overdue = (t) => !!t.due?.late && !/today/i.test(t.due.text);
 /** The part of the pile an open to-do is in, by the names Work's bar uses. */

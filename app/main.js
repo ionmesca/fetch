@@ -14,7 +14,7 @@ import { palette, DOODLES, MOTIF_NAMES, THEMES, doodle, doodleAt, folder, folder
 import { playPup } from './play.mjs';
 import { fetchedOf, isOpeningDay, lookOf, nothingFetched, toolsOf } from './fetched.mjs';
 import * as edit from './changes.mjs';
-import { GROUPS, LISTS, NAME, PRI, RS, byDay as dayOrder, groupsOf, inWalk, listControls, live, oldFolds, onToday as isOnToday, overdue, partOf, readyOf, scopeOf, stateOf } from './groups.mjs';
+import { GROUPS, LISTS, NAME, PRI, RS, byDay as dayOrder, dayOf as dayOfTodo, groupsOf, inWalk, listControls, live, oldFolds, onToday as isOnToday, overdue, partOf, readyOf, scopeOf, stateOf } from './groups.mjs';
 import { PUP_ICON, MARK_DEFS, SCENE_DEFS } from '../pup/scene-defs.gen.mjs';
 
 /** The page, started on `SRC`, the source (app/record/index.mjs). Called once. (The body is not indented: it holds
@@ -124,10 +124,11 @@ function personOf(m) {
 }
 const withPerson = (p) => DB.items.filter((t) => live(t) && t.people.includes(p));
 
-/** The day a to-do is on: today when it is prepared for today, else the coming day it was put on, else none. */
-const dayOf = (t) => (onToday(t) ? D.today : t.day && t.day > D.today ? t.day : null);
+/** The day a to-do is on, where Plan ahead shows it (groups.mjs, dayOf): on a day off, what is prepared for today is
+ * on the first working day shown. */
+const dayOf = (t) => dayOfTodo(t, D.today);
 /** Suggested slots, id → { day, s, e }: on each day, what is on it and has no time of the person's own goes into the gaps,
- * messages first; today from now on. */
+ * messages first; today from now on, any other day from its start. */
 let SUG = {}, planDB = null, planNow = null, planDays = null;
 function plan() {
   if (planDB === DB && planNow === S.now && planDays === DAYS) return;
@@ -1049,7 +1050,10 @@ function whenMark(t) {
   if (!live(t)) return '<span class="row-due"></span>';
   if (overdue(t)) return `<span class="row-due" data-over title="${esc(t.due.text)}">${icon('flag')}Late</span>`;
   if (t.due?.late) return `<span class="row-due" title="${esc(t.due.text)}">${icon('flag')}Due today</span>`;
-  if (onToday(t)) return `<span class="row-due" title="On today: prepared for today, or planned into it">${icon('sun-bright')}Today</span>`;
+  // on a day off, what is prepared says the day Plan ahead has it on
+  const day = onToday(t) && dayOf(t);
+  if (day && day !== D.today) return `<span class="row-due" title="Prepared: on ${dayShort(day)}, the next working day">${icon('calendar')}${dayShort(day).split(' ')[0]}</span>`;
+  if (day) return `<span class="row-due" title="On today: prepared for today, or planned into it">${icon('sun-bright')}Today</span>`;
   return '<span class="row-due"></span>';
 }
 /** A row of Work: its state's box, the title, what is ready (its sticker), the time mark, high priority; "On <name>"
