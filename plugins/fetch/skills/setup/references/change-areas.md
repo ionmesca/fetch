@@ -1,17 +1,16 @@
 # Changing areas safely
 
-Use this procedure whenever areas change on an existing Fetch record: renaming an area, merging areas, adding a new area (with or without moving rows into it), removing an area, changing or unifying an area's sticker, or moving a list of to-dos out of `Other`. Used by `/fetch:setup update` and by `/fetch:update`'s area review.
+Use this procedure whenever areas change on an existing Fetch record: renaming, merging, adding, retiring, removing, re-stickering, or moving to-dos out of `Other`. Used by `/fetch:setup update` and by `/fetch:update`'s area review.
 
 The order below never loses a row's area: Notion drops a select option's value from every row holding it if that option is removed first, and `ALTER COLUMN … SET SELECT(…)` replaces the entire option list.
 
-If the only change is editing `covers` lines (no area added, renamed, merged, removed, re-stickered or re-filed), skip straight to Step 6.
+If the only changes are in `Settings` — retiring an area, editing `covers`, or setting `keep: true` (nothing added, renamed, merged, removed, re-stickered or re-filed) — skip straight to Step 6. **Retiring** changes `Settings` only: the area leaves `areas:`, so nothing new is filed there; its old rows keep their `Area` and sticker, and its select option stays while any row holds it.
 
 ## Before you start
 
-Confirm the exact plan with the person: every rename, merge, new area, removed area, sticker change, `covers` edit, and (for moves out of `Other` or moves touching rows whose `Area` is locked) which to-dos move. Check that:
+Confirm the exact plan with the person: every rename, merge, new, retired or removed area, sticker change, `covers` edit, and (for moves out of `Other` or moves touching rows whose `Area` is locked) which to-dos move. Check that:
 
-- No area is named for a kind of work (an area is what the work is for; a type is what kind of work it is).
-- Every new or changed sticker is the **first emoji** of the fitting picture in [area-pictures.md](./area-pictures.md). `Other` stays last with `📁` and `covers: "one-offs that fit nowhere else"`.
+- Every area follows the model and sticker rule in [area-library.md](./area-library.md) and [area-pictures.md](./area-pictures.md) (`Other` stays last with `📁`).
 - You hold `todos_ds_id`, the hub page URL, and the scheduled task's current instructions and full configuration.
 
 ## Steps
@@ -40,21 +39,21 @@ Confirm the exact plan with the person: every rename, merge, new area, removed a
 
 4. **Verify counts by query.**
    - Query `To-dos` again across all rows (open and done) — never rely on write counts alone. Because Notion SQL can lag 15–20 seconds behind writes, if a query right after Step 3 still reports an updated row under its old value, wait briefly and re-query (or `fetch` those row IDs) to confirm:
-     - Every retired area (renamed away, merged away or removed) has **0** rows remaining (except any locked row explicitly kept).
+     - Every renamed, merged or removed area has **0** rows remaining (except any locked row explicitly kept); retired areas keep their rows.
      - Every changed or unified area has **0** rows carrying a different `Area sticker` (except any locked row explicitly kept).
      - Every target or new area gained the exact count of moved rows.
 
-5. **Remove retired `Area` options only when zero rows hold them.**
-   - For each retired area where Step 4 proved **0 rows** hold it (open and done): `fetch` the `To-dos` schema and run `ALTER COLUMN "Area" SET SELECT(...)` listing every remaining option (keeping every option still in use and `Other` last).
-   - Confirm in the returned schema that only the retired option(s) were removed and every active option remains.
+5. **Remove old `Area` options only when zero rows hold them.**
+   - For each renamed, merged or removed area where Step 4 proved **0 rows** hold it (open and done): `fetch` the `To-dos` schema and run `ALTER COLUMN "Area" SET SELECT(...)` listing every remaining option (keeping every option still in use, every retired area with rows, and `Other` last).
+   - Confirm in the returned schema that only those option(s) were removed and every active option remains.
    - If any row still holds an old option (a write failed or a locked row stayed), leave that option in place and tell the person why.
 
 6. **Update `Settings` on both hub and task, and prove they match by script.**
-   - Build the updated `areas:` list, each entry carrying `name`, `sticker` and `covers`, with `Other` last (`covers: "one-offs that fit nowhere else"`).
+   - Build the updated `areas:` list (`name`, `sticker`, `covers`, plus `keep: true` where kept), dropping any retired area and keeping `Other` last.
    - Save the updated `Settings` block to the hub page and update the scheduled task's `Settings` block (keeping every other instruction, schedule, model and connector untouched). Without a scheduled-task tool, hand over the updated task text as `setup` Phase 3 step 4 describes ([its SKILL.md](../SKILL.md)), and save hub `Settings` once the person confirms it is pasted.
    - Read both back and **compare the hub's `Settings` block against the task's `Settings` block by script** (never by eye). Fix any mismatch until both are identical.
 
-7. **Report the counts.**
+7. **Report what changed.**
    - Print a short summary: each area change applied, the before/after row counts verified by query (open and done), how many locked rows moved under approval (with locks kept), any option left in place or row skipped with its reason, and the backup file path.
 
-**Done when:** every affected row (open and done) is backed up and verified under its new `Area` and `Area sticker` by query, no retired option was removed while any row still held it, hub and task `Settings` match by script, and the person has the counts and backup location.
+**Done when:** every affected row (open and done) is backed up and verified under its new `Area` and `Area sticker` by query, no old option was removed while any row held it, hub and task `Settings` match by script, and the summary (counts and backup path, if rows changed) is reported.

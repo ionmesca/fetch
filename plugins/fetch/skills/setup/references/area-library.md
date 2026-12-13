@@ -1,10 +1,16 @@
 # Area library
 
-Starter fields of work for Phase 1 of `setup` (and for proposing new areas in `update`).
+The area model and starter fields for `setup`, `update` and `change-areas.md`.
 
-**An area is what the work is for. A type is what kind of work it is.** The same area holds design, review and communication; the same type appears in every area. Never name an area for a kind of work (such as "Reviews", "Automations" or "Planning").
+## The area model
 
-Name an area in this order: the person's own words for the subject first; then a name from `area-library-company.md` (when an edition puts one beside this file with the organisation's teams, product areas and projects) or from the table below, only when the work is plainly about that thing.
+1. **Three questions, one field each.** What is it for: `Area`. What kind of work is it: `Type`. Who is it with: `People`. No field repeats another.
+2. **An area names a subject.** Never a kind of work ("Reviews", "Automations", "Design support": "support" is a kind of work, so a to-do that supports a project goes to that project's area). Never who asked. Name the subject, not the people: "Design", not "Design team" (a team's field of work can be an area, under the field's name: see the ladder).
+3. **The ladder.** Subjects nest: a team's field of work, a product area inside it, a project inside that. Take each area from the lowest rung holding three or more of the person's to-dos in the window: the field where they do a little across it, the product area where one part is a real share, a project by name where it is a large share of their quarter. Five to eight areas plus `Other` (always last, `📁`, `covers: "one-offs that fit nowhere else"`).
+4. **Where names come from, in order.** The person's own words for the subject first; then the organisation's list (`area-library-company.md`, when an edition puts one beside this file) or the starter table below, only when the to-dos are plainly about that thing.
+5. **Who changes what.** The scheduled agent files by `covers` and never adds an area. Areas change only through `update` Step 8's review and [change-areas.md](./change-areas.md), on the person's yes.
+
+## Starter fields
 
 Adapt `covers` lines below to the person's actual projects, teams and words. Choose every sticker as the **first emoji** of the picture that fits in [area-pictures.md](./area-pictures.md) — any sticker outside that file draws a plain folder.
 
