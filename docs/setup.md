@@ -39,9 +39,7 @@ Once the repository is public, `/plugin marketplace add <owner>/<repo>` will wor
 1. **Checks your connectors:** lists every connector present in the session with one line on what Fetch could pick up
    from it, verifies Notion (with connect or sign-in steps if it is missing or signed out), and suggests connectors
    worth adding for any other tools you use — quickly, never pushy.
-2. **Audits what exists.** Running it again is safe: it finds your hub, record, settings, task and page, and carries on
-   from the first missing part. A hub named `Today` and a task named `Today — Work Sync` (the app's names before
-   December 2026) are found and reused too.
+2. **Audits what exists.** Running it again is safe: it finds your hub (or uses a hub link you pass if you renamed it or have more than one), record, settings, task and page, and carries on from the first missing part. A hub named `Today` and a task named `Today — Work Sync` (the app's names before December 2026) are found and reused too.
 3. **Interviews you,** with answers drafted from your connected tools and what Claude already knows about you, each
    shown with its source for you to confirm or change. Reply `skip` to take every default left.
    - Basics: name, role and team, email, timezone, working hours (default 09:00 to 18:00, Monday to Friday).
@@ -110,9 +108,11 @@ Once a meeting has notes, run `/fetch:setup update` and say *turn on meeting not
   together), `npx playwright install chromium` once on a fresh machine, and `pnpm check`, update the plugin, and
   republish.
 - **Take template improvements:** when installed from a local clone, run `git pull` in your clone and
-  `/plugin marketplace update fetch-marketplace` first. Then run `/fetch:update`: it lists what is new since your
-  version and merges what you choose while keeping what you changed; `/fetch:update skipped` shows what you passed on.
+  `/plugin marketplace update fetch-marketplace` first. Then run `/fetch:update` (pass your hub link if you renamed your
+  hub or have more than one): it lists what is new since your version and merges what you choose while keeping what you
+  changed; `/fetch:update skipped` shows what you passed on.
 - **Run less often:** change the schedule in **Scheduled tasks** or through `/fetch:setup update`. Each run draws on
   your plan; once a day is fine.
-- **Pause or remove:** pause or delete the task in **Scheduled tasks**, and archive the `Fetch` page in Notion. Fetch
-  changed nothing in any connected tool.
+- **Pause or remove:** pause or delete the task in **Scheduled tasks**, and archive the `Fetch` page in Notion. Pausing
+  stops scheduled runs (even if a next-run time still shows), while a run can still be started by hand; delete the task
+  to stop all runs. Fetch changed nothing in any connected tool.

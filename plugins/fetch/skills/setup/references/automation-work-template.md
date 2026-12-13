@@ -92,12 +92,14 @@ options:
   team_pulse_people: []                 # Optional: teammates whose work shared for review is listed in the first report of each week
   own_rules: []                         # Optional: standing rules added on top of the rules below (to narrow or change triage, edit the source's scope or the rule directly)
 
-setup:                                  # Read by /fetch:setup when updating; the run itself ignores this group
+setup:                                  # Read by /fetch:setup and /fetch:update; the run itself ignores this group
   task_name: "Fetch — Work Sync"
+  task_id: ""                           # Scheduled task ID, stored once created; /fetch:setup and /fetch:update look it up directly
   schedule: "<Weekdays at HH:MM [and HH:MM], IANA timezone>"   # e.g. Weekdays at 07:38 and 17:38, Europe/Zurich (once a day is fine too)
   page_url: ""                          # The person's Fetch page, once published
   model: "Claude Opus 5.5"              # The scheduled task's model
   template_version: "8"                 # The template this set-up was made from; /fetch:update reads and raises it
+  skipped: []                           # Skipped /fetch:update change ids on one line, e.g. ["5-2", "page-at-6"]
 ```
 
 ---
