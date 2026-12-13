@@ -225,6 +225,9 @@ Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to
 ### 8-13 · page · Fixes across the page: Put back undoes only the close without unmarking a sent reply, actions on a to-do closed by a new read change nothing, folded groups stay folded, opening a to-do from search or a walk clears its unread dot, timed to-dos come before untimed ones within a day, meeting prep shows on the right meeting, and keyboard focus survives a new read
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
+### 8-14 · page · Faster on a full record: search answers as you type and shows 50 results at a time (scroll or arrow down for more), Plan ahead's No time yet list shows 50 per group with Show more, and the page opens a little sooner
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+
 ## Version 7 (draft, alpha)
 
 ### 7-1 · record · Adds Impact to your to-dos, so Track progress can weigh what you finished by how much it mattered
