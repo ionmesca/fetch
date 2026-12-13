@@ -3,7 +3,7 @@ name: update
 description: Brings later improvements to the Fetch template into a person's own Fetch and keeps what they changed. Use to update a Fetch to the latest template version. Early alpha. Usage: /fetch:update [skipped] [<hub link>] | help
 ---
 
-A person's Fetch is theirs: after set-up they reshape the page, record and automation, so no two copies stay alike. This skill offers later template improvements as a **merge**: each lands where their copy still matches the template, `Settings` stays as they set it (except `setup.template_version`, `setup.task_id`, `setup.skipped` and any `Settings` group a taken change adds or removes), and whatever they changed stays theirs.
+A person's Fetch is theirs: after set-up they reshape the page, record and automation, so no two copies stay alike. This skill offers later template improvements as a **merge**: each lands where their copy still matches the template, `Settings` stays as they set it (except `setup.template_version`, `setup.task_id`, `setup.skipped`, any `Settings` group a taken change adds or removes, and any area change they approve in Step 8's review), and whatever they changed stays theirs.
 
 If the input is `help`, `--help`, `how to?` or `how to` (in any case), show **How to use** below and stop.
 
@@ -20,7 +20,7 @@ If the input is `help`, `--help`, `how to?` or `how to` (in any case), show **Ho
 
 2. **List what is new.** Collect every change in `CHANGES.md` newer than the starting version (plus any pending mismatch id from Step 1), excluding ids in `setup.skipped`, oldest version first. When the input is `skipped`, collect skipped entries instead.
    - **Page bundle:** group all collected `page` **Files** changes into one choice: **The page, as it is in Version N** (newest version in `CHANGES.md`). If `setup.skipped` holds `page-at-<V>` (or any legacy `page` **Files** id, taking `<V>` as the version before the oldest one), include every `page` **Files** change newer than `<V>` whenever the input is `skipped` or a newer version has a `page` **Files** change; otherwise keep `page-at-<V>` skipped and note in one line that the page is still at Version `<V>` (`/fetch:update skipped` offers it).
-   - With nothing to list: if `setup.page_url` is set and the page is not skipped, compare the page's served app files (when present) against `SHA256SUMS` by script (from the file listing's hashes) and offer the page bundle (**The page, as it is in Version N**, noting it is behind this version) if any differs. Otherwise say their Fetch is up to date (mentioning `/fetch:update skipped` if `setup.skipped` is non-empty) and stop.
+   - With nothing to list: if `setup.page_url` is set and the page is not skipped, compare the page's served app files (when present) against `SHA256SUMS` by script (from the file listing's hashes) and offer the page bundle (**The page, as it is in Version N**, noting it is behind this version) if any differs. Otherwise say their Fetch is up to date (mentioning `/fetch:update skipped` if `setup.skipped` is non-empty), run Step 8 when the input is not `skipped`, and stop.
    **Done when:** you hold the offered page bundle (if any) and every offered `automation` and `record` change, oldest first, with its one line and `**Needs:**`.
 
 3. **Let them choose.** Keep the presentation short so a non-technical person can decide in under a minute. Show only the version number (e.g. Version 8) and what they get, never parenthetical heading states such as `draft` or `alpha`:
@@ -78,9 +78,23 @@ If the input is `help`, `--help`, `how to?` or `how to` (in any case), show **Ho
      - no two open to-dos share an `External key`;
      - every to-do that had a `Links` line before the run still has it, with as many lines or more;
      - nothing was sent: the run's log, where readable, shows writes to Notion only, and its report names no message, email or calendar change.
-   - **When the run does not pass,** restore what you kept in Step 4: task instructions and hub `Settings`, each read back to confirm (additive `record` additions and an already-published page stay safely in place). Tell the person what the coverage line said and the likely cause; `/fetch:update` can be tried again later.
+   - **When the run does not pass,** restore what you kept in Step 4: task instructions and hub `Settings`, each read back to confirm (additive `record` additions and an already-published page stay safely in place). Tell the person what the coverage line said and the likely cause; `/fetch:update` can be tried again later. Stop here (skip Step 8).
    - When the page bundle stayed taken (published now or already current), ask the person to open their page in a new Claude session and confirm their to-dos and own changes are there.
    **Done when:** every applicable check passed, or the run failed and task and hub `Settings` are restored; and the person has a three-line summary: taken, kept as theirs, skipped (with `/fetch:update skipped` to see those again).
+
+8. **Review areas (speak only when something needs attention).** After Step 7 passes (or from Step 2 when already up to date), query `To-dos` for every open row (`Status` not in `Done`, `Not mine`) plus every `Done` row with `Done at >= today - 35 days` (paging to the end; keep `id`, `Title`, `Area`, `Area sticker`, `Status`, `Done at`, `Context`). By script (never by eye), count rows per `Area` against current `Settings` (`areas:` and `types:`) and [area-pictures.md](../setup/references/area-pictures.md) (comparing emoji with variation selector `\uFE0F` stripped), and check all five conditions:
+   - `Other` holds more than a fifth of the counted rows (`other * 5 > total`) and at least ten (`other >= 10`);
+   - an area in `Settings` has a sticker that is missing or not in `area-pictures.md`;
+   - one area carries more than one distinct `Area sticker` across its rows (or rows differing from `Settings`'s sticker for that area);
+   - an area in `Settings` has no `covers`;
+   - an area in `Settings` is named like one of the person's `types` (case-insensitive, singular/plural, or a compound naming a kind of work, such as "Automations" beside `Automation` or "Product reviews" beside `Review`).
+
+   **When none holds:** say nothing about areas and finish.
+
+   **When one or more holds:** draft one short fix covering every triggered check — missing `covers` drafted from what each area's rows are about (`Other` gets `"one-offs that fit nowhere else"`); stickers chosen as the first emoji of the fitting picture from `area-pictures.md`; recurring subjects in `Other` proposed as new areas (checking [area-library.md](../setup/references/area-library.md) and `area-library-company.md` beside it when present, never naming an area for a kind of work) or folded into an existing area's `covers`; type-like areas renamed to what the work is for or merged into the areas their rows belong to. Show **one short proposal** as a table of **at most ten rows**: `Area | What changes | Sticker | Covers | To-dos moving`. Ask **once** (`AskUserQuestion` when available, offering **Apply these area changes** and **Keep my areas as they are**, else in text), confirming any drafted `covers` in the same question:
+   - **On yes** (or yes with adjustments they state): apply the approved changes by following [change-areas.md](../setup/references/change-areas.md).
+   - **On no:** change nothing and do not ask again in this run.
+   **Done when:** all five checks ran by script; when none fired, nothing was said about areas; when any fired, one proposal (at most ten rows) was shown and asked once, and either applied through `change-areas.md` on yes or left untouched on no.
 
 ---
 

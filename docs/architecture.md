@@ -13,7 +13,7 @@ plugins/fetch/                     the plugin; the only folder Claude Code copie
   .claude-plugin/plugin.json       name "fetch", version 7.0.0-alpha
   NOTICE.md                        third-party licences of what the built page carries
   skills/setup/                    /fetch:setup
-    SKILL.md, references/          the steps; the schema, Notion set-up, publishing, transcripts, the two automation templates
+    SKILL.md, references/          the steps; the schema, Notion set-up, publishing, transcripts, areas, the two automation templates
     scripts/                       fill-page.py (the config block), check-files.py (hashes)
     assets/fetch-page/             BUILT AND COMMITTED: index.html, app.css, app.js, kit-assets.js, today-people.js, SHA256SUMS
   skills/update/                   /fetch:update; CHANGES.md holds every template version

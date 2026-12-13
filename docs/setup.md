@@ -47,8 +47,9 @@ Once the repository is public, `/plugin marketplace add <owner>/<repo>` will wor
      Linear, GitHub, Gmail) are configured only when on; any other connected tool (Jira through the Atlassian
      connector, Microsoft Teams, Outlook, Discord, Granola, Figma, etc.) is test-read and added under `sources.other`.
      Disabled sources stay off.
-   - Areas and types of work: 3 to 6 areas proposed from the last two weeks of whichever sources are connected (or your
-     role and memory), each with an emoji sticker.
+   - Areas and types of work: five to eight areas plus `Other` proposed from the last two weeks of whichever sources
+     are connected and the area library (or an edition's organisation library when present), each with a drawable
+     sticker from `area-pictures.md` and a one-line `covers` note, never named for a kind of work.
    - Schedule and drafts: you choose how often the automation runs (default weekdays twice a day, drafts on; once a day
      is a fine choice and costs less). The minute is spread by the length of your name so that many people's runs start
      at different minutes: `Maya Chen` gets 07:38 and 17:38 (or 07:38 once a day).
@@ -101,7 +102,8 @@ Once a meeting has notes, run `/fetch:setup update` and say *turn on meeting not
 
 - **Change your settings or rules:** `/fetch:setup update`, then say what changes (a source, a channel, an area, the
   schedule, draft tone or a rule). It updates `Settings` on the hub and the task together without overwriting other
-  customisations you made to the automation.
+  customisations you made to the automation; area renames, merges, removals and sticker changes rewrite existing open
+  and done to-dos safely with a backup and before/after counts.
 - **Change your page or rebuild from source:** give Claude your page's link in any chat on your account and say what
   should change, and it republishes to the same link. If you installed from a local clone and edited the page's source
   (`app/`, `pup/`, `brand/`), run `pnpm install && pnpm build` (which rewrites `assets/fetch-page/` and `SHA256SUMS`
@@ -109,8 +111,9 @@ Once a meeting has notes, run `/fetch:setup update` and say *turn on meeting not
   republish.
 - **Take template improvements:** when installed from a local clone, run `git pull` in your clone and
   `/plugin marketplace update fetch-marketplace` first. Then run `/fetch:update` (pass your hub link if you renamed your
-  hub or have more than one): it lists what is new since your version and merges what you choose while keeping what you
-  changed; `/fetch:update skipped` shows what you passed on.
+  hub or have more than one): it lists what is new since your version, merges what you choose while keeping what you
+  changed, and quietly checks your areas afterwards (speaking only if something needs attention, and changing `Settings`
+  only with your approval); `/fetch:update skipped` shows what you passed on.
 - **Run less often:** change the schedule in **Scheduled tasks** or through `/fetch:setup update`. Each run draws on
   your plan; once a day is fine.
 - **Pause or remove:** pause or delete the task in **Scheduled tasks**, and archive the `Fetch` page in Notion. Pausing

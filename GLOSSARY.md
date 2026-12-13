@@ -207,18 +207,19 @@ A field of a **to-do** that the owner set, which the **automation** then leaves 
 _Avoid_: pin, override, freeze, manual flag
 
 **Area**:
-One of the owner's few named fields of work, each with one **area sticker**.
+One of the owner's few named fields of work — what the work is for, never a kind of work. Each carries one **area
+sticker** and a `covers` line in **settings** naming what belongs in it; `Other` stays last for one-offs.
 _Avoid_: project, domain, category, tag, workstream
 
 **Area sticker**:
-The single emoji the **record** keeps for an **area**. The **page** draws the area as the folder that emoji names (one
-of 72 drawn pictures; with none it can draw, a picture a word of the area's name names, else the plain folder or a
-stable pick among the neutral pictures).
+The single emoji the **record** keeps for an **area**, chosen from the drawn folder pictures in `area-pictures.md` so
+the **page** draws that folder (any other sticker draws a plain folder). Kept equal to **settings** across the area's
+rows.
 _Avoid_: emoji, icon, badge; never the **ball** or the **fetched** groups' marks
 
 **Type**:
-The kind of work a **to-do** is (deep work, review, decision, communication, meeting prep, planning, admin,
-automation); the owner may tailor the list.
+What kind of work a **to-do** is (deep work, review, decision, communication, meeting prep, planning, admin,
+automation), orthogonal to **area** — the same type appears in every area. The owner may tailor the list.
 _Avoid_: kind (kept for **draft kind**, event kind and meeting kind), category, label
 
 **Impact**:

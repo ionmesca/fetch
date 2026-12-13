@@ -228,6 +228,53 @@ Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to
 ### 8-14 · page · Faster on a full record: search answers as you type and shows 50 results at a time (scroll or arrow down for more), Plan ahead's No time yet list shows 50 per group with Show more, and the page opens a little sooner
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
+### 8-15 · automation · Files to-dos by what each area covers instead of creating areas on its own, keeps open rows' area stickers matching Settings, and notes recurring subjects in Other in the run report
+**Needs:** 8-2
+Do not rewrite the person's `areas:` block in `Settings` by pair; Step 8's area review adds `covers` and fixes any sticker outside `area-pictures.md` once the update is proved.
+**Before:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `External key`, `Person-locked fields`, `Status`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Meeting`, `Related work`, and `Links`, plus `Outcome` and `Done at` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**After:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Meeting`, `Related work`, and `Links`, plus `Outcome` and `Done at` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**Before:**
+````
+9. **Fill missing sizing:** if an existing open to-do lacks `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Type` or `Origin`, fill the missing unlocked fields and record the reasoning in `Field reasons`. Give an open to-do with a `Due` whose unlocked `Do on` is empty, or whose `Due` changed, a `Do on` by Step 5's dating rule. Sizing fills and priority changes are recorded in `Field reasons` only; they are not material changes and get no `Events` row.
+````
+**After:**
+````
+9. **Fill missing sizing:** if an existing open to-do lacks `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Type` or `Origin`, fill the missing unlocked fields (choosing `Area` by `covers` in **Settings**, `Other` only when none fits; never creating an area or option) and record the reasoning in `Field reasons`. When an open to-do's unlocked `Area sticker` differs from its `Area`'s sticker in **Settings**, rewrite `Area sticker` to match **Settings**. Give an open to-do with a `Due` whose unlocked `Do on` is empty, or whose `Due` changed, a `Do on` by Step 5's dating rule. Sizing fills, sticker matches and priority changes are recorded in `Field reasons` only; they are not material changes and get no `Events` row.
+````
+**Before:**
+````
+   - Set `Title` (the action first, 40 characters or fewer), `Area` and matching `Area sticker` from **Settings** (use `Other` only when none fits; add a new area with a fitting emoji only when the same subject keeps recurring), `Type`, `Origin` (`Asked` when someone asked or it came from a meeting; `Self-started` when the person took it up unasked), `Source`, `Sources`, `People`, `People IDs`, `Related work` (one line per ticket or pull request it depends on, with its live state), `Links` (everything else), `Created at = now`, `Last updated = now`, `External key`, and `Field reasons`.
+````
+**After:**
+````
+   - Set `Title` (the action first, 40 characters or fewer), `Area` from **Settings** (the area whose `covers` fits — or name if `covers` is absent — and `Other` only when none does; never create an area or an option) and that area's `Area sticker` from **Settings**, `Type`, `Origin` (`Asked` when someone asked or it came from a meeting; `Self-started` when the person took it up unasked), `Source`, `Sources`, `People`, `People IDs`, `Related work` (one line per ticket or pull request it depends on, with its live state), `Links` (everything else), `Created at = now`, `Last updated = now`, `External key`, and `Field reasons`.
+````
+**Before:**
+````
+   - When `open_todo_target` is above 0 and more to-dos than that are `Not started`, `In flight` or `Waiting`: the count, and those beyond the target with the oldest `Last updated`, for the person to close or hand over. Change none of them.
+````
+**After:**
+````
+   - When `open_todo_target` is above 0 and more to-dos than that are `Not started`, `In flight` or `Waiting`: the count, and those beyond the target with the oldest `Last updated`, for the person to close or hand over. Change none of them.
+   - When three or more to-dos the automation filed to `Other` in the last 14 days (open or closed, `Created at >= today - 14 days`, excluding rows where the person locked `Area`) share a subject: one line naming the subject in a few words and the count (no titles, e.g. `Other holds 4 to-dos about vendor renewals in the last 14 days.`), and nothing else.
+````
+
+### 8-16 · automation · Lists the lead person first in People (who asked, or whom the work is for or handed to) so Work's Person view groups under them
+**Before:**
+````
+- **Use canonical people.** Populate `People` with canonical full names (and `People IDs` with Slack user IDs when available), never raw nicknames scraped from message prose. Exclude the person themselves from `People`. `People` (on `To-dos`) and `Attendees` (on `Meetings`) only accept names that already exist as options: before writing a new name, add it with `ALTER COLUMN … SET MULTI_SELECT(…)`, listing every existing option too, because options left out are deleted.
+````
+**After:**
+````
+- **Use canonical people.** Populate `People` with canonical full names (and `People IDs` with Slack user IDs when available), never raw nicknames scraped from message prose. Exclude the person themselves from `People`. List the lead person first in `People` — whoever asked for the work, or whom it is for or handed to — then everyone else involved (keep `People IDs` in the same order): the page groups by that first name. When a source read in this run shows an existing row's first name is plainly not that person, you may reorder `People` (and `People IDs`) to put them first, never dropping a name. `People` (on `To-dos`) and `Attendees` (on `Meetings`) only accept names that already exist as options: before writing a new name, add it with `ALTER COLUMN … SET MULTI_SELECT(…)`, listing every existing option too, because options left out are deleted.
+````
+
 ## Version 7 (draft, alpha)
 
 ### 7-1 · record · Adds Impact to your to-dos, so Track progress can weigh what you finished by how much it mattered

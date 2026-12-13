@@ -35,6 +35,10 @@ It writes to the six Notion databases only. Every other source is read-only to i
   person, date, verbatim quote and link), even if `Impact` is locked.
 - **Idempotent writes.** To-dos match by `External key`, meetings by event ID, roll-ups by day, and every `Events` row
   carries a deterministic `Action ID`, so a retried run creates no duplicates.
+- **Areas by `covers`, lead person first.** It files each to-do to the area in `Settings` whose `covers` fits (`Other`
+  only when none does, never creating an area or option), keeps open rows' `Area sticker` matching `Settings`, and lists
+  the lead person first in `People` (who asked, or whom the work is for or handed to) so Work's Person view groups under
+  them.
 - **Private matters stay in their source.** Hiring, HR, health, performance and passwords go into no to-do, draft or meeting prep.
 
 ## The seven steps
@@ -112,7 +116,7 @@ hub page. `/fetch:setup update` changes both together.
 | `sources.work_gmail.enabled` | off | Turn on only when real asks arrive by email |
 | `sources.personal_sheet.*` | off | The personal channel (below) |
 | `sources.other` | `[]` | Any other connected tool (Jira, Microsoft Teams, Outlook, Granola, etc.), each with `name`, `kind`, `scope` and read-only `read` instruction |
-| `areas` | four examples | Your areas of work, each with an emoji sticker |
+| `areas` | four examples | Your areas of work (what the work is for, never a kind of work), each with a drawable sticker from `area-pictures.md` and a `covers` line; `Other` last |
 | `types` | eight defaults | The allowed `Type` options |
 | `options.first_run_lookback_hours` | `48` | How far back a first run reads |
 | `options.prepare_drafts` | `true` | Step 6 on or off |
