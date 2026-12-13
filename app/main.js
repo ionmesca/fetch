@@ -64,7 +64,22 @@ const areaMark = (a) => (a && !/^No /.test(a) ? `<span class="area-m" aria-hidde
 /** A kind of work as its icon; a kind the page does not know keeps the tag. Each name written out, so the build packs it. */
 const TYPES = { 'deep work': () => icon('headphones'), review: () => icon('eye'), decision: () => icon('diamond'), communication: () => icon('chat-text'), 'meeting prep': () => icon('clipboard-text'), planning: () => icon('flag'), 'planning & team': () => icon('flag'), admin: () => icon('archive'), automation: () => icon('lightning'), design: () => icon('pen-nib'), 'brand & web': () => icon('globe') };
 const TYPE_NAMES = ['Deep work', 'Review', 'Decision', 'Communication', 'Meeting prep', 'Planning', 'Admin', 'Automation', 'Design', 'Brand & Web'];
-const typeIcon = (type) => (TYPES[String(type || '').trim().toLowerCase()] || (() => icon('tag')))();
+/* A kind of work the person named themselves ("Writing", "Replies", "Code review") takes the icon of the first word
+   the page knows in it, so their own list of kinds is not a row of tags. */
+const TYPE_WORDS = [
+  [/\b(writing|write|documents?|docs?)\b/, () => icon('pen')],
+  [/\b(repl(y|ies)|messages?|comms|communication)\b/, () => icon('chat-text')],
+  [/\b(reviews?|feedback|critique)\b/, () => icon('eye')],
+  [/\b(code|coding|build|building|engineering|development)\b/, () => icon('desktop')],
+  [/\b(research|discovery)\b/, () => icon('magnifying-glass')],
+  [/\b(design|designing)\b/, () => icon('pen-nib')],
+  [/\b(plan|plans|planning)\b/, () => icon('flag')],
+  [/\b(decisions?)\b/, () => icon('diamond')],
+  [/\b(meetings?|prep)\b/, () => icon('clipboard-text')],
+  [/\b(admin|administration)\b/, () => icon('archive')],
+  [/\b(automations?|automating)\b/, () => icon('lightning')],
+];
+const typeIcon = (type) => { const name = String(type || '').trim().toLowerCase(); return (TYPES[name] || TYPE_WORDS.find(([words]) => words.test(name))?.[1] || (() => icon('tag')))(); };
 const typeMark = (t) => (t && !/^No /.test(t) ? `<span class="type-m" aria-hidden="true">${typeIcon(t)}</span>` : '');
 
 /* Fetch's pup, in the state that fits (pup.mjs: drawn once, in pup/marks.html; the build puts its parts
