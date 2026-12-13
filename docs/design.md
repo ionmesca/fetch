@@ -68,7 +68,10 @@ then high priority. Priority puts the priority levels first and uses Smart to br
 
 A row carries no type, area, person or tool (decided 12 Dec 2026): "On <name>" while it waits is the only name on it.
 Grouped by area, type or person, the group's heading wears the area's folder, the type's icon or the person's face;
-the opened to-do shows them all. With the latest activity on, a line under the title says who spoke
+the opened to-do shows them all. Every other heading wears a mark its rows show (decided 13 Dec 2026): in Focus the
+late flag in its red, the today sun, then each state's box; by Priority the bars at their level; Snoozed its moon and
+Done its tick. A group with no value (No area, No priority, Just me) has none. Every mark takes the same slot, so
+the names of one list's groups start on one line. A walk through a group wears the group's mark before its title. With the latest activity on, a line under the title says who spoke
 (their face, or the pup for Fetch) and where (the tool's mark), what was said, and how long ago.
 
 **The pup** beside the list suggests a starting point for Focus, a topic to ask someone about for Person, today's

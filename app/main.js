@@ -666,10 +666,12 @@ const pager = (i, count) => `<div class="pager">${iconBtn('Previous to-do', 'ste
 let walkSaw = null;
 function renderWalk() {
   const all = walkList(), left = all.filter(inWalk);
+  // a walk through one of Work's groups wears that group's mark in its title, as the group's heading does
+  const sign = S.chunk.group ? signOf(S.chunk.group) : '', name = `${sign ? `<span class="walk-sign">${sign}</span>` : ''}${esc(S.chunk.label)}`;
   if (!left.some((t) => t.id === S.cur) && !(S.cur && S.cur === S.keep && item(S.cur))) S.cur = left[0]?.id || null;
   const t = S.cur && item(S.cur), i = left.indexOf(t), next = left[i + 1], acted = all.filter((x) => !inWalk(x));
   if (t && walkSaw !== t.id) { walkSaw = t.id; markSeen(t.id); }
-  const head = `<header class="hello chunk"><button type="button" class="back" data-do="leave">${icon('arrow-left')}<span>${Object.fromEntries(VIEWS)[S.chunk.back] || 'Work'}</span></button><h1 class="k-display">${esc(S.chunk.label)}</h1></header>`;
+  const head = `<header class="hello chunk"><button type="button" class="back" data-do="leave">${icon('arrow-left')}<span>${Object.fromEntries(VIEWS)[S.chunk.back] || 'Work'}</span></button><h1 class="k-display">${name}</h1></header>`;
   const side = S.phone ? '' : `<nav class="index" data-pane="index" aria-label="This walk">${all.map((x) => `<button type="button" class="ix"${x.id === S.cur ? ' aria-current="true"' : ''}${inWalk(x) ? '' : ' data-acted'} data-do="jump" data-id="${esc(x.id)}">${markOf(x)}<span>${esc(x.title)}</span></button>`).join('')}</nav>`;
   const flight = DB.items.filter((x) => live(x) && x.state === 'flight').length, waiting = DB.items.filter((x) => live(x) && x.state === 'waiting').length, nm = TODAY.meetings.find((x) => x.s > S.now);
   // Desktop steps also name the next to-do.
@@ -689,7 +691,7 @@ function renderWalk() {
     const underneath = S.chunk.back === 'work' ? `<div inert class="behind">${renderWork()}</div>` : '';
     return `${underneath}<div class="scrim" data-do="leave"></div>
       <section class="sheet walk panel" role="dialog" aria-modal="true" aria-label="${esc(S.chunk.label)}">
-      <header class="walk-head" data-grab><strong title="${esc(S.chunk.label)}">${esc(S.chunk.label)}</strong><span data-position>${t ? pager(current, cards.length) : ''}</span><button type="button" class="back k-button" data-variant="ghost" data-icon data-do="leave" aria-label="End walk">${icon('xmark')}</button></header>
+      <header class="walk-head" data-grab><strong title="${esc(S.chunk.label)}">${name}</strong><span data-position>${t ? pager(current, cards.length) : ''}</span><button type="button" class="back k-button" data-variant="ghost" data-icon data-do="leave" aria-label="End walk">${icon('xmark')}</button></header>
       <section class="stage" data-pane="stage:${esc(S.cur || '')}" aria-label="In focus">${stage}${!t ? acted.map(actedLine).join('') : ''}</section></section>`;
   }
   return `${head}<div class="k-card sheet walk">${side}<section class="stage" data-pane="stage:${esc(S.cur || '')}" aria-label="In focus">${stage}${acted.length && !(S.phone && t) ? `<div class="acteds">${acted.map(actedLine).join('')}</div>` : ''}</section></div>`;
@@ -1039,11 +1041,20 @@ function applyRevealPill(moves) { for (const [strip, dx] of moves) strip.scrollL
 function revealPill() { applyRevealPill(readRevealPill()); }
 /** A list as groups (groups.mjs, groupsOf), by the grouping chosen for it, in its list controls' order. */
 const bandsOf = (list, which = 'work') => groupsOf(list, { which, by: which === 'work' ? S.group : S.poolBy, order: lists[which].order, today: D.today, slotOf });
-/** A group's mark beside its name: the faces of its people, its state's box, its area's folder, its kind of work. */
-const signOf = ({ by, id, names }) => (by === 'person' ? avatars({ people: names }) : by === 'state' ? pic(id) : by === 'area' ? areaMark(id) : by === 'type' ? typeMark(id) : '');
 /** A to-do's priority as Linear draws it: three bars, as many filled as the level (the agent sets it; not every
- * to-do has one). */
-const priMark = (level) => (PRI[level] ? `<span class="pri" data-pri="${level}" role="img" aria-label="${PRI[level]} priority" title="${PRI[level]} priority"><i></i><i></i><i></i></span>` : '');
+ * to-do has one). `said`: the words beside it already say the level, so it is a picture only. */
+const priMark = (level, said = false) => (PRI[level] ? `<span class="pri" data-pri="${level}" ${said ? 'aria-hidden="true"' : `role="img" aria-label="${PRI[level]} priority" title="${PRI[level]} priority"`}><i></i><i></i><i></i></span>` : '');
+/** A heading's mark that is no box, folder or face: one of the rows' own (the flag, the sun, the bars) in the slot a
+ * kind of work's icon takes. `over` is the late flag's red. */
+const signMark = (inner, over = false) => `<span class="sign-m"${over ? ' data-over' : ''} aria-hidden="true">${inner}</span>`;
+/** A group's mark beside its name, from what its rows show: the faces of its people, its state's box, its area's
+ * folder, its kind of work; in Focus the late flag, the today sun, then each state's box; the priority bars at its
+ * level. What has no value (No area, No priority, Just me) has none. */
+function signOf({ by, id, names }) {
+  if (by === 'focus') return id === 'due' ? signMark(icon('flag'), true) : id === 'ready' ? signMark(icon('sun-bright')) : pic(id);
+  if (by === 'priority') return PRI[id] ? signMark(priMark(id, true)) : '';
+  return by === 'person' ? avatars({ people: names }) : by === 'state' ? pic(id) : by === 'area' ? areaMark(id) : by === 'type' ? typeMark(id) : '';
+}
 /** The one thing a row says about time, in one place: late, due today, or on today. */
 function whenMark(t) {
   if (!live(t)) return '<span class="row-due"></span>';
@@ -1178,8 +1189,9 @@ function workRows(f, bands = bandsOf(scope(f))) {
   const done = got ? (got === true || got === 'done' ? f.done : []) :
     closedAll().filter(x => x.day >= since && x.day <= D.today && (!S.area || x.area === S.area));
   const sleeping = got ? [] : DB.items.filter(t => stateOf(t) === 'snz' && (!S.area || t.area === S.area));
-  const tail = (sleeping.length ? workBand({ key: 'snz', label: NAME.snz, items: sleeping }, true) : '') +
-    (done.length ? workBand({ key: got ? 'delivered' : 'done', label: got ? 'Done for you' : 'Done in the last 7 days', items: done, closed: true }, !got) : '');
+  // under the divider the headings wear their rows' marks too: the moon, the done tick
+  const tail = (sleeping.length ? workBand({ key: 'snz', label: NAME.snz, sign: pic('snz'), items: sleeping }, true) : '') +
+    (done.length ? workBand({ key: got ? 'delivered' : 'done', label: got ? 'Done for you' : 'Done in the last 7 days', sign: pic('done'), items: done, closed: true }, !got) : '');
   const open = bands.map((b,i) => workBand({ ...b, sign: signOf(b) }, !got && !S.area && i >= (S.group === 'person' ? 3 : 2))).join('');
   // the grouping in use is always among the pills: one reached from Track progress joins them until another is chosen
   const shownPills = lists.work.pills.includes(S.group) ? lists.work.pills : [...lists.work.pills, S.group];
@@ -2051,7 +2063,7 @@ function renderParts() {
 <div class="k-card sheet parts" data-pane="parts">
 <section><h2>A to-do’s box</h2><div class="marks">${BOX_KEY.map(([k, words]) => `<div class="markc" inert>${mark(k)}${pic(k)}<b>${NAME[k]}</b>${words === NAME[k] ? '' : `<span>${words}</span>`}</div>`).join('')}</div></section>
 <section class="list"><h2>A row</h2>${spec.filter(([label]) => label).map(([label, t]) => one(label, t)).join('')}${part('Done', rows(`<li class="row" data-done>${mark('done')}<span class="row-t">Ship the profile cards</span><span class="row-a">Shipped to everyone</span><span class="row-w">Today</span></li>`))}</section>
-<section class="list"><h2>Headings in the list</h2>${part('By status: the heading wears its state’s box', `<div class="bands-x">${head('Not started', 14, pic('todo'))}${head('In flight', 7, pic('flight'))}${head('Waiting', 8, pic('waiting'))}${head('Maybe', 5, pic('maybe'))}</div>`)}${part('By area', head('Design system', 6, `<span class="bh-s">${areaMark('Design system')}</span>`))}${part('By type', head('Review', 4, `<span class="bh-s">${typeMark('Review')}</span>`))}${part('By person', head('Mo', 3, `<span class="bh-s">${face('Mo')}</span>`))}${part('Folded', head('Snoozed', 2, pic('snz'), true))}</section>
+<section class="list"><h2>Headings in the list</h2>${part('By focus: the late flag, the today sun, then each state’s box', `<div class="bands-x">${head('Late or due today', 3, signOf({ by: 'focus', id: 'due' }))}${head('Ready or planned today', 7, signOf({ by: 'focus', id: 'ready' }))}${head('In flight', 3, signOf({ by: 'focus', id: 'flight' }))}</div>`)}${part('By priority: the bars at their level', `<div class="bands-x">${['high', 'medium', 'low'].map((k, i) => head(PRI[k], [2, 9, 4][i], signOf({ by: 'priority', id: k }))).join('')}</div>`)}${part('By status: the heading wears its state’s box', `<div class="bands-x">${head('Not started', 14, pic('todo'))}${head('In flight', 7, pic('flight'))}${head('Waiting', 8, pic('waiting'))}${head('Maybe', 5, pic('maybe'))}</div>`)}${part('By area', head('Design system', 6, `<span class="bh-s">${areaMark('Design system')}</span>`))}${part('By type', head('Review', 4, `<span class="bh-s">${typeMark('Review')}</span>`))}${part('By person', head('Mo', 3, `<span class="bh-s">${face('Mo')}</span>`))}${part('Folded', head('Snoozed', 2, pic('snz'), true))}${part('Done', head('Done in the last 7 days', 16, pic('done'), true))}</section>
 <section><h2>Stickers and chips</h2>${part('What is ready, on a row', `<div class="wrap">${Object.keys(RS).map((k) => `<span class="row-k">${readyArt(k)}</span>`).join('')}</div>`)}${part('Due', `<div class="wrap">${chip('', 'Due today', { tilt: false })}${chip('', 'Due Tue 1 Dec', { tint: 'danger', tilt: false })}</div>`)}${part('Areas, each its folder', `<div class="wrap">${['Planning', 'Design system', 'Dashboard', 'Website', 'Hiring', 'Help centre'].map(areaMark).join('')}</div>`)}</section>
 <section><h2>Track progress</h2>${(() => { const P = partProgress(); return `${part('The shelf: a sticker for each to-do done, a column a day, a band for each impact, a star on what mattered', `<div class="prog part-prog"><div class="pg-pic">${shelfHTML(P)}</div></div>`)}${part('The level, and what was earned', `<div class="prog part-prog">${awardsHTML(P)}</div>`)}${part('Open by state: a folder a to-do, its days open written on it', `<div class="prog part-prog">${boardHTML(P)}</div>`)}${part('Open over a week: a calendar page a to-do', `<div class="prog part-prog">${oldHTML(P)}</div>`)}`; })()}</section>
 <section class="choice-states"><h2>List controls</h2>
@@ -2597,8 +2609,9 @@ function change(id, message, fn, tone, fits) {
 const revert = (id) => changes.change('Put back', (db) => { edit.putBack(db.items[itemIndex.get(id)]); S.copied[id] = false; }, { ids: [id] });
 /** What Put back, or a line's Undo, is for: a closed to-do, or one with a line. */
 const hasLine = (t) => !!(t.done || t.gone || t.acted || t.snz);
-/** Any set of to-dos becomes a walk: one in focus, the rest a short index. Back returns to where it began. */
-function walk(label, items) { const ids = items.filter(inWalk).map((t) => t.id); if (!ids.length) { toast('Nothing left to go through there'); return; } walkSaw = null; Object.assign(S, { chunk: { label, ids, back: S.chunk?.back || S.view, origin: S.origin }, view: 'walk', sel: null, cur: ids[0] }); render(); scrollTo(0, 0); focusSoon('#card-title'); }
+/** Any set of to-dos becomes a walk: one in focus, the rest a short index. Back returns to where it began. `group` is
+ * the group of Work it goes through, when it is one ({ by, id, names }): its title wears the group's mark. */
+function walk(label, items, group = null) { const ids = items.filter(inWalk).map((t) => t.id); if (!ids.length) { toast('Nothing left to go through there'); return; } walkSaw = null; Object.assign(S, { chunk: { label, group, ids, back: S.chunk?.back || S.view, origin: S.origin }, view: 'walk', sel: null, cur: ids[0] }); render(); scrollTo(0, 0); focusSoon('#card-title'); }
 const leave = () => { const from = S.chunk?.origin; Object.assign(S, { view: S.chunk?.back || 'work', chunk: null, cur: null }); render(); if (from) focusSoon(from); };
 
 async function copy(text) {
@@ -2693,7 +2706,7 @@ const RUN = {
     render();
   },
   // a press on a group a read has since emptied does nothing
-  walkband: (a) => { const b = bandsOf(scope()).find((x) => x.key === a); if (b) walk(S.area ? `${S.area}: ${b.label}` : b.label, b.items); },
+  walkband: (a) => { const b = bandsOf(scope()).find((x) => x.key === a); if (b) walk(S.area ? `${S.area}: ${b.label}` : b.label, b.items, { by: b.by, id: b.id, names: b.names }); },
   person: (a) => walk(`With ${a}`, withPerson(a)),
   // on a phone a step is a swipe: the row of cards moves, and where it comes to rest is the one in focus
   leave, step: (a) => { const track = S.phone ? document.querySelector('.track') : null, el = track?.querySelector('[aria-current="true"]'), to = Number(a) < 0 ? el?.previousElementSibling : el?.nextElementSibling; if (to) track.scrollTo({ left: to.offsetLeft - track.firstElementChild.offsetLeft, behavior: duration('large') && !keyed() ? 'smooth' : 'auto' }); else if (!track) step(Number(a)); },
