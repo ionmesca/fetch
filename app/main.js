@@ -1047,13 +1047,13 @@ const priMark = (level, said = false) => (PRI[level] ? `<span class="pri" data-p
 /** A heading's mark that is no box, folder or face: one of the rows' own (the flag, the sun, the bars) in the slot a
  * kind of work's icon takes. `over` is the late flag's red. */
 const signMark = (inner, over = false) => `<span class="sign-m"${over ? ' data-over' : ''} aria-hidden="true">${inner}</span>`;
-/** A group's mark beside its name, from what its rows show: the faces of its people, its state's box, its area's
+/** A group's mark beside its name, from what its rows show: its person's face, its state's box, its area's
  * folder, its kind of work; in Focus the late flag, the today sun, then each state's box; the priority bars at its
  * level. What has no value (No area, No priority, Just me) has none. */
-function signOf({ by, id, names }) {
+function signOf({ by, id }) {
   if (by === 'focus') return id === 'due' ? signMark(icon('flag'), true) : id === 'ready' ? signMark(icon('sun-bright')) : pic(id);
   if (by === 'priority') return PRI[id] ? signMark(priMark(id, true)) : '';
-  return by === 'person' ? avatars({ people: names }) : by === 'state' ? pic(id) : by === 'area' ? areaMark(id) : by === 'type' ? typeMark(id) : '';
+  return by === 'person' ? avatars({ people: id ? [id] : [] }) : by === 'state' ? pic(id) : by === 'area' ? areaMark(id) : by === 'type' ? typeMark(id) : '';
 }
 /** The one thing a row says about time, in one place: late, due today, or on today. */
 function whenMark(t) {
@@ -2613,7 +2613,7 @@ const revert = (id) => changes.change('Put back', (db) => { edit.putBack(db.item
 /** What Put back, or a line's Undo, is for: a closed to-do, or one with a line. */
 const hasLine = (t) => !!(t.done || t.gone || t.acted || t.snz);
 /** Any set of to-dos becomes a walk: one in focus, the rest a short index. Back returns to where it began. `group` is
- * the group of Work it goes through, when it is one ({ by, id, names }): its title wears the group's mark. */
+ * the group of Work it goes through, when it is one ({ by, id }): its title wears the group's mark. */
 function walk(label, items, group = null) { const ids = items.filter(inWalk).map((t) => t.id); if (!ids.length) { toast('Nothing left to go through there'); return; } walkSaw = null; Object.assign(S, { chunk: { label, group, ids, back: S.chunk?.back || S.view, origin: S.origin }, view: 'walk', sel: null, cur: ids[0] }); render(); scrollTo(0, 0); focusSoon('#card-title'); }
 const leave = () => { const from = S.chunk?.origin; Object.assign(S, { view: S.chunk?.back || 'work', chunk: null, cur: null }); render(); if (from) focusSoon(from); };
 
@@ -2709,7 +2709,7 @@ const RUN = {
     render();
   },
   // a press on a group a read has since emptied does nothing
-  walkband: (a) => { const b = bandsOf(scope()).find((x) => x.key === a); if (b) walk(S.area ? `${S.area}: ${b.label}` : b.label, b.items, { by: b.by, id: b.id, names: b.names }); },
+  walkband: (a) => { const b = bandsOf(scope()).find((x) => x.key === a); if (b) walk(S.area ? `${S.area}: ${b.label}` : b.label, b.items, { by: b.by, id: b.id }); },
   person: (a) => walk(`With ${a}`, withPerson(a)),
   // on a phone a step is a swipe: the row of cards moves, and where it comes to rest is the one in focus
   leave, step: (a) => { const track = S.phone ? document.querySelector('.track') : null, el = track?.querySelector('[aria-current="true"]'), to = Number(a) < 0 ? el?.previousElementSibling : el?.nextElementSibling; if (to) track.scrollTo({ left: to.offsetLeft - track.firstElementChild.offsetLeft, behavior: duration('large') && !keyed() ? 'smooth' : 'auto' }); else if (!track) step(Number(a)); },

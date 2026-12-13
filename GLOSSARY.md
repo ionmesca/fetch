@@ -425,7 +425,8 @@ Ready or planned today, In flight, Up next, Waiting on others and Maybe. A sugge
 
 **Pill**:
 A choice of grouping below the list bar. In **Work** the choices are Focus, Person, Area, Priority, Work type and Status.
-Person groups a shared to-do once under the names together. Just me means no other people.
+Person groups a to-do once under one person: whom it waits on, else the first of its people. Just me means no
+other people.
 
 **On Today**:
 A **to-do** whose **do on** or **plan** is today, or that has a Ready **draft**.

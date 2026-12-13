@@ -2,7 +2,7 @@
 //   node --test test/groups.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FOCUS, GROUPS, LISTS, byDay, focusKey, groupsOf, inWalk, listControls, live, oldFolds, onToday, overdue, partOf, readyOf, scopeOf, stateOf } from '../app/groups.mjs';
+import { FOCUS, GROUPS, LISTS, byDay, focusKey, groupsOf, inWalk, listControls, live, oldFolds, onToday, overdue, partOf, personKey, readyOf, scopeOf, stateOf } from '../app/groups.mjs';
 
 const TODAY = '2026-12-04';
 const todo = (id, over = {}) => ({ id, title: `To-do ${id}`, state: 'todo', pri: null, area: 'Design system', type: 'Review', people: [], due: null, ready: false, slot: null, start: { kind: 'do' }, ...over });
@@ -90,12 +90,31 @@ test('inside a group, ordered by priority: high, medium, low, none, each in the 
   assert.deepEqual(group(list, 'area')[0].items.map((t) => t.id), ['medium-late', 'none-late', 'high', 'none', 'low', 'medium'], 'the default order');
 });
 
-test('by Person: a shared to-do once, under the names together; Just me last', () => {
-  const list = [todo('a', { people: ['Mo', 'Lea'] }), todo('b', { people: ['Lea', 'Mo', 'Mo'] }), todo('c', { people: ['Mo'] }), todo('d'), todo('e'), todo('f')];
+test('Person: the group that takes a to-do is whom it waits on, else the first of its people, else nobody', () => {
+  const lead = (over) => personKey(todo('a', over));
+  assert.equal(lead({ people: ['Mo', 'Lea'] }), 'Mo', 'the first of its people, in the record’s order');
+  assert.equal(lead({ people: ['Lea', 'Mo'] }), 'Lea');
+  assert.equal(lead({}), '', 'nobody: Just me');
+  const waits = (waitingOn, people = ['Mo', 'Lea']) => lead({ state: 'waiting', waitingOn, people });
+  assert.equal(waits('Lea'), 'Lea', 'waiting on one of its people: that one, though another is listed first');
+  assert.deepEqual([waits('lea'), waits('Lea (the last line)'), waits('Lea Okafor'), waits('Lea, then legal'), waits('Lea', ['Mo', 'Lea Okafor'])], ['Lea', 'Lea', 'Lea', 'Lea', 'Lea Okafor'], 'matched by first name, as its people name them');
+  assert.equal(waits('juno@example.com', ['Mo', 'juno@example.com']), 'juno@example.com', 'a name written the same way');
+  assert.deepEqual([waits('Noor'), waits('Noor Haddad'), waits('Noor (the wording)'), waits('Noor', [])], ['Noor', 'Noor', 'Noor', 'Noor'], 'someone not among its people, named on their own: by first name');
+  assert.equal(waits('noor@example.com'), 'noor@example.com', 'or by an address, as written');
+  assert.deepEqual([waits('the agency'), waits('Lea’s manager'), waits('legal, for the last line'), waits('2 approvals'), waits('')], ['Mo', 'Mo', 'Mo', 'Mo', 'Mo'], 'words that name nobody: the first of its people');
+  assert.equal(waits('the agency', []), '', 'and with no people, nobody');
+  assert.equal(lead({ people: ['Mo', 'Lea'], waitingOn: 'Lea' }), 'Mo', 'not waiting: whom it waited on once is not read');
+  assert.equal(lead({ state: 'flight', people: ['Mo', 'Lea'], waitingOn: 'Lea' }), 'Mo');
+});
+
+test('by Person: one person a group, a shared to-do once under one of them; Just me last', () => {
+  const list = [todo('a', { people: ['Mo', 'Lea'] }), todo('b', { people: ['Lea', 'Mo', 'Mo'] }), todo('c', { people: ['Mo'] }), todo('d'), todo('e'), todo('f'),
+    todo('g', { people: ['Mo', 'Lea'], state: 'waiting', waitingOn: 'Lea (her review)' }), todo('h', { state: 'waiting', waitingOn: 'Noor Haddad' })];
   const groups = group(list, 'person');
-  assert.deepEqual(shape(groups), [['Lea + Mo', ['a', 'b']], ['Mo', ['c']], ['Just me', ['d', 'e', 'f']]]);
-  assert.deepEqual(groups.map((g) => [g.names, g.missing, g.by]), [[['Lea', 'Mo'], false, 'person'], [['Mo'], false, 'person'], [[], true, 'person']]);
-  assert.equal(groups[0].key, 'work:person:["Lea","Mo"]');
+  assert.deepEqual(shape(groups), [['Lea', ['b', 'g']], ['Mo', ['a', 'c']], ['Noor', ['h']], ['Just me', ['d', 'e', 'f']]]);
+  assert.deepEqual(groups.map((g) => [g.id, g.missing, g.by]), [['Lea', false, 'person'], ['Mo', false, 'person'], ['Noor', false, 'person'], ['', true, 'person']]);
+  assert.deepEqual(groups.map((g) => g.key), ['work:person:Lea', 'work:person:Mo', 'work:person:Noor', 'work:person:']);
+  assert.ok(groups.every((g) => !g.label.includes('+')), 'never the people together');
 });
 
 test('by Area and by Work type: the largest first, a tie by name, what has none last', () => {
@@ -143,12 +162,24 @@ test('stored list controls: unknown keys dropped, missing ones filled in, the st
 test('folds a version 7 page stored are read as the groups they meant, when a name can mean only one', () => {
   const items = [todo('a', { area: 'Website', type: 'Review', people: ['Mo'] }), todo('b', { area: 'Planning', type: 'Planning', people: ['Lea', 'Mo'] }), todo('c', { area: '', type: null })];
   const stored = { done: true, snz: false, waiting: true, maybe: false, Website: true, Review: true, Mo: true, Planning: true, 'No area': true, 'No one else': true, 'Gone since': true, 'pool:area:Website': true, 'pool:area:No area': true, 'pool:state:Not started': true, 'pool:type:No type': true, 'work:focus:due': true };
-  assert.deepEqual(oldFolds(stored, items), { 'work:state:waiting': true, 'work:area:Website': true, 'work:type:Review': true, 'work:person:["Mo"]': true, 'work:area:': true, 'work:person:[]': true, 'pool:area:': true, 'pool:state:todo': true, 'pool:type:': true },
+  assert.deepEqual(oldFolds(stored, items), { 'work:state:waiting': true, 'work:area:Website': true, 'work:type:Review': true, 'work:person:Mo': true, 'work:area:': true, 'work:person:': true, 'pool:area:': true, 'pool:state:todo': true, 'pool:type:': true },
     'Planning is an area and a work type, so it is left; an open group, a name no to-do has, Done and Snoozed add nothing');
   // each key is the one the group has today
   const key = (by, id, which = 'work') => groupsOf(items, { which, by, today: TODAY, slotOf: slots() }).find((g) => g.id === id).key;
-  assert.deepEqual([key('area', 'Website'), key('area', ''), key('type', 'Review'), key('person', '["Mo"]'), key('person', '[]'), key('state', 'todo', 'pool'), key('type', '', 'pool')], ['work:area:Website', 'work:area:', 'work:type:Review', 'work:person:["Mo"]', 'work:person:[]', 'pool:state:todo', 'pool:type:']);
+  assert.deepEqual([key('area', 'Website'), key('area', ''), key('type', 'Review'), key('person', 'Mo'), key('person', ''), key('state', 'todo', 'pool'), key('type', '', 'pool')], ['work:area:Website', 'work:area:', 'work:type:Review', 'work:person:Mo', 'work:person:', 'pool:state:todo', 'pool:type:']);
   // a group folded or opened since keeps what it was given: the old name does not come back over it
   assert.deepEqual(oldFolds({ Website: true, 'work:area:Website': false, waiting: true, 'work:state:waiting': true }, items), {});
   assert.deepEqual(oldFolds(undefined, items), {});
+});
+
+test('folds stored when Person grouped the people together: one person’s and Just me’s are kept, open or folded', () => {
+  const items = [todo('a', { people: ['Mo'] }), todo('b', { people: ['Lea', 'Mo'] }), todo('c')];
+  const stored = { 'work:person:["Mo"]': true, 'work:person:["Lea"]': false, 'work:person:[]': true, 'work:person:["Lea","Mo"]': true, 'work:person:[not a list': true, 'work:person:Juno': true, 'work:area:Website': true };
+  assert.deepEqual(oldFolds(stored, items), { 'work:person:Mo': true, 'work:person:Lea': false, 'work:person:': true }, 'a group of several has no group today; a key of today’s shape is left alone');
+  // each key is the one the group has today
+  const groups = groupsOf(items, { by: 'person', today: TODAY, slotOf: slots() });
+  assert.deepEqual(groups.map((g) => g.key), ['work:person:Lea', 'work:person:Mo', 'work:person:']);
+  // a fold given since under today's key is not overwritten, by this page's old key or by a version 7 name
+  assert.deepEqual(oldFolds({ 'work:person:["Mo"]': true, 'work:person:Mo': false }, items), {});
+  assert.deepEqual(oldFolds({ Mo: true, 'work:person:["Mo"]': false }, items), { 'work:person:Mo': false }, 'the later page’s fold comes before the earlier one’s');
 });

@@ -46,8 +46,11 @@ The first two groups start expanded, three for Person. A filtered list starts ex
 2. Ready or planned today takes a prepared item or a confirmed slot today. A suggested time alone does not qualify.
 3. In flight, Up next, Waiting on others and Maybe take the remainder by status.
 
-**Person** groups by the complete set of people. Ana + Mo has one row with stacked faces on the heading,
-outside both solo groups. One-off contacts get their own group. Just me means nobody else.
+**Person** is one person a group (decided 13 Dec 2026; it grouped the people together before). Each to-do sits
+once, under one person: while it waits, whom it waits on (one of its people the record's Waiting on names, or that name
+on its own); otherwise the first of its people, whom the agent lists first as who asked or whom it is for. The heading
+shows that person's face, name and count; everyone involved still shows in the opened to-do. Just me means nobody
+else. Two colleagues with the same first name share a group.
 Every grouping adds up to the open count. Snoozed and Done in the last 7 days start folded below a divider.
 The seven days include today and are independent of Track progress. Not mine stays out.
 

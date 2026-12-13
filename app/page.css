@@ -1737,12 +1737,9 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .hello.chunk h1 .walk-sign{flex:none;margin:0;zoom:1.5}
 .bands .bh-fold .soft{margin-inline-start:0}
 .bands .bh-fold>.ico,.poolg .bh-fold>.ico{flex:none}
-.bands .bh-fold .faces-n{display:none}
-.bands .bh-fold .faces{max-inline-size:calc(var(--ls-space-xxl) + var(--ls-space-xs))}
 .bands .bh-fold .faces .k-avatar{flex:none}
 @container list (max-width:350px){
   .bh .bh-fold{gap:var(--ls-space-xxs)}
-  .bh .bh-fold .faces .k-avatar+.k-avatar{margin-inline-start:calc(-1 * var(--ls-space-s))}
 }
 :is(.suggest,.catch) .k-empty-body:not(.fetched-side){align-items:center;gap:var(--ls-space-xs)}
 :is(.suggest,.catch) .k-empty-body{max-inline-size:100%;overflow-wrap:anywhere}
