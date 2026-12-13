@@ -87,3 +87,24 @@ export function merge(held, read, first) {
 /** The to-do in focus is gone from the record: not among the page's to-dos after the read, nor in its done list (an
  * earlier week of Plan ahead shows those). */
 export const letGo = (id, items, read) => !items.some((t) => t.id === id) && !read.closed.some((x) => x.id === id);
+
+/** Copy-on-write snapshot for an edit touching only `ids`: shallow-copies `db.items` and deep-clones only the touched
+ * to-dos, leaving untouched to-dos by reference so save() skips them in O(1). Without `ids`, deep-clones `db`. */
+export function copyOnWrite(db, ids, mutate, indexMap = null) {
+  if (!ids) {
+    const draft = structuredClone(db);
+    mutate(draft);
+    return draft;
+  }
+  const items = db.items.slice();
+  const seen = new Set();
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const idx = indexMap ? indexMap.get(id) : items.findIndex((x) => x.id === id);
+    if (idx != null && idx >= 0) items[idx] = structuredClone(items[idx]);
+  }
+  const draft = { ...db, items };
+  mutate(draft);
+  return draft;
+}

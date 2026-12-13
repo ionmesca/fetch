@@ -55,7 +55,7 @@ export function byDay(today, slotOf) {
   const rank = (t) => (overdue(t) ? 0 : t.due?.late ? 1 : onToday(t, today) ? 2 : 3);
   // a day and a start as text sort as times do; no time is said outright, never left to how a stand-in for it collates
   const timeOf = (t) => { const sl = slotOf(t); return sl ? `${sl.day} ${String(sl.s).padStart(4, '0')}` : ''; };
-  return (a, b) => { const x = timeOf(a), y = timeOf(b); return rank(a) - rank(b) || !x - !y || x.localeCompare(y) || (a.pri === 'high' ? 0 : 1) - (b.pri === 'high' ? 0 : 1); };
+  return (a, b) => { const x = timeOf(a), y = timeOf(b); return rank(a) - rank(b) || !x - !y || (x < y ? -1 : x > y ? 1 : 0) || (a.pri === 'high' ? 0 : 1) - (b.pri === 'high' ? 0 : 1); };
 }
 const priorityRank = t => ({ high: 0, medium: 1, low: 2 }[t.pri] ?? 3);
 /** The order inside a group: the day's ('smart'), or by priority first. */

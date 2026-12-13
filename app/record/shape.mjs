@@ -120,6 +120,9 @@ export function answer(q, rows, after = '') {
 /** A Notion page's id (32 hex characters, no dashes) from its URL or id. */
 export function pageId(v) {
   const s = String(v || '');
+  if (!s) return null;
+  if (s.length === 32 && /^[0-9a-f]{32}$/i.test(s)) return s.toLowerCase();
+  if (s.startsWith('https://www.notion.so/') && s.length === 54 && /^[0-9a-f]{32}$/i.test(s.slice(22))) return s.slice(22).toLowerCase();
   // a dashed UUID, else the last run of exactly 32 hex characters (a URL's slug may end in hex letters: "Abc-0123…")
   const dashed = [...s.matchAll(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi)].pop()?.[0];
   const plain = [...s.matchAll(/(?<![0-9a-f])[0-9a-f]{32}(?![0-9a-f])/gi)].pop()?.[0];
@@ -318,14 +321,52 @@ export function toPage(raw, opts = {}) {
   const events = (raw.events || []).map(eventOf).filter((e) => e.todo && e.when && !/^(person edit|automation run)$/i.test(e.kind || '')).map((e) => ({ ...e, mine: isMe(e.who) }))
     .sort((a, b) => String(a.when).localeCompare(String(b.when)));
   const others = events.filter((e) => !e.mine);
-  const of = (rows, id) => rows.filter((x) => x.todo === id);
+  const EMPTY = [];
+  const indexByTodo = (rows) => {
+    const m = new Map();
+    for (const r of rows) {
+      let arr = m.get(r.todo);
+      if (!arr) { arr = []; m.set(r.todo, arr); }
+      arr.push(r);
+    }
+    return m;
+  };
+  const preparedByTodo = indexByTodo(prepared);
+  const sessionsByTodo = indexByTodo(sessions);
+  const eventsByTodo = indexByTodo(events);
+  const othersByTodo = indexByTodo(others);
+  const todoOrder = new Map(todos.map((t, i) => [t.id, i]));
+  const partOfChildren = new Map();
+  for (const c of todos) {
+    for (const pid of c.partOf) {
+      if (pid === c.id) continue;
+      let arr = partOfChildren.get(pid);
+      if (!arr) { arr = []; partOfChildren.set(pid, arr); }
+      arr.push(c);
+    }
+  }
 
   const childOf = (t) => t.partOf.some((p) => byId.has(p));
   /** A session the person started and then undid on the page (written Failed by the person) is no session at all. */
   const kept = (s) => !(/^failed$/i.test(s.state || '') && /^person$/i.test(s.by || ''));
   const kidsOf = (t) => {
-    const parts = todos.filter((c) => c.partOf.includes(t.id) || t.parts.includes(c.id)).filter((c) => c.id !== t.id);
-    const runs = of(sessions, t.id).filter(kept);
+    const fromPartOf = partOfChildren.get(t.id);
+    let parts = EMPTY;
+    if (fromPartOf?.length || t.parts.length) {
+      if (!t.parts.length) parts = fromPartOf;
+      else {
+        const seenIds = new Set(), merged = [];
+        if (fromPartOf) for (const c of fromPartOf) if (!seenIds.has(c.id)) { seenIds.add(c.id); merged.push(c); }
+        for (const cid of t.parts) {
+          if (cid === t.id || seenIds.has(cid)) continue;
+          const c = byId.get(cid);
+          if (c) { seenIds.add(cid); merged.push(c); }
+        }
+        merged.sort((a, b) => todoOrder.get(a.id) - todoOrder.get(b.id));
+        parts = merged;
+      }
+    }
+    const runs = (sessionsByTodo.get(t.id) || EMPTY).filter(kept);
     return [
       ...parts.map((p) => ({ kind: 'part', label: p.title, state: p.state === 'done' ? 'done' : p.state === 'waiting' ? 'waiting' : 'todo' })),
       ...runs.map((s) => ({ kind: 'agent', label: s.result ? `${s.label}: ${s.result}` : s.label, state: RUN_STATE[String(s.state || '').toLowerCase()] || 'flight', url: s.link, logo: logoOf(s.tool) || 'claude-code' })),
@@ -337,20 +378,23 @@ export function toPage(raw, opts = {}) {
   /** One to-do as the page holds it. */
   const itemOf = (t) => {
     // one message and one sheet at most: a decision sheet before a brief or a prep (Step 6 prepares the one that moves it furthest)
-    const mine = of(prepared, t.id), msg = mine.find((p) => /^(reply|nudge|email)$/i.test(p.kind || '')), sheet = mine.find((p) => /^decision$/i.test(p.kind || '')) || mine.find((p) => /^(brief|prep)$/i.test(p.kind || ''));
+    const mine = preparedByTodo.get(t.id) || EMPTY, msg = mine.find((p) => /^(reply|nudge|email)$/i.test(p.kind || '')), sheet = mine.find((p) => /^decision$/i.test(p.kind || '')) || mine.find((p) => /^(brief|prep)$/i.test(p.kind || ''));
     const line = (e) => ({ where: whereShort(e.where || e.tool || ''), text: e.what || 'Link', when: stamp(e.when), url: e.url, logo: logoOf(e.tool, e.url), tool: e.tool || null, ...speaker(e), ...(e.mine ? { mine: true } : {}), at: e.when });
-    const trail = of(events, t.id).map(line), last = of(others, t.id).map(line).pop();
+    const tEvents = eventsByTodo.get(t.id) || EMPTY, tOthers = othersByTodo.get(t.id) || EMPTY;
+    const trail = tEvents.map(line), last = tOthers.length ? line(tOthers[tOthers.length - 1]) : undefined;
     const snoozed = t.snoozeUntil && new Date(t.snoozeUntil) > nowAt;
     const slot = /^person$/i.test(t.planBy || '') && t.planStart && hasTime(t.planStart) ? (() => { const s = minOfDay(t.planStart), e = t.planEnd && keyOf(t.planEnd) === keyOf(t.planStart) ? minOfDay(t.planEnd) : s + 30; return { day: keyOf(t.planStart), s, e: Math.max(e, s + 15), set: true }; })() : null;
-    const runs = of(sessions, t.id), mineRun = runs.find((s) => /^person$/i.test(s.by || '') && /^(started|running)$/i.test(s.state || ''));
+    const runs = sessionsByTodo.get(t.id) || EMPTY, mineRun = runs.find((s) => /^person$/i.test(s.by || '') && /^(started|running)$/i.test(s.state || ''));
     const people = [...new Set(t.people.filter(notMe).map(who))];
     const lastSeen = seen[t.id] || since;
-    const news = of(others, t.id).filter((e) => e.wrote).sort((a, b) => String(a.wrote).localeCompare(String(b.wrote))).pop() || null;
+    let news = null;
+    for (const e of tOthers) if (e.wrote && (!news || String(e.wrote) >= String(news.wrote))) news = e;
     const meet = meetingFor(t, /^prep$/i.test(sheet?.kind || '') ? sheet : null);
+    const due = dueOf(t.due, t0);
     return {
       id: t.id, title: t.title, area: t.area, type: t.type, impact: t.impact, emoji: '',
       state: t.state, pri: t.priority ? t.priority.toLowerCase() : null, est: t.estimate,
-      waitingOn: t.state === 'waiting' ? t.waitingOn : null, waitingSince: t.state === 'waiting' ? t.waitingSince : null, due: dueOf(t.due, t0), dueOn: t.due, urgent: t.urgent || !!dueOf(t.due, t0)?.late, day: t.doOn, people,
+      waitingOn: t.state === 'waiting' ? t.waitingOn : null, waitingSince: t.state === 'waiting' ? t.waitingSince : null, due, dueOn: t.due, urgent: t.urgent || !!due?.late, day: t.doOn, people,
       ready: t.doOn === t0 || !!msg, unread: !!last && (!lastSeen || String(last.at) > String(lastSeen)),
       act: last ? { where: last.where, text: last.text, ago: ago(last.at), logo: last.logo, who: last.who, key: last.key, ...(last.bot ? { bot: true } : {}) } : null,
       start: startOf(t, { msg, sheet }, who),
@@ -358,7 +402,7 @@ export function toPage(raw, opts = {}) {
       seen: t.created ? keyOf(t.created) : null, origin: t.origin ? t.origin.toLowerCase() : null, source: t.source ? t.source.split(/[ :(]/)[0].toLowerCase() : null,
       notion: https(t.url), kids: kidsOf(t), trail: trail.map(({ at: _, ...x }) => x),
       // every session in the order it was last updated, as the record holds it: the detail shows the newest as it stands
-      runs: of(sessions, t.id).filter(kept).map((s) => ({ label: s.label, logo: logoOf(s.tool) || 'claude-code', tool: s.tool || 'Claude Code', state: String(s.state || 'started').toLowerCase(), by: /^person$/i.test(s.by || '') ? 'you' : 'runner', when: stamp(s.updated), result: s.result, url: s.link })),
+      runs: runs.filter(kept).map((s) => ({ label: s.label, logo: logoOf(s.tool) || 'claude-code', tool: s.tool || 'Claude Code', state: String(s.state || 'started').toLowerCase(), by: /^person$/i.test(s.by || '') ? 'you' : 'runner', when: stamp(s.updated), result: s.result, url: s.link })),
       ...(meet ? { meet: { title: meet.title, day: keyOf(meet.start), s: hasTime(meet.start) ? minOfDay(meet.start) : null, e: meet.end && hasTime(meet.end) && keyOf(meet.end) === keyOf(meet.start) ? minOfDay(meet.end) : null, url: meet.link } } : {}),
       ...(t.outcome ? { outcome: t.outcome } : {}), ...(CLOSED.has(t.status ? STATE_OF[t.status.toLowerCase()] : '') && t.doneAt ? { closedAt: stamp(t.doneAt) } : {}),
       links: linksOf(t.links), slot, ...(snoozed ? { snz: { day: keyOf(t.snoozeUntil), min: minOfDay(t.snoozeUntil) } } : {}),
@@ -377,7 +421,13 @@ export function toPage(raw, opts = {}) {
   const week = addDays(t0, -7);
   /** When the automation closed a to-do: the time it wrote the Status change (the person's own closing writes none). */
   /** The automation's closing of a to-do: the Status change it wrote, the latest (the person's own closing writes none). */
-  const closedBy = (t) => of(events, t.id).filter((e) => /^status change$/i.test(e.kind || '') && e.wrote).sort((a, b) => String(a.wrote).localeCompare(String(b.wrote))).pop() || null;
+  const closedBy = (t) => {
+    let best = null;
+    for (const e of eventsByTodo.get(t.id) || EMPTY) {
+      if (/^status change$/i.test(e.kind || '') && e.wrote && (!best || String(e.wrote) >= String(best.wrote))) best = e;
+    }
+    return best;
+  };
   // Done to-dos, for Progress: those in the window, and those done before it (`past`, read on its own: queries.mjs),
   // which are counted and nothing else: they are no part of the to-dos the page works with, above.
   const past = (raw.past || []).map(todoOf).filter((t) => t.id && !byId.has(t.id)), known = new Set([...byId.keys(), ...past.map((t) => t.id)]);
@@ -389,16 +439,25 @@ export function toPage(raw, opts = {}) {
   const provenOf = (t) => { const m = movedOf(t.reasons, t.people.filter(notMe)); return m ? { ...m, who: who(m.person), logo: toolOf(m.url) } : null; };
   const closed = [...todos, ...past].filter((t) => t.state === 'done' && t.doneAt && !t.partOf.some((p) => known.has(p))).map((t) => ({ t, day: keyOf(t.doneAt) }))
     .filter(({ day }) => day && day <= t0).sort((a, b) => b.day.localeCompare(a.day) || at_(b.t.doneAt) - at_(a.t.doneAt))
-    .map(({ t, day }) => ({ id: t.id, title: t.title, area: t.area, type: t.type, impact: t.impact, outcome: t.outcome, when: dayName(day, t0), day, at: closedBy(t)?.wrote || null, tool: (() => { const e = closedBy(t); return e ? logoOf(e.tool, e.url) : logoOf(t.source ? t.source.split(/[:(]/)[0].trim() : ''); })(), seen: t.created ? keyOf(t.created) : null, origin: t.origin ? t.origin.toLowerCase() : null, source: t.source ? t.source.split(/[ :(]/)[0].toLowerCase() : null, prs: shippedOf(t.related),
-      // for Track progress: who it was with (never the owner), the tool it came in through, the tool the automation
-      // closed it in (its own closing; the owner's leaves none), and the evidence of what it moved (progress.mjs, movedOf)
-      people: [...new Set(t.people.filter(notMe).map(who))], entry: logoOf(t.source ? t.source.split(/[:(]/)[0].trim() : ''), closedIn: (() => { const e = closedBy(t); return e ? logoOf(e.tool, e.url) : null; })(), moved: provenOf(t) }));
+    .map(({ t, day }) => {
+      const e = closedBy(t), entry = logoOf(t.source ? t.source.split(/[:(]/)[0].trim() : '');
+      return { id: t.id, title: t.title, area: t.area, type: t.type, impact: t.impact, outcome: t.outcome, when: dayName(day, t0), day, at: e?.wrote || null, tool: e ? logoOf(e.tool, e.url) : entry, seen: t.created ? keyOf(t.created) : null, origin: t.origin ? t.origin.toLowerCase() : null, source: t.source ? t.source.split(/[ :(]/)[0].toLowerCase() : null, prs: shippedOf(t.related),
+        // for Track progress: who it was with (never the owner), the tool it came in through, the tool the automation
+        // closed it in (its own closing; the owner's leaves none), and the evidence of what it moved (progress.mjs, movedOf)
+        people: [...new Set(t.people.filter(notMe).map(who))], entry, closedIn: e ? logoOf(e.tool, e.url) : null, moved: provenOf(t) };
+    });
   const done = closed.filter((x) => x.day > week).map(({ id, title, area, outcome, when, day }) => ({ id, title, area, outcome, when, day }));
 
   // The calendar: fifteen working days; meetings by the minute (not declined, not all day), all-day ones by title, and
   // the person's focus blocks (Kind = Focus) on their own: they are time kept for work, never a meeting.
   const cal = calendar.filter((m) => !/^declined$/i.test(m.rsvp || ''));
   const meetings = cal.filter((m) => !m.focus || m.allDay || !hasTime(m.start)), focus = cal.filter((m) => m.focus && !m.allDay && hasTime(m.start));
+  const allDayMeetings = [], timedMeetingsByDay = new Map(), focusByDay = new Map();
+  for (const m of meetings) {
+    if (m.allDay || !hasTime(m.start)) allDayMeetings.push({ title: m.title, a: keyOf(m.start), b: m.end ? keyOf(m.end) : keyOf(m.start) });
+    else { const k = keyOf(m.start); let arr = timedMeetingsByDay.get(k); if (!arr) { arr = []; timedMeetingsByDay.set(k, arr); } arr.push(m); }
+  }
+  for (const m of focus) { const k = keyOf(m.start); let arr = focusByDay.get(k); if (!arr) { arr = []; focusByDay.set(k, arr); } arr.push(m); }
   // Read a meeting's own prep or the live draft on its linked to-do. A review of an unrelated
   // document can also have Kind = Prep, so only use drafts addressed to the meeting. A to-do linked to several
   // meetings gives its draft to the one the draft is for (meetingFor), never to them all.
@@ -421,9 +480,9 @@ export function toPage(raw, opts = {}) {
   const everyDay = workdays(15).map((k) => ({
     key: k, label: dayName(k, t0), short: dayLabel(k),
     // an all-day meeting covers its first day up to, not including, its end day (as calendars write it)
-    allDay: meetings.filter((m) => m.allDay || !hasTime(m.start)).filter((m) => { const a = keyOf(m.start), b = m.end ? keyOf(m.end) : a; return k === a || (a < k && k < b); }).map((m) => m.title),
-    meetings: meetings.filter((m) => !m.allDay && hasTime(m.start) && keyOf(m.start) === k).map(block(k)).sort((a, b) => a.s - b.s),
-    focus: focus.filter((m) => keyOf(m.start) === k).map(block(k)).sort((a, b) => a.s - b.s),
+    allDay: allDayMeetings.filter(({ a, b }) => k === a || (a < k && k < b)).map((m) => m.title),
+    meetings: (timedMeetingsByDay.get(k) || EMPTY).map(block(k)).sort((a, b) => a.s - b.s),
+    focus: (focusByDay.get(k) || EMPTY).map(block(k)).sort((a, b) => a.s - b.s),
   }));
   const readTo = cal.map((m) => keyOf(m.start)).filter(Boolean).sort().pop() || t0;
   // The working days behind, back to the first the read holds (14), with their meetings: how many, and the longest
@@ -431,7 +490,7 @@ export function toPage(raw, opts = {}) {
   const met = [];
   for (let k = addDays(t0, -13); k <= t0; k = addDays(k, 1)) {
     if (!isWorkday(k)) continue;
-    const blocks = meetings.filter((m) => !m.allDay && hasTime(m.start) && keyOf(m.start) === k).map(block(k)); // a focus block is no meeting: it leaves the day focused
+    const blocks = (timedMeetingsByDay.get(k) || EMPTY).map(block(k)); // a focus block is no meeting: it leaves the day focused
     met.push({ day: k, n: blocks.length, free: longestFree(blocks, DAY_START, DAY_END) });
   }
 

@@ -5,7 +5,7 @@
 // Where the data comes from and where changes go is the source's to say: startPage(source) is this module's one
 // export, and the source is the record (app/record/index.mjs, openRecord), which reads Notion and saves each change
 // behind. app/start.mjs hands it over.
-import { createChanges, duration, easing, focusSoon, icon, logo, logoLabel } from '../vendor/kit/lib/page.mjs';
+import { duration, easing, focusSoon, icon, logo, logoLabel } from '../vendor/kit/lib/page.mjs';
 import { toast } from '../vendor/kit/components/toast/behaviour.js';
 import { DAY_END, DAY_START, addDays, busyMinutes, dayLong, dayShort, daysApart, earlierPages, fit, hm, isWorkday, keyOf as dayKey, nextWorkday, parseSnooze, span, whenText, workdayFrom } from './days.mjs';
 import { IMPACT, LEVELS, shelfFit, waited } from './signals.mjs';
@@ -24,7 +24,13 @@ export function startPage(SRC) {
 for (const face of document.fonts) face.load().catch(() => {});
 // D is the data as last read; DB the to-dos as they stand now, changed only through createChanges. Both are replaced
 // when the source reads again (adopt, below). Until the first read, D is null and the page says it is reading.
-let D = null, DB = { items: [] };
+let D = null, DB = { items: [] }, itemsById = new Map(), itemIndex = new Map();
+function setDB(next) {
+  DB = next;
+  itemsById = new Map();
+  itemIndex = new Map();
+  for (let i = 0; i < DB.items.length; i++) { const t = DB.items[i]; itemsById.set(t.id, t); itemIndex.set(t.id, i); }
+}
 const VIEWS = [['work', 'Work'], ['calendar', 'Plan ahead'], ['progress', 'Track progress']];
 const S = { navShut: SRC.pref('navShut') !== false, view: 'work', now: SRC.now(), page: 0, detail: false, chunk: null, cur: null, sel: null, area: null, group: 'focus', more: {}, open: {}, kids: {}, shut: { done: true, snz: true, ...(SRC.pref('shut') || {}) }, copied: {}, poolBy: 'area', range: '7', calDay: 0, calPool: false, meeting: null,
   // set as the page runs: the screen (phone, listW), what was fetched and the look it is counted from (fetched, took,
@@ -44,7 +50,7 @@ const H0 = 8;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const item = (id) => DB.items.find((t) => t.id === id);
+const item = (id) => itemsById.get(id);
 const NUM = new Intl.NumberFormat('en-GB');
 const num = (n) => NUM.format(n);
 const plural = (n, one, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
@@ -104,21 +110,49 @@ const onToday = (t) => isOnToday(t, D.today);
 const startable = (t) => t.start.sheet === 'brief' && !!t.start.copy && t.start.kind !== 'message' && (t.state === 'todo' || t.acted);
 const quick = (t) => ['message', 'decision'].includes(t.start.kind) || (t.est && t.est <= 20);
 const lenOf = (t) => (t.start.kind === 'message' ? 30 : Math.max(30, Math.min(t.est || 45, 120)));
-const people = () => [...new Set(DB.items.filter((t) => !t.ended).flatMap((t) => t.people))];
+let peopleCacheDB = null, peopleMatchers = [];
 /** The person a meeting is with, when its title says it is a one-to-one with someone the to-dos name. */
-const personOf = (m) => (/<>|1[:/]1|\//.test(m.title) ? people().find((n) => new RegExp(`(?<![\\p{L}\\p{N}])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u').test(m.title)) : null) || null;
+function personOf(m) {
+  if (!/<>|1[:/]1|\//.test(m.title)) return null;
+  if (peopleCacheDB !== DB) {
+    peopleCacheDB = DB;
+    peopleMatchers = [...new Set(DB.items.filter((t) => !t.ended).flatMap((t) => t.people))]
+      .map((n) => [n, new RegExp(`(?<![\\p{L}\\p{N}])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u')]);
+  }
+  for (const [n, re] of peopleMatchers) if (re.test(m.title)) return n;
+  return null;
+}
 const withPerson = (p) => DB.items.filter((t) => live(t) && t.people.includes(p));
 
 /** The day a to-do is on: today when it is prepared for today, else the coming day it was put on, else none. */
 const dayOf = (t) => (onToday(t) ? D.today : t.day && t.day > D.today ? t.day : null);
 /** Suggested slots, id → { day, s, e }: on each day, what is on it and has no time of the person's own goes into the gaps,
  * messages first; today from now on. */
-let SUG = {};
+let SUG = {}, planDB = null, planNow = null, planDays = null;
 function plan() {
+  if (planDB === DB && planNow === S.now && planDays === DAYS) return;
+  planDB = DB; planNow = S.now; planDays = DAYS;
   SUG = {};
+  const setByDay = new Map(), todoByDay = new Map();
+  for (const t of DB.items) {
+    if (!live(t)) continue;
+    if (t.slot?.set) {
+      let arr = setByDay.get(t.slot.day);
+      if (!arr) { arr = []; setByDay.set(t.slot.day, arr); }
+      arr.push(t.slot);
+    } else if (!t.acted) {
+      const k = dayOf(t);
+      if (k) {
+        let arr = todoByDay.get(k);
+        if (!arr) { arr = []; todoByDay.set(k, arr); }
+        arr.push(t);
+      }
+    }
+  }
   for (const d of DAYS) {
-    const set = DB.items.filter((t) => live(t) && t.slot?.set && t.slot.day === d.key).map((t) => t.slot);
-    const todo = DB.items.filter((t) => inWalk(t) && !t.slot?.set && dayOf(t) === d.key).sort((x, y) => (x.start.kind === 'message' ? 0 : 1) - (y.start.kind === 'message' ? 0 : 1));
+    const set = setByDay.get(d.key) || [];
+    const todo = (todoByDay.get(d.key) || []).sort((x, y) => (x.start.kind === 'message' ? 0 : 1) - (y.start.kind === 'message' ? 0 : 1));
+    if (!todo.length) continue;
     const got = fit(todo.map((t) => ({ id: t.id, len: lenOf(t) })), [...d.meetings, ...set], d.key === D.today ? Math.max(S.now + 5, DAY_START) : DAY_START);
     for (const [id, sl] of Object.entries(got)) SUG[id] = { day: d.key, ...sl };
   }
@@ -314,7 +348,7 @@ planner.addEventListener('change', e => {
   else drawPlan(name);
 });
 function clearPlan(id) {
-  changes.change('Back to no time', db => edit.unplan(db.items.find(t => t.id === id)));
+  changes.change('Back to no time', db => edit.unplan(db.items[itemIndex.get(id)]), { ids: [id] });
 }
 planner.addEventListener('click', e => {
   const b = e.target.closest('button');
@@ -343,7 +377,7 @@ planner.addEventListener('click', e => {
     planner.close();
     const end = start + length;
     if (t.slot?.set && t.slot.day === day && t.slot.s === start && t.slot.e === end) return;
-    changes.change(`Planned ${day === D.today ? 'today' : dayShort(day)}, ${hm(start)}–${hm(end)}`, db => edit.plan(db.items.find(y => y.id === id), { day, s: start, e: end }, D.today));
+    changes.change(`Planned ${day === D.today ? 'today' : dayShort(day)}, ${hm(start)}–${hm(end)}`, db => edit.plan(db.items[itemIndex.get(id)], { day, s: start, e: end }, D.today), { ids: [id] });
   }
   focusSoon('#card [data-do=plan]');
 });
@@ -906,14 +940,14 @@ function changeList(input) {
   if (!prefs.pills.includes(S[field])) S[field] = prefs.first;
   S.detail = lists.work.activity;
   if (which === 'work') {
-    const pane = document.querySelector('.bands'), f = fetched();
+    const pane = document.querySelector('.bands'), f = fetched(), bands = bandsOf(scope(f));
     pane.dataset.pane = listPane();
-    pane.innerHTML = workRows(f);
+    pane.innerHTML = workRows(f, bands);
     if (S.phone) asOf(); // the list ends with the fetched time (stamp), drawn empty
     const moment = document.querySelector('[data-options=moment]');
-    if (moment) moment.innerHTML = sideMoment(f);
+    if (moment) moment.innerHTML = sideMoment(f, bands);
     const side = document.querySelector('.listwrap .nothing');
-    if (side) updateSide(side, f);
+    if (side) updateSide(side, f, bands);
     play.schedule();
   } else document.querySelector('.pool-body').innerHTML = poolRows(poolItems());
   revealPill(); placeCard(); nameCut();
@@ -1027,9 +1061,9 @@ const doneRow = (x) => `<li class="row" data-done${S.sel && S.sel === x.key ? ' 
 function scope(f = fetched()) {
   return scopeOf(DB.items, f, S.fetched, S.area);
 }
-function sideMoment(f) {
+function sideMoment(f, bands = bandsOf(scope(f))) {
   if (S.fetched) return empty('watch', '', '', { ball: true, body: fetchedSide(f), cls: 'catch' });
-  const bands = bandsOf(scope(f)), first = bands.find(b => b.items.some(inWalk)) || bands[0];
+  const first = bands.find(b => b.items.some(inWalk)) || bands[0];
   const note = (title, text = '', actions = '') => empty('watch', esc(title), esc(text), { actions, cls: 'suggest' });
   const next = bands.flatMap(b => b.items).find(inWalk);
   const titleOf = t => t.title.length > 78 ? t.title.slice(0, 76).trimEnd() + '…' : t.title;
@@ -1117,8 +1151,8 @@ document.addEventListener('click', e => {
   if (e.target.closest('.glance-trigger')) glance(!$('glance').matches(':popover-open'));
 });
 window.addEventListener('resize', () => glance(false));
-function workHead(f) {
-  const pupButton = !S.phone && innerWidth > 1100 ? '' : picker('moment', 'List summary', pup('pup'), sideMoment(f), 'moment');
+function workHead(f, bands) {
+  const pupButton = !S.phone && innerWidth > 1100 ? '' : picker('moment', 'List summary', pup('pup'), sideMoment(f, bands), 'moment');
   const filter = S.area ? iconBtn('Clear area', 'cleararea', '', icon('xmark')) : fetchedButton(f);
   return `<header class="vh merged work-head">${pupButton}${workTitle()}<div class="vh-actions">${filter}${scope(f).length ? controls('work') : ''}</div></header>`;
 }
@@ -1130,9 +1164,9 @@ function workBand({ key, label, sign = '', items, closed = false }, folded) {
   const body = foldPanel(open, () => `<ul class="rows" role="list">${items.slice(0, shown(key)).map(closed ? doneRow : row).join('')}</ul>${more(key, items.length)}`);
   return `<section class="band">${foldOf('shut', key, open, `<div class="bh">${toggle}${walk}</div>${body}`)}</section>`;
 }
-function workRows(f) {
+function workRows(f, bands = bandsOf(scope(f))) {
   const since = addDays(D.today, -6);
-  const bands = bandsOf(scope(f)), got = S.fetched;
+  const got = S.fetched;
   const done = got ? (got === true || got === 'done' ? f.done : []) :
     closedAll().filter(x => x.day >= since && x.day <= D.today && (!S.area || x.area === S.area));
   const sleeping = got ? [] : DB.items.filter(t => stateOf(t) === 'snz' && (!S.area || t.area === S.area));
@@ -1145,9 +1179,9 @@ function workRows(f) {
 }
 const listPane = () => `list:${S.area || ''}:${S.fetched || ''}:${S.group}`;
 // Keep Catch on screen through list redraws. Its gaze, paws and any wag stay in the same frame.
-function updateSide(side, f) {
+function updateSide(side, f, bands) {
   const template = document.createElement('template');
-  template.innerHTML = sideMoment(f);
+  template.innerHTML = sideMoment(f, bands);
   const next = template.content.firstElementChild, current = side.firstElementChild;
   const pup = current.querySelector('.k-empty-scene:not([inert])'), pose = next.firstElementChild;
   current.className = next.className;
@@ -1178,14 +1212,15 @@ function renderWork(side) {
   const f = fetched();
   if (S.fetched && !(S.fetched === true ? f.n : f[S.fetched].length)) S.fetched = !!f.n;
   const t = S.sel && item(S.sel), past = t ? null : pastDone(S.sel);
-  const list = `${workHead(f)}<div class="bands" data-pane="${esc(listPane())}">${workRows(f)}</div>`;
+  const bands = bandsOf(scope(f));
+  const list = `${workHead(f, bands)}<div class="bands" data-pane="${esc(listPane())}">${workRows(f, bands)}</div>`;
   if (side && !t && !past && !S.phone) {
     side.parentElement.querySelector('.work-column').innerHTML = list;
-    updateSide(side, f);
+    updateSide(side, f, bands);
     return;
   }
   const detail = t || past ? `${S.phone ? '<div class="scrim" data-do="close" aria-hidden="true"></div>' : ''}${t ? card(t, { panel: true }) : card({ ...past, id: S.sel }, { panel: true, archive: true })}` :
-    S.phone ? '' : `<div class="nothing">${sideMoment(f)}</div>`;
+    S.phone ? '' : `<div class="nothing">${sideMoment(f, bands)}</div>`;
   return `<div class="k-card sheet listwrap"${t || past ? ' data-open' : ''}${S.listW ? ` style="--list:${S.listW}px"` : ''}>
     <div class="work-column">${list}</div>
     <div class="split-h" role="separator" aria-orientation="vertical" aria-label="Width of the list" aria-valuemin="30" aria-valuemax="64" aria-valuenow="55" tabindex="0" title="Drag to resize. Double-click to reset."></div>${detail}</div>`;
@@ -2055,13 +2090,12 @@ function commandItems(typed) {
   }
   const people = new Set(open.filter(inWalk).flatMap(t => t.people));
   const areas = [...new Set(open.map(t => t.area).filter(Boolean))].sort();
-  const byId = new Map(DB.items.map(t => [t.id, t]));
   return [
     group('To-dos', DB.items.filter(t => !t.done && !t.gone).map(todo)),
     group('People', [...people].map(p => ({ value: 'person:' + p, label: D.people[p]?.name || p, keywords: [p, 'Go through'], glyph: face(p), hint: 'Go through' }))),
     group('Go to', [...views, ...areas.map(a => ({ value: 'area:' + a, label: a, glyph: areaMark(a), keywords: ['area'] }))]),
     group('Actions', actions),
-    group('Done', closedAll().map(x => ({ value: 'completed:' + x.key, label: x.title, glyph: mark('done'), hint: x.day === D.today ? 'Done today' : 'Done ' + dayShort(x.day), keywords: [x.area, x.type, ...(byId.get(x.key)?.people || [])].filter(Boolean) }))),
+    group('Done', closedAll().map(x => ({ value: 'completed:' + x.key, label: x.title, glyph: mark('done'), hint: x.day === D.today ? 'Done today' : 'Done ' + dayShort(x.day), keywords: [x.area, x.type, ...(item(x.key)?.people || [])].filter(Boolean) }))),
   ];
 }
 const CMD_PAGE = 50;
@@ -2209,7 +2243,7 @@ function adopt(next) {
   // Plan ahead on a week the record no longer reaches back to: the nearest week it has, and nothing selected in the old one
   if (S.page < -PAGES_BACK || S.page > PAGES_AHEAD) { S.page = Math.max(-PAGES_BACK, Math.min(PAGES_AHEAD, S.page)); S.sel = S.cur = null; S.calDay = 0; }
   // Slots are the page's to suggest (plan), from the clock it is shown at; a slot kept in the data is one the person set.
-  DB = { items: edit.merge(DB.items, D, first) };
+  setDB({ items: edit.merge(DB.items, D, first) });
   Object.assign(S.shut, oldFolds(S.shut, DB.items)); // folds kept by an earlier page, under the groups' old names
   if (S.sel && edit.letGo(S.sel, DB.items, D)) S.sel = S.cur = null;
   S.keep = S.cur; // the card in focus stays where it is in a walk, even if the read moved it out (renderWalk)
@@ -2433,9 +2467,52 @@ document.addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY
 function keepHot() { if (!HOVERS.matches || px < 0) return; const at = document.elementFromPoint(px, py); for (const el of [at?.closest('.row'), at?.closest('.band'), at?.closest('.nav-i'), at?.closest('.poolrow')]) el?.setAttribute('data-hot', ''); }
 /** Text cut short by its box gets a title with the whole of it, so there is always a way to read it. */
 function nameCut() { for (const el of document.querySelectorAll('.vh:not(.work-head) h1,.work-head .set-name,.row-t,.row-a,.urgent-l>span,.ev-w>span,.bh-n,.upnext-t,.when,.links .k-button>span,.poolrow span,.ix span,.blk[data-kind="todo"] .blk-t,.allday,.tr-h,.kid span,.acted-t')) if (!el.title && el.scrollWidth > el.clientWidth + 1) el.title = el.textContent.trim(); }
-// Every change, undo and redo replaces DB whole; the source is told what it was and what it is (app/record/index.mjs, save), so
-// Undo saves the old values back like any other change.
-const changes = createChanges({ read: () => DB, write: (d) => { const before = DB; DB = d; SRC.save(before, d); }, render });
+// Every change, undo and redo replaces DB with a copy-on-write snapshot (only touched to-dos cloned); the source is
+// told what it was and what it is (app/record/index.mjs, save), so Undo saves the old values back like any other change.
+function createItemChanges({ read: get, write, render: redraw, limit = 60, id = 'k-change' }) {
+  let past = [], present = get(), future = [];
+  const say = (message, options) => toast(message, { id, ...options });
+  const undoAction = { label: 'Undo', onAction: () => api.undo(), dismiss: false };
+  const typing = (t) => t instanceof Element && !!t.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+  const api = {
+    change(message, mutate, { tone, rerender = true, ids = null } = {}) {
+      const draft = edit.copyOnWrite(get(), ids, mutate, itemIndex);
+      past.push(present);
+      if (past.length > limit) past.shift();
+      present = draft;
+      future = [];
+      write(draft);
+      if (rerender) redraw('change');
+      say(message, { tone, action: undoAction });
+    },
+    undo() {
+      if (!past.length) { say('Nothing to undo', { duration: 2400, action: null }); return false; }
+      future.push(present);
+      present = past.pop();
+      write(present); redraw('undo');
+      say('Undone', { duration: 4000, action: { label: 'Redo', onAction: () => api.redo(), dismiss: false } });
+      return true;
+    },
+    redo() {
+      if (!future.length) return false;
+      past.push(present);
+      present = future.pop();
+      write(present); redraw('redo');
+      say('Redone', { duration: 4000, action: undoAction });
+      return true;
+    },
+    canUndo: () => past.length > 0,
+    canRedo: () => future.length > 0,
+    reset() { past = []; present = get(); future = []; },
+  };
+  document.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || typing(e.target) || !(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== 'z') return;
+    e.preventDefault();
+    if (e.shiftKey) api.redo(); else api.undo();
+  });
+  return api;
+}
+const changes = createItemChanges({ read: () => DB, write: (d) => { const before = DB; setDB(d); SRC.save(before, d); }, render });
 /** The to-do a press is for, as the page holds it now. A press can outlive what it was drawn for: while a menu, the
  * snooze popover or a field holds a redraw back (renderFree), a read is still taken in at once. When that read took
  * the to-do away, or left it no longer one the press is for (`fits`: open, unless the caller says otherwise), nothing
@@ -2446,13 +2523,13 @@ const still = (id, fits = isOpen) => { const t = item(id); if (t && fits(t)) ret
 function change(id, message, fn, tone, fits) {
   if (!still(id, fits)) return;
   const l = S.view === 'walk' && S.cur === id ? walkList().filter(inWalk) : null, i = l ? l.findIndex((x) => x.id === id) : -1, after = l ? (l[i + 1] || l[i - 1])?.id || null : null;
-  changes.change(message, (db) => { const t = db.items.find((x) => x.id === id); edit.remember(t); fn(t); }, { tone });
+  changes.change(message, (db) => { const t = db.items[itemIndex.get(id)]; edit.remember(t); fn(t); }, { tone, ids: [id] });
   if (l && !inWalk(item(id))) { S.cur = after; render(); focusSoon('#card-title'); }
   else if (S.phone && SHEETS.has(S.view) && S.sel === id && !live(item(id))) RUN.close();
 }
 // Put back (changes.mjs): a closed to-do open again, one with a line as it was before it; what was copied for it is to
 // be copied again.
-const revert = (id) => changes.change('Put back', (db) => { edit.putBack(db.items.find((x) => x.id === id)); S.copied[id] = false; });
+const revert = (id) => changes.change('Put back', (db) => { edit.putBack(db.items[itemIndex.get(id)]); S.copied[id] = false; }, { ids: [id] });
 /** What Put back, or a line's Undo, is for: a closed to-do, or one with a line. */
 const hasLine = (t) => !!(t.done || t.gone || t.acted || t.snz);
 /** Any set of to-dos becomes a walk: one in focus, the rest a short index. Back returns to where it began. */
@@ -2588,7 +2665,7 @@ const RUN = {
     revert(id);
   },
   plan: (a, id) => { if (still(id, live)) showPlan(id); },
-  keep: (a) => { const on = new Set(a ? [a] : pageDays().map((d) => d.key)), ids = DB.items.filter((t) => inWalk(t) && !t.slot?.set && on.has(slotOf(t)?.day)).map((t) => [t.id, slotOf(t)]); changes.change(`Kept ${plural(ids.length, 'suggestion')}`, (db) => { for (const [id, sl] of ids) edit.plan(db.items.find((x) => x.id === id), sl, D.today); }, { tone: 'success' }); },
+  keep: (a) => { const on = new Set(a ? [a] : pageDays().map((d) => d.key)), ids = DB.items.filter((t) => inWalk(t) && !t.slot?.set && on.has(slotOf(t)?.day)).map((t) => [t.id, slotOf(t)]); changes.change(`Kept ${plural(ids.length, 'suggestion')}`, (db) => { for (const [id, sl] of ids) edit.plan(db.items[itemIndex.get(id)], sl, D.today); }, { tone: 'success', ids: ids.map(([id]) => id) }); },
 };
 /* Work: the list keeps one width whether or not a to-do is open beside it. The line between them drags (and takes
    the arrow keys) to change that width; a double press puts it back. The width is kept on this device. */
@@ -2626,7 +2703,7 @@ document.addEventListener('pointermove', (e) => {
 const endGrip = () => {
   if (!grip) return; const g = grip; grip = null; gripEnded = Date.now();
   const t = item(g.id); // a read may have taken it away, or closed it, while its edge was held
-  if (g.e !== g.from && t && live(t)) changes.change(`${span(g.e - g.s)} now, until ${hm(g.e)}`, (db) => edit.stretch(db.items.find((y) => y.id === g.id), g)); else render();
+  if (g.e !== g.from && t && live(t)) changes.change(`${span(g.e - g.s)} now, until ${hm(g.e)}`, (db) => edit.stretch(db.items[itemIndex.get(g.id)], g), { ids: [g.id] }); else render();
 };
 document.addEventListener('pointerup', endGrip); document.addEventListener('pointercancel', endGrip);
 
@@ -2750,7 +2827,7 @@ document.addEventListener('drop', (e) => {
   if (!z.dataset.drop) return clearPlan(id);
   const cur = slotOf(t), len = cur ? cur.e - cur.s : lenOf(t), box = z.getBoundingClientRect(), px = box.height / (H1 - H0);
   const s = Math.max(H0 * 60, Math.min(Math.round((((e.clientY - box.top) / px) * 60 + H0 * 60 - len / 2) / 15) * 15, H1 * 60 - len)), day = DAYS.find((x) => x.key === z.dataset.drop);
-  changes.change(`Planned ${day.key === D.today ? 'today' : day.short}, ${hm(s)}`, (db) => edit.plan(db.items.find((y) => y.id === id), { day: day.key, s, e: s + len }, D.today));
+  changes.change(`Planned ${day.key === D.today ? 'today' : day.short}, ${hm(s)}`, (db) => edit.plan(db.items[itemIndex.get(id)], { day: day.key, s, e: s + len }, D.today), { ids: [id] });
 });
 function fitScreen() { S.phone = PHONE.matches; }
 matchMedia('(max-width: 1100px)').addEventListener('change', () => render());

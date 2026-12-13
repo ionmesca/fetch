@@ -121,8 +121,15 @@ export function progressOf({ today, days, cols, open, aside = [], record, met = 
 
   // 2. The shelf: a column a day (a week), its done to-dos by impact; under a working day the record holds meetings
   //    for, whether it was focused.
-  const focusDay = (k) => { const m = met.find((x) => x.day === k); return m && (!start || k >= start) ? { day: k, ...focusOf(m, record.filter((x) => x.day === k).reverse().map((x) => x.area || 'No area')) } : null; };
-  const shelfCols = cols.map((c) => { const items = done.filter((x) => c.days.includes(x.day)); return { ...c, before: !!start && c.days[c.days.length - 1] < start, items, by: Object.fromEntries(IMPACT.map(([k]) => [k, items.filter((x) => (x.impact || 'none') === k)])), focus: c.days.map(focusDay).filter(Boolean) }; });
+  const metByDay = new Map(met.map((x) => [x.day, x]));
+  const recordByDay = groupBy(record, (x) => x.day);
+  const doneByDay = groupBy(done, (x) => x.day);
+  const allBySeen = groupBy(all, (x) => x.seen);
+  const focusDay = (k) => { const m = metByDay.get(k); return m && (!start || k >= start) ? { day: k, ...focusOf(m, (recordByDay.get(k) || []).slice().reverse().map((x) => x.area || 'No area')) } : null; };
+  const shelfCols = cols.map((c) => {
+    const items = c.days.length === 1 ? (doneByDay.get(c.days[0]) || []) : done.filter((x) => c.days.includes(x.day));
+    return { ...c, before: !!start && c.days[c.days.length - 1] < start, items, by: Object.fromEntries(IMPACT.map(([k]) => [k, items.filter((x) => (x.impact || 'none') === k)])), focus: c.days.map(focusDay).filter(Boolean) };
+  });
   const tiers = IMPACT.map(([key, label]) => ({ key, label, max: Math.max(0, ...shelfCols.map((c) => c.by[key].length)) })).filter((t) => t.max);
   const known = shelfCols.flatMap((c) => c.focus);
   const byTool = groupBy(done.filter(closedIn), closedIn);
@@ -149,7 +156,9 @@ export function progressOf({ today, days, cols, open, aside = [], record, met = 
   const things = [...open.map((t) => ({ seen: t.seen, left: null })), ...aside.map((t) => ({ seen: t.seen, left: today })), ...record.map((x) => ({ seen: x.seen, left: x.day }))];
   const ends = [addDays(first, -1), ...cols.map((c) => c.days[c.days.length - 1])], level = pile(ends, things), from = Math.max(0, start ? ends.findIndex((k) => k >= start) : 0);
   const points = ends.map((end, i) => {
-    const c = cols[i - 1] || null, counted = i > from, cameIn = c ? all.filter((x) => c.days.includes(x.seen)) : [], closed = c ? record.filter((x) => c.days.includes(x.day)) : [];
+    const c = cols[i - 1] || null, counted = i > from;
+    const cameIn = !c ? [] : c.days.length === 1 ? (allBySeen.get(c.days[0]) || []) : c.days.flatMap((d) => allBySeen.get(d) || []);
+    const closed = !c ? [] : c.days.length === 1 ? (recordByDay.get(c.days[0]) || []) : c.days.flatMap((d) => recordByDay.get(d) || []);
     return { i, col: c, end, known: i >= from, level: level[i], came: counted ? cameIn : [], done: counted ? closed : [], other: counted ? level[i] - level[i - 1] - cameIn.length + closed.length : 0 };
   });
   const moved = points.slice(from + 1), net = level[level.length - 1] - level[from];

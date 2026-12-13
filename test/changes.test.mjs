@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as edit from '../app/changes.mjs';
+import { toWrites } from '../app/record/shape.mjs';
 
 const TODAY = '2026-12-04';
 const todo = (id, over = {}) => ({ id, title: `To-do ${id}`, state: 'todo', waitingOn: null, waitingSince: null, ready: false, day: null, slot: null, start: { kind: 'do', label: 'Next step', act: 'Mark done' }, ...over });
@@ -196,4 +197,67 @@ test('a to-do gone from the record lets go of the selection; one in the done lis
   assert.equal(edit.letGo('a', items, fresh), false);
   assert.equal(edit.letGo('b', items, fresh), false, 'closed elsewhere: it shows closed, with Put back');
   assert.equal(edit.letGo('old', items, fresh), false, 'done weeks ago: an earlier week of Plan ahead still shows it');
+});
+
+test('copyOnWrite produces identical Notion writes to full structuredClone for every kind of edit and its undo', () => {
+  const url = (n) => `https://www.notion.so/${String(n).padStart(32, '0')}`;
+  const mk = (n, over = {}) => ({
+    ...todo(`id-${n}`, over),
+    notion: url(n),
+    n: { url: url(n), status: 'Not started', locked: ['Area'], wake: null, side: null, ...(over.n || {}) },
+  });
+  const baseItems = [
+    mk(1),
+    mk(2, { state: 'waiting', waitingOn: 'Mo', waitingSince: '2026-12-03T10:00:00.000Z', n: { status: 'Waiting' } }),
+    mk(3, { state: 'maybe', start: { kind: 'decision', label: 'Is this yours?', ask: true, act: 'It’s mine' }, n: { status: 'Maybe' } }),
+    mk(4, { ready: true, start: { kind: 'message', to: 'Mo', where: '#kit-crew', text: 'Hi Mo', prep: 'prep-msg', then: 'Mark sent' } }),
+    mk(5, { start: { kind: 'agent', sheet: 'brief', copy: 'Brief text', prep: 'prep-brief', then: 'Mark started' } }),
+    mk(6, { snz: { day: '2026-12-08', min: 540 } }),
+    mk(7, { day: TODAY, slot: { day: TODAY, s: 600, e: 660, set: true } }),
+    mk(8),
+  ];
+  const makeCtx = () => {
+    let seq = 0;
+    return {
+      person: 'Robin Example',
+      nowIso: '2026-12-04T09:40:00.000Z',
+      uid: () => `u-${++seq}`,
+      ds: { todos: 'ds-t', prepared: 'ds-p', events: 'ds-e', sessions: 'ds-s' },
+      session: (id) => (id === 'id-5' ? 'sess-5' : null),
+    };
+  };
+  const cases = [
+    ['done', ['id-1'], (db) => { const t = db.items.find((x) => x.id === 'id-1'); edit.remember(t); edit.done(t, 1234); }],
+    ['notMine', ['id-1'], (db) => { const t = db.items.find((x) => x.id === 'id-1'); edit.remember(t); edit.notMine(t); }],
+    ['snooze', ['id-1'], (db) => { const t = db.items.find((x) => x.id === 'id-1'); edit.remember(t); edit.snooze(t, { day: '2026-12-09', min: 600 }); }],
+    ['wake', ['id-6'], (db) => { const t = db.items.find((x) => x.id === 'id-6'); edit.remember(t); edit.wake(t); }],
+    ['setState', ['id-1'], (db) => { const t = db.items.find((x) => x.id === 'id-1'); edit.remember(t); edit.setState(t, 'waiting', '2026-12-04T09:40:00.000Z'); }],
+    ['mine', ['id-3'], (db) => { const t = db.items.find((x) => x.id === 'id-3'); edit.remember(t); edit.mine(t); }],
+    ['replied', ['id-2'], (db) => { const t = db.items.find((x) => x.id === 'id-2'); edit.remember(t); edit.replied(t); }],
+    ['sent', ['id-4'], (db) => { const t = db.items.find((x) => x.id === 'id-4'); edit.remember(t); edit.sent(t, '2026-12-04T09:40:00.000Z'); }],
+    ['started', ['id-5'], (db) => { const t = db.items.find((x) => x.id === 'id-5'); edit.remember(t); edit.started(t); }],
+    ['plan', ['id-1'], (db) => edit.plan(db.items.find((x) => x.id === 'id-1'), { day: '2026-12-07', s: 600, e: 660 }, TODAY)],
+    ['stretch', ['id-7'], (db) => edit.stretch(db.items.find((x) => x.id === 'id-7'), { day: TODAY, s: 600, e: 720 })],
+    ['unplan', ['id-7'], (db) => edit.unplan(db.items.find((x) => x.id === 'id-7'))],
+    ['bulk keep', ['id-1', 'id-8'], (db) => {
+      edit.plan(db.items.find((x) => x.id === 'id-1'), { day: '2026-12-07', s: 600, e: 660 }, TODAY);
+      edit.plan(db.items.find((x) => x.id === 'id-8'), { day: '2026-12-07', s: 660, e: 720 }, TODAY);
+    }],
+    ['putBack', ['id-1'], (db) => { const t = db.items.find((x) => x.id === 'id-1'); edit.done(t, 1234); edit.putBack(t); }],
+  ];
+  for (const [name, ids, mutate] of cases) {
+    const db = { items: structuredClone(baseItems) };
+    const idxMap = new Map(db.items.map((t, i) => [t.id, i]));
+    const full = structuredClone(db);
+    mutate(full);
+    const cow = edit.copyOnWrite(db, ids, mutate, idxMap);
+    // Untouched items stay referentially identical; touched items are cloned
+    for (let i = 0; i < db.items.length; i++) {
+      if (ids.includes(db.items[i].id)) assert.notEqual(cow.items[i], db.items[i], `${name}: touched item ${db.items[i].id} must be cloned`);
+      else assert.equal(cow.items[i], db.items[i], `${name}: untouched item ${db.items[i].id} must share reference`);
+    }
+    assert.deepEqual(cow, full, `${name}: resulting state matches full clone`);
+    assert.deepEqual(toWrites(db.items, cow.items, makeCtx()), toWrites(db.items, full.items, makeCtx()), `${name}: forward writes identical`);
+    assert.deepEqual(toWrites(cow.items, db.items, makeCtx()), toWrites(full.items, db.items, makeCtx()), `${name}: undo writes identical`);
+  }
 });

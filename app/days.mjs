@@ -77,8 +77,9 @@ export const isWorkday = (key) => ![0, 6].includes(noon(key).getUTCDay());
 export const workdayFrom = (key) => { let k = key; while (!isWorkday(k)) k = addDays(k, 1); return k; };
 export const nextWorkday = (key) => workdayFrom(addDays(key, 1));
 const fmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const fmtLong = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' });
 export const dayShort = (key) => fmt.format(noon(key)).replace(/,/g, '');
-export const dayLong = (key) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(noon(key));
+export const dayLong = (key) => fmtLong.format(noon(key));
 export const whenText = (w, today) => `${w.day === today ? 'today' : dayShort(w.day)}, ${hm(w.min)}`;
 
 /**
