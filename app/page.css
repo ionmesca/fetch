@@ -716,6 +716,9 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .row-snz:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
 /* Today's order by hand (main.js, orderGrip): a row's grip sits with its other actions, there with the pointer; on a
    phone it is the row's last thing. The row being moved rides above the rest, which slide to make its place. */
+/* The actions' fade is not in the way of the title under it: only the buttons take the pointer. */
+.row-acts{pointer-events:none}
+.row-acts>*{pointer-events:auto}
 .row-order{display:contents}
 .row-grip{position:relative;z-index:1;flex:none;display:inline-flex;align-items:center;justify-content:center;min-block-size:var(--tap,var(--ls-space-l));min-inline-size:var(--tap,var(--ls-space-l));padding:0;border:0;border-radius:calc(var(--ls-space-l) * var(--ls-pill-share) / 2);background:none;color:var(--ls-neutral-8);cursor:grab;touch-action:none}
 .row-grip .ico{--k-icon:var(--ls-leading-s)}
