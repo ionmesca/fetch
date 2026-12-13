@@ -64,6 +64,17 @@ test('a prep linked to its meeting: the meeting\'s title, day, times and link', 
   assert.equal(byTitle('Tidy the icon set').meet, undefined);
 });
 
+test('a prep\'s connections: the open to-dos linked to its meeting, the one its draft is on first, none closed', () => {
+  const url = (n) => `https://www.notion.so/${String(n).padStart(32, '0')}`, at = (h, m = 0) => new Date(`2026-12-04T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00+01:00`).toISOString();
+  const meeting = (n, title, h) => ({ url: url(n), Title: title, 'date:Start:start': at(h), 'date:End:start': at(h, 45), 'All day': '__NO__', Kind: 'Meeting', Attendees: '[]', RSVP: 'Accepted', Prep: `What ${n} is about.` });
+  const todo = (n, title, more = {}) => ({ url: url(n), Title: title, Status: 'Not started', Meeting: JSON.stringify([url(11)]), ...more });
+  const todos = [todo(1, 'Read the notes'), todo(2, 'Bring the numbers', { Type: 'Meeting prep' }), todo(3, 'Book the room', { Status: 'Done', 'date:Done at:start': at(8) }), todo(4, 'Elsewhere', { Meeting: '[]' })];
+  const draft = { url: url(21), 'To-do': JSON.stringify([url(2)]), Kind: 'Prep', Text: 'The numbers to bring.', Where: 'Meeting "Budget review"', State: 'Ready', 'date:Made at:start': at(8) };
+  const preps = (prepared) => toPage({ todos, prepared, sessions: [], events: [], meetings: [meeting(11, 'Budget review', 14), meeting(12, 'Stand-up', 16)] }, { person: PERSON }).days[0].meetings.map((m) => m.prep.todos);
+  assert.deepEqual(preps([]), [[pageId(url(1)), pageId(url(2))], []], 'linked to the meeting, no draft');
+  assert.deepEqual(preps([draft]), [[pageId(url(2)), pageId(url(1))], []], 'the draft\'s to-do first');
+});
+
 test('a prep draft on a to-do linked to two meetings goes to the meeting it is for; when that cannot be told, each keeps its own prep', () => {
   const url = (n) => `https://www.notion.so/${String(n).padStart(32, '0')}`, at = (h, m = 0) => new Date(`2026-12-04T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00+01:00`).toISOString();
   const meeting = (n, title, h, more = {}) => ({ url: url(n), Title: title, 'date:Start:start': at(h), 'date:End:start': at(h, 45), 'All day': '__NO__', Kind: 'Meeting', Attendees: '[]', RSVP: 'Accepted', Prep: `What ${n} is about.`, 'Meeting URL': `https://zoom.us/j/${n}`, ...more });
@@ -75,6 +86,8 @@ test('a prep draft on a to-do linked to two meetings goes to the meeting it is f
   assert.deepEqual([got.on('Budget review', 14).text, got.on('Budget review', 14).draft, got.on('Budget review', 14).todo], ['The numbers to bring.', pageId(url(21)), pageId(url(1))]);
   assert.deepEqual([got.on('Design review', 11).text, got.on('Design review', 11).draft], ['What 11 is about.', undefined], 'the other meeting keeps its own prep');
   assert.equal(got.meet, 'Budget review', 'and the to-do shows the meeting its draft is for');
+  // a prep's connections: the open to-dos linked to its meeting, with or without a draft
+  assert.deepEqual([got.on('Budget review', 14).todos, got.on('Design review', 11).todos], [[pageId(url(1))], [pageId(url(1))]]);
   // told by its target, where the titles are the same
   got = read(draft({ Where: 'Meeting "Review"', 'Target URL': 'https://zoom.us/j/12' }), [meeting(11, 'Review', 11), meeting(12, 'Review', 14)]);
   assert.deepEqual([got.on('Review', 11).draft, got.on('Review', 14).draft], [undefined, pageId(url(21))]);

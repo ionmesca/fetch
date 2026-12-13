@@ -468,12 +468,15 @@ export function toPage(raw, opts = {}) {
     const m = meetingFor(t, p);
     if (m && !meetingDrafts.has(m.id)) meetingDrafts.set(m.id, p);
   }
+  // A prep's connections: the open to-dos linked to its meeting (`todos`), the one its draft is on first.
+  const todosByMeeting = new Map();
+  for (const t of todos) if (!CLOSED.has(t.state)) for (const id of t.meeting) { let arr = todosByMeeting.get(id); if (!arr) { arr = []; todosByMeeting.set(id, arr); } arr.push(t.id); }
   const block = (k) => (m) => {
     const s = minOfDay(m.start), e = m.end && keyOf(m.end) === k ? minOfDay(m.end) : m.end ? 24 * 60 : s + 30;
     const b = { s, e: Math.max(e, s + 15), at: tm(m.start), title: m.title };
     const draft = meetingDrafts.get(m.id), text = draft?.text || m.prep;
     if (text && m.id && !m.focus && m.end && new Date(m.end) > nowAt) {
-      b.prep = { id: m.id, day: k, text, url: m.link, people: m.attendees.filter(notMe).map(who), draft: draft?.id, todo: draft?.todo };
+      b.prep = { id: m.id, day: k, text, url: m.link, people: m.attendees.filter(notMe).map(who), draft: draft?.id, todo: draft?.todo, todos: [...new Set([draft?.todo, ...(todosByMeeting.get(m.id) || EMPTY)].filter(Boolean))] };
     }
     return b;
   };

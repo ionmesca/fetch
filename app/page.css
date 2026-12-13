@@ -303,7 +303,10 @@ dialog.planner{--gap:var(--ls-space-m);--width:calc(9 * var(--ls-space-xxl));pos
 .draft{display:flex;flex-direction:column;gap:var(--ls-space-s);max-inline-size:68ch;overflow-wrap:anywhere}
 .draft[data-short]{max-block-size:calc(var(--ls-leading-m) * 7);overflow:hidden;mask-image:linear-gradient(var(--ls-neutral-10) 55%,transparent)}
 .part-p b{display:block;font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-medium)}
-.prep a:not(.k-button),.ctx a{color:inherit;text-decoration-line:underline;text-decoration-color:var(--ls-neutral-6);text-underline-offset:var(--ls-space-xxs)}
+/* A prep read as a brief (prepText): its points a list, its references a to-do's link rows */
+.brief-l{margin:0;padding-inline-start:var(--ls-space-m);display:flex;flex-direction:column;gap:var(--ls-space-xxs)}
+.brief-l li::marker{color:var(--ls-neutral-7)}
+.prep a:not(.k-button,.rel),.ctx a{color:inherit;text-decoration-line:underline;text-decoration-color:var(--ls-neutral-6);text-underline-offset:var(--ls-space-xxs)}
 .run-s{display:flex;align-items:center;gap:var(--ls-space-xs);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-medium)}
 .prep[data-tone="info"] .run-s{color:var(--ls-cat-2)}
 .prep[data-tone="waiting"] .run-s{color:var(--ls-warning)}
@@ -1598,11 +1601,7 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .cal-prep .f-top{gap:var(--ls-space-s);flex:none}
 .cal-prep .f-title{max-block-size:calc(2 * var(--ls-leading-l));overflow-y:auto;overscroll-behavior:contain}
 .cal-prep .prep-h .art{font-size:var(--ls-text-l)}
-.prep-link{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-m)}
-.cal-prep .prep-link b{margin:0}
-.prep-link>.k-button{margin-inline-start:calc(-1 * var(--ls-space-s));max-inline-size:100%;white-space:normal;text-align:start}
-.cal-prep .poolrow{cursor:pointer}
-.cal-prep .poolrow>.ico{margin-inline-start:auto}
+.prep-for{display:flex;flex-direction:column;gap:var(--ls-space-xs)}
 .cal-prep .f-acts{border-block-start:var(--ls-border-s) solid var(--ls-border-color);padding-block-start:var(--ls-space-s)}
 @media (--phone){
   .cal-prep{flex:none;min-block-size:0;max-block-size:88%;gap:var(--ls-space-xxs);padding:var(--ls-space-xs) var(--ls-space-m) var(--ls-space-s);border-block-end:var(--ls-border-s) solid var(--ls-border-color)}
@@ -1611,7 +1610,7 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
   .cal-prep .meta{margin-block-end:var(--ls-space-xs)}
   .cal-prep .f-acts{padding-block-start:var(--ls-space-xs)}
   .cal-prep .k-button{min-block-size:var(--tap)}
-  .cal-prep .poolrow{min-block-size:var(--tap);padding-inline:var(--ls-space-s);border-radius:var(--ls-radius-m);background:var(--ls-quiet)}
+  .cal-prep .todo-l{min-block-size:var(--tap)}
 }
 
 /* Each column owns its bar. The list and the hours scroll underneath. */

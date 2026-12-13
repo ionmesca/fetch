@@ -151,7 +151,10 @@ reads top to bottom as the story so far (the Briefing, chosen on 12 Dec 2026 fro
 - **What is ready** has its own copy button. Replies and nudges begin with a kit sticker sentence
   (`k-sentence`) naming the recipient and destination. Messages offer Copy reply, Copy nudge or Copy email,
   then Mark sent. A brief offers Copy brief and Mark started. Prep for a meeting, review or reading offers Copy prep.
-  Meeting prep names the meeting, time and link. A decision sheet offers Copy decision. Copy always takes the whole text, links and all. A long one folds to its first lines, Read full
+  Meeting prep names the meeting, time and link. A prep reads as a brief wherever it is printed (its to-do, its
+  meeting's panel in Plan ahead, a phone's day): its headings, `Label | https://…` references as one group of link rows
+  with each tool's mark, an address alone as a shortened link, `- ` lines as a list, anything else as written. Under a
+  meeting's prep, each open to-do linked to the meeting is a row that opens it. A decision sheet offers Copy decision. Copy always takes the whole text, links and all. A long one folds to its first lines, Read full
   draft opening it. An agent's session shows instead or above, as the record has it (running, started by you, needs
   you, finished with its result, failed in red), with Open session. With nothing ready: Is this yours? on a maybe, else
   the next step.

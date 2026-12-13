@@ -28,7 +28,7 @@ app/                               the page's source
   fetched.mjs                      what counts as fetched since the last look, pure
   changes.mjs                      the owner's changes to a to-do, by name, and a read merged into the sitting
   groups.mjs                       a to-do's standing, and Work's grouping and order, pure
-  text.mjs                         two helpers for a trail line: where, and how long ago
+  text.mjs                         a trail line's where and how long ago; a prep's text read as a brief, pure
   record/index.mjs                 THE RECORD: openRecord(host, config, { directory })
   record/shape.mjs                 the schema in code: queries, rows to page data, a change to writes
 pup/                               the pup: marks.html, scenes.html (the drawings), stickers/ (the medals', badges' and paw's

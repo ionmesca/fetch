@@ -1016,6 +1016,46 @@ if (!file) for (const [data, what, test] of [
   await other.screenshot({ path: here(`../shots/polish/progress-${data}-${tag}.png`) });
   await other.close();
 }
+/* A meeting's prep reads as a brief wherever it is printed: its headings, its references one group of links with
+   the mark of the tool each opens in, its points a list; and its connections, the to-dos linked to the meeting. */
+{
+  const brief = await ctx.newPage(); brief.on('pageerror', (e) => errs.push(`prep: ${e.message}`)); brief.on('console', (m) => { if (m.type() === 'error') errs.push(`prep: ${m.text()}`); });
+  await brief.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
+  await brief.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
+  await brief.waitForSelector('#today-data', { state: 'attached', timeout: 15e3 }); await brief.waitForTimeout(900);
+  const read = (within) => brief.evaluate((within) => {
+    const d = document.querySelector(`${within} .draft`), links = [...d.querySelectorAll('.rels a.rel')];
+    return { heads: [...d.querySelectorAll('.part-p > b')].map((b) => b.textContent), links: links.map((a) => [a.querySelector('.rel-t').textContent, a.href, !!a.querySelector('.rel-m svg, .rel-m img'), a.target, a.title]),
+      points: [...d.querySelectorAll('.brief-l li')].map((li) => li.textContent), raw: /\| ?https?:|https?:\/\/|^- /m.test(d.innerText), wide: d.getBoundingClientRect().width / parseFloat(getComputedStyle(d).fontSize) };
+  }, within);
+  const asBrief = (b) => b.heads.join('|') === 'About|Read first|What to know|Bring' && b.links.length === 4 && b.links.every(([, href, mark, target]) => /^https:\/\//.test(href) && mark && target === '_blank') &&
+    b.links.map(([label]) => label).join('|') === 'Release plan|Robin’s message|Chart review|example.com/dashboard/launch-checklist' && b.links[3][1].endsWith('?week=50') && b.links[3][4] === b.links[3][1] &&
+    b.points.length === 3 && b.points.every((x) => !/^[-•]/.test(x)) && !b.raw && b.wide < 80;
+  // on its to-do, in Work
+  await brief.locator('.row-t', { hasText: 'Prep the roadmap check-in' }).click(); await brief.waitForTimeout(400);
+  if (await brief.locator('#card [data-do=fold][data-arg^="p:"][aria-expanded=false]').count()) { await brief.locator('#card [data-do=fold][data-arg^="p:"]').click(); await brief.waitForTimeout(300); }
+  say('a prep on its to-do reads as a brief: headings, one group of links with their tools\' marks, a list, no raw address', asBrief(await read('#card .prep[data-ready="prep"]')));
+  await brief.screenshot({ path: here(`../shots/polish/prep-todo-${tag}.png`) });
+  if (phone) { await brief.locator('#card [data-do=close], .back').first().click(); await brief.waitForTimeout(300); await brief.locator('.views .nav-i[data-arg="calendar"]').click(); } else await brief.locator('.nav-i', { hasText: 'Plan ahead' }).click();
+  await brief.waitForTimeout(600);
+  // on its meeting, in Plan ahead: the same brief, and under it the to-do the prep was made for
+  await brief.locator('.prep-open[aria-label*="Roadmap check-in"]').click(); await brief.waitForTimeout(400);
+  say('a meeting\'s prep reads as the same brief in Plan ahead', asBrief(await read('.cal-prep')));
+  await brief.screenshot({ path: here(`../shots/polish/prep-meeting-${tag}.png`) });
+  const row = brief.locator('.cal-prep .prep-for .todo-l');
+  say('its connection is the to-do it was made for, a row that opens it', await row.count() === 1 && (await row.locator('.todo-t').textContent()) === 'Prep the roadmap check-in' && await row.locator('.st').count() === 1);
+  await row.click(); await brief.waitForTimeout(400);
+  say('… and the row opens that to-do in Plan ahead', (await brief.locator('#card-title').textContent()) === 'Prep the roadmap check-in' && !await brief.locator('.cal-prep').count() && (await brief.locator('.vh h1').first().textContent()) === 'Plan ahead');
+  await brief.locator('#card [data-do=close]').first().click(); await brief.waitForTimeout(300);
+  // a meeting with a prep of its own and a to-do linked to it (no draft): that to-do, with what is ready for it; a
+  // prep with nothing linked shows no row
+  await brief.locator('.prep-open[aria-label*="Design review"]').first().click(); await brief.waitForTimeout(400);
+  say('a to-do linked to a meeting shows under the meeting\'s own prep, with what is ready for it', await brief.evaluate(() => { const rows = [...document.querySelectorAll('.cal-prep .prep-for .todo-l')]; return rows.length === 1 && rows[0].querySelector('.todo-t').textContent === 'Answer Juno about the chart colours' && !!rows[0].querySelector('.todo-m .art[data-art="ready-reply"]') && document.querySelectorAll('.cal-prep .draft .rels a.rel').length === 1; }));
+  await brief.locator('.prep-open[aria-label*="Customer call"]').first().click(); await brief.waitForTimeout(400);
+  say('a prep with nothing linked shows no row, and plain text prints as written', await brief.evaluate(() => !document.querySelector('.cal-prep .prep-for') && !!document.querySelector('.cal-prep .draft')) &&
+    await (async () => { await brief.locator('.prep-open[aria-label*="1:1 Mo"]').first().click(); await brief.waitForTimeout(400); return (await brief.locator('.cal-prep .draft').innerHTML()) === '<p>Mo is waiting for your review of the keyboard fixes in the toggle switch.</p>'; })());
+  await brief.close();
+}
 /* A day off: Plan ahead shows working days only, so what is prepared for today is planned into the first of them, from
    its start. Work still lists it as today's, each row saying the day; Keep counts the suggestions and keeps them. */
 for (const [name, time] of [['Saturday', '2026-12-05T10:40:00+01:00'], ['Sunday', '2026-12-06T10:40:00+01:00']]) {
