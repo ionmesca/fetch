@@ -1619,7 +1619,7 @@ function shelfHTML(P, cols = P.shelf.cols) {
     const foot = c.before ? `<span class="sh-day" title="${esc(said)}"><span>${esc(c.label)}</span><b>–</b></span>` : `<button type="button" class="sh-day"${cardAttrs(`d:${c.key}`, said, false)}><span>${esc(c.label)}</span><b>${num(n)}</b>${f ? fdot(f) : '<i class="fdot"></i>'}</button>`;
     return `<li class="sh-col"${c.now ? ' data-today' : ''}${c.before ? ' data-before' : ''}>${tiers.map((t) => `<div class="sh-tier" style="--rows:${rowsOf(t)}">${chunk(c.by[t.key], u).map((g, j) => one(c, t, g, j)).join('')}</div>`).join('')}${foot}</li>`;
   };
-  return `<div class="shelf" style="--cell:${cell.toFixed(1)}px;--k:${k}"><div class="sh-names" aria-hidden="true">${tiers.map((t) => `<span style="--rows:${rowsOf(t)}">${t.label}</span>`).join('')}</div><ul class="sh-cols" role="list" ${ROVE} aria-label="Done each day by impact, a sticker for ${u > 1 ? `every ${num(u)}` : 'each'}. Arrow keys move between them.">${cols.map(col).join('')}</ul></div>`;
+  return `<div class="shelf"${k > 1 ? ' data-abreast' : ''} style="--cell:${cell.toFixed(1)}px;--k:${k}"><div class="sh-names" aria-hidden="true">${tiers.map((t) => `<span style="--rows:${rowsOf(t)}">${t.label}</span>`).join('')}</div><ul class="sh-cols" role="list" ${ROVE} aria-label="Done each day by impact, a sticker for ${u > 1 ? `every ${num(u)}` : 'each'}. Arrow keys move between them.">${cols.map(col).join('')}</ul></div>`;
 }
 /** Over five weeks a week is a row: a bar in the areas' colours as long as its count (an area's folder on its stretch
  * where the stretch has room for it), the count, and how many mattered. */
