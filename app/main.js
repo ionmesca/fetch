@@ -168,6 +168,7 @@ const whoIs = (p) => { const who = D.people[p]; return who ? `${who.name || p}${
 const avatars = (t) => (t.people.length ? `<span class="faces" title="${esc(t.people.map(whoIs).join(', '))}">${t.people.slice(0, 3).map(face).join('')}${t.people.length > 3 ? `<span class="faces-n">+${t.people.length - 3}</span>` : ''}</span>` : '');
 const btn = (label, verb, id, { variant = '', size = '', arg = '', ico = '', lead = false } = {}) => `<button type="button" class="k-button"${variant ? ` data-variant="${variant}"` : ''}${size ? ` data-size="${size}"` : ''} data-do="${verb}" data-id="${esc(id ?? '')}" data-arg="${esc(arg)}"${lead ? ' data-lead' : ''}>${ico}${esc(label)}</button>`;
 const iconBtn = (label, verb, id, glyph, { variant = 'ghost', arg = '', off = false } = {}) => `<button type="button" class="k-button" data-variant="${variant}" data-size="s" data-icon aria-label="${esc(label)}" title="${esc(label)}" data-do="${verb}" data-id="${esc(id ?? '')}" data-arg="${esc(arg)}"${off ? ' disabled' : ''}>${glyph}</button>`;
+const out = (label, url, variant = 'secondary') => `<a class="k-button" data-variant="${variant}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}${icon('arrow-up-right')}</a>`;
 
 /* ---------- one to-do in detail (the Briefing): where it stands, what happened, what is ready, the rest ----------
    Top to bottom: a bar with its state (a menu), where it is in the list and the way to the next, and Close; the title
