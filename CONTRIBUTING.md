@@ -62,8 +62,9 @@ A release is one commit (or one merge) that holds:
 
 1. The source change, `pnpm check` passing.
 2. The rebuilt `plugins/fetch/skills/setup/assets/fetch-page/` files and their `SHA256SUMS`.
-3. A `CHANGES.md` entry under the new template version: **Before** and **After** texts for an `automation` change, the
-   property, option or view for a `record` change, and `**Files:**` naming the app's files for a `page` change.
+3. A `CHANGES.md` entry under a new template version (a released version never gains entries; any new change opens the
+   next version): **Before** and **After** texts for an `automation` change, the property, option or view for a `record`
+   change, and `**Files:**` naming the app's files for a `page` change.
 4. `template_version` raised in the Settings block of `automation-work-template.md`.
 5. `version` raised in `plugins/fetch/.claude-plugin/plugin.json`, the template version as its major number. Installs
    pin to this version, so a commit that does not raise it reaches nobody.

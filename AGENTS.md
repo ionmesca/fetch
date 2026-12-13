@@ -84,10 +84,10 @@ first (when installed in your environment). Every instruction change gets a revi
 (`/fetch:setup` in a fresh chat), the way a person arrives: a test that reads the skill file directly passes while the
 command is broken. Keep model invocation on for both skills; with it off, the command could not load the skill.
 
-**Release.** One commit: the source change, the rebuilt page files and `SHA256SUMS`, a `CHANGES.md` entry under the new
-template version, `template_version` in the automation template's Settings, and `version` in
-`plugins/fetch/.claude-plugin/plugin.json`. The plugin's version pins what people get: a commit that does not bump it
-reaches nobody. Steps: [CONTRIBUTING.md](CONTRIBUTING.md).
+**Release.** One commit: the source change, the rebuilt page files and `SHA256SUMS`, a `CHANGES.md` entry under a new
+template version (a released version never gains entries; new ones open the next version), `template_version` in the
+automation template's Settings, and `version` in `plugins/fetch/.claude-plugin/plugin.json`. The plugin's version pins
+what people get: a commit that does not bump it reaches nobody. Steps: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 **Change the kit.** `vendor/kit/` is never edited by hand (`pnpm check` fails when a file differs from `VENDOR.json`).
 A kit change goes to the upstream kit first, then comes here by `pnpm vendor:kit <kit checkout>` in a commit of its own

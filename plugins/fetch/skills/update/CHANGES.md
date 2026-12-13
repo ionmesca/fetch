@@ -1,6 +1,6 @@
 # Fetch template changes
 
-Newest first. `update` merges the changes of every version newer than a person's `setup.template_version`.
+Newest first. `update` merges the changes of every version newer than a person's `setup.template_version`. A released version never gains entries: any new change opens the next version.
 
 Each change is written as:
 
@@ -121,7 +121,7 @@ Add the option `Impact` (default colour) to the `Person-locked fields` multi-sel
 
 ### 8-5 · automation · Rates finished work's Impact by what changed for others instead of kind of work, re-rates for 14 days on new evidence, and drops the impact: Settings block
 **Needs:** 5-1, 7-2, 7-11, 8-4
-Also removes the `impact:` block from the hub's `Settings` (if the task's `impact:` lists were customised, pair 1 conflicts as usual; if `impact:` is already absent, skip pair 1).
+Also removes the `impact:` block from the hub's `Settings` (if the task's `impact:` lists were customised, pair 1 conflicts as usual; if `impact:` is absent after the earlier changes taken in this run are merged, skip pair 1).
 **Before:**
 ````
 impact:                                 # How much a finished to-do mattered (To-dos.Impact, read by Track progress)
