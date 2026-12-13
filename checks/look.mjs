@@ -408,6 +408,16 @@ say('nine parts, one under the other across the sheet, each with one claim', awa
 await page.locator('[data-do="prproof"]').click(); await w(500);
 say('the spotlight\'s message opens in place: who said it, their words, the to-do as a link, and the way to the message itself', (await page.locator('#pr-proof').isVisible()) && (await text('#pr-proof blockquote')).includes(R.spot.moved.quote) && (await text('#pr-proof .op-who b')) === R.spot.moved.person && (await text('#pr-proof .todo-l .todo-t')) === R.spot.title && (await page.locator('#pr-proof a[target=_blank]').getAttribute('href')) === R.spot.moved.url && (await page.locator('[data-do="prproof"][aria-controls]').getAttribute('aria-expanded')) === 'true');
 await shot('progress-proof');
+{
+  // the spotlight's own folder, opened beside its open message: both are blocks of the page, so neither covers the other or the rack
+  const rackTop = () => page.evaluate(() => document.querySelector('.rack:not([data-solo])').getBoundingClientRect().top + document.querySelector('.sheet.prog').scrollTop);
+  const before = await rackTop();
+  await page.locator('.rack[data-solo] .pk-name').click(); await w(600);
+  const f = await page.evaluate(() => { const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, p = document.getElementById('pr-folder'), r = p.getBoundingClientRect(); return { flow: getComputedStyle(p).position !== 'absolute', proof: hit(r, document.getElementById('pr-proof').getBoundingClientRect()), say: hit(r, document.querySelector('.spot').getBoundingClientRect()), rack: [...document.querySelectorAll('.rack:not([data-solo]) .pocket')].some((x) => hit(r, x.getBoundingClientRect())), order: !!(document.querySelector('.spot').compareDocumentPosition(p) & 4) && !!(p.compareDocumentPosition(document.getElementById('pr-proof')) & 4) }; });
+  say('the spotlight\'s folder opens in the page\'s flow, after the spotlight and before its message: it covers neither the message nor the other folders, and they move down for it', f.flow && !f.proof && !f.say && !f.rack && f.order && (await rackTop()) > before + 100);
+  await shot('progress-featured-folder');
+  await page.locator('#pr-folder [data-do="prfolder"]').click(); await w();
+}
 await page.locator('[data-do="prproof"][aria-controls]').click(); await w();
 say('pressed again, the message is put away', (await page.locator('#pr-proof').count()) === 0);
 const claimed = (await text('.pg-wins .claim')).trim().match(/^(\d+) done, (\d+) with high impact$/);
@@ -437,11 +447,11 @@ await page.mouse.move(1, 1); await page.mouse.down(); await page.mouse.up(); awa
   const bad = [];
   for (const key of kinds) {
     await pin(`.prog [data-card="${key.replace(/"/g, '\\"')}"]`);
-    const c = await card.evaluate((c) => { const r = c.getBoundingClientRect(), s = document.querySelector('.prog').getBoundingClientRect(), text = c.textContent; return { up: c.matches(':popover-open'), links: c.querySelectorAll('[data-do="open"],[data-do="completed"]').length, nested: c.querySelectorAll('[data-card]').length, inside: r.left >= s.left && r.right <= s.right && r.top >= s.top - 1 && r.bottom <= s.bottom + 1, clear: (() => { const h = document.querySelector('.prog [aria-controls="pcard"]')?.closest('.pg')?.querySelector('.claim')?.getBoundingClientRect(); return !h || r.right <= h.left || r.left >= h.right || r.bottom <= h.top || r.top >= h.bottom; })(), none: /Nothing done|^[^·]*· \d+ open0 came in0 done/.test(text) }; });
-    if (!c.up || c.nested || !c.inside || !c.clear || (!c.links && !c.none)) bad.push(`${key}: ${JSON.stringify(c)}`);
+    const c = await card.evaluate((c) => { const r = c.getBoundingClientRect(), s = document.querySelector('.prog').getBoundingClientRect(), text = c.textContent; return { up: c.matches(':popover-open'), links: c.querySelectorAll('[data-do="open"],[data-do="completed"]').length, nested: c.querySelectorAll('[data-card]').length, inside: r.left >= s.left && r.right <= s.right && r.top >= s.top - 1 && r.bottom <= s.bottom + 1, off: (() => { const a = document.querySelector('.prog [aria-controls="pcard"]'), o = (a.closest('.pocket') || a).getBoundingClientRect(); return r.right <= o.left || r.left >= o.right || r.bottom <= o.top || r.top >= o.bottom; })(), clear: (() => { const h = document.querySelector('.prog [aria-controls="pcard"]')?.closest('.pg')?.querySelector('.claim')?.getBoundingClientRect(); return !h || r.right <= h.left || r.left >= h.right || r.bottom <= h.top || r.top >= h.bottom; })(), none: /Nothing done|^[^·]*· \d+ open0 came in0 done/.test(text) }; });
+    if (!c.up || c.nested || !c.inside || !c.off || !c.clear || (!c.links && !c.none)) bad.push(`${key}: ${JSON.stringify(c)}`);
     await away();
   }
-  say(`each of the ${kinds.length} kinds of card opens inside the sheet and clear of its own part's claim, names its to-dos as links to them in Work, and holds no card of its own${bad.length ? ` (${bad.join('; ')})` : ''}`, kinds.length >= 15 && !bad.length);
+  say(`each of the ${kinds.length} kinds of card opens inside the sheet, clear of the object it is for and of its own part's claim, names its to-dos as links to them in Work, and holds no card of its own${bad.length ? ` (${bad.join('; ')})` : ''}`, kinds.length >= 15 && !bad.length);
 }
 {
   const stk = page.locator('.shelf .stk').nth(3), named = (await stk.getAttribute('aria-label')).split(', done ')[0];
@@ -505,6 +515,33 @@ if (R.withPrs) {
   await pin(page.locator('.weeks button.wk').last());
   say('a week\'s row shows that week in its card', /^This week · \d+ done$/.test(await cardTitle()) && (await card.locator('.strip-l').count()) > 0);
   await away();
+  {
+    // the weeks by keyboard: the picture's one tab stop is the first week the record has, though a week before it leads the list
+    await page.locator('.pg-wins .tally-b').last().focus(); await page.keyboard.press('Tab'); await w(300);
+    const at = () => page.evaluate(() => { const a = document.activeElement, all = [...document.querySelectorAll('.weeks button.wk')]; return { i: all.indexOf(a), n: all.length, stops: all.filter((b) => b.tabIndex === 0).length }; });
+    const one = await at(); await page.keyboard.press('ArrowDown'); await w(200); const two = await at();
+    await page.keyboard.press('Enter'); await w(300);
+    say(`Tab reaches the weeks at the first one the record has, the arrow keys move through them (${one.n}), and Enter pins a week's card`, (await page.locator('.wk[data-before]').count()) >= 1 && one.i === 0 && one.stops === 1 && two.i === 1 && (await cardUp()) && (await card.evaluate((c) => c.hasAttribute('data-pinned'))));
+    await away();
+  }
+  {
+    // a finish the page knows only from the record of what was done (weeks back): its title and its sticker both open it in Work, read only
+    const seenIn = async (how) => {
+      await pin(page.locator('.weeks button.wk').first()); // the first week the record has: four weeks back
+      const key = await card.locator('[data-do="completed"]').first().getAttribute('data-arg'), name = (await card.locator('.todo-l .todo-t').first().textContent()).trim();
+      await card.locator(how === 'title' ? '.todo-l[data-do="completed"]' : '.strip-l[data-do="completed"]').first().click(); await w(700);
+      const got = await page.evaluate((key) => ({ held: JSON.parse(document.querySelector('#today-data').textContent).items.some((t) => t.id === key), work: !!document.querySelector('.listwrap[data-open] #card'), plan: !!document.querySelector('.history, .cal'), title: document.querySelector('#card-title')?.textContent.trim(), state: document.querySelector('#card .st-pick')?.textContent.trim(), edits: document.querySelectorAll('#card .f-foot, #card .f-foot button, #card [data-do="putback"], #card ui-menu').length }), key);
+      await page.keyboard.press('Escape'); await w(); await page.keyboard.press('3'); await w(700);
+      return { ...got, name };
+    };
+    const a = await seenIn('title'), b = await seenIn('sticker');
+    say(`a finish known only from the record opens in Work, not in Plan ahead, as what was recorded: its title, the day it was done, nothing to change, from its title and from its sticker alike (${a.name})`, [a, b].every((x) => !x.held && x.work && !x.plan && x.title === x.name && /^Done · \w{3} \d+ \w{3}/.test(x.state || '') && x.edits === 0));
+  }
+  {
+    // five weeks of what came in are drawn two to a coin: whole coins, the share of one more, and the exact count beside each tool
+    const c = await page.evaluate(() => { const u = Number((/1 mark = ([\d,]+)/.exec(document.querySelector('.pg-arrive')?.textContent || '') || [])[1]?.replace(/,/g, '') || 1), runs = [...document.querySelectorAll('.coin-run')].map((r) => ({ n: Number(r.dataset.n), said: Number(r.querySelector('b').textContent.replace(/,/g, '')), whole: r.querySelectorAll('.coin:not([data-share])').length, part: r.querySelectorAll('.coin[data-share]').length })); return { u, runs, total: Number((/of ([\d,]+)/.exec(document.querySelector('.pg-arrive .claim').textContent) || [])[1]?.replace(/,/g, '')) }; });
+    say(`a picture to scale agrees with its count: at ${c.u} to a coin each tool is whole coins and the share of one more, never a coin too many, with its exact count beside it (${c.total})`, c.u === 1 || (c.runs.length > 0 && c.runs.every((r) => r.said === r.n && r.whole === Math.floor(r.n / c.u) && r.part === (r.n % c.u ? 1 : 0)) && c.runs.reduce((a, r) => a + r.n, 0) === c.total));
+  }
   await w(1500);
   say('the range chosen is kept with the person\'s other settings', await page.evaluate(() => !window.__dbDocs || JSON.stringify([...window.__dbDocs.values()]).includes('"range":"weeks"')));
   await pickRange('7'); const back = await seen();
@@ -745,7 +782,24 @@ await activity();
     await page.locator('.rack:not([data-solo]) .pk-name').first().click(); await w(500);
     say('on a phone: a folder\'s name opens it in place under its own row, each to-do a link a finger can press', (await page.locator('#pr-folder').isVisible()) && await page.evaluate(() => { const f = document.getElementById('pr-folder').getBoundingClientRect(), p = [...document.querySelectorAll('.rack:not([data-solo]) .pocket')].map((x) => x.getBoundingClientRect()); return f.top >= p[0].bottom - 1 && (p.length < 4 || f.bottom <= p[3].top + 1) && [...document.querySelectorAll('#pr-folder .todo-l')].every((l) => l.offsetHeight >= 44); }));
     await shot('progress-folder');
+    const whole = () => page.evaluate(() => [...document.querySelectorAll('#pr-folder .todo-l, #pr-proof .todo-l')].map((l) => { const t = l.querySelector('.todo-t'), m = l.querySelector('.todo-m'), c = l.querySelector('.todo-m .coin'); return { all: t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1, tall: l.offsetHeight >= 44, under: !m || m.getBoundingClientRect().top >= t.getBoundingClientRect().bottom - 1, coin: !!c && c.getClientRects().length > 0 }; }));
+    const rows = await whole();
     await page.locator('#pr-folder [data-do="prfolder"]').click(); await w();
+    await page.locator('.k-chip[data-do="prproof"]').click(); await w(500); const proof = await whole(); await page.locator('.k-chip[data-do="prproof"]').click(); await w();
+    say(`on a phone: a to-do's title is whole in an opened folder and in the message (two lines to say it), its day under it, the tool's coin left out, each row a finger's height (${rows.length + proof.length})`, rows.length > 0 && proof.length === 1 && [...rows, ...proof].every((r) => r.all && r.tall && r.under && !r.coin));
+    {
+      // every kind of card, tapped: inside the sheet, over the tray, and never on the object it is for (the spotlight's folder too, whose card goes under the claim and its message chip)
+      const keys = await page.evaluate(() => { const seen = {}; for (const el of document.querySelectorAll('.prog [data-card]')) (seen[el.dataset.card.split(':')[0]] ||= []).push(el.dataset.card); return ['folder:' + document.querySelector('.rack[data-solo] .pk-art').dataset.card.slice(7), ...Object.values(seen).map((l) => l[Math.min(1, l.length - 1)])]; });
+      const bad = [];
+      for (const key of keys) {
+        const el = page.locator(`.prog [data-card="${key.replace(/"/g, '\\"')}"]`).first(); await el.evaluate((x) => x.scrollIntoView({ block: 'center' })); await w(150); await el.click(); await w(350);
+        const c = await page.evaluate(() => { const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, k = document.getElementById('pcard'), r = k.getBoundingClientRect(), a = document.querySelector('.prog [aria-controls="pcard"]'), t = document.querySelector('.tray').getBoundingClientRect(), s = document.querySelector('.prog').getBoundingClientRect(), h = a?.closest('.pg')?.querySelector('.claim')?.getBoundingClientRect(); return { up: k.matches(':popover-open') && !!a, inside: r.left >= 0 && r.right <= innerWidth && r.top >= s.top && r.bottom <= t.top, on: !!a && hit(r, (a.closest('.pocket') || a).getBoundingClientRect()), claim: !!h && hit(r, h), one: document.querySelectorAll('#pcard').length === 1 }; });
+        if (!c.up || !c.inside || c.on || c.claim || !c.one) bad.push(`${key}: ${JSON.stringify(c)}`);
+        await page.locator('#pcard [data-do="prcard"]').click(); await w(150);
+      }
+      say(`on a phone: none of the ${keys.length} kinds of card covers the object it was tapped on or its part's claim, the spotlight's folder included${bad.length ? ` (${bad.join('; ')})` : ''}`, keys.length >= 16 && !bad.length);
+      await page.evaluate(() => { document.querySelector('.sheet.prog').scrollTop = 0; }); await w();
+    }
   }
   say('on a phone: nothing runs past the screen\'s edge', await page.evaluate(() => [...document.querySelectorAll('#view *')].every((el) => { const r = el.getBoundingClientRect(); return !r.width || (r.left >= -1 && r.right <= innerWidth + 1); })));
   await shot('progress-open');
@@ -919,6 +973,16 @@ if (!file) for (const [data, what, test] of [
   ['empty', 'an empty record says Fetch starts counting today, with no picture of nothing', () => /Fetch starts counting today/.test(document.querySelector('.pr-first')?.textContent || '') && !document.querySelector('.prog .pg')],
   ['first', 'the record\'s first day is a starting pile: no comparison yet', () => !document.querySelector('.pg-pile, .pg-arrive, .pg-old')],
   ['one', 'one open to-do and nothing done: the page says so, and shows the one', () => /Nothing done/.test(document.querySelector('.pg-hero')?.textContent || '') && document.querySelectorAll('.tickets .tk').length === 1 && !document.querySelector('.pg-wins, .pg-awards, .pg-speed')],
+  ['one', 'a pile of one: a stack too short for what came in and went under its number leaves them to its card', () => { const s = [...document.querySelectorAll('.stacks button.pt .stack')]; return s.length > 0 && s.every((x) => x.offsetHeight >= 80 || getComputedStyle(x.querySelector('.stack-d')).display === 'none'); }],
+  ['many', 'a grouped card of open to-dos names their state with the app\'s mark, as the board does', () => { const g = document.querySelector('.prog [data-card^="og:"]'); g.scrollIntoView({ block: 'center' }); g.click(); const h = document.querySelector('#pcard .pc-h .pc-st'), tray = g.closest('.tray-s').querySelector('h3'); return !!h && !!h.querySelector('.pic .st[data-state]') && h.firstElementChild.outerHTML === tray.firstElementChild.outerHTML && tray.textContent.includes(h.textContent.trim()); }],
+  ['many', 'pictures to scale agree with their counts: whole marks and the share of one more, the exact count beside each run, for what came in, areas and work types', () => {
+    const num = (t) => Number(String(t).replace(/[^\d]/g, '')), unit = (el) => num((/= ([\d,]+) to-dos/.exec(el?.textContent || '') || [])[1] || 1);
+    const cu = unit(document.querySelector('.pg-arrive .unit-key')), coins = [...document.querySelectorAll('.coin-run')].every((r) => { const n = Number(r.dataset.n); return num(r.querySelector('b').textContent) === n && r.querySelectorAll('.coin:not([data-share])').length === Math.floor(n / cu) && r.querySelectorAll('.coin[data-share]').length === (n % cu ? 1 : 0); });
+    const streams = [...document.querySelectorAll('.stream')].every((s) => num(s.querySelector(':scope > b').textContent) === [...s.querySelectorAll('.coin-run')].reduce((a, r) => a + Number(r.dataset.n), 0));
+    const wings = [...document.querySelectorAll('.wing')].every((w) => { const u = unit(w.querySelector('.unit-key')); return u > 1 && [...w.querySelectorAll('.wg-run')].every((r) => { const n = Number(r.dataset.n); return r.querySelectorAll('.art-f:not([data-share])').length === Math.floor(n / u) && r.querySelectorAll('.art-f[data-share]').length === (n % u ? 1 : 0) && (n ? num(r.querySelector('.wg-n').textContent) === n : !r.querySelector('.wg-n')); }); });
+    const differ = (() => { const f = [...document.querySelectorAll('.wing .wg-run[data-side="done"] .art-f[data-share]')].map((a) => [Number(a.closest('.wg-run').dataset.n), a.closest('.wg-run').querySelector('.wg-n').textContent]); return f.length > 1 && f.every(([n, said]) => String(n) === said); })();
+    return cu > 1 && coins && streams && wings && differ; }],
+  ['many', 'the pile with a count of four figures: the number on one line, and on a narrow sheet four stacks to a row, each 48 px wide or more', () => { const b = [...document.querySelectorAll('.stack b')], narrow = document.querySelector('.sheet.prog').clientWidth < 480, st = [...document.querySelectorAll('.stacks .pt:not([data-before]) .stack')]; return document.querySelector('.stacks').hasAttribute('data-wide') && b.every((x) => x.scrollWidth <= x.clientWidth + 1 && x.offsetHeight < 40) && (!narrow || (st.every((x) => x.offsetWidth >= 48) && new Set(st.map((x) => Math.round(x.getBoundingClientRect().left))).size <= 4)) && st.every((x) => x.offsetHeight >= 80 || getComputedStyle(x.querySelector('.stack-d') || x).display === 'none' || !x.querySelector('.stack-d')); }],
   ['many', 'about 1,300 open to-dos: a folder stands for many, the key says how many, and the sheet stays small', () => { const n = Number((document.querySelector('.pg-board .claim')?.textContent || '').replace(/\D/g, '')); return n > 1200 && document.querySelectorAll('.tickets .tk').length <= 4 * 48 && /1 folder = up to [\d,]+ to-dos/.test(document.querySelector('.pg-board .unit-key')?.textContent || '') && document.querySelectorAll('.prog *').length < 4000; }],
 ]) {
   const other = await ctx.newPage(); other.on('pageerror', (e) => errs.push(`${data}: ${e.message}`)); other.on('console', (m) => { if (m.type() === 'error') errs.push(`${data}: ${m.text()}`); });

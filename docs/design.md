@@ -239,7 +239,9 @@ say, the page says so or leaves the part out.
    place: who said it, where and when, their words, the to-do and the way to the message. Without evidence the claim
    is the count ("16 done in 7 areas"). Under it the areas of what was done are folders, each as big as its share,
    with the faces of the people on its to-dos (never the owner). More than six areas show three and a chip for the
-   rest. Nothing done: the pup asleep and one line.
+   rest. Nothing done: the pup asleep and one line. A folder opened by its name is part of the page's flow, so what
+   is under it moves down: a row of the rack, or for the spotlight's own folder a block after the spotlight and
+   before its message.
 2. **The shelf.** Every done to-do is a sticker (its area's folder, a paw with no area, a star when it mattered) in a
    column for its day and a band for its impact; what has no rating is its own band, Not rated. Under a working day
    the record holds meetings for, a dot: green when focused (a free stretch of two hours or more, at most two switches
@@ -255,32 +257,45 @@ say, the page says so or leaves the part out.
    different times the rows are spans. A to-do with no first day is Unknown, never Same day.
 5. **Done against open** by area and by work type: a small folder a to-do, filled when done, an outline while open,
    either side of the area's own folder. The rows the claim names stand out: their name heavier, the side it speaks
-   of drawn larger.
+   of drawn larger. Past twelve to a side the picture is to scale (see below).
 6. **What came in.** By the tool it came through, and a coin for each in the group that says who started it: asked of
    you, you started, unknown. To-dos snoozed or set aside since still came in. What the record held on its first day is
    where the count starts, as for the pile: when the record began inside the range, the part says the day it counts
-   from.
+   from. Past sixty the coins are to scale (see below).
 7. **The pile.** A stack of paper for the day before the range and for each day's end, as tall as its count. The chip
    says what came in, what was done and what neither explains (snoozes, Not mine, put back: the record keeps no day
-   for them), without naming a cause.
+   for them), without naming a cause. A stack's number stays on one line: a count of four figures gets four stacks to
+   a row on a phone, on one height scale. A stack too short to hold what came in and went under its number leaves
+   them to its card.
 8. **Open by state.** Each state under its own mark and name, as Work shows it; a folder a to-do with the days it has
    been open written on it, oldest first. A to-do with no first day shows a question mark.
 9. **Open over a week.** A calendar page for each to-do open eight days or more, the pup asleep on top until one is
    lifted, and Go through, which walks them oldest first.
+
+**To scale.** A picture never rounds a count up. Where a mark stands for several (`unitFor`, `marksOf` in
+`app/progress.mjs`), a count is whole marks and the share of one more: that mark stays whole and faint and is filled
+only to its share (a sliver at the least), and the exact count stands beside the run. So five at fifty to a coin is a
+tenth of a coin with "5" beside it, and a tool's coin still shows whose it is. The key says the unit exactly ("1 mark
+= 50 to-dos"). Where a mark gathers to-dos instead (the shelf past its rows, open folders, calendar pages), the key
+says "up to".
 
 Days before the record began are hatched and show a dash, never a zero. On the record's first day the first to-dos
 are the starting pile: the page shows what was done and leaves every comparison until there is an earlier day.
 
 **One card.** An object of a picture (a folder, a sticker, a day, a tool, a stack, a calendar page) has a card: on
 hover, on keyboard focus, or pinned by a press or tap. It is the surface Work's title uses for its counts, one element
-that moves from object to object. It sits over or under its object, inside the sheet, clear of a phone's tab tray, and
-never over the claim of the object's own part. Every to-do a card, an opened folder or the message names is a link
-that opens that to-do in Work (a done one the page no longer holds opens its earlier summary). No card opens another
-card. An area's name under its folder opens the folder in place, under its own row. Escape puts away the card, then
+that moves from object to object. It sits over or under its object (beside it in a short window; under the claim and
+its message chip for the spotlight's folder on a phone), inside the sheet, clear of a phone's tab tray, never over the
+object it is for, and never over the claim of the object's own part. A pinned card with no room on the screen has the
+sheet scroll to make it. Every to-do a card, an opened folder or the message names is a link that opens that to-do in
+Work: its title has two lines to say which it is, and on a phone its day goes under it. A finish the page knows only
+from the record of what was done (up to five weeks back) opens in Work too, as what was recorded: its day, area and
+outcome, with nothing to change. A grouped card of open to-dos names their state with the app's mark. No card opens
+another card. An area's name under its folder opens the folder in place, under its own row. Escape puts away the card, then
 whatever is open.
 
-**Keyboard and screen readers.** Each picture is one tab stop and the arrow keys move between its objects; Enter pins
-a card and goes into it. Every object says what it stands for (its `aria-label` is the picture's words), and the card
+**Keyboard and screen readers.** Each picture is one tab stop (the first object the record has: a week before the
+record began is no stop) and the arrow keys move between its objects; Enter pins a card and goes into it. Every object says what it stands for (its `aria-label` is the picture's words), and the card
 is announced when it shows.
 
 **Motion.** An object lifts under the pointer (transform only, the kit's duration and ease, so a fast pointer only

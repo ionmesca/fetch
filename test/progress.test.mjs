@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bundled, closedIn, movedOf, progressOf, rangeOf, spotlightOf, startOf } from '../app/progress.mjs';
+import { bundled, closedIn, marksOf, movedOf, progressOf, rangeOf, spotlightOf, startOf, unitFor } from '../app/progress.mjs';
 
 const TODAY = '2026-12-04'; // a Friday
 const LINE = 'Moved: Nora updated 3 sites after your reply. | Nora Reed | 2026-12-02 | "Your reply settled it. Shipped on all 3 sites." | https://example.slack.com/archives/C0/p1';
@@ -52,6 +52,19 @@ test('the record begins on the first day anything was seen or done; many become 
   assert.equal(few.u, 1); assert.equal(few.groups.length, 3);
   assert.equal(many.u, 50); assert.equal(many.groups.length, 26); assert.equal(many.groups.flat().length, 1300);
   assert.deepEqual(bundled([1, 2, 3, 4, 5], 2), { u: 5, groups: [[1, 2, 3, 4, 5]] });
+});
+
+test('a picture to scale never rounds a count up: whole marks, and the fraction of one more', () => {
+  assert.equal(unitFor(12, 12), 1); assert.equal(unitFor(64, 60), 2); assert.equal(unitFor(1300, 12), 200);
+  assert.deepEqual(marksOf(4), { whole: 4, part: 0 }, 'unscaled, a mark each');
+  assert.deepEqual(marksOf(5, 50), { whole: 0, part: 0.1 }, 'five at fifty to a mark is a tenth of one, not a mark');
+  assert.deepEqual(marksOf(11, 2), { whole: 5, part: 0.5 });
+  assert.deepEqual(marksOf(1300, 200), { whole: 6, part: 0.5 });
+  assert.deepEqual(marksOf(0, 200), { whole: 0, part: 0 });
+  // four done and one done are not the same picture under one key, and neither is a whole mark
+  const four = marksOf(4, 200), one = marksOf(1, 200);
+  assert.ok(four.part > one.part && four.whole === 0 && one.whole === 0);
+  for (const [n, u] of [[1298, 50], [3, 50], [53, 2], [7, 5]]) { const m = marksOf(n, u); assert.ok(Math.abs((m.whole + m.part) * u - n) < 1e-9); }
 });
 
 test('people per area: everyone on its done to-dos once, the areas most done first, with what is still open there', () => {

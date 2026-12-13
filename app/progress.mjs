@@ -12,6 +12,8 @@
 //   spotlightOf(done, today)         the finished to-do the page opens on: the latest high-impact one with evidence
 //   startOf(lists)                   the day the record began: the first day anything in it was seen or done
 //   bundled(items, cap)              many as few: at most `cap` marks, each standing for 1, 2, 5, 10… of the list
+//   unitFor(peak, cap), marksOf(n, u) a picture to scale: the unit at which `peak` fits in `cap` marks, and a count as
+//                                    whole marks and the fraction of one more, so a picture never rounds a count up
 //   closedIn(x)                      the tool a done to-do is known to have been closed in, or null
 //   progressOf({ today, days, cols, open, aside, record, met })
 //                                    everything the nine moments and their cards show, each number with its to-dos
@@ -74,6 +76,14 @@ export function bundled(items, cap) {
   const u = UNITS.find((v) => Math.ceil(items.length / v) <= cap) || UNITS[UNITS.length - 1], groups = [];
   for (let i = 0; i < items.length; i += u) groups.push(items.slice(i, i + u));
   return { u, groups };
+}
+/** The unit (1, 2, 5, 10…) at which a count of `peak` is drawn in at most `cap` marks. */
+export const unitFor = (peak, cap) => UNITS.find((v) => Math.ceil(peak / v) <= cap) || UNITS[UNITS.length - 1];
+/** A count drawn to scale at `u` to a mark: so many whole marks, and the fraction of one more for what is left over.
+ * whole + part is exactly n / u: five at fifty to a mark is a tenth of one mark, never a whole one. */
+export function marksOf(n, u = 1) {
+  const whole = Math.floor(n / u);
+  return { whole, part: (n - whole * u) / u };
 }
 /** Where a done to-do is known to have been closed: GitHub when it merged a pull request, else the tool of the
  * automation's own closing. The tool a to-do came in through is not where it was closed, so it is never used here. */

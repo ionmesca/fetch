@@ -208,7 +208,7 @@ button.st .ico{opacity:0;transition:opacity var(--ls-hover-out)}
 /* the state, and the menu that sets it: its box and its name, a quiet button that reads as a property */
 .st-pick{--k-font:var(--ls-text-s);display:inline-flex;align-items:center;gap:var(--ls-space-xs);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-medium);color:var(--ls-neutral-10)}
 .f-top .k-button.st-pick{padding-inline:var(--ls-space-s);margin-inline-start:calc(-1 * var(--ls-space-s))}
-span.st-pick{padding:var(--ls-space-xxs) var(--ls-space-s)}
+span.st-pick{padding:var(--ls-space-xxs) var(--ls-space-s);white-space:nowrap}
 .st-pick .ico{color:var(--ls-neutral-8)}
 .focus .f-title{margin:0;font-size:var(--ls-text-l);line-height:var(--ls-leading-l);font-weight:var(--ls-weight-heavy);letter-spacing:var(--ls-tracking-tight);overflow-wrap:anywhere;text-wrap:balance;outline:none}
 /* The properties: one line of what it is, one of when (its plan, then its due day). */
@@ -769,6 +769,12 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 /* A tool's mark on a white disc (kit gap: a coin). */
 .coin{--coin:var(--ls-space-xl);display:inline-grid;place-items:center;flex:none;inline-size:var(--coin);block-size:var(--coin);border-radius:var(--ls-radius-full);background:var(--ls-neutral-1);box-shadow:var(--ls-shadow-s);color:var(--ls-neutral-8);font-size:calc(var(--coin) * .6);line-height:0}
 .coin .ico{inline-size:1em;block-size:1em}
+/* A count drawn to scale ends in the share of one more mark (main.js, share): the mark stays whole and faint, and is
+   filled only to its share ([data-share]). A coin keeps its tool's mark; a folder is drawn twice, the share over the faint whole. */
+.coin[data-share]{background:linear-gradient(to right,var(--ls-neutral-1) calc(var(--f) * 100%),transparent 0);box-shadow:inset 0 0 0 var(--ls-border-s) var(--ls-neutral-6)}
+.art-f[data-share]{position:relative}
+.art-f[data-share]>.folder:first-child{fill:none;opacity:.4}
+.art-f[data-share]>.folder:last-child{position:absolute;inset:0;clip-path:inset(0 calc((1 - var(--f)) * 100%) 0 0)}
 /* Whether a working day was focused: a green dot; scattered, an amber ring. */
 .pc-f .fdot{margin-inline-end:var(--ls-space-xs)}
 .fdot{display:inline-block;flex:none;inline-size:var(--ls-space-s);block-size:var(--ls-space-s);border-radius:var(--ls-radius-full)}
@@ -801,8 +807,6 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .spot{display:flex;align-items:center;justify-content:center;gap:calc(var(--ls-space-xxl) * 1.25);inline-size:100%}
 .rack[data-solo]{flex:none;inline-size:auto}
 .rack[data-solo] .pocket{inline-size:calc(var(--ls-space-xxl) * 4.5)}
-.rack[data-solo] .opened{position:absolute;inset-inline:0;inset-block-start:100%;z-index:1}
-.spot{position:relative}
 .spot-say{inline-size:min(54%,calc(var(--ls-space-xxl) * 11));text-align:start}
 .spot-say p{margin:var(--ls-space-l) 0 0}
 .pocket[data-big] .pk-art{inline-size:100%;padding-block-start:var(--ls-space-xl)}
@@ -841,7 +845,10 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .todo-ls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ls-space-xs)}
 .todo-l{display:flex;align-items:center;gap:var(--ls-space-xs);inline-size:100%;min-block-size:calc(var(--ls-space-xl) + var(--ls-space-s));padding:var(--ls-space-xs) var(--ls-space-s);border:0;border-radius:var(--ls-radius-l);background:var(--ls-quiet);color:var(--ls-neutral-10);font:inherit;font-weight:var(--ls-weight-medium);text-align:start;cursor:pointer;transition:background-color var(--ls-hover-out)}
 .opened[data-kind="folder"] .todo-l{background:var(--ls-neutral-1)}
-.todo-t{flex:1 1 0;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* The title has two lines to say which to-do it is; what follows it (a day, a star, a tool) stands beside it on a wide
+   sheet and under it on a narrow one, where the tool's coin, already on the folder, is left out. */
+.todo-w{flex:1 1 0;min-inline-size:0;display:flex;align-items:center;gap:var(--ls-space-xs)}
+.todo-t{flex:1 1 0;min-inline-size:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .todo-m{flex:none;display:inline-flex;align-items:center;gap:var(--ls-space-xs);font-weight:var(--ls-weight-regular);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8)}
 .todo-m .art{font-size:var(--ls-text-m)}
 .todo-m .coin{--coin:var(--ls-space-l)}
@@ -928,7 +935,12 @@ li.wk{padding-inline:var(--ls-space-s)}
 .wg-type{display:grid;place-items:center;block-size:var(--ls-space-l);color:var(--ls-neutral-8)}
 .wg-pivot>span:last-child{max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wg-run{display:flex;min-inline-size:0;font-size:calc(var(--ls-space-l) - var(--ls-space-xxs))}
-.wg-run[data-side="done"]{flex-direction:row-reverse}
+.wg-run[data-side="done"],.wg-run[data-side="done"] .wg-m{flex-direction:row-reverse}
+.wg-run{align-items:center}
+.wg-m{display:flex;flex:0 1 auto;min-inline-size:0}
+.wg-run[data-side="done"] .art-f[data-share]>.folder:last-child{clip-path:inset(0 0 0 calc((1 - var(--f)) * 100%))}
+.wg-run .art-f[data-share]{flex:none}
+.wg-n{flex:none;margin-inline:var(--ls-space-xs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);font-weight:var(--ls-weight-medium);color:var(--ls-neutral-9)}
 .wg-row[data-named] .wg-pivot>span:last-child{font-weight:var(--ls-weight-heavy);color:var(--ls-neutral-10)}
 .wg-row[data-named~="done"] .wg-run[data-side="done"],.wg-row[data-named~="open"] .wg-run[data-side="open"]{font-size:calc(var(--ls-space-l) + var(--ls-space-xxs))}
 .wg-run .art-f{flex:0 1 auto;min-inline-size:var(--ls-space-xs)}
@@ -942,6 +954,9 @@ li.wk{padding-inline:var(--ls-space-s)}
 .stream{flex:1 1 0;min-inline-size:calc(var(--ls-space-xxl) * 4)}
 .stream b{font-size:var(--ls-text-m);line-height:var(--ls-leading-m)}
 .coins{display:flex;flex-wrap:wrap;gap:var(--ls-space-xs)}
+.coins[data-scaled]{gap:var(--ls-space-s) var(--ls-space-m)}
+.coin-run{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-xs);max-inline-size:100%}
+.coin-run b{font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-heavy)}
 
 /* 7. The pile: a stack of paper at each day's end, as tall as its count, its number on the top sheet. */
 .stacks{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));align-items:end}
@@ -954,6 +969,11 @@ li.wk{padding-inline:var(--ls-space-s)}
 .stack-d em+em{color:var(--ls-success)}
 .pt[aria-expanded="true"]{background:var(--ls-quiet-strong)}
 .pt[aria-expanded="true"] .stack-d{opacity:1}
+.stack b{white-space:nowrap}
+/* A stack too short to hold what came in and what went under its number leaves them to its card, which says both.
+   5rem is the number's box and the two changes: --ls-space-xl and --ls-space-xxl. */
+.stack{container:stack/size}
+@container stack (height < 5rem){.stack-d{display:none}}
 .pt[data-before] .stack{border-style:dashed;block-size:var(--ls-space-xl)}
 
 /* 8. Open by state: a folder a to-do in its area's colours, the days it has been open written on it. */
@@ -995,6 +1015,7 @@ li.wk{padding-inline:var(--ls-space-s)}
 .pr-card:popover-open{display:flex}
 .pc-h{display:flex;align-items:flex-start;gap:var(--ls-space-xs);min-inline-size:0}
 .pc-h strong{flex:1 1 0;min-inline-size:0;display:flex;align-items:center;gap:var(--ls-space-xs);overflow-wrap:anywhere;font-weight:var(--ls-weight-heavy)}
+.pc-st{display:inline-flex;align-items:center;gap:var(--ls-space-xs)}
 .pc-h .k-button{flex:none;margin:calc(-1 * var(--ls-space-xs)) calc(-1 * var(--ls-space-xs)) calc(-1 * var(--ls-space-xs)) 0}
 .pc-l{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-xs);margin:0;min-inline-size:0;color:var(--ls-neutral-9);overflow-wrap:anywhere}
 .pc-l>.art{font-size:var(--ls-space-l)}
@@ -1065,8 +1086,6 @@ li.wk{padding-inline:var(--ls-space-s)}
   .spot-say{inline-size:100%;text-align:center}
   .spot-say .claim{margin-inline:auto}
   .rack[data-solo] .pocket{inline-size:calc(var(--ls-space-xxl) * 3)}
-  .rack[data-solo] .opened{position:relative;inset:auto}
-  .rack[data-solo]{inline-size:100%}
   .jacket>.art{font-size:var(--ls-space-xl)}
   .slip{border-width:var(--ls-border-m);font-size:var(--ls-space-m)}
   .pocket,.opened{order:var(--o3)}
@@ -1076,6 +1095,9 @@ li.wk{padding-inline:var(--ls-space-s)}
   .pk-name b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:break-word;text-align:center}
   .opened{padding:var(--ls-space-m)}
   .todo-ls{grid-template-columns:minmax(0,1fr)}
+  .todo-w{flex-direction:column;align-items:flex-start;gap:0}
+  .todo-t{flex:none;inline-size:100%}
+  .todo-m .coin{display:none}
   .opened blockquote{font-size:var(--ls-text-m);line-height:var(--ls-leading-m)}
   .sh-names{inline-size:var(--ls-space-xxl)}
   .medal{font-size:calc(var(--ls-space-xxl) * 1.75)}
@@ -1087,6 +1109,11 @@ li.wk{padding-inline:var(--ls-space-s)}
   .run>span{flex-basis:calc(var(--ls-space-l) + var(--ls-space-xxs))}
   .wg-h,.wg-row{grid-template-columns:minmax(0,1fr) calc(var(--ls-space-xxl) * 2) minmax(0,1fr);gap:var(--ls-space-xs)}
   .wg-run{font-size:var(--ls-space-m)}
+  /* to scale, a run's count goes under its folders: a side of a narrow row has no room for both abreast */
+  .wg-run[data-scaled]{flex-direction:column;align-items:flex-start;gap:0}
+  .wg-run[data-scaled][data-side="done"]{align-items:flex-end}
+  .wg-run[data-scaled] .wg-m{max-inline-size:100%}
+  .wg-run[data-scaled] .wg-n{margin-inline:0}
   .wg-row[data-named~="done"] .wg-run[data-side="done"],.wg-row[data-named~="open"] .wg-run[data-side="open"]{font-size:calc(var(--ls-space-m) + var(--ls-space-xxs))}
   .coin{--coin:calc(var(--ls-space-xl) + var(--ls-space-xxs))}
   .stacks{grid-template-columns:repeat(min(var(--n),8),minmax(0,1fr));row-gap:var(--ls-space-l)}
@@ -1095,6 +1122,10 @@ li.wk{padding-inline:var(--ls-space-s)}
   .sleeper{inline-size:calc(var(--ls-space-xxl) * 1.75);block-size:calc(var(--ls-space-xxl) * 1.75)}
   .leaf{min-block-size:calc(var(--ls-space-xxl) * 1.5)}
   .leaf>span{inline-size:var(--ls-space-xxl);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
+}
+/* A count of four figures does not fit a stack an eighth of a phone wide: four stacks to a row, on one height scale. */
+@container prog (width < 480px){
+  .stacks[data-wide]{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 /* Before the record has a day: the pup and one line where the page will be. */
 .win-empty{margin:0}
