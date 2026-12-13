@@ -162,15 +162,30 @@ const toolOf = (url) => { let host = ''; try { host = new URL(url).host; } catch
 const LOGOS = { slack: 'slack', notion: 'notion', linear: 'linear', github: 'github', 'google calendar': 'google-calendar', calendar: 'google-calendar', gmail: 'gmail', claude: 'claude', 'claude code': 'claude-code', cursor: 'cursor', figma: 'figma', jira: 'jira', confluence: 'confluence', atlassian: 'atlassian', 'google drive': 'google-drive', drive: 'google-drive', 'google meet': 'google-meet', zoom: 'zoom', loom: 'loom', 'microsoft teams': 'microsoft-teams', teams: 'microsoft-teams', outlook: 'outlook', discord: 'discord', asana: 'asana', trello: 'trello', webflow: 'webflow' };
 const logoOf = (name, url) => LOGOS[String(name || '').toLowerCase()] || toolOf(url);
 
-/** A sticker for an area with none on record, from words in its name. */
-const AREA_MARKS = [[/design system|kit|component/i, '🧩'], [/\bai\b|agent|automation/i, '✨'], [/dashboard/i, '📊'], [/statement|report/i, '🧾'], [/web|site|brand/i, '🌐'], [/plan|roadmap|okr/i, '🧭'], [/help|support|docs/i, '🛟'], [/feedback|research|insight/i, '💬'], [/hiring|team|people/i, '👥']];
-const areaMark = (name) => AREA_MARKS.find(([re]) => re.test(name))?.[1] || '📁';
-
 /** An area's sticker as the record has it, cut to its first character as a reader sees it (one emoji, however many
  * code points): the property is free text that the automation or anyone with the record can write, and the page
  * shows it beside every to-do of the area. */
 const SEG = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const oneMark = (s) => { const first = SEG.segment(String(s || '').trim())[Symbol.iterator]().next().value?.segment || ''; return /[<>&"'\s]/.test(first) ? '' : first; };
+/**
+ * Each area's sticker, area → one emoji or null, from every row of the area (open, closed and done earlier): rows of
+ * one area may carry different stickers, and the answer must not hang on the order they were read in. The sticker
+ * of the open row changed last (`Last updated`, else when it was created) among those that carry one; with no such
+ * row, the sticker most of its rows carry (of two as common, the one changed last). An area whose rows carry none has
+ * null: the page then goes by the area's name (sets.mjs, folderOf), the one place words become pictures.
+ */
+function areaStickers(rows) {
+  const byArea = new Map(), when = (t) => Date.parse(t.updated || t.created || '') || 0, latest = (list) => list.reduce((a, b) => (when(b) > when(a) ? b : a));
+  for (const t of rows) if (t.area) { let list = byArea.get(t.area); if (!list) byArea.set(t.area, list = []); list.push(t); }
+  const out = {};
+  for (const [area, list] of byArea) {
+    const marked = list.filter((t) => t.sticker), open = marked.filter((t) => !CLOSED.has(t.state));
+    if (open.length || !marked.length) { out[area] = open.length ? latest(open).sticker : null; continue; }
+    const groups = new Map(); for (const t of marked) groups.set(t.sticker, [...(groups.get(t.sticker) || []), t]);
+    out[area] = [...groups].sort(([x, a], [y, b]) => b.length - a.length || when(latest(b)) - when(latest(a)) || (x < y ? -1 : 1))[0][0];
+  }
+  return out;
+}
 
 /** How much a to-do matters (`Impact`, set by the automation by the person's rules): high, medium, low, or null. */
 const impactOf = (v) => ({ high: 'high', medium: 'medium', low: 'low' })[String(v ?? '').trim().toLowerCase()] || null;
@@ -187,7 +202,7 @@ function todoOf(r) {
     next: txt(r['Next step']), context: txt(r.Context), decided: semis(r.Decided), open: semis(r['Still open']), outcome: txt(r.Outcome),
     links: lines(r.Links), related: lines(r['Related work']),
     partOf: list(r['Part of']).map(pageId), parts: list(r.Parts).map(pageId), follows: list(r.Follows).map(pageId), meeting: list(r.Meeting).map(pageId),
-    locked: list(r['Person-locked fields']), reasons: txt(r['Field reasons']), created: date(r, 'Created at') || valid(r.createdTime), doneAt: date(r, 'Done at'),
+    locked: list(r['Person-locked fields']), reasons: txt(r['Field reasons']), created: date(r, 'Created at') || valid(r.createdTime), updated: date(r, 'Last updated'), doneAt: date(r, 'Done at'),
     came: valid(r.createdTime) || date(r, 'Created at'), // when the row was written: `Created at` is the source's time, which can be days before
   };
 }
@@ -468,12 +483,15 @@ export function toPage(raw, opts = {}) {
     const m = meetingFor(t, p);
     if (m && !meetingDrafts.has(m.id)) meetingDrafts.set(m.id, p);
   }
+  // A prep's connections: the open to-dos linked to its meeting (`todos`), the one its draft is on first.
+  const todosByMeeting = new Map();
+  for (const t of todos) if (!CLOSED.has(t.state)) for (const id of t.meeting) { let arr = todosByMeeting.get(id); if (!arr) { arr = []; todosByMeeting.set(id, arr); } arr.push(t.id); }
   const block = (k) => (m) => {
     const s = minOfDay(m.start), e = m.end && keyOf(m.end) === k ? minOfDay(m.end) : m.end ? 24 * 60 : s + 30;
     const b = { s, e: Math.max(e, s + 15), at: tm(m.start), title: m.title };
     const draft = meetingDrafts.get(m.id), text = draft?.text || m.prep;
     if (text && m.id && !m.focus && m.end && new Date(m.end) > nowAt) {
-      b.prep = { id: m.id, day: k, text, url: m.link, people: m.attendees.filter(notMe).map(who), draft: draft?.id, todo: draft?.todo };
+      b.prep = { id: m.id, day: k, text, url: m.link, people: m.attendees.filter(notMe).map(who), draft: draft?.id, todo: draft?.todo, todos: [...new Set([draft?.todo, ...(todosByMeeting.get(m.id) || EMPTY)].filter(Boolean))] };
     }
     return b;
   };
@@ -496,9 +514,7 @@ export function toPage(raw, opts = {}) {
 
   const named = new Set([...items.flatMap((t) => [...t.people, t.start.to]), ...closed.flatMap((x) => [...x.people, x.moved?.who])].filter(Boolean));
   const people = Object.fromEntries([...named].filter((n) => directory[n]).map((n) => [n, directory[n]]));
-  const areas = {};
-  for (const t of [...todos, ...past]) if (t.area && !areas[t.area]) areas[t.area] = t.sticker || null; // an area only earlier done work is in keeps its sticker too
-  for (const a of Object.keys(areas)) areas[a] ||= areaMark(a);
+  const areas = areaStickers([...todos, ...past]); // an area only earlier done work is in keeps its sticker too
   const readAt = opts.readAt || nowAt.toISOString();
   const run = runOf(raw.runs || []);
   return {

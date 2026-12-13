@@ -10,11 +10,12 @@ import { toast } from '../vendor/kit/components/toast/behaviour.js';
 import { DAY_END, DAY_START, addDays, busyMinutes, dayLong, dayShort, daysApart, earlierPages, fit, hm, isWorkday, keyOf as dayKey, nextWorkday, parseSnooze, span, whenText, workdayFrom } from './days.mjs';
 import { IMPACT, LEVELS, shelfFit, waited } from './signals.mjs';
 import { RANGES, STATES, bundled, closedIn, marksOf, progressOf, rangeOf, startOf, unitFor } from './progress.mjs';
-import { palette, DOODLES, MOTIF_NAMES, THEMES, doodle, doodleAt, doodlePaper, folder, folderOf, hash, jacket } from './sets.mjs';
+import { palette, DOODLES, MOTIF_NAMES, OWN, OWN_PICTURES, PLAIN, THEMES, doodle, doodleAt, doodlePaper, folder, folderOf, hash, jacket, pairOf } from './sets.mjs';
 import { playPup } from './play.mjs';
 import { fetchedOf, isOpeningDay, lookOf, nothingFetched, toolsOf } from './fetched.mjs';
 import * as edit from './changes.mjs';
-import { GROUPS, LISTS, NAME, PRI, RS, byDay as dayOrder, groupsOf, inWalk, listControls, live, oldFolds, onToday as isOnToday, overdue, partOf, readyOf, scopeOf, stateOf } from './groups.mjs';
+import { briefOf, shortUrl, webUrl } from './text.mjs';
+import { GROUPS, LISTS, NAME, PRI, RS, byDay as dayOrder, dayOf as dayOfTodo, groupsOf, inWalk, listControls, live, oldFolds, onToday as isOnToday, overdue, partOf, readyOf, scopeOf, stateOf } from './groups.mjs';
 import { PUP_ICON, MARK_DEFS, SCENE_DEFS } from '../pup/scene-defs.gen.mjs';
 
 /** The page, started on `SRC`, the source (app/record/index.mjs). Called once. (The body is not indented: it holds
@@ -56,8 +57,8 @@ const num = (n) => NUM.format(n);
 const plural = (n, one, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
 /** A sticker: an emoji that stands for a kind of thing. Never a state: the box is. */
 const emo = (e) => (e ? `<span class="emo" aria-hidden="true">${esc(e)}</span>` : '');
-/** An area's folder (sets.mjs): the motif its record sticker names, else a word in its name, else a stable pick from
- * its name. "No area" has none. */
+/** An area's folder (sets.mjs, folderOf): the picture its record sticker names, else a word in its name, else the
+ * plain folder or a stable pick among the neutral pictures. "No area" has none. */
 const folderNo = (a) => folderOf(a, D.areas?.[a]);
 const areaMark = (a) => (a && !/^No /.test(a) ? `<span class="area-m" aria-hidden="true">${folder(folderNo(a))}</span>` : '');
 /** A kind of work as its icon; a kind the page does not know keeps the tag. Each name written out, so the build packs it. */
@@ -124,10 +125,11 @@ function personOf(m) {
 }
 const withPerson = (p) => DB.items.filter((t) => live(t) && t.people.includes(p));
 
-/** The day a to-do is on: today when it is prepared for today, else the coming day it was put on, else none. */
-const dayOf = (t) => (onToday(t) ? D.today : t.day && t.day > D.today ? t.day : null);
+/** The day a to-do is on, where Plan ahead shows it (groups.mjs, dayOf): on a day off, what is prepared for today is
+ * on the first working day shown. */
+const dayOf = (t) => dayOfTodo(t, D.today);
 /** Suggested slots, id → { day, s, e }: on each day, what is on it and has no time of the person's own goes into the gaps,
- * messages first; today from now on. */
+ * messages first; today from now on, any other day from its start. */
 let SUG = {}, planDB = null, planNow = null, planDays = null;
 function plan() {
   if (planDB === DB && planNow === S.now && planDays === DAYS) return;
@@ -506,7 +508,7 @@ function ready(t) {
   const prep = meet && s.prep && meetingPreps().find((p) => p.draft === s.prep);
   const button = s.then ? swapBtn(copied ? s.then : s.act, copied ? s.act : s.then, 'main', id, { lead: ['message', 'brief'].includes(leadKind(t)) }) : `<button type="button" class="k-button lead-b" data-variant="ghost" data-size="s" data-do="main" data-id="${esc(id)}"${leadKind(t) === 'copy' ? ' data-lead' : ''}>${icon('copy')}${esc(s.act)}</button>`;
   const where = meet?.url ? outBtn('Open meeting', meet.url, { mark: tool('google-calendar') }) : go && s.url && s.url !== t.trail?.[t.trail.length - 1]?.url ? outBtn(go, s.url, { mark: tool(hostTool(s.url)) }) : '';
-  return `<div class="prep" data-ready="${k}">${message ? destination(s) : `<p class="prep-h">${readyArt(k === 'prep' && s.kind === 'review' ? 'review' : k)}<b>${label}</b>${to ? `<span class="soft">for ${esc(to)}</span>` : ''}</p>`}${meet ? `<p class="meet">${tool('google-calendar')}<b>${esc(meet.title)}</b><span class="soft">${meet.day === D.today ? 'Today' : dayShort(meet.day)}${meet.s != null ? ` · ${hm(meet.s)}${meet.e != null ? `–${hm(meet.e)}` : ''}` : ''}</span></p>` : ''}<div class="draft"${long && !whole ? ' data-short' : ''}>${meet ? prepText(text) : paras(text, k !== 'reply' && k !== 'nudge')}</div>${long ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="fold" data-arg="p:${esc(id)}" aria-expanded="${whole}">${whole ? 'Show less' : 'Read full draft'}${icon('chevron-down')}</button>` : ''}<div class="f-acts">${button}${where}${prep ? readButton(prep) : ''}</div></div>`;
+  return `<div class="prep" data-ready="${k}">${message ? destination(s) : `<p class="prep-h">${readyArt(k === 'prep' && s.kind === 'review' ? 'review' : k)}<b>${label}</b>${to ? `<span class="soft">for ${esc(to)}</span>` : ''}</p>`}${meet ? `<p class="meet">${tool('google-calendar')}<b>${esc(meet.title)}</b><span class="soft">${meet.day === D.today ? 'Today' : dayShort(meet.day)}${meet.s != null ? ` · ${hm(meet.s)}${meet.e != null ? `–${hm(meet.e)}` : ''}` : ''}</span></p>` : ''}<div class="draft"${long && !whole ? ' data-short' : ''}>${k === 'prep' ? prepText(text) : paras(text, k !== 'reply' && k !== 'nudge')}</div>${long ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="fold" data-arg="p:${esc(id)}" aria-expanded="${whole}">${whole ? 'Show less' : 'Read full draft'}${icon('chevron-down')}</button>` : ''}<div class="f-acts">${button}${where}${prep ? readButton(prep) : ''}</div></div>`;
 }
 /** An agent's session, as the record has it now: its tool, its state and when it changed, what it was, its result,
  * the way in. One started on the page and not yet in the record is said as started by you. */
@@ -534,14 +536,16 @@ function next(t) {
   if (t.state === 'waiting' || !s.text || ready(t)) return '';
   return `<div class="prep"><p class="prep-h">${emo('👉')}<b>Next step</b></p><p>${linked(s.text)}</p></div>`;
 }
+/** A row of related work or a link: its mark (a tool's, or a state's), its words, for work its state, and the arrow
+ * out when it leads somewhere. `full`: the whole address, said on hover where the words are a shortened one. */
+const relRow = (sign, label, state, url, full = '') => { const inner = `<span class="rel-m">${sign}</span><span class="rel-t">${esc(label)}</span>${state ? `<span class="rel-s">${pic(state)}${NAME[state]}</span>` : ''}${url ? icon('arrow-up-right') : ''}`; return `<li>${url ? `<a class="rel" href="${esc(url)}" target="_blank" rel="noopener noreferrer"${full ? ` title="${esc(full)}"` : ''}>${inner}</a>` : `<span class="rel">${inner}</span>`}</li>`; };
 /** Related work (its parts, the tickets and pull requests it waits on, earlier agent sessions) and links, each a row
  * with its mark and, for work, its state. */
 function related(t) {
   const runs = t.kids.filter((k) => k.kind === 'agent'), work = [...t.kids.filter((k) => k.kind !== 'agent'), ...runs.slice(0, -1)], n = work.length + t.links.length;
   if (!n) return '';
-  const row = (sign, label, state, url) => { const inner = `<span class="rel-m">${sign}</span><span class="rel-t">${esc(label)}</span>${state ? `<span class="rel-s">${pic(state)}${NAME[state]}</span>` : ''}${url ? icon('arrow-up-right') : ''}`; return `<li>${url ? `<a class="rel" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${inner}</a>` : `<span class="rel">${inner}</span>`}</li>`; };
   const head = work.length && t.links.length ? 'Related work &amp; links' : work.length ? 'Related work' : 'Links';
-  return `<section class="sec"><h3 class="sec-l">${head} <span class="soft">${num(n)}</span></h3><ul class="rels" role="list">${work.map((k) => row(k.logo ? tool(k.logo) || mark(k.state) : mark(k.state), k.label, k.kind === 'part' || k.kind === 'follows' ? null : k.state, k.url)).join('')}${t.links.map((x) => row(toolOr(x.logo), x.label, null, x.url)).join('')}</ul></section>`;
+  return `<section class="sec"><h3 class="sec-l">${head} <span class="soft">${num(n)}</span></h3><ul class="rels" role="list">${work.map((k) => relRow(k.logo ? tool(k.logo) || mark(k.state) : mark(k.state), k.label, k.kind === 'part' || k.kind === 'follows' ? null : k.state, k.url)).join('')}${t.links.map((x) => relRow(toolOr(x.logo), x.label, null, x.url)).join('')}</ul></section>`;
 }
 /** The words to start an agent with, when no brief is ready: the to-do, its next step, what was said last, and where
  * its work is. Copy always takes the whole text, links and all. */
@@ -604,12 +608,24 @@ function readButton(p) {
   const read = prepRead(p);
   return `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="readprep" data-arg="${esc(prepKey(p))}" aria-pressed="${read}"${read ? ' title="Mark unread"' : ''}>${read ? icon('check') + 'Read' : 'Mark read'}</button>`;
 }
-// A named reference keeps its bare URL in the text copied from the draft.
+/** A prep's words as a brief (text.mjs, briefOf), wherever a prep is printed: a meeting's panel in Plan ahead, on a
+ * phone's day, and the ready part of its to-do. Each part keeps its heading. References (`Label | https://…`, or an
+ * address alone, shortened) are one group of links, drawn as a to-do's links are, each with the mark of the tool it
+ * opens in; `- ` lines are a list; every other line prints as written, an address inside it a link. Everything is
+ * escaped and only an http(s) address is a link. The text copied from the draft stays as written, addresses and all. */
+const briefLine = (line) => {
+  let out = '', at = 0;
+  for (const m of line.matchAll(/https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)]/gi)) {
+    const url = webUrl(m[0]);
+    out += esc(line.slice(at, m.index)) + (url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(m[0])}">${esc(shortUrl(url))}</a>` : esc(m[0]));
+    at = m.index + m[0].length;
+  }
+  return out + esc(line.slice(at));
+};
 function prepText(text) {
-  return text.trim().split(/\n\s*\n/).map((part) => {
-    const link = /^Read first\n([^|\n]+) \| (https:\/\/\S+)$/.exec(part);
-    return link ? `<div class="part-p prep-link"><b>Read first</b>${outBtn(link[1], link[2], { mark: tool(hostTool(link[2])) })}</div>` : paras(part, true);
-  }).join('');
+  const run = (r) => (r.kind === 'links' ? `<ul class="rels" role="list">${r.items.map((x) => relRow(toolOr(hostTool(x.url)), x.label || shortUrl(x.url), null, x.url, x.label ? '' : x.url)).join('')}</ul>` :
+    r.kind === 'list' ? `<ul class="brief-l">${r.items.map((x) => `<li>${briefLine(x)}</li>`).join('')}</ul>` : `<p>${r.lines.map(briefLine).join('<br>')}</p>`);
+  return briefOf(text).map(({ head, body }) => (head == null ? body.map(run).join('') : `<div class="part-p"><b>${esc(head)}</b>${body.map(run).join('')}</div>`)).join('');
 }
 function meetingBlock(b, today) {
   const p = personOf(b), n = p ? withPerson(p).length : 0, prep = b.prep;
@@ -620,15 +636,17 @@ function meetingBlock(b, today) {
   return `<div class="blk" data-kind="meeting"${today && b.e <= S.now ? ' data-past' : ''}${b.of > 2 ? ' data-tight' : ''}${active ? ' aria-current="true"' : ''} style="${pos(b)}" title="${esc(title)}">${open}${count}</div>`;
 }
 function meetingPanel(m) {
-  const p = m.prep, t = p.todo && item(p.todo);
+  const p = m.prep;
   const when = `${p.day === D.today ? 'Today' : dayShort(p.day)} · ${m.at}–${hm(m.e)}`;
   const who = p.people.length ? `<span class="meta-who">${avatars(p)}${esc(p.people.slice(0, 3).join(', '))}${p.people.length > 3 ? ' +' + num(p.people.length - 3) : ''}</span>` : '';
   const where = p.url ? outBtn('Open meeting', p.url, { mark: tool(hostTool(p.url)) }) : '';
-  const todo = t && live(t) ? `<button class="poolrow" type="button" data-do="show" data-id="${esc(t.id)}">${markOf(t)}<span>${esc(t.title)}</span>${icon('chevron-right')}</button>` : '';
+  // its connections: the open to-dos linked to the meeting, each a row that opens it here, as a card names a to-do
+  const todos = (p.todos || []).map(item).filter((t) => t && live(t));
+  const linkedTodos = todos.length ? `<div class="prep-for">${todos.map((t) => { const k = t.id !== p.todo && readyOf(t); return `<button type="button" class="todo-l" data-do="show" data-id="${esc(t.id)}">${pic(stateOf(t))}<span class="todo-w"><span class="todo-t">${esc(t.title)}</span>${k ? `<span class="todo-m">${readyArt(k)}</span>` : ''}</span>${icon('chevron-right')}</button>`; }).join('')}</div>` : '';
   return `${S.phone ? '<div class="scrim" data-do="meeting" aria-hidden="true"></div>' : ''}<article class="focus cal-prep panel" aria-labelledby="prep-title"${S.phone ? ' role="dialog" aria-modal="true"' : ''}>
     ${S.phone ? handle() : ''}<div class="f-top"><span class="prep-h">${readyArt('prep')}</span><h2 class="f-title" id="prep-title" tabindex="-1">${esc(m.title)}</h2><span class="grow"></span>${iconBtn('Close', 'meeting', '', icon('xmark'))}</div>
     <div class="f-body" data-pane="prep:${esc(p.id)}"><p class="meta"><span>${esc(when)}</span>${who}</p>
-      <div class="draft">${prepText(p.text)}</div><div class="f-acts">${where}<span class="grow"></span>${readButton(p)}</div>${todo}
+      <div class="draft">${prepText(p.text)}</div>${linkedTodos}<div class="f-acts">${where}<span class="grow"></span>${readButton(p)}</div>
     </div></article>`;
 }
 function toggleMeeting(id) {
@@ -1070,7 +1088,10 @@ function whenMark(t) {
   if (!live(t)) return '<span class="row-due"></span>';
   if (overdue(t)) return `<span class="row-due" data-over title="${esc(t.due.text)}">${icon('flag')}Late</span>`;
   if (t.due?.late) return `<span class="row-due" title="${esc(t.due.text)}">${icon('flag')}Due today</span>`;
-  if (onToday(t)) return `<span class="row-due" title="On today: prepared for today, or planned into it">${icon('sun-bright')}Today</span>`;
+  // on a day off, what is prepared says the day Plan ahead has it on
+  const day = onToday(t) && dayOf(t);
+  if (day && day !== D.today) return `<span class="row-due" title="Prepared: on ${dayShort(day)}, the next working day">${icon('calendar')}${dayShort(day).split(' ')[0]}</span>`;
+  if (day) return `<span class="row-due" title="On today: prepared for today, or planned into it">${icon('sun-bright')}Today</span>`;
   return '<span class="row-due"></span>';
 }
 /** A row of Work: its state's box, the title, what is ready (its sticker), the time mark, high priority; "On <name>"
@@ -1327,7 +1348,7 @@ const hasArea = (a) => !!a && !/^No /.test(a);
 const sticker = (a) => (hasArea(a) ? `<span class="art-f" aria-hidden="true">${folder(folderNo(a))}</span>` : drawn('paw'));
 const tile = (x) => `<span class="tile">${sticker(x.area)}${x.impact === 'high' ? drawn('star') : ''}</span>`;
 /** An area's two colours (sets.mjs, palette), for what is drawn in them: a calendar page, a small folder. */
-const inkOf = (a) => { if (!hasArea(a)) return ''; const [, paper, ink] = palette[folderNo(a) % palette.length]; return `--paper:${paper};--edge:${ink}`; };
+const inkOf = (a) => { if (!hasArea(a)) return ''; const [, paper, ink] = palette[pairOf(folderNo(a))]; return `--paper:${paper};--edge:${ink}`; };
 /** The share of one more mark, for a count drawn to scale (progress.mjs, marksOf): a sliver at the least, so a count
  * is never drawn as nothing. A mark given a share `f` stays whole and faint, filled only to its share ([data-share]), so a
  * tool's coin still shows whose it is. */
@@ -2133,7 +2154,7 @@ function renderSets() {
 <div class="k-card sheet sets" data-pane="sets">
 ${sec('A to-do’s box', `<div class="set-g">${BOX_KEY.map(([k]) => one(mark(k), NAME[k])).join('')}</div>`)}
 ${sec('Ready', `<div class="set-g">${Object.keys(RS).map((k) => one(readyArt(k), RS[k])).join('')}</div>`)}
-${sec('Areas', `${areas.length ? `<div class="set-g">${areas.map((a) => one(areaMark(a), a)).join('')}</div>` : ''}<div class="set-f">${THEMES.map((th, r) => `<span class="set-th">${th}</span>${MOTIF_NAMES.slice(r * 8, r * 8 + 8).map((m, c) => `<span title="${m}">${folder(r * 8 + c)}</span>`).join('')}`).join('')}</div>`)}
+${sec('Areas', `${areas.length ? `<div class="set-g">${areas.map((a) => one(areaMark(a), a)).join('')}</div>` : ''}<div class="set-f">${THEMES.map((th, r) => `<span class="set-th">${th}</span>${MOTIF_NAMES.slice(r * 8, r * 8 + 8).map((m, c) => `<span title="${m}">${folder(r * 8 + c)}</span>`).join('')}`).join('')}<span class="set-th">Plain</span>${palette.map((_, c) => `<span title="Plain">${folder(PLAIN + c)}</span>`).join('')}${OWN_PICTURES.length ? `<span class="set-th set-own">Own</span>${OWN_PICTURES.map((x, n) => `<span title="${esc(x.name)}"${n % 8 ? '' : ' data-first'}>${folder(OWN + n)}</span>`).join('')}` : ''}</div>`)}
 ${sec('People', `<div class="set-p">${Array.from({ length: DOODLES }, (_, i) => doodleAt(i)).join('')}</div>`)}
 ${sec('Kinds of work', `<div class="set-g">${TYPE_NAMES.map((t) => one(typeMark(t), t)).join('')}</div>`)}
 ${sec('Tools', `<div class="set-g">${SET_TOOLS.filter((t) => tool(t)).map((t) => one(tool(t), logoLabel(t))).join('')}${one(icon('inbox'), 'Any other')}</div>`)}
@@ -2614,7 +2635,7 @@ function applyKeepHot(els) { if (!els?.length) return; hasHot = true; for (const
 /** Text cut short by its box gets a title with the whole of it, so there is always a way to read it. */
 function readNameCut() {
   const cut = [];
-  for (const el of document.querySelectorAll('.vh:not(.work-head) h1,.work-head .set-name,.row-t,.row-a,.urgent-l>span,.ev-w>span,.bh-n,.upnext-t,.when,.links .k-button>span,.poolrow span,.ix span,.blk[data-kind="todo"] .blk-t,.allday,.tr-h,.kid span,.acted-t')) {
+  for (const el of document.querySelectorAll('.vh:not(.work-head) h1,.work-head .set-name,.row-t,.row-a,.urgent-l>span,.ev-w>span,.bh-n,.upnext-t,.when,.poolrow span,.ix span,.blk[data-kind="todo"] .blk-t,.allday,.tr-h,.kid span,.acted-t')) {
     if (!el.title && el.scrollWidth > el.clientWidth + 1) cut.push(el);
   }
   return cut;

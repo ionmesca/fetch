@@ -2,7 +2,7 @@
 //   node --test test/groups.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { FOCUS, GROUPS, LISTS, byDay, focusKey, groupsOf, inWalk, listControls, live, oldFolds, onToday, overdue, partOf, personKey, readyOf, scopeOf, stateOf } from '../app/groups.mjs';
+import { FOCUS, GROUPS, LISTS, byDay, dayOf, focusKey, groupsOf, inWalk, listControls, live, oldFolds, onToday, overdue, partOf, personKey, readyOf, scopeOf, stateOf } from '../app/groups.mjs';
 
 const TODAY = '2026-12-04';
 const todo = (id, over = {}) => ({ id, title: `To-do ${id}`, state: 'todo', pri: null, area: 'Design system', type: 'Review', people: [], due: null, ready: false, slot: null, start: { kind: 'do' }, ...over });
@@ -31,6 +31,22 @@ test('on today: prepared for today, or planned into it by the owner; late is pas
   assert.equal(onToday(todo('f', { ready: true, slot: at(600) }), TODAY), true, 'prepared, and planned today');
   assert.equal(onToday(todo('g', { ready: true, slot: at(600, '2026-12-02') }), TODAY), true, 'prepared, its plan on a day gone by: still to do today');
   assert.deepEqual([todo('a', { due: late }), todo('b', { due: dueToday }), todo('c')].map(overdue), [true, false, false]);
+});
+
+test('the day a to-do is on: today when prepared, the coming day it was put on, and from a day off the next working day', () => {
+  assert.equal(dayOf(todo('a', { ready: true }), TODAY), TODAY, 'prepared, on a working day');
+  assert.equal(dayOf(todo('b', { day: '2026-12-08' }), TODAY), '2026-12-08', 'put on a coming day');
+  assert.equal(dayOf(todo('c', { day: '2026-12-02' }), TODAY), null, 'a day gone by is no day');
+  assert.equal(dayOf(todo('d'), TODAY), null);
+  // a Saturday and a Sunday: what is prepared for today is done on Monday, where Plan ahead's days begin
+  for (const off of ['2026-12-05', '2026-12-06']) {
+    assert.equal(dayOf(todo('e', { ready: true }), off), '2026-12-07', `prepared on ${off}`);
+    assert.equal(onToday(todo('e', { ready: true }), off), true, 'and still today’s work, as Work says');
+    assert.equal(dayOf(todo('f', { ready: true, slot: at(600, off) }), off), off, 'the owner’s own time on the day off stays there');
+    assert.equal(dayOf(todo('g', { ready: true, slot: at(600, '2026-12-09') }), off), '2026-12-09', 'the owner’s plan for a later day');
+    assert.equal(dayOf(todo('h', { ready: true, slot: at(600, '2026-12-03') }), off), '2026-12-07', 'a plan gone by, still prepared');
+  }
+  assert.equal(dayOf(todo('i', { day: '2026-12-05' }), TODAY), '2026-12-07', 'put on a coming Saturday: the Monday after');
 });
 
 test('what is ready follows the draft’s kind, and nothing is ready once it was acted on', () => {

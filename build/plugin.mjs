@@ -1,5 +1,6 @@
 // THE PLUGIN'S PAGE. Builds the page template (build/page.mjs --template) and writes it into the plugin, where it is
-// committed: plugins/fetch/skills/setup/assets/fetch-page/ (index.html and the four app files) and SHA256SUMS.
+// committed: plugins/fetch/skills/setup/assets/fetch-page/ (index.html and the four app files) and SHA256SUMS. It also
+// writes the instructions' table of area pictures (scripts/area-pictures.mjs), which is committed beside them.
 //   node build/plugin.mjs            (pnpm build)
 // The template carries the open brand and an empty colleague directory (today-people.js is `{}`; faces fall back to
 // initials), and nothing else: it is committed, so with FETCH_BRAND or FETCH_PEOPLE set this script stops before it
@@ -27,4 +28,5 @@ if (bound.length) throw new Error(`build/plugin.mjs: the template's config block
 // files it publishes, and the files its page then serves, are these (scripts/check-files.py).
 const APP = ['app.css', 'app.js', 'kit-assets.js', 'today-people.js'];
 writeFileSync(`${page}/SHA256SUMS`, APP.map((f) => `${createHash('sha256').update(readFileSync(`${page}/${f}`)).digest('hex')}  ${f}\n`).join(''));
+execFileSync('node', [here('../scripts/area-pictures.mjs')], { stdio: 'inherit' });
 console.log(`plugins/fetch/skills/setup/assets/fetch-page: a ${(statSync(`${page}/index.html`).size / 1024).toFixed(0)} KB page, four files beside it and the list of their hashes. Commit them with the source that made them.`);

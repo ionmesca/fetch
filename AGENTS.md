@@ -52,7 +52,7 @@ Node 24 or later and pnpm. Run `npx playwright install chromium` once.
 ## Routes
 
 **Change how the page looks or behaves.** Read [docs/design.md](docs/design.md) and [docs/kit.md](docs/kit.md). Edit
-`app/` or `pup/marks.html`, `pup/scenes.html` and `pup/stickers/` (never `pup/scene-defs.gen.mjs`, which is generated on every build).
+`app/` or `pup/marks.html`, `pup/scenes.html` and `pup/stickers/` (never `pup/scene-defs.gen.mjs` or `app/folders.gen.mjs`, which are generated on every build).
 Run `pnpm check`, then inspect `shots/polish/` and, for the phone, `node checks/phone-board.mjs` (and `--dark`) for a
 contact sheet in `shots/phone/`. Check the phone whenever a change touches All work or a walk. A change to an opened to-do: `node checks/detail-shots.mjs` (with `--dark`, `--phone`) pictures every kind in `shots/detail/`. A change reaches people
 through a release (below): new set-ups publish the rebuilt files, and existing pages take them as a `CHANGES.md` entry
@@ -109,8 +109,9 @@ and checks the copies' hashes first.
 
 **Change the brand.** Edit `brand/open/`. Everything there must be openly licensed and named in [NOTICE](NOTICE). A
 build with another brand points `FETCH_BRAND` at an adapter module outside this repository; the interface is at the top
-of `brand/index.mjs`, with what an edition may also change (the pup's drawings, extra CSS, the colleague directory
-through `FETCH_PEOPLE`) and why it builds in a copy of the repository, never in a checkout.
+of `brand/index.mjs`, with what an edition may also change (the pup's drawings, extra CSS, folder pictures for its
+own areas, the colleague directory through `FETCH_PEOPLE`) and why it builds in a copy of the repository, never in a
+checkout.
 
 ## Rules that hold (must never break)
 

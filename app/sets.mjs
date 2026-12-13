@@ -1,14 +1,23 @@
 // SETS. The page's drawn sets, beside the pup: an area's folder and a person's doodle, on one palette. (A kind of
 // work's icon is main.js's typeIcon: the kit draws icons, and only names written out in the page's script are packed.)
 //   palette            eight pairs of paper and ink; the papers also fill the ready stickers (pup/stickers/ready-*.svg)
-//   folderOf(area, s)  the folder an area wears: the motif its record sticker names (s, one emoji), else a word in its
-//                      name, else a stable pick from the name
-//   folder(i, label, look)  one of the 64 folders, as markup; `look` 'plain' leaves its motif out
+//   folderOf(area, s)  the folder an area wears: the picture its record sticker names (s, one emoji), else a word in
+//                      its name, else the plain folder or a stable pick among the neutral pictures
+//   folder(i, label, look)  one of the 72 folders with a picture or the 8 plain ones, as markup; `look` 'plain' leaves
+//                      its motif out
 //   jacket(i)          the same folder standing open, large: { back, front }, a slip of paper's place between them
+//   pairOf(i), nameOf(i)  a folder's pair of colours (its place in the palette), and its picture's name
+//   PICTURES, PLAIN_STICKERS, NEUTRAL, PLAIN  each picture's gloss and stickers, the stickers of the plain folder, the
+//                      pictures a pick by chance may land on, and the plain folder's first number
+//   folderSet(own), OWN, OWN_PICTURES  the same five functions for a build whose edition brings pictures of its own
+//                      (appended from OWN on, never picked by chance), and this build's
 //   doodle(name)       a person's drawing, one of 24, picked from the name; nothing about a person is read from it
 //   doodlePaper(name)  the paper behind that drawing: the person's colour where a person is drawn as one
 //   hash(name, exact)  the stable number those picks are made from; with `exact`, of words as written
-// Pure: no DOM, nothing read. A name is a seed only, so two people may share a drawing.
+// Pure: no DOM, nothing read but the build's list of an edition's pictures (./folders.gen.mjs, empty in the open
+// build). A name is a seed only, so two people may share a drawing.
+
+import { EDITION_FOLDERS } from './folders.gen.mjs';
 
 export const palette = [
   ['Iris', '#CDC4F6', '#55447F'], ['Apricot', '#FFC69D', '#90461F'], ['Sky', '#A9D6FA', '#255883'], ['Mint', '#A5E1C5', '#24634D'],
@@ -23,8 +32,8 @@ export const hash = (name, exact = false) => {
   return (n ^ (n >>> 16)) >>> 0;
 };
 
-/* ---------- folders: 64 motifs in eight rows of eight; a folder's colour is its column's pair ---------- */
-export const THEMES = ['Work', 'Outdoors', 'Making', 'Travel', 'Home', 'Play', 'Team', 'Studio'];
+/* ---------- folders: 72 motifs in nine rows of eight; a folder's colour is its column's pair ---------- */
+export const THEMES = ['Work', 'Outdoors', 'Making', 'Travel', 'Home', 'Play', 'Team', 'Studio', 'Trade'];
 const MOTIFS = {
   Blocks: 'M2 12H10V20H2ZM14 12H22V20H14ZM8 2H16V9H8Z', Chart: 'M3 19V12H6V19ZM10 19V4H13V19ZM17 19V8H20V19Z', Globe: 'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM2 12H22M12 2Q3 12 12 22Q21 12 12 2', Compass: 'M4 20L9 9L20 4L15 15ZM9 9L15 15',
   Ring: 'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12ZM5 5L9 9M15 15L19 19M5 19L9 15M15 9L19 5', Chat: 'M3 20L4 15Q-2 2 12 3Q22 3 22 11Q22 20 9 18ZM8 10H16', Case: 'M2 7H22V20H2ZM8 7V3H16V7M2 12H22M12 12V14', Bolt: 'M14 2L3 14H11L10 22L21 10H13Z',
@@ -42,30 +51,191 @@ const MOTIFS = {
   Help: 'M3 16V12C3 0 21 0 21 12V16M3 12H7V18H3ZM21 12H17V18H21ZM17 18Q17 22 12 22', Mail: 'M2 5H22V19H2ZM2 6L12 14L22 6', People: 'M12 9a4 4 0 1 1-8 0a4 4 0 1 1 8 0M1 20q7-11 14 0M16 5a4 4 0 0 1 0 8M18 15q3 1 5 5', Shield: 'M12 22Q2 17 4 5L12 2L20 5Q22 17 12 22ZM9 12L11 14L16 9',
   Layout: 'M2 4H22V20H2ZM2 10H22M9 10V20', Type: 'M3 8V4H21V8M12 4V20M8 20H16', Palette: 'M16 20C14 17 14 14 20 14C26 14 22 3 12 3C-1 3-1 21 12 21Q16 22 16 20M7 12H7.2M10 8H10.2M16 8H16.2', Video: 'M2 6H15V18H2ZM15 11L22 7V17L15 13',
   Ruler: 'M2 7H22V17H2ZM7 7V11M12 7V13M17 7V11', Sound: 'M2 10V14M7 5V19M12 2V22M17 6V18M22 10V14', Screen: 'M2 3H22V17H2ZM7 21H17M12 17V21', Cursor: 'M3 2L21 11L14 13L11 21Z',
+  Robot: 'M5 8H19V20H5ZM12 8V3M9.5 14H9.7M14.5 14H14.7M2 12V16M22 12V16', Megaphone: 'M3 9H8L18 4V20L8 15H3ZM8 15V21M22 10V14', Magnifier: 'M17 10A7 7 0 1 1 3 10A7 7 0 1 1 17 10ZM15 15L21 21', Flask: 'M9 3H15M10 3V9L4 20H20L14 9V3M7 15H17',
+  Bug: 'M18 14A6 7 0 1 1 6 14A6 7 0 1 1 18 14ZM12 7V21M9 3L11 7M15 3L13 7M6 12L2 10M6 16L2 18M18 12L22 10M18 16L22 18', Gear: 'M9.5 5L9.5 1.5L14.5 1.5L14.5 5L16.5 6.5L20 5L22 9L19 10.5L19 13.5L22 15L20 19L16.5 17.5L14.5 19L14.5 22.5L9.5 22.5L9.5 19L7.5 17.5L4 19L2 15L5 13.5L5 10.5L2 9L4 5L7.5 6.5ZM15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12Z', Coin: 'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM15 9.5Q15 7.5 12 7.5T9 9.7T12 12T15 14.3T12 16.5T9 14.5M12 5.5V7.5M12 16.5V18.5', Scales: 'M12 3V21M7 21H17M4 6H20M5 6L2 14Q5 18 8 14ZM19 6L16 14Q19 18 22 14Z',
 };
 export const MOTIF_NAMES = Object.keys(MOTIFS);
-/** The emoji an area's record sticker may hold, by motif: the folder keeps what the sticker meant. A life ring is help:
- * on the page the ring stands for the Rescued badge alone. */
-const PICTOGRAMS = ['🧩📦', '📊📈', '🌐🌍🌏🌎', '🧭', '🍩', '💬🗣', '💼🧾', '⚡', '🌙', '☀', '🌱🌿', '🌊', '🌲🌳', '🌼🌸', '☁', '🏔⛰', '✏📝', '✒', '💻', '📚', '🖌🎨', '🖼', '✂', '✨🪄',
-  '⛵', '🚀', '🗺', '⛺', '🚩', '✈', '⚓', '📍', '🏠🏡', '☕', '📖', '❤', '🔑', '💡', '🍐', '🎂', '🎵🎶', '⭐🌟', '👑', '🎁', '💎', '🪁', '📷', '🎫🎟', '🔔', '📅', '🎯', '🗂', '🎧🛟', '📧✉', '👥🧑', '🛡', '🗃', '🔤', '🖍', '🎬', '📏', '🎙', '🖥', '🖱'];
-export function folderOf(area, sticker = '') {
-  const s = [...String(sticker || '')][0], byPic = s ? PICTOGRAMS.findIndex((set) => set.includes(s)) : -1;
-  if (byPic >= 0) return byPic;
-  const name = String(area || '').toLowerCase(), byWord = MOTIF_NAMES.findIndex((k) => k !== 'Ring' && name.includes(k.toLowerCase()));
-  if (byWord >= 0) return byWord;
-  const pick = hash(area) % (MOTIF_NAMES.length - 1); // never the ring (index 4) by chance
-  return pick >= 4 ? pick + 1 : pick;
+/** The plain folder: no motif, in one of the eight pairs. Its numbers follow the motifs', so a number's column is
+ * still its colour. */
+export const PLAIN = MOTIF_NAMES.length;
+
+/** Each picture: what it suits, in a few words (the instructions quote it), then the stickers that name it, the one to
+ * prefer first. A sticker is one emoji as a person types it; folderOf reads it with or without its variation mark, a
+ * skin tone or a woman's or a man's form. scripts/area-pictures.mjs writes this table for the set-up instructions
+ * (plugins/fetch/skills/setup/references/area-pictures.md) and test/sets.test.mjs keeps the two in step. The ring has
+ * no line there: on the page it stands for the Rescued badge, and a life ring is help. */
+export const PICTURES = {
+  Blocks: ['components, products, integrations', '🧩 📦 🧱'], Chart: ['numbers, dashboards, reporting', '📊 📈 📉 💹'], Globe: ['websites, international, languages', '🌐 🌍 🌎 🌏'], Compass: ['strategy, direction, leadership', '🧭'],
+  Ring: ['', '🍩'], Chat: ['feedback, conversations, community', '💬 🗣️ 🗨️ 💭 🗯️ 📞 ☎️'], Case: ['business, sales, statements', '💼 👔 🧑‍💼'], Bolt: ['automation, speed, energy', '⚡ 🔋 🔌'],
+  Moon: ['nights, rest, dark mode', '🌙 🌛 🌜 💤 😴'], Sun: ['mornings, summer, daylight', '☀️ 🌞 🌅 🌄 🌤️'], Sprout: ['growth, sustainability, plants', '🌱 🌿 🍀 ☘️ 🪴 🍃 ♻️ 🧑‍🌾'], Wave: ['water, swimming, flow', '🌊 💧 💦 🏄 🏊'],
+  Pine: ['trees, forests, outdoors', '🌲 🌳 🎄 🌴'], Flower: ['flowers, gardens, spring', '🌼 🌸 🌺 🌻 🌷 🌹 💐 🪷'], Cloud: ['cloud, weather, hosting', '☁️ ⛅ 🌥️ 🌦️ 🌧️ 🌩️'], Peaks: ['mountains, hiking, summits', '🏔️ ⛰️ 🗻 🧗'],
+  Pencil: ['writing, notes, content', '✏️ 📝 📋 🗒️ ✍️'], Nib: ['design, signing, lettering', '✒️ 🖋️ 🖊️'], Code: ['software, engineering, development', '💻 ⌨️ 🧑‍💻'], Layers: ['data, storage, platforms', '🗄️ 💾 💽'],
+  Brush: ['art, illustration, painting', '🖌️ 🖍️'], Frame: ['pictures, galleries, images', '🖼️ 🏞️'], Scissors: ['crafts, sewing, cutting', '✂️ 🧵 🧶 🪡'], Wand: ['magic, polish, delight', '✨ 🪄 🔮 🎩'],
+  Boat: ['boats, shipping, logistics', '⛵ 🚢 🛳️ 🚤 ⛴️ 🛶'], Rocket: ['launches, releases, startups', '🚀 🛰️ 🧑‍🚀'], Map: ['roadmaps, journeys, routes', '🗺️'], Tent: ['camping, offsites, festivals', '⛺ 🏕️ 🎪'],
+  Flag: ['milestones, flags, races', '🚩 🏁 🏳️ 🏴 🎌'], Plane: ['travel, trips, flights', '✈️ 🛫 🛬 🧳'], Anchor: ['harbours, sailing, anchors', '⚓'], Pin: ['places, locations, venues', '📍 📌'],
+  House: ['home, housing, property', '🏠 🏡 🏘️ 🛖'], Mug: ['coffee, breaks, kitchen', '☕ 🍵 🫖 🧋'], Book: ['docs, reading, learning', '📖 📚 📕 📗 📘 📙 📓 📔 📒 📄 📃 📑 📰 🔖 🎓 🏫 🧑‍🏫'], Heart: ['health, care, retention', '❤️ 💜 💙 💚 🧡 💛 🖤 🤍 🤎 💖 💕 💗 💓 💝 🫶 🏥 🩺 💊 ⚕️ 🧑‍⚕️'],
+  Key: ['access, logins, permissions', '🔑 🗝️'], Lamp: ['ideas, insights, inspiration', '💡 🕯️ 🔦 🪔'], Pear: ['food, fruit, cooking', '🍐 🧑‍🍳'], Cake: ['birthdays, parties, celebrations', '🎂 🍰 🧁 🎉 🎊 🥳'],
+  Note: ['music, songs, concerts', '🎵 🎶 🎼 🎹 🎸 🎻 🎷 🥁'], Star: ['awards, highlights, favourites', '⭐ 🌟 🌠 💫 🏆 🏅 🥇'], Crown: ['champions, premium, VIPs', '👑'], Gift: ['gifts, rewards, benefits', '🎁 🎀'],
+  Gem: ['jewels, values, luxury', '💎 💍'], Kite: ['play, games, hobbies', '🪁'], Camera: ['photos, photography, screenshots', '📷 📸'], Ticket: ['tickets, events, bookings', '🎫 🎟️'],
+  Bell: ['alerts, reminders, incidents', '🔔 🛎️ 🔕 🚨'], Calendar: ['planning, schedules, meetings', '📅 📆 🗓️ ⏰ ⏱️ ⏲️ ⌛ ⏳ 🕐'], Target: ['goals, OKRs, priorities', '🎯 🥅 🏹'], Tree: ['organisation, structure, hierarchy', '🏢 🏬'],
+  Help: ['support, help centre, service', '🎧 🛟 🆘 ❓ ❔ ⛑️ 🙋 💁'], Mail: ['email, newsletters, post', '📧 ✉️ 📨 📩 📬 📭 📮 📫 📪 💌 📤 📥'], People: ['teams, hiring, customers', '👥 👤 🧑 🤝 🫂 👫 👬 👭 👪 🙌 👋'], Shield: ['security, privacy, safety', '🛡️ 🔒 🔐 🔏 🔓'],
+  Layout: ['layouts, pages, templates', '🪟'], Type: ['typography, fonts, wording', '🔤 🔠 🔡 🔣 🅰️'], Palette: ['brand, colour, themes', '🎨 🌈 🧑‍🎨'], Video: ['video, film, recordings', '🎬 🎥 📹 📽️ 📺 🎞️'],
+  Ruler: ['measuring, sizing, estimates', '📏 📐'], Sound: ['audio, podcasts, talks', '🎙️ 🎤 🔊 🔉 🔈 📻 🎚️ 🎛️ 🧑‍🎤'], Screen: ['apps, devices, presentations', '🖥️ 📱 📲'], Cursor: ['interaction, UX, prototypes', '🖱️ 👆 🖲️'],
+  Robot: ['AI, agents, bots', '🤖 🧠 👾 🦾'], Megaphone: ['marketing, announcements, comms', '📣 📢 📯'], Magnifier: ['research, search, reviews', '🔍 🔎 👀 👁️ 🕵️ 🔭'], Flask: ['experiments, science, labs', '🧪 ⚗️ 🔬 🧫 🧬 🥼 🧑‍🔬'],
+  Bug: ['bugs, quality, testing', '🐛 🐞 🪲 🐜 🕷️ 🦟 🪳'], Gear: ['operations, settings, tools', '⚙️ 🛠️ 🔧 🔨 ⚒️ 🧰 🔩 🪛 🪚 ⛏️ 🏭 🏗️ 🧑‍🔧 🧑‍🏭'], Coin: ['money, billing, finance', '💰 💵 💶 💷 💴 💸 💳 🪙 🏦 🧾 💲 🤑 🏷️ 🛒 🛍️ 🧮'], Scales: ['legal, compliance, policy', '⚖️ 🏛️ 📜 🧑‍⚖️'],
+};
+/** The stickers that say "a folder" and no more: the plain folder, unless the area's name says what it holds. */
+export const PLAIN_STICKERS = '📁 📂 🗂️ 🗃️ 📎 🖇️';
+/** A sticker as the table keys it: no variation mark, no skin tone, a woman's or a man's form as the person's. */
+const bare = (e) => String(e || '').trim().replace(/[︎️]|\p{Emoji_Modifier}/gu, '').replace(/^[\u{1F468}\u{1F469}](?=‍)/u, '\u{1F9D1}');
+const BY_STICKER = new Map([...MOTIF_NAMES.flatMap((k, i) => PICTURES[k][1].split(' ').map((e) => [bare(e), i])), ...PLAIN_STICKERS.split(' ').map((e) => [bare(e), PLAIN])]);
+
+/** Words in an area's name, by picture: whole words (a plural counts), and phrases of two or three. A phrase comes
+ * before a word, and a word of WORDS before one of BROAD, the words that say little alone ("Product strategy" is
+ * strategy; "Product" is the product). No word names the ring. */
+const WORDS = {
+  Blocks: 'design system, component library, building block, component, kit, plugin, integration, module, package, lego',
+  Chart: 'dashboard, analytics, metric, kpi, report, reporting, statistics, stat, number, insights dashboard, tracking, performance review, bi, forecast, benchmark',
+  Globe: 'landing page, website, web, site, internet, international, global, world, localisation, localization, translation, language, i18n, domain',
+  Compass: 'north star, strategy, vision, direction, leadership, exploration, navigation, compass, principle',
+  Chat: 'customer feedback, user feedback, feedback, chat, conversation, discussion, community, forum, message, messaging, communication, comment, slack, call, standup',
+  Case: 'year end, key account, sales, statement, business, enterprise, b2b, portfolio, consulting, consultancy, corporate, executive, exec, board, deal, commercial',
+  Bolt: 'automation, workflow, zap, trigger, energy, power, electricity, speed, performance, quick win',
+  Moon: 'dark mode, night, sleep, evening',
+  Sun: 'light mode, summer, morning, sunshine, daylight, solar',
+  Sprout: 'growth, sustainability, garden, gardening, plant, environment, climate, esg, nature, seed, green, farming',
+  Wave: 'water, ocean, sea, surf, surfing, swim, swimming, wave, pool, flow',
+  Pine: 'forest, wood, outdoors, park, christmas, pine, tree',
+  Flower: 'flower, spring, bloom, florist, bouquet, wedding',
+  Cloud: 'cloud, weather, hosting, aws, azure, gcp, saas',
+  Peaks: 'mountain, hiking, hike, climbing, climb, ski, skiing, summit, peak, alps, trek',
+  Pencil: 'ux writing, writing, copywriting, copy, content, note, draft, editorial, editing, blog, article, spec, specification, prd, brief, checklist, journal, essay',
+  Nib: 'signature, signing, lettering, calligraphy, ink, pen',
+  Code: 'pull request, code, coding, engineering, dev, development, developer, software, programming, frontend, backend, api, sdk, repo, git, github, tech, technical, script',
+  Layers: 'data warehouse, database, db, storage, warehouse, layer, stack, architecture, platform, foundation, backup, archive',
+  Brush: 'illustration, painting, paint, art, drawing, sketch, creative, brush, artwork',
+  Frame: 'gallery, image, imagery, picture, exhibition, museum, poster, frame',
+  Scissors: 'craft, sewing, tailoring, scissors, haircut, knitting',
+  Wand: 'magic, wizard, polish, delight, sparkle, wand, surprise',
+  Boat: 'shipping, logistics, freight, cargo, delivery, boat, sailing, sail, ship, ferry, cruise',
+  Rocket: 'go to market, launch, release, startup, rocket, space, gtm, mvp, kickoff, deploy, deployment, rollout',
+  Map: 'roadmap, map, journey, route, itinerary, geography',
+  Tent: 'camping, camp, tent, festival, offsite, retreat, circus',
+  Flag: 'feature flag, milestone, flag, checkpoint, race, country',
+  Plane: 'travel, trip, flight, plane, aviation, holiday, vacation, airport',
+  Anchor: 'anchor, harbour, harbor, port, marina, maritime, navy',
+  Pin: 'location, place, address, venue, pin, local, store locator',
+  House: 'real estate, home, house, household, housing, property, rent, renovation, apartment, moving',
+  Mug: 'coffee, tea, break, cafe, kitchen, breakfast',
+  Book: 'knowledge base, docs, doc, documentation, document, book, reading, library, knowledge, wiki, handbook, guide, manual, learning, education, training, course, study, school, university, academy, tutorial, glossary, playbook, lesson',
+  Heart: 'customer success, health, wellbeing, wellness, care, love, family, charity, donation, volunteering, medical, fitness, retention, loyalty',
+  Key: 'access, key, login, auth, authentication, sso, password, permission, credential, licence, license, identity',
+  Lamp: 'idea, ideation, brainstorm, brainstorming, inspiration, innovation, concept, insight, hackathon, invention',
+  Pear: 'food, fruit, nutrition, grocery, lunch, dinner, cooking, recipe, meal, pear',
+  Cake: 'birthday, party, celebration, anniversary, baking, cake',
+  Note: 'music, song, band, concert, playlist, piano, guitar, choir',
+  Star: 'award, highlight, favourite, favorite, recognition, star, achievement, win, featured, rating',
+  Crown: 'vip, premium, champion, royal, crown',
+  Gift: 'gift, present, reward, perk, benefit, swag, giveaway, referral',
+  Gem: 'jewel, jewellery, jewelry, gem, diamond, luxury, value',
+  Kite: 'play, playground, game, gaming, hobby, leisure, fun, toy, kite',
+  Camera: 'photo, photography, camera, photoshoot, screenshot, snapshot',
+  Ticket: 'ticket, ticketing, event, conference, booking, meetup, admission',
+  Bell: 'on call, notification, alert, reminder, alarm, incident, oncall, pager, monitoring',
+  Calendar: 'planning, plan, schedule, scheduling, calendar, meeting, agenda, deadline, timeline, sprint, weekly, monthly, quarterly, rota, appointment, date',
+  Target: 'goal, okr, objective, target, focus, priority, aim, outcome, mission',
+  Tree: 'org chart, information architecture, org, organisation, organization, structure, hierarchy, sitemap, taxonomy, department, reorg',
+  Help: 'help centre, help center, help desk, customer service, customer support, help, support, helpdesk, service desk, faq, assistance, hotline',
+  Mail: 'email, mail, newsletter, inbox, outreach, correspondence, post, letter, invitation',
+  People: 'human resources, team, people, hr, hiring, recruiting, recruitment, talent, staff, employee, colleague, member, partner, partnership, stakeholder, culture, crm, candidate, interview, audience, persona, membership, onboarding buddy',
+  Shield: 'security, infosec, safety, privacy, protection, risk, trust, insurance, fraud, firewall',
+  Layout: 'page builder, layout, wireframe, page, template, grid, ui, interface, mockup, form, table, cms, spreadsheet',
+  Type: 'typography, type, font, typeface, wording, naming, microcopy, alphabet, terminology',
+  Palette: 'style guide, brand, branding, colour, color, palette, theme, theming, visual, styleguide, style, aesthetic',
+  Video: 'video, film, movie, cinema, webinar, youtube, streaming, animation, motion, clip, reel, tv',
+  Ruler: 'measure, measurement, ruler, spacing, sizing, dimension, geometry, maths, math, blueprint, estimate, estimation',
+  Sound: 'tone of voice, audio, sound, podcast, voice, radio, speech, speaking, talk, microphone',
+  Screen: 'screen, desktop, monitor, display, app, mobile, ios, android, device, slide, deck, presentation, keynote, demo',
+  Cursor: 'ux, interaction, interactive, usability, prototype, prototyping, pointer, cursor, click',
+  Robot: 'machine learning, artificial intelligence, ai, agent, agentic, llm, ml, robot, bot, chatbot, copilot, assistant, gpt, genai, prompt, mcp',
+  Megaphone: 'social media, marketing, announcement, campaign, promotion, promo, pr, press, publicity, advertising, ad, comms, communications, news, newsroom, changelog, broadcast, advocacy, devrel, awareness',
+  Magnifier: 'user research, market research, product review, due diligence, research, search, seo, review, audit, analysis, investigation, discovery, inspection, observability',
+  Flask: 'r d, experiment, experimentation, lab, science, chemistry, biology, biotech, trial, beta, hypothesis, formula',
+  Bug: 'bug, bugfix, qa, quality, testing, test, defect, issue, debugging, debug, regression, triage, fix',
+  Gear: 'tech debt, internal tool, operations, ops, devops, infra, infrastructure, settings, setting, config, configuration, setup, tooling, tool, admin, administration, maintenance, process, sysadmin, facility, manufacturing, production, factory, hardware, build, ci, pipeline, server, machine, mechanic',
+  Coin: 'cap table, deferred compensation, money, billing, finance, financial, budget, invoice, invoicing, payment, pricing, price, revenue, cost, expense, bank, banking, funding, fundraising, investment, investor, treasury, procurement, purchasing, payroll, salary, compensation, tax, accounting, equity, stock, share, valuation, vesting, dividend, grant, subscription, checkout',
+  Scales: 'terms and conditions, legal, law, compliance, regulation, regulatory, policy, contract, governance, court, justice, terms, tos, lawyer, litigation, ethics, gdpr',
+};
+const BROAD = { Blocks: 'product', Nib: 'design', People: 'customer, client, user, account, social', Chart: 'data', Gear: 'system, service', Case: 'management, company, office' };
+const table = (words) => new Map(MOTIF_NAMES.flatMap((k, i) => (words[k] || '').split(', ').filter(Boolean).map((w) => [w, i])));
+const BY_WORD = table(WORDS), BY_BROAD = table(BROAD);
+/** A name that says "the rest": the plain folder. Every word of it is one of these, and one at least of the first. */
+const REST = new Set('other others misc miscellaneous general rest else various uncategorised uncategorized unsorted unassigned random sundry assorted default etc'.split(' '));
+const FILLER = new Set('the and everything anything stuff thing things work tasks task todo todos items item bits bobs odds ends'.split(' '));
+const wordsOf = (name) => String(name || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const singular = (w) => (w.length < 4 || /(ss|us|is)$/.test(w) ? w : /ies$/.test(w) ? `${w.slice(0, -3)}y` : /(ch|sh|x|z|s)es$/.test(w) ? w.slice(0, -2) : /s$/.test(w) ? w.slice(0, -1) : w);
+function byWords(words) {
+  const at = (map, i, n) => { const run = words.slice(i, i + n); return map.get(run.join(' ')) ?? map.get([...run.slice(0, -1), singular(run[n - 1])].join(' ')); };
+  for (const [map, n] of [[BY_WORD, 3], [BY_WORD, 2], [BY_WORD, 1], [BY_BROAD, 1]]) for (let i = 0; i + n <= words.length; i++) { const hit = at(map, i, n); if (hit != null) return hit; }
+  return null;
 }
-export function folder(i, label = '', look = '') {
-  const [, paper, ink] = palette[i % 8];
-  return `<svg class="folder" viewBox="0 0 40 40"${label ? ` role="img" aria-label="${label}"` : ' aria-hidden="true"'} fill="${paper}" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9Q2 5 6 5H13Q14 5 15 6L18 9H34Q38 9 38 13V31Q38 35 34 35H6Q2 35 2 31Z" stroke-width="1.7"/>${look === 'plain' ? '' : `<path d="${MOTIFS[MOTIF_NAMES[i]]}" fill="none" transform="translate(9.8 12) scale(.85)" stroke-width="2.65"/>`}</svg>`;
+/** The pictures a name with nothing to go by may be given: ones that say nothing about a field of work, so none
+ * misleads (never an anchor, a cake, a crown; never the ring). */
+export const NEUTRAL = ['Blocks', 'Compass', 'Sun', 'Wave', 'Pine', 'Flower', 'Peaks', 'Layers', 'Flag', 'Pin', 'Lamp', 'Star', 'Gem', 'Target'];
+/** The first number of an edition's own pictures: after the pictures here and the plain folders. */
+export const OWN = PLAIN + palette.length;
+/**
+ * The folders of one build: the pictures here, the plain folder, and after them the pictures an edition brings
+ * (`own`: the brand adapter's `folders`, checked by the build, build/folders.mjs, [{ name, d, words, emoji, gloss,
+ * pair }]). Its pictures are appended, so every folder here keeps its number, and none of them is ever picked by
+ * chance: an edition's picture is worn only by an area whose sticker is one of its `emoji` or whose name holds one of
+ * its `words` (whole, a plural counts). Those come before everything here, so an area named for a team wears the
+ * team's picture whatever its sticker or the other words of its name. Its colour is the pair it names (`pair`, 0 to
+ * 7), else a stable pick from its name.
+ *   folderOf(area, sticker)  the folder an area wears, as its number: 0 to PLAIN - 1 a picture (MOTIF_NAMES), PLAIN to
+ *                            PLAIN + 7 the plain folder in one of the eight colours, OWN and up an edition's picture.
+ *                            In order: an edition's picture, by its sticker then by a word of its name; the picture
+ *                            its sticker names; else the one a word in its name names; else the plain folder, for a
+ *                            sticker the page cannot draw (a person chose it: no other picture is put in its place)
+ *                            and for a name that says "the rest" (Other, Misc, General); else a stable pick from its
+ *                            name among the neutral pictures
+ *   folder(i, label, look)   a folder by its number, as markup; `look` 'plain' leaves its motif out
+ *   jacket(i)                the same folder standing open, large: its back with the tab, and its front pocket with the
+ *                            motif, as two drawings, so a slip of paper can stand between them (Track progress's
+ *                            spotlight: the message a piece of work drew)
+ *   pairOf(i), nameOf(i)     a folder's pair of colours, as its place in the palette; its picture's name
+ */
+export function folderSet(own = []) {
+  const mine = own.map((x) => ({ ...x, pair: Number.isInteger(x.pair) ? x.pair % palette.length : hash(x.name) % palette.length }));
+  const stickers = new Map(mine.flatMap((x, n) => (x.emoji || []).map((e) => [bare(e), OWN + n]))), words = new Map(mine.flatMap((x, n) => (x.words || []).map((w) => [w, OWN + n])));
+  const pairOf = (i) => (i >= OWN ? mine[i - OWN]?.pair ?? 0 : i % palette.length);
+  const motifOf = (i) => (i >= OWN ? mine[i - OWN]?.d : MOTIFS[MOTIF_NAMES[i]]) || '';
+  const nameOf = (i) => (i >= OWN ? mine[i - OWN]?.name : i >= PLAIN ? 'Plain' : MOTIF_NAMES[i]);
+  function folderOf(area, sticker = '') {
+    const s = bare(sticker), named = wordsOf(area);
+    const team = stickers.get(s) ?? named.map((w) => words.get(w) ?? words.get(singular(w))).find((i) => i != null);
+    if (team != null) return team;
+    const drawn = s ? BY_STICKER.get(s) ?? BY_STICKER.get([...s][0]) : null;
+    if (drawn != null && drawn !== PLAIN) return drawn;
+    const said = byWords(named);
+    if (said != null) return said;
+    if (s || (named.some((w) => REST.has(w)) && named.every((w) => REST.has(w) || FILLER.has(w)))) return PLAIN + hash(area) % palette.length;
+    return MOTIF_NAMES.indexOf(NEUTRAL[hash(area) % NEUTRAL.length]);
+  }
+  function folder(i, label = '', look = '') {
+    const [, paper, ink] = palette[pairOf(i)], motif = look === 'plain' ? '' : motifOf(i);
+    return `<svg class="folder" viewBox="0 0 40 40"${label ? ` role="img" aria-label="${label}"` : ' aria-hidden="true"'} fill="${paper}" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9Q2 5 6 5H13Q14 5 15 6L18 9H34Q38 9 38 13V31Q38 35 34 35H6Q2 35 2 31Z" stroke-width="1.7"/>${motif ? `<path d="${motif}" fill="none" transform="translate(9.8 12) scale(.85)" stroke-width="2.65"/>` : ''}</svg>`;
+  }
+  function jacket(i) {
+    const [, paper, ink] = palette[pairOf(i)], motif = motifOf(i), svg = (cls, d) => `<svg class="${cls}" viewBox="0 0 220 160" aria-hidden="true" fill="${paper}" stroke="${ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    return { paper, ink, back: svg('jacket-b', '<path d="M2 14Q2 3 14 3H73Q79 3 84 9L93 20H207Q218 20 218 32V145Q218 157 204 157H16Q2 157 2 145Z"/>'), front: svg('jacket-f', `<path d="M2 55Q2 42 13 42H207Q218 42 218 55V145Q218 157 204 157H16Q2 157 2 145Z"/>${motif ? `<path d="${motif}" fill="none" transform="translate(73 63) scale(2.7)" stroke-width="1.8"/>` : ''}`) };
+  }
+  return { folderOf, folder, jacket, pairOf, nameOf };
 }
-/** A folder standing open, large: its back with the tab, and its front pocket with the motif, as two drawings, so a
- * slip of paper can stand between them (Track progress's spotlight: the message a piece of work drew). */
-export function jacket(i) {
-  const [, paper, ink] = palette[i % 8], svg = (cls, d) => `<svg class="${cls}" viewBox="0 0 220 160" aria-hidden="true" fill="${paper}" stroke="${ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-  return { paper, ink, back: svg('jacket-b', '<path d="M2 14Q2 3 14 3H73Q79 3 84 9L93 20H207Q218 20 218 32V145Q218 157 204 157H16Q2 157 2 145Z"/>'), front: svg('jacket-f', `<path d="M2 55Q2 42 13 42H207Q218 42 218 55V145Q218 157 204 157H16Q2 157 2 145Z"/><path d="${MOTIFS[MOTIF_NAMES[i]]}" fill="none" transform="translate(73 63) scale(2.7)" stroke-width="1.8"/>`) };
-}
+/** This build's folders: with the pictures its edition brings (./folders.gen.mjs, written by build/page.mjs; the open
+ * build has none). */
+export const OWN_PICTURES = EDITION_FOLDERS;
+export const { folderOf, folder, jacket, pairOf, nameOf } = folderSet(EDITION_FOLDERS);
 
 /* ---------- doodles: 24 drawn people on a 48 grid, cropped to their circle by the page's styles ---------- */
 const INK = '#20283C', CREAM = '#FFFCF1', GOLD = '#FFD878';

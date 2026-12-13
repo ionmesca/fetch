@@ -14,19 +14,27 @@
 //   logos                      [{ name, label, source, tone, dark, provenance }]: the tool marks it adds to the kit's own
 //                              (kit/logos/); a name it has no mark for is left out, and the page shows no mark there
 //   logo(source)               the SVG text of one of those marks, by its `source`
-// Two more members are optional, for an edition (a build of this code with another brand, a colleague directory and
-// its own mark on the pup); the open adapter has neither:
+// Three more members are optional, for an edition (a build of this code with another brand, a colleague directory,
+// its own mark on the pup and pictures for its own areas); the open adapter has none of them:
 //   pup(sheet, text)           the pup's drawings before they are packed (pup/pup.mjs): `sheet` is 'marks'
 //                              (pup/marks.html), 'scenes' (pup/scenes.html) or 'peek' (pup/peek-16.svg) and `text` that
 //                              file's text; it returns the text to use in its place, for a bandana in another colour or
 //                              a mark drawn on it. Every id, class and marker pup.mjs reads must still be there
 //   css                        CSS that goes after the page's own (app/page.css), for what another font or icon set
 //                              needs moved
+//   folders                    [{ name, d, words, emoji, gloss, pair? }]: folder pictures for its own areas, after the
+//                              page's own (app/sets.mjs). `d` is one stroked path on the 24 grid, drawn as the others
+//                              are; `words` the lower-case whole words in an area's name that choose it (a team's
+//                              name) and `emoji` the stickers that do (may be empty); `gloss` what it suits, for the
+//                              instructions' table; `pair` which of the eight pairs of paper and ink it wears (0 to
+//                              7), else a stable pick from its name. build/folders.mjs checks every entry and stops
+//                              the build at a bad one, naming it; an edition's picture never changes which folder
+//                              an area that names none of them wears
 // What else an edition gives a build is not the adapter's: FETCH_PEOPLE=<path> names its colleague directory
 // (build/people.mjs). An edition builds with `node build/page.mjs --template` in a copy of the repository made by
 // `git archive`, never in a checkout: build/plugin.mjs refuses to run with FETCH_BRAND or FETCH_PEOPLE set, and
 // build/page.mjs refuses to write a redrawn pup into a checkout, so that nothing an edition is licensed to read can
-// reach a tracked file (the committed template, pup/scene-defs.gen.mjs).
+// reach a tracked file (the committed template, pup/scene-defs.gen.mjs, app/folders.gen.mjs).
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -35,5 +43,6 @@ const brand = (await import(where)).default;
 for (const k of ['name', 'font', 'colours', 'glyph', 'logos', 'logo']) if (brand?.[k] === undefined) throw new Error(`The brand adapter at ${where} has no "${k}".`);
 if (brand.pup !== undefined && typeof brand.pup !== 'function') throw new Error(`The brand adapter at ${where} has a "pup" that is not a function.`);
 if (brand.css !== undefined && typeof brand.css !== 'string') throw new Error(`The brand adapter at ${where} has a "css" that is not text.`);
+if (brand.folders !== undefined && !Array.isArray(brand.folders)) throw new Error(`The brand adapter at ${where} has "folders" that is not a list.`);
 
 export default brand;
