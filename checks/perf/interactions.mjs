@@ -338,6 +338,15 @@ async function runSuiteOnce(browser, baseUrl, profile, { throttle, traceDir }) {
   await rec('progress-range-weeks', () => pickRange('weeks'));
   await rec('progress-range-7', () => pickRange('7'));
 
+  // --- 15b. Open a Track progress detail card on press ---
+  if (await page.locator('.prog [data-card]').count()) {
+    await rec('progress-card-press', () => page.locator('.prog [data-card]').first().click(), { saveTracePath: traceFor('progress-card-press') });
+    if (await page.locator('#pcard [data-do="prcard"]').count()) {
+      await page.locator('#pcard [data-do="prcard"]').click();
+      await waitSettled(page, 80);
+    }
+  }
+
   // --- 16. Scroll Track progress end to end ---
   await recCont('scroll-progress', async () => {
     const box = await page.locator('.sheet.prog').boundingBox();
@@ -356,7 +365,7 @@ async function runSuiteOnce(browser, baseUrl, profile, { throttle, traceDir }) {
   // --- 17. Hover along chart marks in Track progress (desktop only) ---
   if (!phone) {
     await recCont('hover-charts', async () => {
-      for (const sel of ['.shelf .stk', '.ic-x .ic', '.pl-x .pc', '.ages .dot', '.mix .mix-r']) {
+      for (const sel of ['.rack .pk-art', '.shelf .stk', '.times .time', '.wing .wg-row', '.stacks button.pt']) {
         const loc = page.locator(sel);
         const cnt = Math.min(5, await loc.count());
         for (let i = 0; i < cnt; i++) {

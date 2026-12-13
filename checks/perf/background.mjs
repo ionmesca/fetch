@@ -356,9 +356,11 @@ async function measureAnimations(browser, baseUrl, { throttle }) {
       await page.keyboard.press('Escape');
     }, 200);
 
-    desktop['progress-landing-burst'] = await measureAnimWindow(page, cdp, 'progress-landing-burst', async () => {
+    desktop['progress-landing'] = await measureAnimWindow(page, cdp, 'progress-landing', async () => {
       await page.locator('.views .nav-i[data-arg="progress"]').click();
-    }, 1200);
+      await page.waitForSelector('.shelf', { state: 'visible', timeout: 15_000 }).catch(() => {});
+      await page.locator('.shelf').scrollIntoViewIfNeeded().catch(() => {});
+    }, 1000);
 
     await ctx.close();
   }
