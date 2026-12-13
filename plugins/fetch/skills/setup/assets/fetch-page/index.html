@@ -3,62 +3,6 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta property="csp-nonce">
 <link rel="stylesheet" href="app.css">
-<svg id="pup-defs" class="pup" width="0" height="0" style="position:absolute" aria-hidden="true">
-    <defs>
-      <!-- the die-cut rim on a dark page, kept as one part so that a page set up before it gets it with the scenes
-           (app/main.js adds the parts its markup lacks). What is at least half opaque spreads by a round step and
-           the ring is white: fm-rim by a share of the box (one unit of 32, about half the line), fm-rim-s by 1.25 px,
-           fm-rim-in by one unit of the drawing it is set on. -->
-      <g id="p-rim"><filter id="fm-rim" x="-.25" y="-.25" width="1.5" height="1.5" primitiveUnits="objectBoundingBox" color-interpolation-filters="sRGB"><feComponentTransfer in="SourceAlpha" result="solid"><feFuncA type="discrete" tableValues="0 0 0 0 0 1 1 1 1 1"/></feComponentTransfer><feMorphology in="solid" operator="dilate" radius=".03125 .01281" result="m1"/><feMorphology in="solid" operator="dilate" radius=".01281 .03125" result="m2"/><feMorphology in="solid" operator="dilate" radius=".0225 .0225" result="m3"/><feMerge><feMergeNode in="m1"/><feMergeNode in="m2"/><feMergeNode in="m3"/></feMerge><feGaussianBlur stdDeviation=".00625 .00625"/><feComponentTransfer result="grown"><feFuncA type="linear" slope="4" intercept="-1.5"/></feComponentTransfer><feFlood flood-color="#fff"/><feComposite in2="grown" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="fm-rim-s" x="-.3" y="-.3" width="1.6" height="1.6" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feComponentTransfer in="SourceAlpha" result="solid"><feFuncA type="discrete" tableValues="0 0 0 0 0 1 1 1 1 1"/></feComponentTransfer><feMorphology in="solid" operator="dilate" radius="1.25" result="grown"/><feFlood flood-color="#fff"/><feComposite in2="grown" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter><filter id="fm-rim-in" x="-.2" y="-.2" width="1.4" height="1.4" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feComponentTransfer in="SourceAlpha" result="solid"><feFuncA type="discrete" tableValues="0 0 0 0 0 1 1 1 1 1"/></feComponentTransfer><feMorphology in="solid" operator="dilate" radius="1 .41" result="m1"/><feMorphology in="solid" operator="dilate" radius=".41 1" result="m2"/><feMorphology in="solid" operator="dilate" radius=".72 .72" result="m3"/><feMerge><feMergeNode in="m1"/><feMergeNode in="m2"/><feMergeNode in="m3"/></feMerge><feGaussianBlur stdDeviation=".2 .2"/><feComponentTransfer result="grown"><feFuncA type="linear" slope="4" intercept="-1.5"/></feComponentTransfer><feFlood flood-color="#fff"/><feComposite in2="grown" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter></g>
-      <!-- House curls. Ears go behind the face and hinge at the outer curls. -->
-      <path id="p-ear-l" class="fm-ear" d="M9.6 10C7.2 8.7 4 11 4.1 14.1C2.5 15 1.8 17.4 2.9 19C1.5 22.8 5.2 25.8 8.3 24.5Q12.4 23.3 12.5 18L13 12Z"/>
-      <path id="p-ear-r" class="fm-ear" d="M22.4 10C25 8.9 28.1 11.1 27.9 14.3C29.7 15.6 30 17.7 29.1 19.3C30.4 23.2 26.4 25.9 23.5 24.3Q19.5 23 19.5 18L19 12Z"/>
-      <g id="p-long-l"><use href="#p-ear-l" transform="translate(0 -2.5) scale(1 1.23)"/></g>
-      <g id="p-long-r"><use href="#p-ear-r" transform="translate(0 -2.5) scale(1 1.23)"/></g>
-      <path id="p-up-r" class="fm-ear" d="M20 11C23 8 24 4 27.4 5.1Q29.9 6 29 9.1C31.3 13 27.2 17 23 16Z"/>
-      <g id="p-head"><path class="fm-coat" stroke="none" d="M8 10C8.3 7 11 5.7 13 6.5C14.3 4 18.1 3.9 19.3 6.6C22 5.7 24.1 7.8 24.2 10L23.1 13C24.5 15 22.9 18 23.7 20C24.7 22.1 22.6 24.5 20.5 24C19.2 26.3 13 26 11.5 24C9 24.6 7.2 22.3 8.2 19.5C9.2 17 7.7 15.3 8.9 12.6Z"/><path class="fm-cream" d="M8 20.7C9.5 16.9 12.5 15.4 16.2 15.5C20.3 15.6 23.3 17.9 23.95 20.7C25 23 21 24.5 20.4 24Q16 27 11.5 24C8.3 24.7 7.5 22 8.2 20Z"/><path d="M7.9 9.9C8.3 7 11 5.7 13 6.5C14.3 4 18.1 3.9 19.3 6.6C21.7 5.7 24 7.6 24.2 10M8.1 21.3C8 22.4 9 24.6 11.5 24C12.8 25.9 15 25.4 16 25.2C17.9 25.9 19.4 25 20.5 24C22.7 24.5 24.3 22.4 23.9 21.3"/><path class="fm-cheek" d="M9.8 12Q8 14 8.8 16.5Q9.2 18 8 20.7M22.2 12.1C24.9 15.1 22 16.8 23.95 20.7"/></g>
-      <path id="p-eyes" class="fm-ink" d="M11 13.9C11 12.1 13.8 12.2 13.6 14.1C13.5 15.7 10.9 15.7 11 13.9ZM18.4 14C18.3 12.4 21 12 21.1 13.9C21.2 15.7 18.4 15.9 18.4 14Z"/>
-      <path id="p-glad" class="fm-fine fm-face" d="M10.9 14.4C11.1 12.7 13.2 12.6 13.7 14.2M18.3 14.1C18.9 12.6 20.7 12.8 21.1 14.3"/>
-      <path id="p-shut" class="fm-fine fm-face" d="M10.8 13.7Q12.1 15.9 13.8 13.9M18.3 13.8Q19.9 15.9 21.2 13.6"/>
-      <path id="p-nose" class="fm-ink" d="M13.55 17.4C13.47 15.45 18.4 15.38 18.46 17.26C18.5 18.4 17.08 19.55 16 19.56C14.96 19.56 13.59 18.42 13.55 17.4Z"/>
-      <path id="p-mouth" class="fm-face" stroke-width="1.08" d="M16 19.1L16 19.92M13.1 19.9C13.6 21.48 15.4 21.12 16 19.92C16.58 21.26 18.36 21.42 18.97 19.9"/>
-      <path id="p-tongue" class="fm-tongue" stroke-width="1" d="M14.2 20.9Q16 19.5 17.85 20.9C17.7 24.65 14.1 24.4 14.2 20.9Z"/>
-      <path id="p-patch" class="fm-patch" d="M9.8 13.8C10 10 15.3 10.3 15.1 14C15 17.9 9.4 17.6 9.8 13.8Z"/>
-      <g id="p-ball"><path fill="var(--ball)" stroke="none" d="M16 18.3C20.6 18.2 20.6 24.86 16.2 24.92C11.6 25.02 11.6 18.4 16 18.3Z"/><path class="fm-seam" d="M12.95 20C15.45 19.65 14.86 23.58 19 22.8"/><path class="fm-ring" d="M16 18.3C20.6 18.2 20.6 24.86 16.2 24.92C11.6 25.02 11.6 18.4 16 18.3Z"/></g>
-      <path id="p-ledge" class="fm-ink" d="M2.3 23.6C5.7 23.2 8.7 23.5 11 23.4C16.3 23.2 22 23.9 29.45 23.4C31.1 23.3 31.2 25.4 29.8 25.5C24.2 25.8 19.1 25.45 15.1 25.5C10 25.55 6.3 25.25 2.4 25.6C.8 25.7 .72 23.85 2.3 23.6Z"/>
-      <path id="p-scarf" class="fm-blue" d="M8.3 18.7Q15.8 21 23.8 18.8C23.8 22.7 19.6 26.5 16.4 28.9Q15.8 29.4 15.1 28.9C11.8 26.7 8.1 22 8.3 18.7Z"/>
-      <g id="p-stick"><path class="fm-thick fm-wood" d="M6.2 20.6C12.8 20.4 19.4 20 25.9 19.6C27 19.55 27.1 21.2 26 21.3C19.5 21.75 12.9 22.15 6.3 22.3C5.2 22.33 5.15 20.63 6.2 20.6z"/><path class="fm-wood" d="M21.4 19.95C22 18.95 22.8 18.15 23.7 17.6C24.4 17.2 24.95 18.1 24.35 18.6C23.7 19.1 23.2 19.5 22.9 19.85z"/></g>
-      <path id="p-grip" class="fm-fine fm-face" d="M13.5 19.7c-.5-.05-.95-.35-1.15-.85M18.7 19.7c.5-.05.95-.35 1.15-.85"/>
-      <g id="p-letter"><path class="fm-letter" d="M12 18.76Q16.2 18.52 19.98 18.49Q20.76 18.48 20.8 19.3L20.92 23.44Q20.96 24.24 20.08 24.28L12.1 24.56Q11.28 24.56 11.25 23.78L11.14 19.56Q11.13 18.77 12 18.76Z"/><path class="fm-fine fm-dark" d="M11.82 19.35Q13.96 20.95 16.12 21.96Q18.4 20.69 20.11 19.1"/></g>
-      <g id="p-shades"><path class="fm-fine fm-face" d="M7.92 13.42C12.57 12.66 19.35 12.6 24.12 13.27"/><path class="fm-ink" d="M9.94 13.25Q12.75 12.69 15.58 13.06C15.73 15.61 14.52 17.32 12.84 17.31C10.99 17.3 9.91 15.55 9.94 13.25ZM16.41 13.03Q19.18 12.67 22.05 13.14C22.16 15.54 21.02 17.2 19.23 17.23C17.52 17.26 16.31 15.6 16.41 13.03Z"/></g>
-      <g id="p-hat"><path class="fm-ball" d="M12.7 9.05C13.9 7.1 15.3 5.2 16.8 3.7C18 5.3 19 7.1 19.7 9C17.4 8.45 15 8.45 12.7 9.05z"/><path class="fm-out fm-pom" d="M15.75 2.75a1.15 1.15 0 1 0 2.3 0a1.15 1.15 0 1 0-2.3 0z"/></g>
-      <path id="p-confetti" class="fm-fine fm-air fm-bit" d="M5.4 4.3l.9 1.2M24.3 2.4l.9-.9M27.9 6.7h1.4"/>
-      <path id="p-zzz" class="fm-fine" d="M23.8 3.6l2.4-.2-2 2.8 2.6-.25M27.9 1.4l2 .1-1.9 2.2 2 .12"/>
-      <g id="p-what"><path d="M25.3 3.6c.1-1.4 1.1-2.3 2.4-2.25 1.3.05 2.2 1.05 2.05 2.25-.15 1.3-1.55 1.6-1.95 2.9"/><path class="fm-thick" d="M27.8 9v.01"/></g>
-
-      <clipPath id="c-above"><rect width="32" height="24.6"/></clipPath>
-      <symbol id="m-pup" viewBox="0 0 32 32"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-mouth"/></symbol>
-      <!-- The ledge stays still. Even at the top of a rise or tilt the face ends at the nose. -->
-      <g id="p-peek"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-nose"/></g>
-      <g id="p-peek-awake" transform="translate(0 3.2)"><use href="#p-peek"/><use href="#p-eyes"/></g>
-      <g id="p-peek-glad" transform="translate(0 3.2)"><use href="#p-peek"/><use href="#p-glad"/></g>
-      <g id="p-peek-asleep" transform="translate(0 3.2)"><use href="#p-peek"/><use href="#p-shut"/><use href="#p-zzz"/></g>
-      <symbol id="m-peek" viewBox="0 0 32 32"><g clip-path="url(#c-above)"><use href="#p-peek-awake"/></g><use href="#p-ledge"/></symbol>
-      <symbol id="m-run" viewBox="0 0 32 32"><g transform="translate(16 16) scale(0.88) translate(-16 -16)"><use href="#p-ear-l" transform="rotate(24 9 10)"/><use href="#p-ear-r" transform="rotate(-24 23 10)"/><use href="#p-head"/><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-tongue"/><use href="#p-mouth"/></g><path class="fm-fine fm-air" d="M6 24l2 2M26 24l-2 2M16 27v2"/></symbol>
-      <g id="p-carry"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-nose" transform="translate(0 -.65)"/></g>
-      <symbol id="m-ball" viewBox="0 0 32 32"><use href="#p-carry"/><use href="#p-eyes"/><use href="#p-ball" transform="translate(0 1.25)"/><use href="#p-grip"/></symbol>
-      <symbol id="m-letter" viewBox="0 0 32 32"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-eyes"/><use href="#p-nose" transform="translate(0 -.4)"/><use href="#p-letter" transform="translate(0 .8)"/></symbol>
-      <symbol id="m-sit" viewBox="0 0 32 32"><path class="fm-coat" d="M23 27Q27 26 27 22C31 23 29 30 22 29M10 15Q4 19 6 25C3 30 10 30 11 29Q15 31 16 28Q18 31 21 29C28 30 27 26 25 25Q26 19 21 15Z"/><path class="fm-fine" d="M16 28v-4M11 29q-2-2-1-5M21 29q2-2 1-5"/><g transform="translate(16 11.2) scale(.8) translate(-16 -16)"><use href="#p-scarf"/><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-mouth"/></g></symbol>
-      <symbol id="m-shades" viewBox="0 0 32 32"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-shades" transform="translate(0 -1)"/><use href="#p-nose"/><use href="#p-mouth"/></symbol>
-      <symbol id="m-happy" viewBox="0 0 32 32"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-glad"/><use href="#p-nose"/><use href="#p-tongue"/><use href="#p-mouth"/></symbol>
-      <symbol id="m-party" viewBox="0 0 32 32"><g transform="translate(0 2)"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-glad"/><use href="#p-nose"/><use href="#p-tongue"/><use href="#p-mouth"/></g><use href="#p-hat" transform="translate(0 -1) rotate(10 16 9)"/><use href="#p-confetti"/></symbol>
-      <symbol id="m-sleep" viewBox="0 0 32 32"><g clip-path="url(#c-above)"><use href="#p-peek-asleep"/></g><use href="#p-ledge"/></symbol>
-      <symbol id="m-puzzled" viewBox="0 0 32 32"><g transform="rotate(-12 16 17)"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-eyes"/><use href="#p-nose"/><use href="#p-mouth"/></g><use href="#p-what" transform="translate(3 0) scale(.9)"/></symbol>
-      <symbol id="m-doze" viewBox="0 0 32 32"><use href="#p-ear-l"/><use href="#p-ear-r"/><use href="#p-head"/><use href="#p-shut"/><use href="#p-nose"/><use href="#p-zzz"/></symbol>
-      <symbol id="m-doze-ball" viewBox="0 0 32 32"><use href="#p-carry"/><use href="#p-shut"/><use href="#p-zzz"/><use href="#p-ball" transform="translate(0 1.25)"/><use href="#p-grip"/></symbol>
-      <symbol id="i-ball" viewBox="0 0 8 8"><use href="#p-ball" transform="translate(-12.1 -17.6)" stroke-width="1"/></symbol>
-    </defs>
-  </svg>
 <div class="app">
   <nav class="side" id="nav" aria-label="Views"></nav>
   <div class="frame">

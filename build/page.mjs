@@ -17,7 +17,9 @@
 // It holds no to-dos: the page reads them when it opens. No colleague directory ships: today-people.js is an empty
 // directory, so faces fall back to initials (the page reads the directory when it is there). FETCH_PEOPLE=<path> names
 // a directory for an edition's build (build/people.mjs).
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { transform } from 'esbuild';
 import brand from '../brand/index.mjs';
 import { pack } from '../vendor/kit/lib/pack.mjs';
 import { pup } from '../pup/pup.mjs';
@@ -45,9 +47,14 @@ if (!existsSync(GEN) || readFileSync(GEN, 'utf8') !== PUP.scenes) {
 }
 const configBlock = (c) => `\n<!-- TODAY_CONFIG_START -->${json('today-config', c).trimEnd()}\n<!-- TODAY_CONFIG_END -->\n`;
 
+const sha256 = (s) => createHash('sha256').update(s).digest('base64');
 async function page(config, entry, title) {
-  const html = await pack({ title: 'Fetch', lang: 'en-GB', body: PUP.defs + '\n' + local('../app/body.html') + configBlock(config) + json('today-people', people), css: PUP.css + local('../app/page.css') + (brand.css ? `\n${brand.css}` : ''), script: here(entry).pathname });
-  const style = html.match(/<style>([\s\S]*?)<\/style>\n<\/head>/)[1], body = html.match(/<body>\n([\s\S]*)\n<\/body><\/html>/)[1];
+  const packed = await pack({ title: 'Fetch', lang: 'en-GB', body: local('../app/body.html') + configBlock(config) + json('today-people', people), css: PUP.css + local('../app/page.css') + (brand.css ? `\n${brand.css}` : ''), script: here(entry).pathname });
+  const rawStyle = packed.match(/<style>([\s\S]*?)<\/style>\n<\/head>/)[1], body = packed.match(/<body>\n([\s\S]*)\n<\/body><\/html>/)[1];
+  const { code: style } = await transform(rawStyle, { loader: 'css', minify: true });
+  const html = packed
+    .replace(`'sha256-${sha256(rawStyle)}'`, () => `'sha256-${sha256(style)}'`)
+    .replace(`<style>${rawStyle}</style>\n</head>`, () => `<style>${style}</style>\n</head>`);
   return { html, fragment: `<title>${title}</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n<meta property="csp-nonce">\n<style>${style}</style>\n${body}\n` };
 }
 /** The same page as a small page and its heavy parts beside it (the fonts and styles, the faces, the kit's icons, the
