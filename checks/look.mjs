@@ -316,7 +316,7 @@ await expand();
 say('Focus puts deadlines before prepared work', (await page.locator('.bands > .band .bh-n').allTextContents()).join('|') === 'Late or due today|Ready or planned today|In flight|Up next|Waiting on others|Maybe');
 say('the open count is the sum of the headings\' counts', Number((await page.locator('.set-count').first().textContent()).match(/\d+/)[0]) === (await page.evaluate(() => [...document.querySelectorAll('.bands .bh-fold')].filter((b) => !['done', 'snz'].includes(b.dataset.arg)).reduce((a, b) => a + Number(b.querySelector('.soft').textContent), 0))));
 say('rows say little until asked', (await page.locator('.row-w').count()) === 0);
-say('inside each band, the day\'s order: Late, then Due today, then Today, then the rest', await page.evaluate(() => [...document.querySelectorAll('.band')].every((b) => { const r = [...b.querySelectorAll('.row:not([data-done]) .row-due')].map((d) => ({ Late: 0, 'Due today': 1, Today: 2 })[d.textContent.trim()] ?? 3); return r.every((x, i) => !i || r[i - 1] <= x); })));
+say('inside each band, the day\'s order: Late, then Due today, then Today, then the rest', await page.evaluate(() => [...document.querySelectorAll('.band')].every((b) => { const r = [...b.querySelectorAll('.row:not([data-done]) .row-due')].map((d) => ({ Late: 0, 'Due today': 1, Today: 2 })[d.textContent.trim()] ?? (/^\d{1,2}:\d{2}$/.test(d.textContent.trim()) ? 2 : 3)); return r.every((x, i) => !i || r[i - 1] <= x); })));
 say('a row says what is ready in one drawn sticker after its title, named for its kind', await page.evaluate(() => { const rows = [...document.querySelectorAll('.bands .row')].filter((r) => r.querySelector('.row-k')), kinds = new Set(rows.map((r) => r.querySelector('.row-k .art').dataset.art)); return rows.length >= 4 && kinds.size >= 4 && rows.every((r) => r.querySelectorAll('.row-k').length === 1 && r.querySelector('.row-t').nextElementSibling?.matches('.k-sr,.unread,.row-k') && /^ready-/.test(r.querySelector('.row-k .art').dataset.art) && r.querySelector('.row-k .art').getAttribute('aria-label') && getComputedStyle(r.querySelector('.row-k .art')).backgroundImage.startsWith('url(')); }));
 say('Maybe\'s box holds a question mark', await page.evaluate(() => { const m = document.querySelectorAll('.row .st[data-state="maybe"]'); return m.length > 0 && [...m].every((x) => x.querySelector('.maybe-q')); }));
 if (wide) {
@@ -728,7 +728,7 @@ await activity();
   }
   /* round nine: one place for time on a row, priority for every level, a quiet snooze, tooltips, the details */
   await page.keyboard.press('1'); await w();
-  say('a row says one thing about time, in one place: late, due today or today', await page.evaluate(() => [...document.querySelectorAll('.bands .row:not([data-done])')].every((r) => r.querySelectorAll('.row-due').length === 1 && r.querySelectorAll('.row-due .ico').length <= 1) && [...document.querySelectorAll('.bands .row-due')].some((d) => /^(Late|Due today|Today)$/.test(d.textContent.trim()))));
+  say('a row says one thing about time, in one place: late, due today or today', await page.evaluate(() => [...document.querySelectorAll('.bands .row:not([data-done])')].every((r) => r.querySelectorAll('.row-due').length === 1 && r.querySelectorAll('.row-due .ico').length <= 1) && [...document.querySelectorAll('.bands .row-due')].some((d) => /^(Late|Due today|Today|\d{1,2}:\d{2})$/.test(d.textContent.trim()))));
   say('only high priority shows on a row: three inked bars, in one column at the row\'s end', await page.evaluate(() => { const m = [...document.querySelectorAll('.bands .row .pri')]; return m.length > 0 && m.every((el) => el.dataset.pri === 'high') && new Set(m.map((el) => Math.round(el.getBoundingClientRect().right))).size === 1; }));
   say('a heading\'s grey bar is exactly as wide as a row under the pointer, and its action is a small one, centred on the heading', await page.evaluate(() => { const h = document.querySelector('.bands .bh').getBoundingClientRect(), r = document.querySelector('.bands .row').getBoundingClientRect(), b = document.querySelector('.bands .bh .k-button')?.getBoundingClientRect(); return Math.abs(h.left - r.left) < 1 && Math.abs(h.right - r.right) < 1 && (!b || (b.height < h.height && b.right <= h.right && Math.abs((b.top - h.top) - (h.bottom - b.bottom)) < 1)); }));
   if (wide) { await page.locator('.bands .row').first().hover(); await w(); say('a row\'s fill stays 4 px or more from the band heading\'s fill and from the open row\'s', await page.evaluate(() => { const fill = (r) => { const b = r.getBoundingClientRect(), cs = getComputedStyle(r, '::before'); return cs.backgroundColor === 'rgba(0, 0, 0, 0)' ? null : { top: b.top + parseFloat(cs.top), bottom: b.bottom - parseFloat(cs.bottom) }; }; const rows = [...document.querySelectorAll('.bands .row')], h = document.querySelector('.bands .bh').getBoundingClientRect(), f = fill(rows[0]); return !!f && f.top - h.bottom >= 3.5 && rows.every((r, k) => { const a = fill(r), b = rows[k + 1] && fill(rows[k + 1]); return !a || !b || b.top - a.bottom >= 3.5; }); })); }
@@ -1118,6 +1118,58 @@ for (const [name, time] of [['Saturday', '2026-12-05T10:40:00+01:00'], ['Sunday'
   const own = await col.locator('.blk[data-kind="todo"]:not([data-suggested]) .blk-t').allTextContents();
   say(`on a ${name}: kept, they are the person's own times on Monday`, suggested.every((title) => own.includes(title)));
   await off.close();
+}
+/* Today in the person's own order: the rows of Ready or planned today carry a grip (drag, the arrow keys, a menu),
+   any other to-do is put on today from its row, and the suggested times follow the order. In a context of its own:
+   the order is kept with the page's preferences. */
+{
+  const own = await browser.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, colorScheme: dark ? 'dark' : 'light', timezoneId: 'Europe/Berlin', locale: 'en-GB', hasTouch: phone });
+  const t = await own.newPage(); t.on('pageerror', (e) => errs.push(`today: ${e.message}`)); t.on('console', (m) => { if (m.type() === 'error') errs.push(`today: ${m.text()}`); });
+  await t.clock.install({ time: new Date('2026-12-08T09:40:00+01:00') });
+  const open = async () => { await t.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`); await t.waitForSelector('.bands .row', { timeout: 15e3 }); await t.waitForTimeout(700); };
+  await open();
+  const READY = '.band:has([data-arg="work:focus:ready"])', titles = () => t.locator(`${READY} .row .row-t`).allTextContents();
+  const before = await titles();
+  say('today: each of today\'s rows carries a grip, and no other row does', before.length > 2 && await t.evaluate((sel) => { const mine = document.querySelector(sel); return [...mine.querySelectorAll('.row')].every((r) => r.querySelectorAll('.row-grip').length === 1) && [...document.querySelectorAll('.bands .row-grip')].every((g) => mine.contains(g)); }, READY));
+  // the keyboard: Home takes the last row to the top, and the keyboard stays on its grip, which says its place
+  await t.locator(`${READY} .row .row-grip`).last().focus(); await t.keyboard.press('Home'); await t.waitForTimeout(350);
+  const home = await titles();
+  say('today: Home on a grip takes its row to the top, the keyboard stays on it and it says its place', home[0] === before.at(-1) && home.slice(1).join('|') === before.slice(0, -1).join('|') &&
+    await t.evaluate((sel) => { const g = document.activeElement; return g?.matches('.row-grip') && g.closest('.row') === document.querySelector(`${sel} .row`) && / 1 of \d+$/.test(g.getAttribute('aria-label')); }, READY));
+  await t.keyboard.press('ArrowDown'); await t.waitForTimeout(350);
+  say('today: the down arrow moves it one place', (await titles())[1] === before.at(-1) && (await titles())[0] === before[0]);
+  // the suggested times follow the order: down the group they never go back
+  say('today: the suggested times follow the order', await t.evaluate((sel) => { const at = [...document.querySelectorAll(`${sel} .row-due[data-suggested]`)].map((d) => d.textContent.trim().split(':').reduce((h, m) => h * 60 + Number(m), 0)); return at.length > 1 && at.every((x, i) => !i || at[i - 1] <= x); }, READY));
+  // pressed, the grip offers the same moves
+  await t.locator(`${READY} .row .row-grip`).nth(1)[phone ? 'tap' : 'click'](); await t.waitForTimeout(400);
+  const offered = await t.locator('ui-menu-item:visible').allTextContents();
+  await t.locator('ui-menu-item:visible', { hasText: 'Move to top' }).click(); await t.waitForTimeout(400);
+  say('today: pressed, a grip offers Move to top, Move up and Move down, and the move is made', offered.join('|') === 'Move to top|Move up|Move down' && (await titles())[0] === before.at(-1));
+  if (!phone) {
+    // a drag: the first row dropped below the second changes places with it, and no menu opens
+    const was = await titles(), g = await t.locator(`${READY} .row .row-grip`).first(), first = t.locator(`${READY} .row`).first();
+    await first.hover(); const from = await g.boundingBox(), onto = await t.locator(`${READY} .row`).nth(1).boundingBox();
+    await t.mouse.move(from.x + from.width / 2, from.y + from.height / 2); await t.mouse.down(); await t.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 10, { steps: 3 }); await t.mouse.move(from.x + from.width / 2, onto.y + onto.height - 4, { steps: 6 });
+    const lifted = await t.locator(`${READY} .row[data-moving]`).count(); await t.mouse.up(); await t.waitForTimeout(450);
+    const now = await titles();
+    say('today: a row dragged by its grip below the next changes places with it, and its menu stays shut', lifted === 1 && now[0] === was[1] && now[1] === was[0] && (await t.locator('ui-menu[data-open]').count()) === 0 && (await t.locator('.rows[data-sorting], .row[data-moving]').count()) === 0);
+    // any other to-do is put on today from its row: it comes last, and can be taken off again
+    const fold = t.locator('.bh-fold[data-arg="work:focus:todo"]'); if ((await fold.getAttribute('aria-expanded')) === 'false') { await fold.click(); await t.waitForTimeout(350); }
+    const next = t.locator('.band:has([data-arg="work:focus:todo"]) .row').first(), title = await next.locator('.row-t').textContent();
+    await next.hover(); await next.locator('[data-do=onToday]').click(); await t.waitForTimeout(450);
+    const put = await titles();
+    say('today: Today on another row puts it on today, last in the order', put.at(-1) === title && put.length === now.length + 1 && (await t.locator(`${READY} .row [data-do=onToday]`).count()) === 0);
+    await open();
+    say('today: the order and what was put on today are kept by the page', (await titles()).join('|') === put.join('|'));
+    await t.locator(`${READY} .row`).last().hover(); await t.locator(`${READY} .row .row-grip`).last().click(); await t.waitForTimeout(400);
+    const withOff = await t.locator('ui-menu-item:visible').allTextContents();
+    await t.locator('ui-menu-item:visible', { hasText: 'Take off today' }).click(); await t.waitForTimeout(450);
+    say('today: one put there by hand can be taken off again, and goes back to its group', withOff.at(-1) === 'Take off today' && (await titles()).join('|') === now.join('|') && (await t.locator('.band:has([data-arg="work:focus:todo"]) .row .row-t').first().textContent()) === title);
+  } else {
+    const box = await t.locator(`${READY} .row .row-grip`).first().boundingBox();
+    say('today: on a phone the grip is a thumb\'s size', box.width >= 44 && box.height >= 44);
+  }
+  await own.close();
 }
 console.log(errs.length ? `ERRORS\n${[...new Set(errs)].join('\n')}` : 'no errors logged');
 await browser.close();

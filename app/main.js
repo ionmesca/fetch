@@ -701,6 +701,9 @@ const hours = () => `<div class="hours" aria-hidden="true">${Array.from({ length
 
 /* ---------- Work shortcuts and the walk ---------- */
 const todayLeft = () => D ? DB.items.filter(t => inWalk(t) && onToday(t)) : [];
+/** Today's walk, in order: what is late or due and not placed by hand, then today's group in the person's own
+ * order (HAND), then the rest; inside each, the day's order. */
+const todayOrder = (a, b) => { const k = (t) => (focusKey(t, D.today, PICK) === 'ready' ? 1 : t.due?.late ? 0 : 2); return k(a) - k(b) || (k(a) === 1 ? handAt(a) - handAt(b) : 0) || byDay(a, b); };
 const shortWalks = {
   quick: { label: 'Quick wins', matches: quick },
   agents: { label: 'For agents', matches: t => !quick(t) && startable(t) }
@@ -1168,7 +1171,7 @@ function moveToday(id, to) {
   document.querySelector(`[data-menu="order:${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 }
 /** A row's grip in today's group: drag it, or the arrow keys, Home and End; pressed, it offers the same moves. */
-const orderGrip = (t) => `<ui-menu data-for="${esc(t.id)}" class="row-order"><ui-menu-trigger><button type="button" class="row-grip" data-menu="order:${esc(t.id)}" aria-label="Move ${esc(t.title)}" aria-keyshortcuts="ArrowUp ArrowDown Home End" title="Drag to reorder">${icon('grip')}</button></ui-menu-trigger><ui-menu-content class="k-menu" hidden><ui-menu-item value="orderTop">${mi(icon('arrow-up'))}Move to top</ui-menu-item><ui-menu-item value="orderUp">${mi(icon('chevron-up'))}Move up</ui-menu-item><ui-menu-item value="orderDown">${mi(icon('chevron-down'))}Move down</ui-menu-item>${PICK.has(t.id) ? `<ui-menu-item value="offToday">${mi(icon('xmark'))}Take off today</ui-menu-item>` : ''}</ui-menu-content></ui-menu>`;
+const orderGrip = (t, place = '') => `<ui-menu data-for="${esc(t.id)}" class="row-order"><ui-menu-trigger><button type="button" class="row-grip" data-menu="order:${esc(t.id)}" aria-label="Move ${esc(t.title)}${place ? `, ${place}` : ''}" aria-keyshortcuts="ArrowUp ArrowDown Home End" title="Drag to reorder">${icon('grip')}</button></ui-menu-trigger><ui-menu-content class="k-menu" hidden><ui-menu-item value="orderTop">${mi(icon('arrow-up'))}Move to top</ui-menu-item><ui-menu-item value="orderUp">${mi(icon('chevron-up'))}Move up</ui-menu-item><ui-menu-item value="orderDown">${mi(icon('chevron-down'))}Move down</ui-menu-item>${PICK.has(t.id) ? `<ui-menu-item value="offToday">${mi(icon('xmark'))}Take off today</ui-menu-item>` : ''}</ui-menu-content></ui-menu>`;
 /** Put a to-do on today, or take off one put there by hand. Nothing for one planned at a time or prepared for today. */
 const todayToggle = (t) => (PICK.has(t.id) ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="offToday" data-id="${esc(t.id)}" aria-pressed="true">${icon('sun-bright')}On today</button>` : live(t) && focusKey(t, D.today, PICK) !== 'ready' ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="onToday" data-id="${esc(t.id)}" aria-pressed="false">${icon('sun-bright')}Today</button>` : '');
 /** A to-do's priority as Linear draws it: three bars, as many filled as the level (the agent sets it; not every
@@ -1204,8 +1207,8 @@ function whenMark(t) {
  * while it waits, "Back <when>" while it sleeps. No type, area, person or tool: grouping by one shows it as the
  * group's heading, and the opened to-do shows them all. With the latest activity on (S.detail), a line under the title
  * says who spoke (their face) and where (the tool's mark). */
-function row(t, mine = false) {
-  const st = stateOf(t), k = readyOf(t), order = mine && live(t) ? orderGrip(t) : '';
+function row(t, mine = false, place = '') {
+  const st = stateOf(t), k = readyOf(t), order = mine && live(t) ? orderGrip(t, place) : '';
   const act = S.detail && !t.snz && t.act;
   return `<li class="row"${act ? ' data-act' : ''}${t.unread && live(t) ? ' data-unread' : ''}${S.sel === t.id ? ' aria-current="true"' : ''}>${markOf(t, { press: true })}<button type="button" class="row-t" data-do="show" data-id="${esc(t.id)}">${esc(t.title)}</button>${S.group === 'focus' ? '' : `<span class="k-sr">${NAME[st]}</span>`}${t.unread && live(t) ? '<i class="unread" role="img" aria-label="New activity" title="New activity"></i>' : ''}${k ? `<span class="row-k">${readyArt(k)}</span>` : ''}${t.kids.length ? `<button type="button" class="kb" data-do="kids" data-id="${esc(t.id)}" aria-expanded="${!!S.kids[t.id]}" aria-label="${plural(t.kids.length, 'related item')}" title="Related work">${num(t.kids.length)}${icon('chevron-down')}</button>` : ''}<span class="row-a">${t.snz ? `Back ${esc(whenText(t.snz, D.today))}` : st === 'waiting' && t.waitingOn ? `On ${esc(t.waitingOn)}` : ''}</span>${whenMark(t)}<span class="row-m">${live(t) && t.pri === 'high' ? priMark('high') : ''}</span>${S.phone ? order : ''}${live(t) ? `<span class="row-acts">${S.phone ? '' : order}${!mine && focusKey(t, D.today, PICK) !== 'ready' ? `<button type="button" class="row-snz" data-do="onToday" data-id="${esc(t.id)}" title="Put on today">${icon('sun-bright')}<span>Today</span></button>` : ''}<button type="button" class="row-snz" data-do="snooze" data-id="${esc(t.id)}" data-arg="${nextWorkday(D.today)}|${DAY_START}" title="Snooze until ${dayShort(nextWorkday(D.today))}">${icon('moon')}<span>Snooze</span></button></span>` : ''}${act ? `<span class="row-act"><span class="row-who" title="${esc(t.act.who || t.act.where || '')}">${speakerFace(t.act)}</span>${t.act.logo ? `<span class="row-src">${tool(t.act.logo)}</span>` : ''}${mid(t.act.text)}<span class="row-w">${esc(t.act.ago || '')}</span></span>` : ''}</li>${t.kids.length && S.kids[t.id] ? `<li class="row-kids">${kidsHTML(t)}</li>` : ''}`;
 }
@@ -1347,7 +1350,7 @@ function workBand({ key, label, sign = '', items, closed = false }, folded) {
   const open = !(S.shut[key] ?? (folded && !selected));
   const walk = !closed && items.some(inWalk) ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="walkband" data-arg="${esc(key)}" aria-label="Go through ${esc(label)}">Go through</button>` : '';
   const toggle = foldBtn(`<button type="button" class="bh-fold" data-arg="${esc(key)}" aria-expanded="${open}">${caret}${sign}<span class="bh-n">${esc(label)}</span><span class="soft">${num(items.length)}</span></button>`);
-  const body = foldPanel(open, () => `<ul class="rows" role="list">${items.slice(0, shown(key)).map(closed ? doneRow : (t) => row(t, key === 'work:focus:ready')).join('')}</ul>${more(key, items.length)}`);
+  const body = foldPanel(open, () => `<ul class="rows" role="list">${items.slice(0, shown(key)).map(closed ? doneRow : (t, i) => row(t, key === 'work:focus:ready', `${num(i + 1)} of ${num(items.length)}`)).join('')}</ul>${more(key, items.length)}`);
   return `<section class="band">${foldOf('shut', key, open, `<div class="bh">${toggle}${walk}</div>${body}`)}</section>`;
 }
 function workRows(f, bands = bandsOf(scope(f))) {
@@ -2278,7 +2281,7 @@ ${sec('Tools', `<div class="set-g">${SET_TOOLS.filter((t) => tool(t)).map((t) =>
 /* The kit owns filtering, keyboard selection and the dialog. Only build the full index after typing. */
 function commandItems(typed) {
   const group = (label, items) => ({ type: 'group', label, items });
-  const today = todayLeft().sort(byDay), open = DB.items.filter(live);
+  const today = todayLeft().sort(todayOrder), open = DB.items.filter(live);
   const hints = D ? [num(open.length) + ' open', TODAY.key > D.readTo ? 'Not read yet' :
     span(DAY_END - DAY_START - busyMinutes(occupied(TODAY), DAY_START, DAY_END)) + ' free ' + (TODAY.key === D.today ? 'today' : TODAY.short),
     num(doneList().length) + ' ' + rangeNow().done] : [];
@@ -2918,9 +2921,9 @@ const RUN = {
   search: openSearch, undo: () => changes.undo(),
   shortwalk: key => {
     const { label, matches } = shortWalks[key];
-    walk(label, todayLeft().filter(matches).sort(byDay));
+    walk(label, todayLeft().filter(matches).sort(todayOrder));
   },
-  today: () => walk('Today', todayLeft().sort(byDay)),
+  today: () => walk('Today', todayLeft().sort(todayOrder)),
   nav: () => { S.navShut = !S.navShut; SRC.setPref('navShut', S.navShut); hideTip(); render(); },
   // Keep the grouping and the position in the unfiltered list. A second press clears the filter.
   deliverykind: a => RUN.fetched(a),

@@ -110,7 +110,7 @@ const held = new Map();
 const good = {}, goodAt = {};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const local = (() => { try { return JSON.parse(localStorage.getItem(MIRROR) || '{}'); } catch { return {}; } })();
-const priv = { theme: local.theme, listW: local.listW, shut: local.shut, range: local.range, navShut: local.navShut, seen: {}, since: null, looked: null }; // looked: when the person last took the pup's ball (main.js, fetched)
+const priv = { theme: local.theme, listW: local.listW, shut: local.shut, range: local.range, navShut: local.navShut, today: local.today, seen: {}, since: null, looked: null }; // looked: when the person last took the pup's ball (main.js, fetched)
 
 /* ---------- the connector ---------- */
 const late = () => Object.assign(new Error('Notion did not answer in time'), { code: 'timeout', uncertain: true });
@@ -730,13 +730,13 @@ function change(b, a) {
 let privTimer = 0, docRead = false, kept = {};
 const touched = new Set();
 function keep() {
-  try { localStorage.setItem(MIRROR, JSON.stringify({ theme: priv.theme, listW: priv.listW, shut: priv.shut, range: priv.range, navShut: priv.navShut })); } catch { /* this device keeps nothing */ }
+  try { localStorage.setItem(MIRROR, JSON.stringify({ theme: priv.theme, listW: priv.listW, shut: priv.shut, range: priv.range, navShut: priv.navShut, today: priv.today })); } catch { /* this device keeps nothing */ }
   clearTimeout(privTimer);
   privTimer = setTimeout(() => {
     if (!doc || !docRead) return;
     // what was opened is kept for the to-dos Notion holds now; the last visit's copy does not say which those are
     const ids = new Set(latest.map((t) => t.id)), seen = Object.fromEntries(Object.entries(priv.seen).filter(([id]) => ids.has(id) || !latest.length || last?.kept));
-    doc.set({ ...kept, theme: priv.theme ?? null, listW: priv.listW ?? null, shut: priv.shut ?? {}, range: priv.range ?? null, navShut: priv.navShut ?? null, seen, since: priv.since, looked: priv.looked ?? null, winSeen: priv.winSeen ?? null, prepRead: priv.prepRead ?? {} }).catch((e) => console.warn('Today: private state not kept', e?.code || e));
+    doc.set({ ...kept, theme: priv.theme ?? null, listW: priv.listW ?? null, shut: priv.shut ?? {}, range: priv.range ?? null, navShut: priv.navShut ?? null, seen, since: priv.since, looked: priv.looked ?? null, winSeen: priv.winSeen ?? null, prepRead: priv.prepRead ?? {}, today: priv.today ?? null }).catch((e) => console.warn('Today: private state not kept', e?.code || e));
   }, 1500);
 }
 const dayBack = () => new Date(Date.now() - 864e5).toISOString(); // on the first open, a day back is new
@@ -744,7 +744,7 @@ const dayBack = () => new Date(Date.now() - 864e5).toISOString(); // on the firs
 function adoptPrivate(snap) {
   const v = (snap?.exists === false ? null : snap?.data?.()) || {};
   kept = v;
-  for (const k of ['theme', 'listW', 'shut', 'range', 'navShut', 'winSeen', 'prepRead']) if (v[k] != null && !touched.has(k)) priv[k] = v[k];
+  for (const k of ['theme', 'listW', 'shut', 'range', 'navShut', 'winSeen', 'prepRead', 'today']) if (v[k] != null && !touched.has(k)) priv[k] = v[k];
   // a map the person changed meanwhile holds only what the page knew then: what was stored stays, under the change
   for (const k of ['shut', 'prepRead']) if (v[k] != null && touched.has(k)) priv[k] = { ...v[k], ...priv[k] };
   if (v.winSeen != null && touched.has('winSeen')) priv.winSeen = { keys: [...new Set([...(v.winSeen.keys || []), ...(priv.winSeen?.keys || [])])], levels: { ...v.winSeen.levels, ...priv.winSeen?.levels } };
