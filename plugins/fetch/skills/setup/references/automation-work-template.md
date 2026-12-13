@@ -182,7 +182,7 @@ Query the Notion databases in **Settings** (`query-data-sources` in SQL mode whe
    From the open rows, write down two lists. The **ticket list**: every `ticket` and `pr` line in their `Related work`, each once. The **thread list**: every to-do with `Status = Waiting` or a `Snooze until` set, with the link to the thread or ticket it waits on (its `External key` or first source link). Step 2 reads every item on both lists, and their lengths are the totals in Step 7's coverage line.
 3. From `Prepared`, read every row with `State = Ready` (and recent `Used` / `Dismissed` rows from the last 14 days so you never recreate them).
 4. From `Sessions`, read every row linked to an open to-do.
-5. From `Meetings`, read every row with `Start` between `today - 14 days` and `today + 28 days`, keeping `Notes URL` and `Prep`.
+5. From `Meetings`, read every row with `Start` between `today - 14 days` and `today + 28 days`, keeping `Kind`, `Notes URL` and `Prep`.
 6. From `Daily Roll-up`, read rows for the last 14 days to see which completed days are already `Finalized`.
 
 **Done when:** you hold `since`, every open and 14-day-closed to-do with its `Person-locked fields` (plus `Outcome` and `Done at` on closed rows), the ticket list and the thread list with their lengths, every `Ready`/`Used`/`Dismissed` prepared item, open sessions, the 42-day meeting window, and recent roll-up status.
@@ -221,7 +221,7 @@ A read that was planned and not made counts as not read.
 
 ### Step 3 — Sync Meetings and Daily Roll-up
 
-1. **When a calendar source is enabled** (`sources.calendar` or a `calendar` entry in `sources.other`), upsert every calendar event from Step 2 into `Meetings` by `Event ID`, storing each day marker with `All day = true` and each event with its `Kind` (`Focus` for a focus block, `Meeting` otherwise); when the person accepts a marker's invite, store it again as the timed meeting it is. Update changed start/end times, `Kind`, RSVP, attendees, and attach `Notes URL` when Step 2 found a matching transcript. Move rows cancelled in the calendar, and rows for events Step 2 skips (working location, out-of-office), to the trash; if the connector cannot trash a page, set `RSVP = Declined` so the meeting stops blocking time. Otherwise skip this step and write `Meeting minutes = 0` in `Daily Roll-up`.
+1. **When a calendar source is enabled** (`sources.calendar` or a `calendar` entry in `sources.other`), upsert every calendar event from Step 2 into `Meetings` by `Event ID`, storing each day marker with `All day = true` and each event with its `Kind` (`Focus` for a focus block, `Meeting` otherwise); when the person accepts a marker's invite, store it again as the timed meeting it is. Update changed start/end times, `Kind`, RSVP, attendees, and attach `Notes URL` when Step 2 found a matching transcript; also set `Kind` on every existing row in the window that lacks it, even when nothing else on the event changed. Move rows cancelled in the calendar, and rows for events Step 2 skips (working location, out-of-office), to the trash; if the connector cannot trash a page, set `RSVP = Declined` so the meeting stops blocking time. Otherwise skip this step and write `Meeting minutes = 0` in `Daily Roll-up`.
 2. For each past working day in `today - 14 days .. yesterday` that ended before `since` (an earlier run has then read the whole day, so work dated to it is counted) and has no `Finalized = true` row in `Daily Roll-up`, compute and write one row:
    - `Done count`: to-dos with `Done at` on that day and `Status = Done`.
    - `Came in count`: to-dos with `Created at` on that day.
@@ -234,7 +234,7 @@ A read that was planned and not made counts as not read.
    - Set `Finalized = true`. Leave already-finalized rows untouched.
 3. Move `Meetings` rows older than `today - 14 days` to the trash once their day's roll-up is `Finalized`. If the connector cannot trash a page, leave them: the page loads only the window.
 
-**Done when:** when a calendar source is on, `Meetings` matches it across `-14d .. +28d` with available `Notes URL` links attached, no day marker stored as a timed meeting, and every focus block stored with `Kind = Focus`; and every past working day in the window that ended before `since`, on or after the earliest `Created at` in `To-dos`, has a `Finalized` row in `Daily Roll-up` (on a first run that day is usually today, so no rows are written).
+**Done when:** when a calendar source is on, `Meetings` matches it across `-14d .. +28d` with available `Notes URL` links attached, no day marker stored as a timed meeting, and every row in the window carrying its `Kind` (`Focus` for every focus block, `Meeting` otherwise); and every past working day in the window that ended before `since`, on or after the earliest `Created at` in `To-dos`, has a `Finalized` row in `Daily Roll-up` (on a first run that day is usually today, so no rows are written).
 
 ### Step 4 — Reconcile existing To-dos
 

@@ -275,6 +275,33 @@ Do not rewrite the person's `areas:` block in `Settings` by pair; Step 8's area 
 - **Use canonical people.** Populate `People` with canonical full names (and `People IDs` with Slack user IDs when available), never raw nicknames scraped from message prose. Exclude the person themselves from `People`. List the lead person first in `People` — whoever asked for the work, or whom it is for or handed to — then everyone else involved (keep `People IDs` in the same order): the page groups by that first name. When a source read in this run shows an existing row's first name is plainly not that person, you may reorder `People` (and `People IDs`) to put them first, never dropping a name. `People` (on `To-dos`) and `Attendees` (on `Meetings`) only accept names that already exist as options: before writing a new name, add it with `ALTER COLUMN … SET MULTI_SELECT(…)`, listing every existing option too, because options left out are deleted.
 ````
 
+### 8-17 · automation · Sets Kind on existing Meetings rows in the window that lack it, even when nothing else on the event changed, so older focus blocks get Kind = Focus
+**Needs:** 7-6, 8-2
+**Before:**
+````
+5. From `Meetings`, read every row with `Start` between `today - 14 days` and `today + 28 days`, keeping `Notes URL` and `Prep`.
+````
+**After:**
+````
+5. From `Meetings`, read every row with `Start` between `today - 14 days` and `today + 28 days`, keeping `Kind`, `Notes URL` and `Prep`.
+````
+**Before:**
+````
+1. **When a calendar source is enabled** (`sources.calendar` or a `calendar` entry in `sources.other`), upsert every calendar event from Step 2 into `Meetings` by `Event ID`, storing each day marker with `All day = true` and each event with its `Kind` (`Focus` for a focus block, `Meeting` otherwise); when the person accepts a marker's invite, store it again as the timed meeting it is. Update changed start/end times, `Kind`, RSVP, attendees, and attach `Notes URL` when Step 2 found a matching transcript. Move rows cancelled in the calendar, and rows for events Step 2 skips (working location, out-of-office), to the trash; if the connector cannot trash a page, set `RSVP = Declined` so the meeting stops blocking time. Otherwise skip this step and write `Meeting minutes = 0` in `Daily Roll-up`.
+````
+**After:**
+````
+1. **When a calendar source is enabled** (`sources.calendar` or a `calendar` entry in `sources.other`), upsert every calendar event from Step 2 into `Meetings` by `Event ID`, storing each day marker with `All day = true` and each event with its `Kind` (`Focus` for a focus block, `Meeting` otherwise); when the person accepts a marker's invite, store it again as the timed meeting it is. Update changed start/end times, `Kind`, RSVP, attendees, and attach `Notes URL` when Step 2 found a matching transcript; also set `Kind` on every existing row in the window that lacks it, even when nothing else on the event changed. Move rows cancelled in the calendar, and rows for events Step 2 skips (working location, out-of-office), to the trash; if the connector cannot trash a page, set `RSVP = Declined` so the meeting stops blocking time. Otherwise skip this step and write `Meeting minutes = 0` in `Daily Roll-up`.
+````
+**Before:**
+````
+**Done when:** when a calendar source is on, `Meetings` matches it across `-14d .. +28d` with available `Notes URL` links attached, no day marker stored as a timed meeting, and every focus block stored with `Kind = Focus`; and every past working day in the window that ended before `since`, on or after the earliest `Created at` in `To-dos`, has a `Finalized` row in `Daily Roll-up` (on a first run that day is usually today, so no rows are written).
+````
+**After:**
+````
+**Done when:** when a calendar source is on, `Meetings` matches it across `-14d .. +28d` with available `Notes URL` links attached, no day marker stored as a timed meeting, and every row in the window carrying its `Kind` (`Focus` for every focus block, `Meeting` otherwise); and every past working day in the window that ended before `since`, on or after the earliest `Created at` in `To-dos`, has a `Finalized` row in `Daily Roll-up` (on a first run that day is usually today, so no rows are written).
+````
+
 ## Version 7 (draft, alpha)
 
 ### 7-1 · record · Adds Impact to your to-dos, so Track progress can weigh what you finished by how much it mattered
@@ -282,7 +309,7 @@ Add the property `Impact` to the To-dos database: a Select with the options `Hig
 
 ### 7-2 · automation · Marks each finished to-do High, Medium or Low impact by the kinds of work you name, with the reason in Field reasons
 **Needs:** 5-1, 5-6, 6-1, 7-1
-When `8-5` is also taken in this run (or `7-2` or `8-5` is already there), skip asking and use the default `impact:` block as written so `8-5` removes it cleanly. Otherwise, before merging, ask the person which kinds of work are High or Low impact (default: client-facing work, documents and decisions `High`; chat replies and admin `Low`; everything else `Medium`) and put their answer in the new `impact:` block's two lists in both the task's and the hub's `Settings`.
+When `8-5` is also taken in this run, skip asking and use the default `impact:` block as written so `8-5` removes it cleanly. Otherwise, before merging, ask the person which kinds of work are High or Low impact (default: client-facing work, documents and decisions `High`; chat replies and admin `Low`; everything else `Medium`) and put their answer in the new `impact:` block's two lists in both the task's and the hub's `Settings`.
 **Before:**
 ````
 options:
