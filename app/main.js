@@ -2126,7 +2126,26 @@ command.insertAdjacentHTML('beforeend', '<template><ui-command-item><ui-command-
 const resultFoot = command.querySelector('.cmd-foot');
 const filled = new WeakMap();
 let commands, searching, cmdAll = null, cmdMatches = null, cmdTotal = 0, cmdShown = 0, cmdLimit = CMD_PAGE;
-const prepSearch = (groups) => groups.map(g => ({ ...g, items: g.items.map(row => ({ ...row, _q: `${row.label}\0${(row.keywords || []).join('\0')}`.toLowerCase() })) }));
+// The first cut of a search folds text as the command list does when it matches (UI SDK, foundation/text/match): case
+// and accents apart, and a Latin letter with no plain form (đ, ł, ø) as the letter it sorts with. So "olafur" finds Ólafur.
+const foldText = (() => {
+  const locale = navigator.languages?.[0] ?? navigator.language;
+  const collator = new Intl.Collator(locale, { sensitivity: 'base', usage: 'search' });
+  const lower = /^(tr|az|lt)\b/i.test(locale ?? '') ? (t) => t.toLocaleLowerCase(locale) : (t) => t.toLowerCase();
+  const chars = new Map(), marks = /\p{Diacritic}/gu, latin = /\p{Script=Latin}/u, plain = /^[\u0000-\u007f]*$/;
+  const foldChar = (c) => {
+    let f = chars.get(c);
+    if (f !== undefined) return f;
+    const lowered = lower(c), bare = lower(c.normalize('NFD').replace(marks, ''));
+    if (bare.length === c.length && bare !== lowered && collator.compare(c, bare) === 0) f = bare;
+    else if (latin.test(c)) f = [...'abcdefghijklmnopqrstuvwxyz'].find((l) => collator.compare(c, l) === 0);
+    f ??= lowered.length === c.length ? lowered : c;
+    chars.set(c, f);
+    return f;
+  };
+  return (text) => { if (plain.test(text)) return lower(text); let out = ''; for (const c of text) out += c < '\x80' ? lower(c) : foldChar(c); return out; };
+})();
+const prepSearch = (groups) => groups.map(g => ({ ...g, items: g.items.map(row => ({ ...row, _q: [row.label, ...(row.keywords || [])].map(foldText).join('\0') })) }));
 function applyCommandSlice(resetScroll) {
   const prevTop = resetScroll ? 0 : results.scrollTop;
   const prevVal = resetScroll ? null : command.value;
@@ -2162,7 +2181,7 @@ function updateSearchResults(rawQuery) {
   searching = true;
   if (!cmdAll) cmdAll = prepSearch(commandItems(true).filter(g => g.items.length));
   cmdLimit = CMD_PAGE;
-  const q = rawQuery.trim().toLowerCase(), matched = [];
+  const q = foldText(rawQuery.trim()), matched = [];
   let total = 0;
   for (const g of cmdAll) {
     const items = q ? g.items.filter(row => row._q.includes(q)) : g.items;
@@ -2201,11 +2220,15 @@ searchInput.addEventListener('input', () => {
 }, true);
 searchInput.addEventListener('keydown', e => {
   if (e.isComposing || e.altKey || e.shiftKey) return;
-  if (e.key === 'ArrowDown' && searching && cmdShown < cmdTotal) {
+  if (searching && cmdShown < cmdTotal && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'End')) {
     const items = results.querySelectorAll('ui-command-item:not([disabled])');
     const active = results.querySelector('ui-command-item[aria-selected="true"], ui-command-item[data-highlighted]');
-    if (items.length && active && (active === items[items.length - 1] || active === items[items.length - 2])) {
+    if (e.key === 'ArrowDown' && items.length && active && (active === items[items.length - 1] || active === items[items.length - 2])) {
       cmdLimit += CMD_PAGE;
+      applyCommandSlice(false);
+    } else if (e.key === 'End' || (e.key === 'ArrowUp' && items.length && (!active || active === items[0]))) {
+      // up from the first result and End land on the last match: the rest is drawn first
+      cmdLimit = cmdTotal;
       applyCommandSlice(false);
     }
   }
@@ -2308,9 +2331,8 @@ function render() {
   if (cardFor && !cardFor.isConnected) hideCard(); // Track progress's card goes with the object it was for
   placeCard();
   // Batch all post-render layout reads before any writes so the browser lays out once at most.
-  const pillMoves = readRevealPill(), splitVal = readSplitValue(), toastLift = readToastLift(), hotEls = readKeepHot();
-  applyRevealPill(pillMoves); applySplitValue(splitVal); applyToastLift(toastLift); applyKeepHot(hotEls);
-  scheduleNameCut();
+  const pillMoves = readRevealPill(), splitVal = readSplitValue(), toastLift = readToastLift(), hotEls = readKeepHot(), cut = readNameCut();
+  applyRevealPill(pillMoves); applySplitValue(splitVal); applyToastLift(toastLift); applyKeepHot(hotEls); applyNameCut(cut);
   // the big pup follows the pointer from where it now is; a ball that just arrived drops into its mouth
   play.schedule();
   if (S.landed && document.querySelector('#view .nothing .play[data-ball]')) play.react('land');
@@ -2491,27 +2513,25 @@ document.addEventListener('click', (e) => { if (HOVERS.matches || e.target.close
 /* A redraw replaces what the pointer is on, and the browser does not call the new row hovered until the pointer
    moves: its hover action and its fill would blink off and fade back in. So the row and the band under the pointer
    are marked as they are drawn, and the mark goes with the pointer's next move, when :hover is true again. */
-const HOVERS = matchMedia('(hover:hover) and (pointer:fine)'); let px = -1, py = -1, hasHot = false;
-document.addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; if (!hasHot) return; hasHot = false; for (const el of document.querySelectorAll('[data-hot]')) el.removeAttribute('data-hot'); }, { passive: true });
+const HOVERS = matchMedia('(hover:hover) and (pointer:fine)'); let px = -1, py = -1, hasHot = false, overNav = false;
+document.addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; overNav = !!e.target.closest?.('#nav'); if (!hasHot) return; hasHot = false; for (const el of document.querySelectorAll('[data-hot]')) el.removeAttribute('data-hot'); }, { passive: true });
 function readKeepHot() {
-  if (!HOVERS.matches || px < 0 || (S.view !== 'work' && S.view !== 'calendar')) return null;
+  // rows and bands are in the two list views; the sidebar is beside every view
+  if (!HOVERS.matches || px < 0 || (S.view !== 'work' && S.view !== 'calendar' && !overNav)) return null;
   const at = document.elementFromPoint(px, py);
   return [at?.closest('.row'), at?.closest('.band'), at?.closest('.nav-i'), at?.closest('.poolrow')].filter(Boolean);
 }
 function applyKeepHot(els) { if (!els?.length) return; hasHot = true; for (const el of els) el.setAttribute('data-hot', ''); }
 /** Text cut short by its box gets a title with the whole of it, so there is always a way to read it. */
-let nameCutRaf = 0, nameCutTimer = 0;
-function nameCut() {
+function readNameCut() {
   const cut = [];
   for (const el of document.querySelectorAll('.vh:not(.work-head) h1,.work-head .set-name,.row-t,.row-a,.urgent-l>span,.ev-w>span,.bh-n,.upnext-t,.when,.links .k-button>span,.poolrow span,.ix span,.blk[data-kind="todo"] .blk-t,.allday,.tr-h,.kid span,.acted-t')) {
     if (!el.title && el.scrollWidth > el.clientWidth + 1) cut.push(el);
   }
-  for (const el of cut) el.title = el.textContent.trim();
+  return cut;
 }
-function scheduleNameCut() {
-  cancelAnimationFrame(nameCutRaf); clearTimeout(nameCutTimer);
-  nameCutRaf = requestAnimationFrame(() => { nameCutTimer = setTimeout(nameCut, 0); });
-}
+function applyNameCut(cut) { for (const el of cut) el.title = el.textContent.trim(); }
+function nameCut() { applyNameCut(readNameCut()); }
 // Every change, undo and redo replaces DB with a copy-on-write snapshot (only touched to-dos cloned); the source is
 // told what it was and what it is (app/record/index.mjs, save), so Undo saves the old values back like any other change.
 function createItemChanges({ read: get, write, render: redraw, limit = 60, id = 'k-change' }) {
@@ -2960,19 +2980,12 @@ const renderFree = () => { clearTimeout(freeTimer); if (busy()) freeTimer = setT
 // with Retry when there is something to try again; a note stays until it is answered; "ok" is a passing success.
 const say = (s) => toast(s.title, { tone: s.kind === 'ok' ? 'success' : s.kind === 'error' ? 'error' : undefined, ...(s.id ? { id: s.id } : {}), ...(s.kind === 'note' ? { duration: Infinity } : {}), ...(s.retry ? { action: { label: 'Retry', onAction: s.retry } } : {}) });
 SRC.start({
-  adopt: (d, opts) => {
-    if (opts?.unchanged && D) {
-      D.asOf = d.asOf; D.now = d.now; D.took = d.took; S.now = SRC.now();
-      asOf();
-      return;
-    }
-    adopt(d); renderFree();
-  },
+  adopt: (d) => { adopt(d); renderFree(); },
   status: (s) => { if (s?.kind === 'note' || s?.kind === 'ok') { if (D) say(s); return; } S.status = s; if (!D) render(); else if (s?.kind === 'error') say(s); asOf(); },
   // preferences read late: the theme at once; the redraw they need waits while the person types or chooses
   prefs: () => { readLists(); Object.assign(S.shut, SRC.pref('shut') || {}); if (D) Object.assign(S.shut, oldFolds(S.shut, DB.items)); keptTheme(); keptRange(); lateWin(); if (SRC.pref('navShut') != null) S.navShut = SRC.pref('navShut') !== false; const w = Number(SRC.pref('listW')); if (w > 0) S.listW = w; if (D) renderFree(); },
   // the data is taken down (the last visit's copy, when Notion's door turns out closed): the page says why, as before a first read
-  drop: (s) => { planner.close(); $('cmdk').open = false; D = null; DB = { items: [] }; S.cur = S.sel = null; S.status = s; render(); asOf(); },
+  drop: (s) => { planner.close(); $('cmdk').open = false; D = null; setDB({ items: [] }); S.cur = S.sel = null; S.status = s; render(); asOf(); },
   asOf,
 });
 }

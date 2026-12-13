@@ -157,8 +157,10 @@ export function progressOf({ today, days, cols, open, aside = [], record, met = 
   const ends = [addDays(first, -1), ...cols.map((c) => c.days[c.days.length - 1])], level = pile(ends, things), from = Math.max(0, start ? ends.findIndex((k) => k >= start) : 0);
   const points = ends.map((end, i) => {
     const c = cols[i - 1] || null, counted = i > from;
-    const cameIn = !c ? [] : c.days.length === 1 ? (allBySeen.get(c.days[0]) || []) : c.days.flatMap((d) => allBySeen.get(d) || []);
-    const closed = !c ? [] : c.days.length === 1 ? (recordByDay.get(c.days[0]) || []) : c.days.flatMap((d) => recordByDay.get(d) || []);
+    // a column of several days keeps the record's own order (a card names its first to-do, and ties keep their order)
+    const inCol = c && c.days.length > 1 ? new Set(c.days) : null;
+    const cameIn = !c ? [] : inCol ? all.filter((x) => inCol.has(x.seen)) : (allBySeen.get(c.days[0]) || []);
+    const closed = !c ? [] : inCol ? record.filter((x) => inCol.has(x.day)) : (recordByDay.get(c.days[0]) || []);
     return { i, col: c, end, known: i >= from, level: level[i], came: counted ? cameIn : [], done: counted ? closed : [], other: counted ? level[i] - level[i - 1] - cameIn.length + closed.length : 0 };
   });
   const moved = points.slice(from + 1), net = level[level.length - 1] - level[from];
