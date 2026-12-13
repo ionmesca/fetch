@@ -9,9 +9,9 @@ Each run you read what is new in the person's enabled tools since the last run, 
 ```yaml
 person:
   name: "<Full Name>"                   # e.g. Maya Chen
-  role: "<Role, team>"                  # e.g. Product designer, Growth
+  role: "<Role, team>"                  # e.g. Product designer, Growth; tells you which asks are theirs to do
   email: "<you@company.com>"            # e.g. maya@example.com
-  slack_handle: "<@handle>"             # Optional; e.g. @maya ("" when Slack is off)
+  slack_handle: "<@handle>"             # Optional; e.g. @maya (leave "" when Slack is off)
   timezone: "<IANA timezone>"           # e.g. Europe/Zurich
   working_hours: "09:00-18:00"          # Monday to Friday
 
@@ -26,23 +26,23 @@ notion:
 
 sources:
   slack:
-    enabled: false                      # Optional
-    user_id: "<Slack user ID>"          # e.g. U0123ABCD
-    channels:                           # Each as "#name (channel ID)"
+    enabled: false                      # Optional; set true when Slack is connected
+    user_id: "<Slack user ID>"          # e.g. U0123ABCD; search mentions by the user ID
+    channels:                           # Channels to watch for asks, decisions, and threads, each as "#name (channel ID)"; the run searches by the ID
       - "#team-updates (C0123ABCD)"
       - "#project-alpha (C0456EFGH)"
-    review_channels: []                 # Optional, same form: threads involving the person only
-    maybe_channels: []                  # Optional, same form: asks start as Maybe
+    review_channels: []                 # Optional, same form: busy channels where only threads that mention or involve the person count
+    maybe_channels: []                  # Optional, same form: channels whose asks start as Maybe (feedback, request queues)
     watch_dms_and_mentions: true
-    name_keywords: []                   # Optional: untagged names, e.g. ["Maya"] (skip common words)
-    user_groups: []                     # Optional: "Name (group ID)", e.g. ["Design team (S0123ABCD)"]
-    key_people: []                      # Optional: full names whose asks are High priority
+    name_keywords: []                   # Optional: names colleagues call the person without tagging them, e.g. ["Maya"]; leave empty when the name is a common word
+    user_groups: []                     # Optional: Slack user groups the person belongs to, each as "Name (group ID)", e.g. ["Design team (S0123ABCD)"]; a message that tags one starts as Maybe
+    key_people: []                      # Optional: full names of colleagues whose asks are always High priority; keep it short
   transcripts:
     enabled: false                      # Optional; notion_ai_meeting_notes needs a Notion plan with AI Meeting Notes
     kind: "none"                        # notion_ai_meeting_notes | notion_database | google_drive | none
-    location_url: ""                    # URL if notion_database or google_drive, else ""
+    location_url: ""                    # URL if notion_database or google_drive, else leave empty
   calendar:
-    enabled: false                      # Optional
+    enabled: false                      # Optional; set true when Google Calendar is connected
     calendar_id: "<you@company.com>"
   linear:
     enabled: false
@@ -83,14 +83,14 @@ types:                                  # Activities (match To-dos Type; bare st
 
 options:
   first_run_lookback_hours: 48
-  prepare_drafts: true                  # False if a separate automation handles Prepared
-  draft_tone: ""                        # Optional, e.g. "short, direct, casual"
+  prepare_drafts: true                  # Set false only if a separate drafts automation handles Prepared
+  draft_tone: ""                        # Optional: tone guidance for Prepared drafts (e.g. "short, direct, casual")
   nudge_after_working_days: 2
-  log_own_work: true                    # Log unasked finished work as Done to-dos
-  prep_lookahead_working_days: 2        # Working days ahead a meeting gets prep
-  open_todo_target: 0                   # Above 0: report open to-dos beyond this count
-  team_pulse_people: []                 # Optional: teammates listed in weekly Team pulse
-  own_rules: []                         # Optional: additive rules (edit rules/scope directly to override)
+  log_own_work: true                    # Records what the person finished unasked as Done to-dos; set false to keep only asks and plans
+  prep_lookahead_working_days: 2        # Working days ahead (in working_hours) a meeting gets prep
+  open_todo_target: 0                   # Above 0: the run report names the open to-dos beyond this many, oldest first
+  team_pulse_people: []                 # Optional: teammates whose work shared for review is listed in the first report of each week
+  own_rules: []                         # Optional: standing rules added on top of the rules below (to narrow or change triage, edit the source's scope or the rule directly)
 
 setup:                                  # Read by /fetch:setup and /fetch:update; the run itself ignores this group
   task_name: "Fetch — Work Sync"
