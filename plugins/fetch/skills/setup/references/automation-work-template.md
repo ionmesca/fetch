@@ -9,9 +9,9 @@ Each run you read what is new in the person's enabled tools since the last run, 
 ```yaml
 person:
   name: "<Full Name>"                   # e.g. Maya Chen
-  role: "<Role, team>"                  # e.g. Product designer, Growth; tells you which asks are theirs to do
+  role: "<Role, team>"                  # e.g. Product designer, Growth
   email: "<you@company.com>"            # e.g. maya@example.com
-  slack_handle: "<@handle>"             # Optional; e.g. @maya (leave "" when Slack is off)
+  slack_handle: "<@handle>"             # Optional; e.g. @maya ("" when Slack is off)
   timezone: "<IANA timezone>"           # e.g. Europe/Zurich
   working_hours: "09:00-18:00"          # Monday to Friday
 
@@ -26,23 +26,23 @@ notion:
 
 sources:
   slack:
-    enabled: false                      # Optional; set true when Slack is connected
-    user_id: "<Slack user ID>"          # e.g. U0123ABCD; search mentions by the user ID
-    channels:                           # Channels to watch for asks, decisions, and threads, each as "#name (channel ID)"; the run searches by the ID
+    enabled: false                      # Optional
+    user_id: "<Slack user ID>"          # e.g. U0123ABCD
+    channels:                           # Each as "#name (channel ID)"
       - "#team-updates (C0123ABCD)"
       - "#project-alpha (C0456EFGH)"
-    review_channels: []                 # Optional, same form: busy channels where only threads that mention or involve the person count
-    maybe_channels: []                  # Optional, same form: channels whose asks start as Maybe (feedback, request queues)
+    review_channels: []                 # Optional, same form: threads involving the person only
+    maybe_channels: []                  # Optional, same form: asks start as Maybe
     watch_dms_and_mentions: true
-    name_keywords: []                   # Optional: names colleagues call the person without tagging them, e.g. ["Maya"]; leave empty when the name is a common word
-    user_groups: []                     # Optional: Slack user groups the person belongs to, each as "Name (group ID)", e.g. ["Design team (S0123ABCD)"]; a message that tags one starts as Maybe
-    key_people: []                      # Optional: full names of colleagues whose asks are always High priority; keep it short
+    name_keywords: []                   # Optional: untagged names, e.g. ["Maya"] (skip common words)
+    user_groups: []                     # Optional: "Name (group ID)", e.g. ["Design team (S0123ABCD)"]
+    key_people: []                      # Optional: full names whose asks are High priority
   transcripts:
     enabled: false                      # Optional; notion_ai_meeting_notes needs a Notion plan with AI Meeting Notes
     kind: "none"                        # notion_ai_meeting_notes | notion_database | google_drive | none
-    location_url: ""                    # URL if notion_database or google_drive, else leave empty
+    location_url: ""                    # URL if notion_database or google_drive, else ""
   calendar:
-    enabled: false                      # Optional; set true when Google Calendar is connected
+    enabled: false                      # Optional
     calendar_id: "<you@company.com>"
   linear:
     enabled: false
@@ -71,26 +71,26 @@ areas:                                  # What the work is for (never a kind of 
   - { name: "Team", sticker: "👥", covers: "hiring, onboarding, 1:1s and team health" }
   - { name: "Other", sticker: "📁", covers: "one-offs that fit nowhere else" }
 
-types:                                  # Allowed Type options (must match your Notion To-dos Type select)
-  - "Deep work"
-  - "Review"
-  - "Decision"
-  - "Communication"
-  - "Meeting prep"
-  - "Planning"
-  - "Admin"
-  - "Automation"
+types:                                  # Activities (match To-dos Type; bare strings still work)
+  - { name: "Deep work", covers: "focused solo creation: designing, coding, researching, analysing or drafting specs" }
+  - { name: "Review", covers: "feedback, edits or sign-off on someone else's work" }
+  - { name: "Decision", covers: "a call or trade-off to make or get made" }
+  - { name: "Communication", covers: "messages, replies, updates, memos or announcements written for others" }
+  - { name: "Meeting prep", covers: "material, demos or talking points for an upcoming meeting" }
+  - { name: "Planning", covers: "scoping, roadmapping, sequencing or breaking down upcoming work" }
+  - { name: "Admin", covers: "access, forms, expenses, bookings, scheduling and routine housekeeping" }
+  - { name: "Automation", covers: "building or tuning scripts, workflows, prompts or agent setups" }
 
 options:
   first_run_lookback_hours: 48
-  prepare_drafts: true                  # Set false only if a separate drafts automation handles Prepared
-  draft_tone: ""                        # Optional: tone guidance for Prepared drafts (e.g. "short, direct, casual")
+  prepare_drafts: true                  # False if a separate automation handles Prepared
+  draft_tone: ""                        # Optional, e.g. "short, direct, casual"
   nudge_after_working_days: 2
-  log_own_work: true                    # Records what the person finished unasked as Done to-dos; set false to keep only asks and plans
-  prep_lookahead_working_days: 2        # Working days ahead (in working_hours) a meeting gets prep
-  open_todo_target: 0                   # Above 0: the run report names the open to-dos beyond this many, oldest first
-  team_pulse_people: []                 # Optional: teammates whose work shared for review is listed in the first report of each week
-  own_rules: []                         # Optional: standing rules added on top of the rules below (to narrow or change triage, edit the source's scope or the rule directly)
+  log_own_work: true                    # Log unasked finished work as Done to-dos
+  prep_lookahead_working_days: 2        # Working days ahead a meeting gets prep
+  open_todo_target: 0                   # Above 0: report open to-dos beyond this count
+  team_pulse_people: []                 # Optional: teammates listed in weekly Team pulse
+  own_rules: []                         # Optional: additive rules (edit rules/scope directly to override)
 
 setup:                                  # Read by /fetch:setup and /fetch:update; the run itself ignores this group
   task_name: "Fetch — Work Sync"
@@ -248,7 +248,7 @@ Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to
 6. **Refresh related work and context:** rewrite the `state` of every `Related work` line from Step 2's live read; when a to-do gains a ticket or pull request it depends on (a ticket assigned for it, a pull request opened for it, a ticket linked in its thread), add it as a new `Related work` line, and move any ticket or pull request still listed in `Links` into `Related work`. Record each pull request the person wrote that Step 2 shows merged as one `done` `Related work` line on the to-do it belongs to, also when that to-do is already `Done`, without reopening it. Any other pull request listed on a ticket counts while it is open or when the to-do names it; another merged or closed pull request the to-do never named stays out. A state change alone is not material and gets no `Events` row. Append new settled points to `Decided` and update `Still open` when discussion progressed; append new `Links` lines (`Label | URL`) and new `People`, keeping every line and name already there; append a `Source activity` row in `Events` for each material update.
 7. **Re-check Priority and Urgent:** apply the High rule to every open to-do, so a to-do turns `High` as its deadline nears and leaves `High` when the rule no longer holds (a `Maybe` to-do raised to `High` for its deadline alone goes back to `Medium` or `Low`); write the reason in `Field reasons` (skip if `Priority` is locked). Set or clear `Urgent` + `Urgent reason` per the operating rules (skip if `Urgent` is locked). When `Urgent` turns on, append an `Urgent` row in `Events` with the link to what sets the deadline (the meeting, message or ticket) in `URL`.
 8. **Move suggested slots off meetings:** for open to-dos with `Plan set by = Agent` whose `Plan start..Plan end` overlaps a timed meeting (`All day = false`, `Kind` not `Focus`) whose `RSVP` is not `Declined`, move the slot to the first free 15-minute-aligned stretch of equal length inside `working_hours` on that day; if none fits, clear `Plan start` and `Plan end`. Keep every `Plan set by = Person` slot untouched.
-9. **Fill missing sizing:** if an existing open to-do lacks `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Type` or `Origin`, fill the missing unlocked fields (choosing `Area` by `covers` in **Settings**, `Other` only when none fits; never creating an area or option) and record the reasoning in `Field reasons`. When an open to-do's unlocked `Area sticker` differs from its `Area`'s sticker in **Settings**, rewrite `Area sticker` to match **Settings**. Give an open to-do with a `Due` whose unlocked `Do on` is empty, or whose `Due` changed, a `Do on` by Step 5's dating rule. Sizing fills, sticker matches and priority changes are recorded in `Field reasons` only; they are not material changes and get no `Events` row.
+9. **Fill missing sizing:** if an existing open to-do lacks `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Type` or `Origin`, fill the missing unlocked fields (choosing `Area` and `Type` by `covers` in **Settings** — or name when absent, `Other` for `Area` only when none fits; never creating an area, type or option) and record the reasoning in `Field reasons`. When an open to-do's unlocked `Area sticker` differs from its `Area`'s sticker in **Settings**, rewrite `Area sticker` to match **Settings**. Give an open to-do with a `Due` whose unlocked `Do on` is empty, or whose `Due` changed, a `Do on` by Step 5's dating rule. Sizing fills, sticker matches and priority changes are recorded in `Field reasons` only; they are not material changes and get no `Events` row.
 10. **Reopen what did not hold:** for each to-do closed in the last 14 days that Step 2 shows is a reopen (**One to-do, one deliverable**), set `Status = In flight`, clear `Done at`, write what is missing or wrong in `Next step` and `Still open`, keep `Outcome` as it was written, apply rules 7 and 9 to it, and append a `Status change` row in `Events` that starts `Reopened:` with the reason and the source `URL`.
 11. **Rate and re-rate Impact:** apply **Rate impact by what changed for others** to unrated to-dos closed after `since` and, on new evidence, to 14-day closed to-dos.
 
@@ -269,7 +269,7 @@ Convert genuinely actionable signals from Step 2 that do not belong to an existi
    - Set `Do on` only for dated work (`Due` present or `Meeting prep`), as the day the person does it: the working day before `Due` when `Estimate` is 120 minutes or less and two working days before when it is more, one working day earlier still when that day already holds more than five hours of meetings, and never earlier than today. Set it when it is empty or `Due` changed, and otherwise keep it. Leave `Do on` empty for undated work.
    - Set `Priority` by the operating rule, `Estimate` (10–15 min quick reply/decision; 30–60 min review/prep; 60–180 min deep work), `Effort` (`Light` for comms, triage, admin, quick decisions; `Deep` for creation, analysis, complex reviews), and `Who can do it`: `Agent` when an AI agent can honestly produce a real first pass from facts on hand (bounded fixes, research, drafts, outlines, first-pass assets, straightforward feedback edits, automated review fixes; not when a required input is missing, human access is needed, or the core task is judgement, taste, approval, or priority); `Delegate` when another owner or admin holds the work or permissions so the person's move is handing it off or asking them; `Me` when the work needs the person's own decision, review opinion, live attendance, approval, or relationship.
    - Write `Next step` so the to-do opens on one concrete move (never a vague verb or an unnamed "pick A or B"): name the specific question to decide, the narrow thing asked to review, the missing input or permission to request, the agent brief to run and check, or (when nothing more can be prepared) the exact action with its facts in `Context` and bare URL in `Links`.
-   - Set `Title` (the action first, 40 characters or fewer), `Area` from **Settings** (the area whose `covers` fits — or name if `covers` is absent — and `Other` only when none does; never create an area or an option) and that area's `Area sticker` from **Settings**, `Type`, `Origin` (`Asked` when someone asked or it came from a meeting; `Self-started` when the person took it up unasked), `Source`, `Sources`, `People`, `People IDs`, `Related work` (one line per ticket or pull request it depends on, with its live state), `Links` (everything else), `Created at = now`, `Last updated = now`, `External key`, and `Field reasons`.
+   - Set `Title` (the action first, 40 characters or fewer), `Area` from **Settings** (the area whose `covers` fits — or name if `covers` is absent — and `Other` only when none does; never create an area or an option) and that area's `Area sticker` from **Settings**, `Type` from **Settings** (the type whose `covers` fits — its name when it has none; never a type or option not in **Settings**), `Origin` (`Asked` when someone asked or it came from a meeting; `Self-started` when the person took it up unasked), `Source`, `Sources`, `People`, `People IDs`, `Related work` (one line per ticket or pull request it depends on, with its live state), `Links` (everything else), `Created at = now`, `Last updated = now`, `External key`, and `Field reasons`.
    - Wire `Part of`, `Follows`, `Related to-dos`, and `Meeting` relations where applicable.
    - Append one `Source activity` row in `Events` for each newly created to-do.
 6. **Log what the person finished:** take each piece of work Step 2 shows the person finished since `since`: their own message that they shipped, published, fixed, sent, reviewed, approved or decided something (work an agent did at their request in a channel included), a ticket they own or created that reached done, a pull request they wrote or approved that merged. Work that belongs to an open or `Done` to-do is handled there by Step 4 rules 5 and 6 (including a merged pull request the person wrote, without creating a second to-do). Only when finished work belongs to no to-do and `options.log_own_work` is `true`, create one to-do with `Status = Done`, `Done at` and `Created at` the time the source shows, `Origin = Self-started` (`Asked` when it answered a request), `Outcome`, `Context`, `Type`, `Area`, `Area sticker`, `Impact` by **Rate impact by what changed for others**, `Source`, `External key`, any ticket or pull request in `Related work` and other permalinks in `Links`, and a `Source activity` row with `Who = person.name`. Everything done on one deliverable goes into one to-do. A direct ask the person settled with their reply counts, however short the reply: the test is that the asker needs nothing more from them. A decision that settles something counts too; skip chatter, acknowledgements and opinions that settle nothing.

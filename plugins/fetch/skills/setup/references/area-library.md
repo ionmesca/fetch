@@ -6,9 +6,10 @@ The area model and starter fields for `setup`, `update` and `change-areas.md`.
 
 1. **Three questions, one field each.** What is it for: `Area`. What kind of work is it: `Type`. Who is it with: `People`. No field repeats another.
 2. **An area names a subject.** Never a kind of work ("Reviews", "Automations", "Design support": "support" is a kind of work, so a to-do that supports a project goes to that project's area). Never who asked. Name the subject, not the people: "Design", not "Design team" (a team's field of work can be an area, under the field's name: see the ladder).
-3. **The ladder.** Subjects nest: a team's field of work, a product area inside it, a project inside that. Take each area from the lowest rung holding three or more of the person's to-dos in the window: the field where they do a little across it, the product area where one part is a real share, a project by name where it is a large share of their quarter. Five to eight areas plus `Other` (always last, `📁`, `covers: "one-offs that fit nowhere else"`).
-4. **Where names come from, in order.** The person's own words for the subject first; then the organisation's list (`area-library-company.md`, when an edition puts one beside this file) or the starter table below, only when the to-dos are plainly about that thing.
-5. **Who changes what.** The scheduled agent files by `covers` and never adds an area. Areas change only through `update` Step 8's review and [change-areas.md](./change-areas.md), on the person's yes.
+3. **A type names an activity:** a line for a timesheet (`Review`, `Planning`, `Admin`), never a subject. Six to ten types, each `{ name, covers }` saying what kind of to-do belongs in it (bare strings still read with no `covers`).
+4. **The ladder.** Subjects nest: a team's field of work, a product area inside it, a project inside that. Take each area from the lowest rung holding three or more of the person's to-dos in the window: the field where they do a little across it, the product area where one part is a real share, a project by name where it is a large share of their quarter. Five to eight areas plus `Other` (always last, `📁`, `covers: "one-offs that fit nowhere else"`).
+5. **Where names come from, in order.** The person's own words for the subject first; then the organisation's list (`area-library-company.md`, when an edition puts one beside this file) or the starter table below, only when the to-dos are plainly about that thing.
+6. **Who changes what.** The scheduled agent files `Area` and `Type` by `covers` and never adds either. Areas change only through `update` Step 8 and [change-areas.md](./change-areas.md), on the person's yes.
 
 ## Starter fields
 
@@ -28,3 +29,16 @@ Adapt `covers` lines below to the person's actual projects, teams and words. Cho
 | `Finance & legal` | 💰 | budgets, billing, contracts, compliance and security reviews |
 | `Research & discovery` | 🔍 | user interviews, experiments, prototypes and analytics |
 | `Other` *(always last)* | 📁 | `one-offs that fit nowhere else` |
+
+## Starter types
+
+| Starter type | `covers` |
+| --- | --- |
+| `Deep work` | focused solo creation: designing, coding, researching, analysing or drafting specs |
+| `Review` | feedback, edits or sign-off on someone else's work |
+| `Decision` | a call or trade-off to make or get made |
+| `Communication` | messages, replies, updates, memos or announcements written for others |
+| `Meeting prep` | material, demos or talking points for an upcoming meeting |
+| `Planning` | scoping, roadmapping, sequencing or breaking down upcoming work |
+| `Admin` | access, forms, expenses, bookings, scheduling and routine housekeeping |
+| `Automation` | building or tuning scripts, workflows, prompts or agent setups |

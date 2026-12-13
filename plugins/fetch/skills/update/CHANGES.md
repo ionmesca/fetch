@@ -302,6 +302,26 @@ Do not rewrite the person's `areas:` block in `Settings` by pair; Step 8's area 
 **Done when:** when a calendar source is on, `Meetings` matches it across `-14d .. +28d` with available `Notes URL` links attached, no day marker stored as a timed meeting, and every row in the window carrying its `Kind` (`Focus` for every focus block, `Meeting` otherwise); and every past working day in the window that ended before `since`, on or after the earliest `Created at` in `To-dos`, has a `Finalized` row in `Daily Roll-up` (on a first run that day is usually today, so no rows are written).
 ````
 
+### 8-18 · automation · Files to-dos by each type's covers in Settings instead of guessing from bare names, and never creates a type outside Settings
+**Needs:** 8-15
+Do not rewrite the person's `types:` block in `Settings` by pair; Step 8's review adds `covers` to any type that lacks one once the update is proved.
+**Before:**
+````
+9. **Fill missing sizing:** if an existing open to-do lacks `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Type` or `Origin`, fill the missing unlocked fields (choosing `Area` by `covers` in **Settings**, `Other` only when none fits; never creating an area or option) and record the reasoning in `Field reasons`. When an open to-do's unlocked `Area sticker` differs from its `Area`'s sticker in **Settings**, rewrite `Area sticker` to match **Settings**. Give an open to-do with a `Due` whose unlocked `Do on` is empty, or whose `Due` changed, a `Do on` by Step 5's dating rule. Sizing fills, sticker matches and priority changes are recorded in `Field reasons` only; they are not material changes and get no `Events` row.
+````
+**After:**
+````
+9. **Fill missing sizing:** if an existing open to-do lacks `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Type` or `Origin`, fill the missing unlocked fields (choosing `Area` and `Type` by `covers` in **Settings** — or name when absent, `Other` for `Area` only when none fits; never creating an area, type or option) and record the reasoning in `Field reasons`. When an open to-do's unlocked `Area sticker` differs from its `Area`'s sticker in **Settings**, rewrite `Area sticker` to match **Settings**. Give an open to-do with a `Due` whose unlocked `Do on` is empty, or whose `Due` changed, a `Do on` by Step 5's dating rule. Sizing fills, sticker matches and priority changes are recorded in `Field reasons` only; they are not material changes and get no `Events` row.
+````
+**Before:**
+````
+   - Set `Title` (the action first, 40 characters or fewer), `Area` from **Settings** (the area whose `covers` fits — or name if `covers` is absent — and `Other` only when none does; never create an area or an option) and that area's `Area sticker` from **Settings**, `Type`, `Origin` (`Asked` when someone asked or it came from a meeting; `Self-started` when the person took it up unasked), `Source`, `Sources`, `People`, `People IDs`, `Related work` (one line per ticket or pull request it depends on, with its live state), `Links` (everything else), `Created at = now`, `Last updated = now`, `External key`, and `Field reasons`.
+````
+**After:**
+````
+   - Set `Title` (the action first, 40 characters or fewer), `Area` from **Settings** (the area whose `covers` fits — or name if `covers` is absent — and `Other` only when none does; never create an area or an option) and that area's `Area sticker` from **Settings**, `Type` from **Settings** (the type whose `covers` fits — its name when it has none; never a type or option not in **Settings**), `Origin` (`Asked` when someone asked or it came from a meeting; `Self-started` when the person took it up unasked), `Source`, `Sources`, `People`, `People IDs`, `Related work` (one line per ticket or pull request it depends on, with its live state), `Links` (everything else), `Created at = now`, `Last updated = now`, `External key`, and `Field reasons`.
+````
+
 ## Version 7 (draft, alpha)
 
 ### 7-1 · record · Adds Impact to your to-dos, so Track progress can weigh what you finished by how much it mattered

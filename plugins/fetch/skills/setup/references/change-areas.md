@@ -4,7 +4,7 @@ Use this procedure whenever areas change on an existing Fetch record: renaming, 
 
 The order below never loses a row's area: Notion drops a select option's value from every row holding it if that option is removed first, and `ALTER COLUMN … SET SELECT(…)` replaces the entire option list.
 
-If the only changes are in `Settings` — retiring an area, editing `covers`, or setting `keep: true` (nothing added, renamed, merged, removed, re-stickered or re-filed) — skip straight to Step 6. **Retiring** changes `Settings` only: the area leaves `areas:`, so nothing new is filed there; its old rows keep their `Area` and sticker, and its select option stays while any row holds it.
+If the only changes are in `Settings` — retiring an area, editing an area's or type's `covers`, or setting `keep: true` (nothing added, renamed, merged, removed, re-stickered or re-filed) — skip straight to Step 6. **Retiring** changes `Settings` only: the area leaves `areas:`, so nothing new is filed there; its old rows keep their `Area` and sticker, and its select option stays while any row holds it.
 
 ## Before you start
 
@@ -49,7 +49,7 @@ Confirm the exact plan with the person: every rename, merge, new, retired or rem
    - If any row still holds an old option (a write failed or a locked row stayed), leave that option in place and tell the person why.
 
 6. **Update `Settings` on both hub and task, and prove they match by script.**
-   - Build the updated `areas:` list (`name`, `sticker`, `covers`, plus `keep: true` where kept), dropping any retired area and keeping `Other` last.
+   - Build the updated `areas:` list (`name`, `sticker`, `covers`, plus `keep: true` where kept, dropping any retired area and keeping `Other` last) and any updated type `covers` in `types:` (`{ name, covers }`).
    - Save the updated `Settings` block to the hub page and update the scheduled task's `Settings` block (keeping every other instruction, schedule, model and connector untouched). Without a scheduled-task tool, hand over the updated task text as `setup` Phase 3 step 4 describes ([its SKILL.md](../SKILL.md)), and save hub `Settings` once the person confirms it is pasted.
    - Read both back and **compare the hub's `Settings` block against the task's `Settings` block by script** (never by eye). Fix any mismatch until both are identical.
 

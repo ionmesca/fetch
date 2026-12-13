@@ -3,7 +3,7 @@ name: update
 description: Brings later improvements to the Fetch template into a person's own Fetch and keeps what they changed. Use to update a Fetch to the latest template version. Early alpha. Usage: /fetch:update [skipped] [<hub link>] | help
 ---
 
-A person's Fetch is theirs: after set-up they reshape the page, record and automation, so no two copies stay alike. This skill offers later template improvements as a **merge**: each lands where their copy still matches the template, `Settings` stays as they set it (except `setup.template_version`, `setup.task_id`, `setup.skipped`, any `Settings` group a taken change adds or removes, and any area change or `keep` from Step 8's review), and whatever they changed stays theirs.
+A person's Fetch is theirs: after set-up they reshape the page, record and automation, so no two copies stay alike. This skill offers later template improvements as a **merge**: each lands where their copy still matches the template, `Settings` stays as they set it (except `setup.template_version`, `setup.task_id`, `setup.skipped`, any `Settings` group a taken change adds or removes, and any area change, type `covers` or `keep` from Step 8's review), and whatever they changed stays theirs.
 
 If the input is `help`, `--help`, `how to?` or `how to` (in any case), show **How to use** below and stop.
 
@@ -86,27 +86,28 @@ If the input is `help`, `--help`, `how to?` or `how to` (in any case), show **Ho
    - When the page bundle stayed taken (published now or already current), ask the person to open their page in a new Claude session and confirm their to-dos and own changes are there.
    **Done when:** every applicable check passed, or the run failed and task and hub `Settings` are restored; and the person has a three-line summary: taken, kept as theirs, skipped (with `/fetch:update skipped` to see those again).
 
-8. **Review areas (speak only when something needs attention).** After Step 7 passes (or from Step 2 when already up to date), query `To-dos` for every open row (`Status` not in `Done`, `Not mine`) plus every `Done` row with `Done at >= today - 35 days` (paging to the end; keep `id`, `Title`, `Area`, `Area sticker`, `Status`, `Done at`, `Context`). By script (never by eye), count rows per `Area` against current `Settings` (`areas:` and `types:`) and [area-pictures.md](../setup/references/area-pictures.md) (comparing emoji with variation selector `\uFE0F` stripped), and check all six conditions:
+8. **Review areas and types (speak only when something needs attention).** After Step 7 passes (or from Step 2 when already up to date), query `To-dos` for every open row (`Status` not in `Done`, `Not mine`) plus every `Done` row with `Done at >= today - 35 days` (paging to the end; keep `id`, `Title`, `Area`, `Area sticker`, `Type`, `Status`, `Done at`, `Context`). By script (never by eye), count rows per `Area` against current `Settings` (`areas:` and `types:`) and [area-pictures.md](../setup/references/area-pictures.md) (comparing emoji with variation selector `\uFE0F` stripped), and check all seven conditions:
    - `Other` holds more than a fifth of the counted rows (`other * 5 > total`) and at least ten (`other >= 10`);
    - an area in `Settings` has a sticker that is missing or not in `area-pictures.md`;
    - one area carries more than one distinct `Area sticker` across its rows (or rows differing from `Settings`'s sticker for that area);
    - an area in `Settings` has no `covers`;
-   - an area in `Settings` without `keep: true` is named like one of the person's `types`: the script flags any area whose whole name, or any word of it, equals a type's name or a word of it (ignoring case and a final `s`); a hit is a prompt to look, not a verdict (an area that is plainly a project or team keeps its name and needs no change);
-   - **retire:** an area in `Settings` other than `Other` without `keep: true` has no open row and no row done in the window.
+   - an area in `Settings` without `keep: true` is named like one of the person's `types`: the script flags any area whose whole name, or any word of it, equals a type's name (from `{ name, covers }` or a bare string) or a word of it (ignoring case and a final `s`); a hit is a prompt to look, not a verdict (an area that is plainly a project or team keeps its name and needs no change);
+   - **retire:** an area in `Settings` other than `Other` without `keep: true` has no open row and no row done in the window;
+   - **type covers:** a type in `Settings` has no `covers` (bare string or empty).
 
-   **When none holds:** say nothing about areas and finish.
+   **When none holds:** say nothing about areas or types and finish.
 
-   **When one or more holds:** draft one short fix following the area model in [area-library.md](../setup/references/area-library.md), covering every triggered check:
-   - **Covers:** draft missing `covers` from what each area's rows are about.
+   **When one or more holds:** draft one short fix following [area-library.md](../setup/references/area-library.md), covering every triggered check:
+   - **Covers:** draft missing area `covers` from each area's rows, and missing type `covers` from the starter table (or from that type's rows for a custom type); never rewrite rows or rename, merge or remove a type.
    - **Stickers:** where rows disagree, `Settings`'s sticker wins if it is in `area-pictures.md`; pick from `area-pictures.md` only when it is missing or not in that file (never re-pick a drawable sticker merely because another would fit better).
    - **Moves and renames:** from `Other`, propose a subject as a new area or fold it into an existing area's `covers` only when it has **three or more** rows in the window (smaller groups stay in `Other`). For a type-like area, rename it when its rows share one subject; when they are about several subjects, re-file each row into the area it is about rather than renaming the bag.
    - **Retire:** offer to retire any idle area (`Settings` only, leaving old rows and its select option in place; see `change-areas.md`).
 
-   Show **one short proposal** as a table of **at most ten rows** (`Area | What changes | Sticker | Covers | To-dos moving`, counts only in the table), with a short list underneath for rows moving between areas (one line per destination area, at most ten titles, then `and N more`). Note in one line that the table counts the window (open and done in the last 35 days), while applying the changes touches every row of an affected area with no date cutoff. Ask **once** (`AskUserQuestion` when available, offering **Apply these area changes** and **Keep my areas as they are**, else in text), confirming any drafted `covers` in the same question:
-   - **On yes** (or adjusted yes): apply approved changes via [change-areas.md](../setup/references/change-areas.md).
-   - **On no:** leave areas and rows untouched; do not ask again in this run.
+   Show **one short proposal** as a table of **at most ten rows** (`Area | What changes | Sticker | Covers | To-dos moving`, counts only in the table), with a short list underneath for rows moving between areas (one line per destination area, at most ten titles, then `and N more`) and, when type `covers` are drafted, one short block under it (`Type | Covers`, no counts; omit the areas table if only type `covers` fired). Note in one line that the table counts the window (open and done in the last 35 days), while applying the changes touches every row of an affected area with no date cutoff. Ask **once** (`AskUserQuestion` when available, offering **Apply these changes** and **Keep as they are**, else in text), confirming any drafted `covers` in the same question:
+   - **On yes** (or adjusted yes): apply approved changes via [change-areas.md](../setup/references/change-areas.md) (type `covers` through its `Settings`-only path).
+   - **On no:** leave areas, types and rows untouched; do not ask again in this run.
    - **Keep:** on **no**, or when an adjusted **yes** keeps an area flagged by the *type-like* or *retire* check, save `keep: true` on its `Settings` entry (`{ name, sticker, covers, keep: true }`) via `change-areas.md` Step 6. Only those two checks skip `keep`; nothing else reads it.
-   **Done when:** all six checks ran by script; when none fired, nothing was said about areas; when any fired, one proposal (at most ten rows, counts in the table, moved titles listed under it) was shown and asked once, applied via `change-areas.md` on yes or left untouched on no, with `keep: true` saved for any kept type-like or retire-flagged area.
+   **Done when:** all seven checks ran by script; when none fired, nothing was said; when any fired, one proposal (areas table at most ten rows with counts, moved titles and any `Type | Covers` block under it) was shown and asked once, applied via `change-areas.md` on yes or left untouched on no, with `keep: true` saved for any kept type-like or retire-flagged area.
 
 ---
 
