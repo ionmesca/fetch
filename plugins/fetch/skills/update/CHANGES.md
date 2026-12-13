@@ -12,7 +12,7 @@ Each change is written as:
 <the text that replaces it>
 ```
 
-Each text sits in a fence of four backticks, so that a heading or a list inside it stays text; the fence is not part of the text. A change may hold more than one **Before** and **After** pair; they go in together or not at all. An entry that requires earlier changes lists them in `**Needs:** <ids>` (transitively: needed changes must already be in the copy or taken with it).
+Each text sits in a fence of four backticks, so that a heading or a list inside it stays text; the fence is not part of the text. A change may hold more than one **Before** and **After** pair; they go in together or not at all. Keep each pair to the lines it edits and the fewest unchanged lines around them needed to find the place exactly once: a large **Before** block turns any personal edit inside it into a conflict. An entry that requires earlier changes lists them in `**Needs:** <ids>` (transitively: needed changes must already be in the copy or taken with it).
 
 A `record` change gives the property, option or view to add in place of the two texts.
 

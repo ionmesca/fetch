@@ -75,7 +75,9 @@ template (what writes it), `app/record/shape.mjs` (what the page reads and write
 records take an addition as a `record` change in `CHANGES.md`.
 
 **Change what the scheduled agent does.** Edit `automation-work-template.md`. Add the change to `CHANGES.md` under the
-next template version, as exact **Before** and **After** texts that `/fetch:update` can merge into a person's copy.
+next template version as exact **Before** and **After** pairs that `/fetch:update` can merge into a person's copy; keep
+each pair to the lines it edits and the fewest unchanged lines around them needed to find the place exactly once (a
+large **Before** block turns any personal edit inside it into a conflict).
 Prove it with one run on a throwaway Notion record: the heartbeat's coverage line ends `0 source errors` with every
 enabled source read in full, no two open to-dos share an `External key`, no `Links` line is lost, and nothing was sent.
 
