@@ -20,8 +20,8 @@ import { PUP_ICON, MARK_DEFS, SCENE_DEFS } from '../pup/scene-defs.gen.mjs';
 /** The page, started on `SRC`, the source (app/record/index.mjs). Called once. (The body is not indented: it holds
  * template literals that span lines, whose text indenting would change.) */
 export function startPage(SRC) {
-// The phone uses the medium weight only once rows arrive. Decode all embedded faces during the read.
-for (const face of document.fonts) face.load().catch(() => {});
+// The phone uses the medium weight only once rows arrive. Decode remaining embedded faces after first paint.
+requestAnimationFrame(() => setTimeout(() => { for (const face of document.fonts) face.load().catch(() => {}); }, 0));
 // D is the data as last read; DB the to-dos as they stand now, changed only through createChanges. Both are replaced
 // when the source reads again (adopt, below). Until the first read, D is null and the page says it is reading.
 let D = null, DB = { items: [] }, itemsById = new Map(), itemIndex = new Map();
@@ -1021,14 +1021,18 @@ document.addEventListener('keydown', e => {
   movePill(row, { ArrowUp:i-1, ArrowDown:i+1, Home:0, End:rows.length-1 }[e.key]);
 }, true);
 
-function revealPill() {
+function readRevealPill() {
+  const moves = [];
   for (const strip of document.querySelectorAll('.pills')) {
     const pill = strip.querySelector('[aria-pressed=true]');
     if (!pill) continue;
     const r = pill.getBoundingClientRect(), box = strip.getBoundingClientRect();
-    if (r.right > box.right || r.left < box.left) strip.scrollLeft += r.left - box.left + (r.width - box.width) / 2;
+    if (r.right > box.right || r.left < box.left) moves.push([strip, r.left - box.left + (r.width - box.width) / 2]);
   }
+  return moves;
 }
+function applyRevealPill(moves) { for (const [strip, dx] of moves) strip.scrollLeft += dx; }
+function revealPill() { applyRevealPill(readRevealPill()); }
 /** A list as groups (groups.mjs, groupsOf), by the grouping chosen for it, in its list controls' order. */
 const bandsOf = (list, which = 'work') => groupsOf(list, { which, by: which === 'work' ? S.group : S.poolBy, order: lists[which].order, today: D.today, slotOf });
 /** A group's mark beside its name: the faces of its people, its state's box, its area's folder, its kind of work. */
@@ -1907,6 +1911,7 @@ function skyArt(ball, mood) {
 let firstPeek;
 const sky = (dark, ball = false) => `<button type="button" class="sky" role="switch" aria-checked="${dark}" aria-label="Dark mode" title="Light or dark" data-do="theme"${ball ? ' data-ball' : ''}>${skyArt(ball, S.mood)}</button>`;
 /* The sidebar folds to icons. On a phone the three views become bottom tabs. */
+let lastNavBrand = '', lastNavTabs = '', lastNavFoot = '', desktopNavMounted = false;
 function renderNav() {
   const delivery = fetched(), ball = delivery.ball, count = D ? { work: DB.items.filter(live).length } : {};
   if (S.phone || !S.navShut) peek(false);
@@ -1915,6 +1920,7 @@ function renderNav() {
   const fresh = S.phone && ball ? delivery.n : 0;
   const tabs = VIEWS.map(([v, label]) => navItem(v, label, cur(v), count[v], v === 'work' ? fresh : 0)).join('');
   if (S.phone) {
+    desktopNavMounted = false; lastNavBrand = lastNavTabs = lastNavFoot = '';
     $('view').setAttribute('role', 'tabpanel');
     $('view').setAttribute('aria-labelledby', 'tab-' + (S.chunk?.back || S.view));
     drawTray(tabs);
@@ -1922,13 +1928,22 @@ function renderNav() {
   }
   $('view').removeAttribute('role');
   $('view').removeAttribute('aria-labelledby');
-  $('nav').innerHTML = `<div class="brand">${sky(isDark(), ball)}</div>
+  const brandHtml = sky(isDark(), ball), footHtml = navToggle();
+  let brandChanged = false;
+  if (!desktopNavMounted || !$('nav').querySelector('.views')) {
+    $('nav').innerHTML = `<div class="brand">${brandHtml}</div>
 <div class="nav-g find"><button type="button" class="nav-i search-f" data-do="search" aria-label="Search, Command K" aria-haspopup="dialog">${icon('magnifying-glass')}<span class="nav-l">Search</span><kbd>⌘K</kbd></button></div>
-<div class="nav-g views">${tabs}</div><span class="grow"></span><div class="nav-g foot">${navToggle()}</div>`;
+<div class="nav-g views">${tabs}</div><span class="grow"></span><div class="nav-g foot">${footHtml}</div>`;
+    desktopNavMounted = true; lastNavBrand = brandHtml; lastNavTabs = tabs; lastNavFoot = footHtml; brandChanged = true;
+  } else {
+    if (brandHtml !== lastNavBrand) { $('nav').querySelector('.brand').innerHTML = brandHtml; lastNavBrand = brandHtml; brandChanged = true; }
+    if (tabs !== lastNavTabs) { $('nav').querySelector('.views').innerHTML = tabs; lastNavTabs = tabs; }
+    if (footHtml !== lastNavFoot) { $('nav').querySelector('.foot').innerHTML = footHtml; lastNavFoot = footHtml; }
+  }
   // Loading and the first result can redraw navigation in the same half second.
   firstPeek ??= performance.now();
   const elapsed = performance.now() - firstPeek;
-  if (elapsed < 520 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (brandChanged && elapsed < 520 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     for (const part of $('nav').querySelectorAll('.sky .rise')) {
       const frames = [{ translate: '0 20px' }, { translate: '0 -1px', offset: .78 }, { translate: '0 0' }];
       part.animate(frames, { duration: 520, delay: -elapsed, easing: 'ease-out' });
@@ -2287,7 +2302,11 @@ function render() {
   }
   if (tipFor && !tipFor.isConnected) hideTip();
   if (cardFor && !cardFor.isConnected) hideCard(); // Track progress's card goes with the object it was for
-  revealPill(); splitValue(); placeCard(); keepHot(); nameCut(); liftToasts();
+  placeCard();
+  // Batch all post-render layout reads before any writes so the browser lays out once at most.
+  const pillMoves = readRevealPill(), splitVal = readSplitValue(), toastLift = readToastLift(), hotEls = readKeepHot();
+  applyRevealPill(pillMoves); applySplitValue(splitVal); applyToastLift(toastLift); applyKeepHot(hotEls);
+  scheduleNameCut();
   // the big pup follows the pointer from where it now is; a ball that just arrived drops into its mouth
   play.schedule();
   if (S.landed && document.querySelector('#view .nothing .play[data-ball]')) play.react('land');
@@ -2403,21 +2422,27 @@ function syncRetrySpace() {
   const on = !!(S.phone && D && SRC.readFailed() && document.querySelector('.list-foot [data-asof] strong') && !document.querySelector('.panel, .walk'));
   if (region.hasAttribute('data-retry-space') !== on) region.toggleAttribute('data-retry-space', on);
 }
-function liftToasts() {
+function readToastLift() {
   const region = document.querySelector('ui-toast-region.k-toasts');
-  if (!region) return;
+  if (!region) return null;
+  if (!S.phone) return { region, lift: '' };
+  const foot = document.querySelector('.panel:not([inert]):not(.walk) .f-foot');
+  // During a walk the sheet can still be sliding. Measure the actions, not the tray's moving position.
+  const bar = document.querySelector('[data-bar]');
+  return { region, lift: foot ? `${foot.offsetHeight}px` : `calc(var(--tray-height) + var(--tray-offset) + ${bar?.offsetHeight || 0}px)` };
+}
+function applyToastLift(info) {
+  if (!info) return;
+  const { region, lift } = info;
   if (!S.phone) {
     if (lastToastLift) { region.style.removeProperty('--toast-lift'); lastToastLift = ''; }
     if (region.hasAttribute('data-retry-space')) region.removeAttribute('data-retry-space');
     return;
   }
-  const foot = document.querySelector('.panel:not([inert]):not(.walk) .f-foot');
-  // During a walk the sheet can still be sliding. Measure the actions, not the tray's moving position.
-  const bar = document.querySelector('[data-bar]');
-  const lift = foot ? `${foot.offsetHeight}px` : `calc(var(--tray-height) + var(--tray-offset) + ${bar?.offsetHeight || 0}px)`;
   if (lift !== lastToastLift) { region.style.setProperty('--toast-lift', lift); lastToastLift = lift; }
   syncRetrySpace();
 }
+function liftToasts() { applyToastLift(readToastLift()); }
 /* Tooltips: the kit's Tooltip on UI SDK, one for the whole page (body.html, #tip), opened by its controller against
    whatever is pointed at. Anything with a title, which is every control that is only an icon, every mark and every
    name cut short, shows it: after a short wait under the pointer, at once on keyboard focus. UI SDK places it (above,
@@ -2462,11 +2487,27 @@ document.addEventListener('click', (e) => { if (HOVERS.matches || e.target.close
 /* A redraw replaces what the pointer is on, and the browser does not call the new row hovered until the pointer
    moves: its hover action and its fill would blink off and fade back in. So the row and the band under the pointer
    are marked as they are drawn, and the mark goes with the pointer's next move, when :hover is true again. */
-const HOVERS = matchMedia('(hover:hover) and (pointer:fine)'); let px = -1, py = -1;
-document.addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; for (const el of document.querySelectorAll('[data-hot]')) el.removeAttribute('data-hot'); }, { passive: true });
-function keepHot() { if (!HOVERS.matches || px < 0) return; const at = document.elementFromPoint(px, py); for (const el of [at?.closest('.row'), at?.closest('.band'), at?.closest('.nav-i'), at?.closest('.poolrow')]) el?.setAttribute('data-hot', ''); }
+const HOVERS = matchMedia('(hover:hover) and (pointer:fine)'); let px = -1, py = -1, hasHot = false;
+document.addEventListener('pointermove', (e) => { px = e.clientX; py = e.clientY; if (!hasHot) return; hasHot = false; for (const el of document.querySelectorAll('[data-hot]')) el.removeAttribute('data-hot'); }, { passive: true });
+function readKeepHot() {
+  if (!HOVERS.matches || px < 0 || (S.view !== 'work' && S.view !== 'calendar')) return null;
+  const at = document.elementFromPoint(px, py);
+  return [at?.closest('.row'), at?.closest('.band'), at?.closest('.nav-i'), at?.closest('.poolrow')].filter(Boolean);
+}
+function applyKeepHot(els) { if (!els?.length) return; hasHot = true; for (const el of els) el.setAttribute('data-hot', ''); }
 /** Text cut short by its box gets a title with the whole of it, so there is always a way to read it. */
-function nameCut() { for (const el of document.querySelectorAll('.vh:not(.work-head) h1,.work-head .set-name,.row-t,.row-a,.urgent-l>span,.ev-w>span,.bh-n,.upnext-t,.when,.links .k-button>span,.poolrow span,.ix span,.blk[data-kind="todo"] .blk-t,.allday,.tr-h,.kid span,.acted-t')) if (!el.title && el.scrollWidth > el.clientWidth + 1) el.title = el.textContent.trim(); }
+let nameCutRaf = 0, nameCutTimer = 0;
+function nameCut() {
+  const cut = [];
+  for (const el of document.querySelectorAll('.vh:not(.work-head) h1,.work-head .set-name,.row-t,.row-a,.urgent-l>span,.ev-w>span,.bh-n,.upnext-t,.when,.links .k-button>span,.poolrow span,.ix span,.blk[data-kind="todo"] .blk-t,.allday,.tr-h,.kid span,.acted-t')) {
+    if (!el.title && el.scrollWidth > el.clientWidth + 1) cut.push(el);
+  }
+  for (const el of cut) el.title = el.textContent.trim();
+}
+function scheduleNameCut() {
+  cancelAnimationFrame(nameCutRaf); clearTimeout(nameCutTimer);
+  nameCutRaf = requestAnimationFrame(() => { nameCutTimer = setTimeout(nameCut, 0); });
+}
 // Every change, undo and redo replaces DB with a copy-on-write snapshot (only touched to-dos cloned); the source is
 // told what it was and what it is (app/record/index.mjs, save), so Undo saves the old values back like any other change.
 function createItemChanges({ read: get, write, render: redraw, limit = 60, id = 'k-change' }) {
@@ -2671,7 +2712,9 @@ const RUN = {
    the arrow keys) to change that width; a double press puts it back. The width is kept on this device. */
 { const w = Number(SRC.pref('listW')); if (w > 0) S.listW = w; }
 /** The divider's value for a screen reader: the list's share of the sheet, in percent. */
-function splitValue() { const h = document.querySelector('.split-h'), sheet = h?.parentElement; if (h && sheet.clientWidth) h.setAttribute('aria-valuenow', String(Math.round((h.previousElementSibling.getBoundingClientRect().width / sheet.clientWidth) * 100))); }
+function readSplitValue() { const h = document.querySelector('.split-h'), sheet = h?.parentElement; return h && sheet.clientWidth ? [h, String(Math.round((h.previousElementSibling.getBoundingClientRect().width / sheet.clientWidth) * 100))] : null; }
+function applySplitValue(v) { if (v) v[0].setAttribute('aria-valuenow', v[1]); }
+function splitValue() { applySplitValue(readSplitValue()); }
 function setListW(px) {
   const sheet = document.querySelector('.listwrap'); if (!sheet) return;
   S.listW = px == null ? null : Math.round(Math.max(sheet.clientWidth * 0.3, Math.min(px, sheet.clientWidth * 0.64)));
