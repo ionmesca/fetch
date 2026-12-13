@@ -91,14 +91,19 @@ If the input is `help`, `--help`, `how to?` or `how to` (in any case), show **Ho
    - an area in `Settings` has a sticker that is missing or not in `area-pictures.md`;
    - one area carries more than one distinct `Area sticker` across its rows (or rows differing from `Settings`'s sticker for that area);
    - an area in `Settings` has no `covers`;
-   - an area in `Settings` is named like one of the person's `types` (case-insensitive, singular/plural, or a compound naming a kind of work, such as "Automations" beside `Automation` or "Product reviews" beside `Review`).
+   - an area in `Settings` is named like one of the person's `types`: the script flags any area whose whole name, or any word of it, equals a type's name or a word of it (ignoring case and a final `s`); a hit is a prompt to look, not a verdict (an area that is plainly a project or team keeps its name and needs no change).
 
    **When none holds:** say nothing about areas and finish.
 
-   **When one or more holds:** draft one short fix covering every triggered check — missing `covers` drafted from what each area's rows are about (`Other` gets `"one-offs that fit nowhere else"`); stickers chosen as the first emoji of the fitting picture from `area-pictures.md`; recurring subjects in `Other` proposed as new areas (checking [area-library.md](../setup/references/area-library.md) and `area-library-company.md` beside it when present, never naming an area for a kind of work) or folded into an existing area's `covers`; type-like areas renamed to what the work is for or merged into the areas their rows belong to. Show **one short proposal** as a table of **at most ten rows**: `Area | What changes | Sticker | Covers | To-dos moving`. Ask **once** (`AskUserQuestion` when available, offering **Apply these area changes** and **Keep my areas as they are**, else in text), confirming any drafted `covers` in the same question:
+   **When one or more holds:** draft one short fix covering every triggered check:
+   - **Covers:** draft missing `covers` from what each area's rows are about (`Other` gets `"one-offs that fit nowhere else"`).
+   - **Stickers:** where rows disagree, `Settings`'s sticker wins if it is in `area-pictures.md`; pick a fitting sticker (the first emoji of the picture in `area-pictures.md`) only when `Settings`'s sticker is missing or not in `area-pictures.md`; do not re-pick a drawable sticker merely because another would fit better.
+   - **Naming and moves:** name new or renamed areas in the person's own words for the subject first, using `area-library-company.md` (beside [area-library.md](../setup/references/area-library.md)) or `area-library.md` only when the rows are plainly about that thing, and never for a kind of work. From `Other`, propose a subject as a new area or fold it into an existing area's `covers` only when it has **three or more** rows in the window (smaller groups stay in `Other`). For a type-like area, rename it when its rows share one subject; when they are about several different things, re-file each row into the area it is about rather than renaming the bag.
+
+   Show **one short proposal** as a table of **at most ten rows** (`Area | What changes | Sticker | Covers | To-dos moving`, counts only in the table), with a short list underneath for rows moving between areas (one line per destination area, at most ten titles, then `and N more`). Note in one line that the table counts the window (open and done in the last 35 days), while applying the changes touches every row of an affected area with no date cutoff. Ask **once** (`AskUserQuestion` when available, offering **Apply these area changes** and **Keep my areas as they are**, else in text), confirming any drafted `covers` in the same question:
    - **On yes** (or yes with adjustments they state): apply the approved changes by following [change-areas.md](../setup/references/change-areas.md).
    - **On no:** change nothing and do not ask again in this run.
-   **Done when:** all five checks ran by script; when none fired, nothing was said about areas; when any fired, one proposal (at most ten rows) was shown and asked once, and either applied through `change-areas.md` on yes or left untouched on no.
+   **Done when:** all five checks ran by script; when none fired, nothing was said about areas; when any fired, one proposal (at most ten rows, counts in the table, moved titles listed under it) was shown and asked once, and either applied through `change-areas.md` on yes or left untouched on no.
 
 ---
 

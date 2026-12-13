@@ -4,9 +4,9 @@ Starter fields of work for Phase 1 of `setup` (and for proposing new areas in `u
 
 **An area is what the work is for. A type is what kind of work it is.** The same area holds design, review and communication; the same type appears in every area. Never name an area for a kind of work (such as "Reviews", "Automations" or "Planning").
 
-When a file `area-library-company.md` sits beside this file (an edition of this plugin adds one, with that organisation's own teams, product areas and projects), offer names from that file first, in the organisation's own words.
+Name an area in this order: the person's own words for the subject first; then a name from `area-library-company.md` (when an edition puts one beside this file with the organisation's teams, product areas and projects) or from the table below, only when the work is plainly about that thing.
 
-Adapt the names and `covers` lines below to the person's actual projects, teams and words. Choose every sticker as the **first emoji** of the picture that fits in [area-pictures.md](./area-pictures.md) — any sticker outside that file draws a plain folder.
+Adapt `covers` lines below to the person's actual projects, teams and words. Choose every sticker as the **first emoji** of the picture that fits in [area-pictures.md](./area-pictures.md) — any sticker outside that file draws a plain folder.
 
 | Starter area | Sticker | `covers` (adapt to the person) |
 | --- | --- | --- |

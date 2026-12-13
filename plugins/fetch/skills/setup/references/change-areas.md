@@ -19,20 +19,20 @@ Confirm the exact plan with the person: every rename, merge, new area, removed a
 1. **Count and back up every affected row.**
    - `fetch` the `To-dos` database schema to hold the complete list of existing `Area` select options and their colours.
    - Query `To-dos` across **all** rows — open **and** closed (`Done` and `Not mine`, no date cutoff) — paging to the end:
-     - For every area being renamed, merged, removed or having its sticker changed/unified: find every row with that `Area` (or, for a sticker-only fix, every row of that `Area` whose `Area sticker` differs from the target sticker).
+     - For every area being renamed (every row of it, even when the sticker stays the same), merged, removed or having its sticker changed/unified: find every row with that `Area` (for a sticker-only fix, only rows whose `Area sticker` differs from the target sticker).
      - For a move out of `Other` (or another area) into a new or existing area: collect the exact list of approved row IDs.
    - **Check `Person-locked fields` on each row:** a row whose `Area` is in `Person-locked fields` (or `Area sticker`, for a sticker-only change) is re-filed **only** when the person's approval named that move (for example, they approved renaming or merging that area, changing its sticker, or moving those rows). When you rewrite such a row, **keep its `Person-locked fields` untouched** so the lock stays. Leave any unapproved locked row untouched and do not remove its `Area` option in Step 5.
    - Record the before counts per area.
-   - **Save a backup where the person can get it back:** write every affected row's page ID, `Title`, current `Area` and current `Area sticker` — plus the previous `areas:` block from `Settings` — to a dated JSON file in the working folder (e.g. `area-backup-YYYY-MM-DD-HHMM.json`) and tell the person its path. When this session has no local folder the person can reach, print the backup in one compact code block in chat before making any write.
+   - **Save a backup where the person can get it back:** write every affected row's page ID, `Title`, current `Area` and current `Area sticker` — plus the previous `areas:` block from `Settings` — to `area-backup-YYYY-MM-DD-HHMM.json` in the working folder and tell the person its path. When this session has no local folder the person can reach, print the backup in one compact code block in chat before making any write.
 
 2. **Add new `Area` select options first.**
    - If the change introduces any area name not already in `To-dos.Area`, update `todos_ds_id` with `notion-update-data-source`:
      `ALTER COLUMN "Area" SET SELECT(...)`
-   - **List every existing option** from Step 1's schema fetch (keeping their colours) **plus** the new option(s), because `SET SELECT` replaces the whole option list and any option left out is deleted across every row (see [notion-setup.md](./notion-setup.md)).
+   - **List every existing option** from Step 1's schema fetch (keeping their colours) **plus** the new option(s), keeping `Other` last, because `SET SELECT` replaces the whole option list and any option left out is deleted across every row (see [notion-setup.md](./notion-setup.md)).
    - Check the returned schema (or `fetch` `To-dos`) to confirm every existing and new option is present before rewriting any row.
 
 3. **Rewrite `Area` and `Area sticker` on every affected row (open and done).**
-   - For every affected row from Step 1 (open and closed):
+   - For every affected row from Step 1 (open and closed), update it with `notion-update-page`:
      - On a rename, merge, removal or move out of `Other`: set both `Area` (the new area name) and `Area sticker` (that area's sticker from the new `areas:` list).
      - On a sticker change or mixed-sticker fix: set `Area sticker` to the area's sticker on every row of that area whose `Area sticker` differs.
    - Keep `Person-locked fields` unchanged on every row. Do not write `Events` rows for area changes.
@@ -45,7 +45,7 @@ Confirm the exact plan with the person: every rename, merge, new area, removed a
      - Every target or new area gained the exact count of moved rows.
 
 5. **Remove retired `Area` options only when zero rows hold them.**
-   - For each retired area where Step 4 proved **0 rows** hold it (open and done): `fetch` the `To-dos` schema and run `ALTER COLUMN "Area" SET SELECT(...)` listing every remaining option (keeping `Other` and every option still in use).
+   - For each retired area where Step 4 proved **0 rows** hold it (open and done): `fetch` the `To-dos` schema and run `ALTER COLUMN "Area" SET SELECT(...)` listing every remaining option (keeping every option still in use and `Other` last).
    - Confirm in the returned schema that only the retired option(s) were removed and every active option remains.
    - If any row still holds an old option (a write failed or a locked row stayed), leave that option in place and tell the person why.
 
