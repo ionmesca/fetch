@@ -63,10 +63,12 @@ test('today by hand: what the person put on today is in its group whatever else 
   const list = [todo('a', { start: message }), todo('b', { slot: at(600) }), todo('c', { start: message, pri: 'high' }), todo('next'), todo('late', { due: late }), todo('other')];
   const today = (over) => group(list, 'focus', over).find((g) => g.id === 'ready').items.map((x) => x.id);
   assert.deepEqual(today({}), ['b', 'c', 'a'], 'with no order of their own: the day\'s order, and nothing put there by hand');
-  assert.deepEqual(today({ picked }), ['late', 'b', 'c', 'a', 'next'], 'picked ones join, in the day\'s order: the late one first');
+  assert.deepEqual(today({ picked }), ['late', 'b', 'next', 'c', 'a'], 'picked ones join, in the day\'s order: the late one first, and one put on today counts as on today');
   assert.deepEqual(today({ picked, hand: ['next', 'a', 'b'] }), ['next', 'a', 'b', 'late', 'c'], 'their order first; what they have not placed follows in the day\'s order');
   assert.deepEqual(today({ picked, hand: ['gone', 'late', 'c', 'b', 'a', 'next'] }), ['late', 'c', 'b', 'a', 'next'], 'an id no longer there is passed over');
-  assert.deepEqual(group(list, 'area', { picked, hand: ['next', 'a'] })[0].items.map((x) => x.id), group(list, 'area')[0].items.map((x) => x.id), 'other groupings keep their order');
+  assert.deepEqual(group(list, 'area', { picked, hand: ['next', 'a'] })[0].items.map((x) => x.id), group(list, 'area', { picked })[0].items.map((x) => x.id), 'other groupings do not take the hand order');
+  assert.deepEqual(group(list, 'area', { picked })[0].items.map((x) => x.id), ['late', 'b', 'next', 'c', 'a', 'other'], 'and there, one put on today sorts with what is on today');
+  assert.equal(focusKey(todo('next', { slot: at(600, '2026-12-07') }), TODAY, picked), 'todo', 'planned by the person for a later day, a to-do is not put on today');
 });
 
 test('Focus: the first matching group takes the to-do', () => {

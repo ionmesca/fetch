@@ -64,18 +64,20 @@ export const FOCUS = { due: 'Late or due today', ready: 'Ready or planned today'
 /** In a band, the order of a day: Late, then Due today, then on today, then the rest. Inside each, what has a time in
  * Calendar comes by that time, ahead of what has none; then high priority; then as they came. `slotOf(t)` is the
  * to-do's time, the owner's or a suggested one, or null. */
-export function byDay(today, slotOf) {
-  const rank = (t) => (overdue(t) ? 0 : t.due?.late ? 1 : onToday(t, today) ? 2 : 3);
+export function byDay(today, slotOf, picked) {
+  const rank = (t) => (overdue(t) ? 0 : t.due?.late ? 1 : onToday(t, today) || (picked?.has(t.id) && !(t.slot?.set && t.slot.day > today)) ? 2 : 3);
   // a day and a start as text sort as times do; no time is said outright, never left to how a stand-in for it collates
   const timeOf = (t) => { const sl = slotOf(t); return sl ? `${sl.day} ${String(sl.s).padStart(4, '0')}` : ''; };
   return (a, b) => { const x = timeOf(a), y = timeOf(b); return rank(a) - rank(b) || !x - !y || (x < y ? -1 : x > y ? 1 : 0) || (a.pri === 'high' ? 0 : 1) - (b.pri === 'high' ? 0 : 1); };
 }
 const priorityRank = t => ({ high: 0, medium: 1, low: 2 }[t.pri] ?? 3);
 /** The order inside a group: the day's ('smart'), or by priority first. */
-const sortFor = (order, today, slotOf) => { const day = byDay(today, slotOf); return order === 'priority' ? (a,b) => priorityRank(a) - priorityRank(b) || day(a,b) : day; };
+const sortFor = (order, today, slotOf, picked) => { const day = byDay(today, slotOf, picked); return order === 'priority' ? (a,b) => priorityRank(a) - priorityRank(b) || day(a,b) : day; };
 /** Focus: the first matching group takes the to-do. A suggested time alone is no plan. */
 export function focusKey(t, today, picked) {
-  if (picked?.has(t.id)) return 'ready'; // put on today by hand: there whatever else it is, its lateness still said on its row
+  // put on today by hand: there whatever else it is, its lateness still said on its row (the person's own plan for a
+  // later day comes first: such a to-do is not put on today)
+  if (picked?.has(t.id) && !(t.slot?.set && t.slot.day > today)) return 'ready';
   if (t.due?.late) return 'due';
   if (readyOf(t) || (t.slot?.set && t.slot.day === today)) return 'ready';
   return partOf(t);
@@ -127,7 +129,7 @@ export function groupsOf(list, { which = 'work', by, order = 'smart', today, slo
     groups.get(id).items.push(t);
   }
   const bands = [...groups.values()];
-  for (const b of bands) b.items.sort(sortFor(order, today, slotOf));
+  for (const b of bands) b.items.sort(sortFor(order, today, slotOf, picked));
   // Today is the person's to order: what they placed by hand (`hand`, ids in their order) comes first, in that order;
   // what has come since follows in the day's order.
   const mine = by === 'focus' && hand.length ? groups.get('ready') : null;

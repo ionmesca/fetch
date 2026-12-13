@@ -732,19 +732,29 @@ const touched = new Set();
 function keep() {
   try { localStorage.setItem(MIRROR, JSON.stringify({ theme: priv.theme, listW: priv.listW, shut: priv.shut, range: priv.range, navShut: priv.navShut, today: priv.today })); } catch { /* this device keeps nothing */ }
   clearTimeout(privTimer);
-  privTimer = setTimeout(() => {
+  privTimer = setTimeout(async () => {
     if (!doc || !docRead) return;
+    // today's order may have been set in another tab or on another device since this page read the document: the
+    // later of the two stays, here and in what is written (the whole document is written at once). The look is given
+    // two seconds: a slow database does not hold the save back.
+    try { const there = (await Promise.race([doc.get(), sleep(2e3).then(() => null)]))?.data?.()?.today; if (laterToday(there, priv.today)) { priv.today = there; kept = { ...kept, today: there }; app.prefs(); } } catch { /* not read: written as this page has it */ }
     // what was opened is kept for the to-dos Notion holds now; the last visit's copy does not say which those are
     const ids = new Set(latest.map((t) => t.id)), seen = Object.fromEntries(Object.entries(priv.seen).filter(([id]) => ids.has(id) || !latest.length || last?.kept));
     doc.set({ ...kept, theme: priv.theme ?? null, listW: priv.listW ?? null, shut: priv.shut ?? {}, range: priv.range ?? null, navShut: priv.navShut ?? null, seen, since: priv.since, looked: priv.looked ?? null, winSeen: priv.winSeen ?? null, prepRead: priv.prepRead ?? {}, today: priv.today ?? null }).catch((e) => console.warn('Today: private state not kept', e?.code || e));
   }, 1500);
 }
 const dayBack = () => new Date(Date.now() - 864e5).toISOString(); // on the first open, a day back is new
+/** Whether one copy of today's order (`{ picked, hand, at }`) was set later than another. */
+const laterToday = (a, b) => !!a && (!b || String(a.at || '') > String(b.at || ''));
 /** The document as read, merged under what the person changed while it was being read. */
 function adoptPrivate(snap) {
   const v = (snap?.exists === false ? null : snap?.data?.()) || {};
   kept = v;
-  for (const k of ['theme', 'listW', 'shut', 'range', 'navShut', 'winSeen', 'prepRead', 'today']) if (v[k] != null && !touched.has(k)) priv[k] = v[k];
+  for (const k of ['theme', 'listW', 'shut', 'range', 'navShut', 'winSeen', 'prepRead']) if (v[k] != null && !touched.has(k)) priv[k] = v[k];
+  // today's order: the later of what is stored and what this device holds (a move made just before the tab closed
+  // is in this device's copy only)
+  const ahead = laterToday(priv.today, v.today);
+  if (laterToday(v.today, priv.today)) priv.today = v.today;
   // a map the person changed meanwhile holds only what the page knew then: what was stored stays, under the change
   for (const k of ['shut', 'prepRead']) if (v[k] != null && touched.has(k)) priv[k] = { ...v[k], ...priv[k] };
   if (v.winSeen != null && touched.has('winSeen')) priv.winSeen = { keys: [...new Set([...(v.winSeen.keys || []), ...(priv.winSeen?.keys || [])])], levels: { ...v.winSeen.levels, ...priv.winSeen?.levels } };
@@ -753,7 +763,7 @@ function adoptPrivate(snap) {
   priv.since = v.since || priv.since || dayBack();
   if (v.looked && (!priv.looked || v.looked > priv.looked)) priv.looked = v.looked; // the later look, here or on another device
   docRead = true;
-  if (!v.since || touched.size || Object.keys(mine).length) keep();
+  if (!v.since || touched.size || Object.keys(mine).length || ahead) keep();
   app.prefs();
 }
 // List choices belong to this person on this device. Wait for the host's user

@@ -126,6 +126,8 @@ const empty = (state, title, text, { variant = '', actions = '', cls = '', small
  * wherever that is asked: in Work, in Plan ahead and for a suggested time. */
 let PICK = new Set(), HAND = [];
 const asPicked = (t) => (PICK.has(t.id) && !t.ready ? { ...t, ready: true } : t);
+/** Whether Today is offered on a to-do: it is not in today's group, and the person has not planned it for a later day. */
+const canPick = (t) => live(t) && focusKey(t, D.today, PICK) !== 'ready' && !(t.slot?.set && t.slot.day > D.today);
 const onToday = (t) => isOnToday(asPicked(t), D.today);
 /** An agent can start it: it has a brief to start from. A prep or a decision sheet is the owner's to read. */
 const startable = (t) => t.start.sheet === 'brief' && !!t.start.copy && t.start.kind !== 'message' && (t.state === 'todo' || t.acted);
@@ -938,7 +940,7 @@ ${t ? card(t, { panel: true }) : meeting ? meetingPanel(meeting) : ''}</div>`;
 
 /* ---------- Work ---------- */
 /** The order of a day (groups.mjs, byDay), on today and with the page's slots: the owner's, else the suggested. */
-const byDay = (a, b) => dayOrder(D.today, slotOf)(a, b);
+const byDay = (a, b) => dayOrder(D.today, slotOf, PICK)(a, b);
 /** The list controls of Work and of No time yet (`pool`), as stored and made whole (groups.mjs, listControls). A
  * grouping the person chose in this sitting stays while it is still a pill shown. */
 const lists = {};
@@ -1097,6 +1099,7 @@ function endRowMove(commit) {
   if (!commit || to === from) return;
   // among all of today's, not only the rows shown: it takes the place of the row it was dropped on
   const ids = todayIds(), onto = rows[to].querySelector('.row-t')?.dataset.id;
+  if (!ids.includes(id) || !ids.includes(onto)) { render(); return; } // a read took one of them off today meanwhile
   ids.splice(ids.indexOf(id), 1); ids.splice(ids.indexOf(onto) + (to > from ? 1 : 0), 0, id);
   HAND = ids; keepToday(); render();
   document.querySelector(`[data-menu="order:${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
@@ -1105,16 +1108,21 @@ document.addEventListener('pointerdown', (e) => {
   const g = e.target.closest?.('.row-grip');
   if (!g || rowMove || !e.isPrimary || e.button !== 0) return;
   const row = g.closest('.row'), list = row.parentElement, rows = [...list.children].filter((el) => el.matches('.row')), from = rows.indexOf(row);
-  rowMove = { list, rows, from, to: from, y: e.clientY, pid: e.pointerId, id: row.querySelector('.row-t').dataset.id, rects: rows.map((r) => r.getBoundingClientRect()), lifted: false };
+  rowMove = { list, rows, from, to: from, y: e.clientY, pid: e.pointerId, id: row.querySelector('.row-t').dataset.id, rects: [], lifted: false, slack: e.pointerType === 'mouse' ? 5 : 10 };
   g.setPointerCapture(e.pointerId);
 });
 document.addEventListener('pointermove', (e) => {
   if (rowMove?.pid !== e.pointerId) return;
-  const m = rowMove, { rows, rects, from } = m, me = rects[from];
+  const m = rowMove, { rows, from } = m;
   if (!m.lifted) {
-    if (Math.abs(e.clientY - m.y) < 4) return;
+    if (Math.abs(e.clientY - m.y) < m.slack) return;
+    // related items under a row fold away while one is carried (page.css): the rows are measured after that, and the
+    // carried row stays under the pointer
+    const top = rows[from].getBoundingClientRect().top;
     m.lifted = true; m.list.setAttribute('data-sorting', ''); rows[from].setAttribute('data-moving', ''); hideTip();
+    m.rects = rows.map((r) => r.getBoundingClientRect()); m.y += m.rects[from].top - top;
   }
+  const rects = m.rects, me = rects[from];
   const menu = rows[from].querySelector('ui-menu.row-order'); if (menu?.open) menu.open = false; // a drag is no press
   const dy = Math.min(rects.at(-1).bottom - me.bottom, Math.max(rects[0].top - me.top, e.clientY - m.y)), mid = me.top + me.height / 2 + dy;
   const to = m.to = rects.reduce((n, r, i) => n + (i !== from && r.top + r.height / 2 < mid ? 1 : 0), 0);
@@ -1157,23 +1165,34 @@ const bandsOf = (list, which = 'work') => groupsOf(list, { which, by: which === 
 /** Today's to-dos in the order Focus shows them, whatever is filtered or grouped now: the list a move rewrites. */
 const todayIds = () => groupsOf(DB.items, { by: 'focus', order: lists.work.order, today: D.today, slotOf, picked: PICK, hand: HAND }).find((b) => b.id === 'ready')?.items.map((t) => t.id) || [];
 function readToday() { const k = SRC.pref('today') || {}; PICK = new Set(k.picked || []); HAND = [...(k.hand || [])]; planDB = null; }
-/** Keep today's picks and order, without what is no longer open. */
+/** Keep today's picks and order, with when they were set (the later copy stays across devices, record/index.mjs).
+ * Only what is closed for good is let go: a to-do that is not mine, or one done before today. A snoozed one, one
+ * done today (Undo may bring it back) and one this read does not hold keep their place. */
 function keepToday() {
-  const open = (id) => { const t = item(id); return !!t && live(t); };
-  PICK = new Set([...PICK].filter(open)); HAND = HAND.filter(open);
-  SRC.setPref('today', { picked: [...PICK], hand: HAND }); planDB = null;
+  const stays = (id) => { const t = item(id); return !t || !(t.gone || (t.done && t.doneAt && dayKey(t.doneAt) < D.today)); };
+  PICK = new Set([...PICK].filter(stays)); HAND = HAND.filter(stays).slice(-400);
+  SRC.setPref('today', { picked: [...PICK], hand: HAND, at: new Date().toISOString() }); planDB = null;
 }
-/** Move one of today's to-dos to a place in today's order (`to`: an index, or 'up', 'down'), and keep the keyboard on its grip. */
+/** Move one of today's to-dos in today's order and keep the keyboard on its grip. `to` is 'up' or 'down' (one place
+ * among the rows shown: with the list filtered, past the hidden ones between), or a place in the whole order (0, or
+ * past its end). */
 function moveToday(id, to) {
-  const ids = todayIds(), from = ids.indexOf(id); if (from < 0) return;
-  const at = Math.max(0, Math.min(ids.length - 1, to === 'up' ? from - 1 : to === 'down' ? from + 1 : to));
-  if (at !== from) { ids.splice(from, 1); ids.splice(at, 0, id); HAND = ids; keepToday(); render(); }
+  const ids = todayIds(), was = ids.join(' '), from = ids.indexOf(id); if (from < 0) return;
+  const shown = bandsOf(scope()).find((b) => b.id === 'ready')?.items.map((t) => t.id) || ids, at = shown.indexOf(id);
+  const beside = to === 'up' ? shown[at - 1] : to === 'down' ? shown[at + 1] : null;
+  if (beside || typeof to === 'number') {
+    ids.splice(from, 1);
+    ids.splice(beside ? ids.indexOf(beside) + (to === 'down' ? 1 : 0) : Math.max(0, Math.min(ids.length, to)), 0, id);
+    if (ids.join(' ') !== was) { HAND = ids; keepToday(); render(); }
+  }
   document.querySelector(`[data-menu="order:${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 }
+/** After a to-do is put on today or taken off, the keyboard stays with it: on the control that now stands for it. */
+const todayFocus = (id, sel) => { if (keyed()) document.querySelector(sel)?.focus({ preventScroll: true }); };
 /** A row's grip in today's group: drag it, or the arrow keys, Home and End; pressed, it offers the same moves. */
 const orderGrip = (t, place = '') => `<ui-menu data-for="${esc(t.id)}" class="row-order"><ui-menu-trigger><button type="button" class="row-grip" data-menu="order:${esc(t.id)}" aria-label="Move ${esc(t.title)}${place ? `, ${place}` : ''}" aria-keyshortcuts="ArrowUp ArrowDown Home End" title="Drag to reorder">${icon('grip')}</button></ui-menu-trigger><ui-menu-content class="k-menu" hidden><ui-menu-item value="orderTop">${mi(icon('arrow-up'))}Move to top</ui-menu-item><ui-menu-item value="orderUp">${mi(icon('chevron-up'))}Move up</ui-menu-item><ui-menu-item value="orderDown">${mi(icon('chevron-down'))}Move down</ui-menu-item>${PICK.has(t.id) ? `<ui-menu-item value="offToday">${mi(icon('xmark'))}Take off today</ui-menu-item>` : ''}</ui-menu-content></ui-menu>`;
 /** Put a to-do on today, or take off one put there by hand. Nothing for one planned at a time or prepared for today. */
-const todayToggle = (t) => (PICK.has(t.id) ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="offToday" data-id="${esc(t.id)}" aria-pressed="true">${icon('sun-bright')}On today</button>` : live(t) && focusKey(t, D.today, PICK) !== 'ready' ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="onToday" data-id="${esc(t.id)}" aria-pressed="false">${icon('sun-bright')}Today</button>` : '');
+const todayToggle = (t) => (PICK.has(t.id) && focusKey(t, D.today, PICK) === 'ready' ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="offToday" data-id="${esc(t.id)}" aria-pressed="true">${icon('sun-bright')}On today</button>` : canPick(t) ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="onToday" data-id="${esc(t.id)}" aria-pressed="false">${icon('sun-bright')}Today</button>` : '');
 /** A to-do's priority as Linear draws it: three bars, as many filled as the level (the agent sets it; not every
  * to-do has one). `said`: the words beside it already say the level, so it is a picture only. */
 const priMark = (level, said = false) => (PRI[level] ? `<span class="pri" data-pri="${level}" ${said ? 'aria-hidden="true"' : `role="img" aria-label="${PRI[level]} priority" title="${PRI[level]} priority"`}><i></i><i></i><i></i></span>` : '');
@@ -1208,9 +1227,10 @@ function whenMark(t) {
  * group's heading, and the opened to-do shows them all. With the latest activity on (S.detail), a line under the title
  * says who spoke (their face) and where (the tool's mark). */
 function row(t, mine = false, place = '') {
-  const st = stateOf(t), k = readyOf(t), order = mine && live(t) ? orderGrip(t, place) : '';
+  // the grip is one of the row's hover actions; where nothing hovers (a phone, a tablet) it is the row's last thing
+  const st = stateOf(t), k = readyOf(t), order = mine && live(t) ? orderGrip(t, place) : '', inRow = S.phone || !matchMedia('(hover:hover) and (pointer:fine)').matches;
   const act = S.detail && !t.snz && t.act;
-  return `<li class="row"${act ? ' data-act' : ''}${t.unread && live(t) ? ' data-unread' : ''}${S.sel === t.id ? ' aria-current="true"' : ''}>${markOf(t, { press: true })}<button type="button" class="row-t" data-do="show" data-id="${esc(t.id)}">${esc(t.title)}</button>${S.group === 'focus' ? '' : `<span class="k-sr">${NAME[st]}</span>`}${t.unread && live(t) ? '<i class="unread" role="img" aria-label="New activity" title="New activity"></i>' : ''}${k ? `<span class="row-k">${readyArt(k)}</span>` : ''}${t.kids.length ? `<button type="button" class="kb" data-do="kids" data-id="${esc(t.id)}" aria-expanded="${!!S.kids[t.id]}" aria-label="${plural(t.kids.length, 'related item')}" title="Related work">${num(t.kids.length)}${icon('chevron-down')}</button>` : ''}<span class="row-a">${t.snz ? `Back ${esc(whenText(t.snz, D.today))}` : st === 'waiting' && t.waitingOn ? `On ${esc(t.waitingOn)}` : ''}</span>${whenMark(t)}<span class="row-m">${live(t) && t.pri === 'high' ? priMark('high') : ''}</span>${S.phone ? order : ''}${live(t) ? `<span class="row-acts">${S.phone ? '' : order}${!mine && focusKey(t, D.today, PICK) !== 'ready' ? `<button type="button" class="row-snz" data-do="onToday" data-id="${esc(t.id)}" title="Put on today">${icon('sun-bright')}<span>Today</span></button>` : ''}<button type="button" class="row-snz" data-do="snooze" data-id="${esc(t.id)}" data-arg="${nextWorkday(D.today)}|${DAY_START}" title="Snooze until ${dayShort(nextWorkday(D.today))}">${icon('moon')}<span>Snooze</span></button></span>` : ''}${act ? `<span class="row-act"><span class="row-who" title="${esc(t.act.who || t.act.where || '')}">${speakerFace(t.act)}</span>${t.act.logo ? `<span class="row-src">${tool(t.act.logo)}</span>` : ''}${mid(t.act.text)}<span class="row-w">${esc(t.act.ago || '')}</span></span>` : ''}</li>${t.kids.length && S.kids[t.id] ? `<li class="row-kids">${kidsHTML(t)}</li>` : ''}`;
+  return `<li class="row"${act ? ' data-act' : ''}${t.unread && live(t) ? ' data-unread' : ''}${S.sel === t.id ? ' aria-current="true"' : ''}>${markOf(t, { press: true })}<button type="button" class="row-t" data-do="show" data-id="${esc(t.id)}">${esc(t.title)}</button>${S.group === 'focus' ? '' : `<span class="k-sr">${NAME[st]}</span>`}${t.unread && live(t) ? '<i class="unread" role="img" aria-label="New activity" title="New activity"></i>' : ''}${k ? `<span class="row-k">${readyArt(k)}</span>` : ''}${t.kids.length ? `<button type="button" class="kb" data-do="kids" data-id="${esc(t.id)}" aria-expanded="${!!S.kids[t.id]}" aria-label="${plural(t.kids.length, 'related item')}" title="Related work">${num(t.kids.length)}${icon('chevron-down')}</button>` : ''}<span class="row-a">${t.snz ? `Back ${esc(whenText(t.snz, D.today))}` : st === 'waiting' && t.waitingOn ? `On ${esc(t.waitingOn)}` : ''}</span>${whenMark(t)}<span class="row-m">${live(t) && t.pri === 'high' ? priMark('high') : ''}</span>${inRow ? order : ''}${live(t) ? `<span class="row-acts">${inRow ? '' : order}${!mine && canPick(t) ? `<button type="button" class="row-snz" data-do="onToday" data-id="${esc(t.id)}" title="Put on today">${icon('sun-bright')}<span>Today</span></button>` : ''}<button type="button" class="row-snz" data-do="snooze" data-id="${esc(t.id)}" data-arg="${nextWorkday(D.today)}|${DAY_START}" title="Snooze until ${dayShort(nextWorkday(D.today))}">${icon('moon')}<span>Snooze</span></button></span>` : ''}${act ? `<span class="row-act"><span class="row-who" title="${esc(t.act.who || t.act.where || '')}">${speakerFace(t.act)}</span>${t.act.logo ? `<span class="row-src">${tool(t.act.logo)}</span>` : ''}${mid(t.act.text)}<span class="row-w">${esc(t.act.ago || '')}</span></span>` : ''}</li>${t.kids.length && S.kids[t.id] ? `<li class="row-kids">${kidsHTML(t)}</li>` : ''}`;
 }
 const PAGE = 50;
 const shown = (key) => S.more[key] || PAGE;
@@ -2950,8 +2970,8 @@ const RUN = {
   unsearch: () => { $('cmdk').open = false; },
   more: (a) => { S.more[a] = shown(a) + PAGE; render(); },
   kids: (a, id) => { S.kids[id] = !S.kids[id]; render(); },
-  onToday: (a, id) => { if (!item(id)) return; HAND = [...todayIds().filter((x) => x !== id), id]; PICK.add(id); keepToday(); toast('On today, last in your order'); render(); },
-  offToday: (a, id) => { PICK.delete(id); HAND = HAND.filter((x) => x !== id); keepToday(); render(); },
+  onToday: (a, id) => { const t = item(id); if (!t || !canPick(t)) return; const card = !!document.activeElement?.closest?.('#card'); HAND = [...todayIds().filter((x) => x !== id), id]; PICK.add(id); keepToday(); toast('On today, last in your order'); render(); todayFocus(id, card ? '#card [data-do="offToday"]' : `[data-menu="order:${CSS.escape(id)}"]`); },
+  offToday: (a, id) => { const card = !!document.activeElement?.closest?.('#card'); PICK.delete(id); HAND = HAND.filter((x) => x !== id); keepToday(); render(); todayFocus(id, card ? '#card [data-do="onToday"]' : `.row-t[data-id="${CSS.escape(id)}"]`); },
   orderTop: (a, id) => moveToday(id, 0), orderUp: (a, id) => moveToday(id, 'up'), orderDown: (a, id) => moveToday(id, 'down'),
   fold: (a) => { S.open[a] = !S.open[a]; render(); },
   main: (a, id) => main(id), agent: (a, id) => agent(id),

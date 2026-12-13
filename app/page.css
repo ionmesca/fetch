@@ -724,6 +724,7 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .row-grip .ico{--k-icon:var(--ls-leading-s)}
 .row-grip:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
 .rows[data-sorting]{cursor:grabbing;user-select:none}
+.rows[data-sorting] .row-kids{display:none}
 .rows[data-sorting] .row{transition:transform 160ms cubic-bezier(.23,1,.32,1)}
 .rows[data-sorting] .row[data-moving]{z-index:2;transition:none;--fill:var(--ls-neutral-1);box-shadow:var(--ls-shadow-s)}
 .rows[data-sorting] .row[data-moving] .row-acts{display:flex;opacity:1}
