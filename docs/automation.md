@@ -124,8 +124,9 @@ hub page. `/fetch:setup update` changes both together.
 | `options.team_pulse_people` | `[]` | Teammates whose work shared for review is listed in the week's first report |
 | `options.own_rules` | `[]` | Standing rules added on top of the template's rules, one sentence each (where one clashes, the template rule stands; to narrow or change triage, edit the source's `scope` or the task's rule directly) |
 | `setup.task_name`, `schedule`, `page_url`, `model` | `Fetch — Work Sync`, from the interview | Read by set-up and update; the run ignores this group |
+| `setup.task_id` | `""` | Stored scheduled task ID once created, so set-up and update look it up directly |
 | `setup.template_version` | `8` | The template version this copy is on; `/fetch:update` raises it |
-| `setup.skipped` | absent | Template changes you chose not to take |
+| `setup.skipped` | `[]` | One-line list in `setup` of template change ids you chose not to take |
 
 The interview offers optional customisation for `log_own_work`, `draft_tone` and `own_rules`; `prep_lookahead_working_days`, `open_todo_target` and `team_pulse_people` take their defaults unless asked ([OPEN.md](OPEN.md)).
 

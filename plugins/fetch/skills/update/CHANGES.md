@@ -121,7 +121,19 @@ Add the option `Impact` (default colour) to the `Person-locked fields` multi-sel
 
 ### 8-5 · automation · Rates finished work's Impact by what changed for others instead of kind of work, re-rates for 14 days on new evidence, and drops the impact: Settings block
 **Needs:** 5-1, 7-2, 7-11, 8-4
-Remove the `impact:` block (`high:`, `low:`, and its trailing blank line) from `Settings` in both the task and the hub (leave it if already absent). If the copy already held an `impact:` block whose `high:` or `low:` lists differ from `7-2`'s defaults (`["client-facing work", "documents", "decisions"]` and `["chat replies", "admin"]`), treat that removal as a conflict: show the person their own lists and what `8-5` removes, and ask whether to keep theirs, take `8-5`, or blend.
+Also removes the `impact:` block from the hub's `Settings` (if the task's `impact:` lists were customised, pair 1 conflicts as usual; if `impact:` is already absent, skip pair 1).
+**Before:**
+````
+impact:                                 # How much a finished to-do mattered (To-dos.Impact, read by Track progress)
+  high: ["client-facing work", "documents", "decisions"]   # Kinds of work that are High
+  low: ["chat replies", "admin"]        # Kinds of work that are Low; anything else is Medium
+
+options:
+````
+**After:**
+````
+options:
+````
 **Before:**
 ````
 - **Earn the Urgent flag.** Set `Urgent = true` only when the person must break off their current work for it: a live incident, a same-day escalation, or a deadline that falls within the next four working hours counted from this run inside `working_hours` (a run at 16:00 with working hours to 18:00 reaches 11:00 the next working day). A due date without a time counts as due at the end of `working_hours` that day, and a meeting prep is due when its meeting starts. A deadline that has already passed is not urgent unless one of these also holds; it makes the to-do `High`. Always write a one-sentence `Urgent reason` naming the deadline or the incident. Clear `Urgent` and `Urgent reason` as soon as none of these holds.
@@ -206,6 +218,12 @@ Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to
 ````
 11. **Rate and re-rate Impact:** apply **Rate impact by what changed for others** to unrated to-dos closed after `since` and, on new evidence, to 14-day closed to-dos.
 ````
+
+### 8-12 · page · Track progress is redrawn as nine pictures over your chosen range, opening on what your work moved once the agent records who moved (or what was done and your areas until then), through impact, pace, the pile and what has sat open. Hover or tap any sticker, folder or stack for a card whose to-dos open in Work, keeping your place coming back; the old sections, confetti and finished list are gone
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+
+### 8-13 · page · Fixes across the page: Put back undoes only the close without unmarking a sent reply, actions on a to-do closed by a new read change nothing, folded groups stay folded, opening a to-do from search or a walk clears its unread dot, timed to-dos come before untimed ones within a day, meeting prep shows on the right meeting, and keyboard focus survives a new read
+**Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ## Version 7 (draft, alpha)
 
