@@ -217,6 +217,13 @@ function planned(t) {
   return `<button type="button" class="k-button" data-variant="ghost" data-size="s" aria-haspopup="dialog" data-do="plan" data-id="${esc(t.id)}">${icon('calendar')}${label}${icon('chevron-down')}</button>`;
 }
 
+const handle = (cls = 'grab') => `<div class="${cls}" data-grab aria-hidden="true"><i></i></div>`;
+// Keep the kit's trigger, focus and Escape handling. On a phone its top layer owns
+// both the sheet and the dim area, so dismissing it can't press the page behind it.
+function sheetContents(html) {
+  if (!S.phone) return html;
+  return `<div class="sheet-dim" aria-hidden="true"></div><div class="phone-sheet">${handle('layer-grab')}<div class="sheet-body">${html}</div></div>`;
+}
 const planner = document.createElement('dialog');
 planner.className = 'planner k-material-float';
 planner.setAttribute('aria-labelledby', 'plan-title');
@@ -254,17 +261,18 @@ function showPlan(id) {
   const t = item(id), sl = slotOf(t);
   const day = DAYS.find(d => d.key === (sl?.day || dayOf(t))) || TODAY;
   draft = { id, day: day.key, start: sl?.s, length: sl ? sl.e - sl.s : t.est || lenOf(t) };
-  planner.innerHTML = `<div class="plan-body">
+  planner.innerHTML = sheetContents(`<div class="plan-body">
     <div class="plan-head"><div><span class="soft">Plan</span><h2 id="plan-title">${esc(t.title)}</h2></div>
     <button class="k-button" data-variant="ghost" data-size="s" data-icon type="button" data-dismiss aria-label="Close plan">${icon('xmark')}</button></div>
     <div class="plan-days"></div><div class="plan-times"></div><div class="plan-length"></div>
     <div class="plan-result" role="status"></div></div>
     <div class="plan-actions"><button type="button" class="k-button" data-variant="ghost" data-unplan>No time yet</button>
-    <button type="button" class="k-button" data-variant="accent" data-confirm></button></div>`;
+    <button type="button" class="k-button" data-variant="accent" data-confirm></button></div>`);
   drawPlan();
   planner.showModal();
   placePlan();
   revealStart();
+  if (S.phone) raiseSheet(planner);
 }
 function placePlan() {
   if (!planner.open || S.phone) return;
@@ -361,6 +369,7 @@ planner.addEventListener('click', e => {
     return;
   }
   const { id, day, start, length } = draft, t = item(id);
+  if (S.phone && b.hasAttribute('data-dismiss')) return dismissSheet(planner.querySelector('.phone-sheet'));
   if (b.hasAttribute('data-dismiss') || !t || !live(t)) return planner.close();
   if (b.dataset.shift) {
     draft.day = DAYS[DAYS.findIndex(d => d.key === day) + Number(b.dataset.shift)].key;
@@ -413,7 +422,7 @@ const snoozeChoices = () => {
 function snooze(t) {
   const field = `<label class="k-field"><input type="text" placeholder="Friday, 4 pm, 2 days" aria-label="Snooze until" data-snooze-words="${esc(t.id)}" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"></label><p class="snz-says" role="status" data-snooze-says></p>`;
   const list = `<div class="snz-list">${snoozeChoices().map(([label, w]) => `<button type="button" class="snz-pick" data-do="snooze" data-id="${esc(t.id)}" data-arg="${w.day}|${w.min}"><span>${label}</span><span class="soft">${esc(whenText(w, D.today))}</span></button>`).join('')}</div>`;
-  return `<ui-popover><ui-popover-trigger><button type="button" class="k-button" data-variant="ghost" data-size="s" title="Snooze (S)" data-snooze-for="${esc(t.id)}">${icon('moon')}<span>Snooze</span></button></ui-popover-trigger><ui-popover-content class="k-popover snz" hidden><ui-popover-title class="k-popover-title">Snooze until</ui-popover-title>${S.phone ? list + field : field + list}</ui-popover-content></ui-popover>`;
+  return `<ui-popover><ui-popover-trigger><button type="button" class="k-button" data-variant="ghost" data-size="s" title="Snooze (S)" data-snooze-for="${esc(t.id)}">${icon('moon')}<span>Snooze</span></button></ui-popover-trigger><ui-popover-content class="k-popover snz" hidden>${sheetContents('<ui-popover-title class="k-popover-title">Snooze until</ui-popover-title>' + (S.phone ? list + field : field + list))}</ui-popover-content></ui-popover>`;
 }
 /** A menu item's sign: every item of a menu starts with one, in a column of its own. */
 const mi = (sign) => `<span class="mi" aria-hidden="true">${sign}</span>`;
@@ -562,7 +571,7 @@ function card(t, { panel = false, track = false, archive = false } = {}) {
   const story = archive ? `${meta({ ...t, people: [], done: true })}${t.outcome ? `<p class="ctx">${linked(t.outcome)}</p>` : ''}` :
     `${meta(t)}${cue(t)}${activity(t)}${settled(t)}${result(t)}${session(t)}${ready(t)}${next(t)}${!(t.trail || []).length && t.ctx && !t.done && !t.gone ? `<p class="ctx">${linked(t.ctx)}</p>` : ''}${related(t)}`;
   const body = `${calendar ? `<div class="card-state">${state}</div>` : ''}<h2 class="f-title"${cur ? ' id="card-title"' : ''} tabindex="-1">${esc(t.title)}</h2>${story}`;
-  if (panel) return `<article class="focus panel" id="card"${sheet ? ' role="dialog" aria-modal="true"' : ''} aria-labelledby="card-title">${sheet ? '<div class="grab" data-grab aria-hidden="true"><i></i></div>' : ''}${top}<div class="f-body" data-pane="card:${esc(t.id)}">${body}</div>${archive ? '' : `<div class="f-foot">${foot(t)}</div>`}</article>`;
+  if (panel) return `<article class="focus panel" id="card"${sheet ? ' role="dialog" aria-modal="true"' : ''} aria-labelledby="card-title">${sheet ? handle() : ''}${top}<div class="f-body" data-pane="card:${esc(t.id)}">${body}</div>${archive ? '' : `<div class="f-foot">${foot(t)}</div>`}</article>`;
   if (track) return `<article class="focus k-card"${cur ? ' id="card" aria-current="true"' : ''} data-card="${esc(t.id)}" aria-label="${esc(t.title)}">${top}<div class="f-body">${body}</div></article>`;
   return `<article class="focus" id="card" aria-labelledby="card-title">${top}<div class="f-body">${body}</div><div class="f-foot">${foot(t)}</div></article>`;
 }
@@ -616,8 +625,8 @@ function meetingPanel(m) {
   const who = p.people.length ? `<span class="meta-who">${avatars(p)}${esc(p.people.slice(0, 3).join(', '))}${p.people.length > 3 ? ' +' + num(p.people.length - 3) : ''}</span>` : '';
   const where = p.url ? outBtn('Open meeting', p.url, { mark: tool(hostTool(p.url)) }) : '';
   const todo = t && live(t) ? `<button class="poolrow" type="button" data-do="show" data-id="${esc(t.id)}">${markOf(t)}<span>${esc(t.title)}</span>${icon('chevron-right')}</button>` : '';
-  return `<article class="focus cal-prep${S.phone ? '' : ' panel'}" aria-labelledby="prep-title">
-    <div class="f-top"><span class="prep-h">${readyArt('prep')}</span><h2 class="f-title" id="prep-title" tabindex="-1">${esc(m.title)}</h2><span class="grow"></span>${iconBtn('Close', 'meeting', '', icon('xmark'))}</div>
+  return `${S.phone ? '<div class="scrim" data-do="meeting" aria-hidden="true"></div>' : ''}<article class="focus cal-prep panel" aria-labelledby="prep-title"${S.phone ? ' role="dialog" aria-modal="true"' : ''}>
+    ${S.phone ? handle() : ''}<div class="f-top"><span class="prep-h">${readyArt('prep')}</span><h2 class="f-title" id="prep-title" tabindex="-1">${esc(m.title)}</h2><span class="grow"></span>${iconBtn('Close', 'meeting', '', icon('xmark'))}</div>
     <div class="f-body" data-pane="prep:${esc(p.id)}"><p class="meta"><span>${esc(when)}</span>${who}</p>
       <div class="draft">${prepText(p.text)}</div><div class="f-acts">${where}<span class="grow"></span>${readButton(p)}</div>${todo}
     </div></article>`;
@@ -628,7 +637,7 @@ function toggleMeeting(id) {
   S.sel = S.cur = null;
   render();
   const trigger = `.prep-open[data-arg="${CSS.escape(S.meeting || prev)}"]`;
-  document.querySelector(trigger)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  if (!S.phone) document.querySelector(trigger)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   focusSoon(S.meeting ? '#prep-title' : trigger);
 }
 
@@ -689,7 +698,7 @@ function renderWalk() {
     const underneath = S.chunk.back === 'work' ? `<div inert class="behind">${renderWork()}</div>` : '';
     return `${underneath}<div class="scrim" data-do="leave"></div>
       <section class="sheet walk panel" role="dialog" aria-modal="true" aria-label="${esc(S.chunk.label)}">
-      <header class="walk-head" data-grab><strong title="${esc(S.chunk.label)}">${esc(S.chunk.label)}</strong><span data-position>${t ? pager(current, cards.length) : ''}</span><button type="button" class="back k-button" data-variant="ghost" data-icon data-do="leave" aria-label="End walk">${icon('xmark')}</button></header>
+      ${handle()}<header class="walk-head" data-grab><strong title="${esc(S.chunk.label)}">${esc(S.chunk.label)}</strong><span data-position>${t ? pager(current, cards.length) : ''}</span><button type="button" class="back k-button" data-variant="ghost" data-icon data-do="leave" aria-label="End walk">${icon('xmark')}</button></header>
       <section class="stage" data-pane="stage:${esc(S.cur || '')}" aria-label="In focus">${stage}${!t ? acted.map(actedLine).join('') : ''}</section></section>`;
   }
   return `${head}<div class="k-card sheet walk">${side}<section class="stage" data-pane="stage:${esc(S.cur || '')}" aria-label="In focus">${stage}${acted.length && !(S.phone && t) ? `<div class="acteds">${acted.map(actedLine).join('')}</div>` : ''}</section></div>`;
@@ -702,7 +711,7 @@ function viewHead(title, context = '', actions = '') {
 }
 const caret = icon('chevron-down');
 function picker(id, label, trigger, body, cls = '') {
-  return `<ui-popover class="picker"><ui-popover-trigger><button type="button" class="pick ${cls}${cls === 'impact-help' ? '' : ' k-button'}"${cls === 'impact-help' ? '' : ' data-variant="ghost" data-size="s"'}${['sliders','moment'].includes(cls) ? ' data-icon' : ''} data-menu="${id}" aria-label="${esc(label)}">${trigger}</button></ui-popover-trigger><ui-popover-content hidden aria-label="${esc(label)}" class="k-popover options" data-options="${id}">${body}</ui-popover-content></ui-popover>`;
+  return `<ui-popover class="picker"><ui-popover-trigger><button type="button" class="pick ${cls}${cls === 'impact-help' ? '' : ' k-button'}"${cls === 'impact-help' ? '' : ' data-variant="ghost" data-size="s"'}${['sliders','moment'].includes(cls) ? ' data-icon' : ''} data-menu="${id}" aria-label="${esc(label)}">${trigger}</button></ui-popover-trigger><ui-popover-content hidden aria-label="${esc(label)}" class="k-popover options" data-options="${id}">${sheetContents(body)}</ui-popover-content></ui-popover>`;
 }
 // The same choice in both date pickers. The text carries the preview's meaning.
 function dateOption(verb, arg, label, hint, preview, active) {
@@ -840,6 +849,7 @@ function calPhone(keys, past, pool, t, meeting) {
 function markCalDay() {
   if (S.meeting) {
     S.meeting = null;
+    document.querySelector('.scrim[data-do=meeting]')?.remove();
     document.querySelector('.cal-prep')?.remove();
     const open = document.querySelector('.prep-open[aria-expanded="true"]');
     open?.setAttribute('aria-expanded', 'false');
@@ -949,7 +959,7 @@ function changeList(input) {
     pane.innerHTML = workRows(f, bands);
     if (S.phone) asOf(); // the list ends with the fetched time (stamp), drawn empty
     const moment = document.querySelector('[data-options=moment]');
-    if (moment) moment.innerHTML = sideMoment(f, bands);
+    if (moment) moment.innerHTML = sheetContents(sideMoment(f, bands));
     const side = document.querySelector('.listwrap .nothing');
     if (side) updateSide(side, f, bands);
     play.schedule();
@@ -1636,9 +1646,17 @@ function placeIt() {
   if (!at && cardRoomy) {
     // No room on the screen as it stands: the page makes room, once. The sheet scrolls just far enough for the card to go
     // under its object (else over it), and the card is seated again from where things then are.
-    const under = r.bottom + gap + h - end, above = top - (r.top - h - gap);
-    const by = under > 0 && under <= down && r.top - under >= top ? under : above > 0 && above <= up && r.bottom + above <= end ? -above : 0;
-    if (by) { cardRoomy = false; sheet.scrollTop += by; return; }
+    // The spotlight's claim sits below its folder. Make space below both,
+    // keeping the claim in view even when the folder has to scroll partway out.
+    const below = S.phone && c && c.bottom > r.bottom ? c : r;
+    const under = below.bottom + gap + h - end, above = top - (r.top - h - gap);
+    const by = under > 0 && under <= down && below.top - under >= top ? under : above > 0 && above <= up && r.bottom + above <= end ? -above : 0;
+    if (by) {
+      cardRoomy = false;
+      sheet.scrollTop += S.phone ? Math.sign(by) * Math.ceil(Math.abs(by)) : by;
+      if (S.phone) seatCard();
+      return;
+    }
   }
   at ||= ways.map(([x, y]) => [Math.max(pane.left + gap, Math.min(x, pane.right - w - gap)), held(y)]).find((p) => !over(r, ...p)) || [mid, held(r.bottom + gap)];
   card.style.translate = `${Math.round(at[0])}px ${Math.round(held(at[1]))}px`;
@@ -1646,6 +1664,11 @@ function placeIt() {
 new ResizeObserver(([e]) => { const b = e.borderBoxSize?.[0]; cardBox = b ? { w: b.inlineSize, h: b.blockSize } : { w: e.contentRect.width, h: e.contentRect.height }; placeIt(); }).observe($('pcard'));
 function seatCard(room = cardRoom(cardFor)) {
   if (!room) return hideCard();
+  if (S.phone) {
+    const { r, top, end, gap, c } = room;
+    const anchor = c && c.bottom > r.bottom ? c : r;
+    $('pcard').style.maxBlockSize = Math.floor(end - top - gap - Math.min(anchor.height, (end - top) / 2)) + 'px';
+  }
   cardAt = room; placeIt();
 }
 /** One card a frame: while the last one's writes wait for their frame, a pointer that has moved on only changes which
@@ -1661,6 +1684,7 @@ function showCard(el, pin = false) {
   cardFor = el; cardPinned = pin; hideTip();
   el.setAttribute('aria-expanded', 'true'); el.setAttribute('aria-controls', 'pcard'); el.toggleAttribute('data-pinned', pin);
   card.innerHTML = html; card.setAttribute('aria-label', card.querySelector('.pc-h strong')?.textContent || 'Details'); card.toggleAttribute('data-pinned', pin);
+  if (S.phone) card.scrollTop = 0;
   if (fresh) { card.setAttribute('data-fresh', ''); card.showPopover(); }
   cardRoomy = pin || keyed(); // a card that follows the pointer never scrolls the page
   seatCard(room);
@@ -1673,6 +1697,7 @@ function hideCard(back = false) {
   cardFor = null; cardPinned = false; cardNext = null;
   if (el) { el.setAttribute('aria-expanded', 'false'); el.removeAttribute('aria-controls'); el.removeAttribute('data-pinned'); }
   if (card?.matches(':popover-open')) card.hidePopover();
+  card?.style.removeProperty('max-block-size');
   // the object takes its focus back without its card coming up again
   if (back && el?.isConnected) { cardMute = true; el.focus({ preventScroll: true }); cardMute = false; }
 }
@@ -2322,7 +2347,7 @@ function render() {
   const selected = document.querySelector('.plan-column .blk[aria-current="true"]');
   if (selected) selected.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   if (S.view === 'progress') afterProgress();
-  const track = document.querySelector('.track'), sheet = S.phone && S.chunk ? document.querySelector('.walk') : S.phone && SHEETS.has(S.view) && S.sel ? $('card') : null;
+  const track = document.querySelector('.track'), sheet = S.phone && $('view').querySelector('.panel');
   if (track) { const el = track.querySelector('[aria-current="true"]'); if (el) track.scrollLeft = el.offsetLeft - track.firstElementChild.offsetLeft; }
   if (sheet && (!previousSheet || previousSheet.inert || previousSheet.getAnimations().length)) {
     slide(sheet, true, top == null ? sheet.offsetHeight : Math.max(0, top - sheet.getBoundingClientRect().top));
@@ -2346,9 +2371,40 @@ const DRAWER = 'cubic-bezier(0.32, 0.72, 0, 1)';
 /** The views whose opened to-do is a sheet on a phone. */
 const SHEETS = new Set(['work', 'calendar']);
 // The visible offset includes an interrupted entrance or return, even while the finger takes over.
-function sheetOffset(el) { return el.getBoundingClientRect().bottom - document.documentElement.clientHeight; }
+function sheetOffset(el) {
+  const edge = el.classList.contains('phone-sheet') ? el.parentElement.getBoundingClientRect().bottom : root.clientHeight;
+  return el.getBoundingClientRect().bottom - edge;
+}
+function raiseSheet(layer) {
+  const sheet = layer.querySelector('.phone-sheet');
+  if (!sheet?.offsetHeight) return;
+  sheet.querySelector('.sheet-body').scrollTop = 0;
+  slide(sheet, true, sheet.offsetHeight);
+}
+document.addEventListener('beforetoggle', e => {
+  if (S.phone && e.newState === 'open' && e.target.matches('ui-popover-content')) {
+    const layer = e.target;
+    queueMicrotask(() => raiseSheet(layer));
+  }
+}, true);
+function dismissSheet(sheet, speed = 0) {
+  if (!sheet || sheet.inert) return;
+  const layer = sheet.parentElement;
+  sheet.inert = true;
+  slide(sheet, false, sheetOffset(sheet), speed).then(() => {
+    if (!sheet.isConnected) return;
+    if (sheet.matches('.walk')) return finishWalk();
+    if (sheet.matches('.cal-prep')) return toggleMeeting('');
+    if (layer === planner) planner.close();
+    else layer.closest('ui-popover').open = false;
+    sheet.inert = false;
+  });
+}
+document.addEventListener('click', e => {
+  if (S.phone && e.target.matches('.sheet-dim')) dismissSheet(e.target.nextElementSibling);
+});
 function slide(el, up, from, speed = 0) {
-  const scrim = document.querySelector('.scrim'), h = el.offsetHeight, to = up ? 0 : h;
+  const scrim = el.previousElementSibling, h = el.offsetHeight, to = up ? 0 : h;
   for (const part of [el, scrim]) for (const a of part.getAnimations()) a.cancel();
   el.style.translate = ''; scrim.style.opacity = '';
   const distance = Math.abs(to - from);
@@ -2360,9 +2416,9 @@ function slide(el, up, from, speed = 0) {
 }
 let pull = null;
 document.addEventListener('pointerdown', (e) => {
-  const g = S.phone && !pull && e.target.closest?.('.panel [data-grab]');
-  if (!g || e.target.closest('button, a, ui-menu, ui-popover')) return;
-  const el = g.closest('.panel'), from = sheetOffset(el), scrim = document.querySelector('.scrim');
+  const g = S.phone && !pull && e.target.closest?.('[data-grab]');
+  if (!g || e.target.closest('button, a, ui-menu')) return;
+  const el = g.closest('.panel, .phone-sheet'), from = sheetOffset(el), scrim = el.previousElementSibling;
   for (const part of [el, scrim]) for (const a of part.getAnimations()) { a.commitStyles(); a.cancel(); }
   pull = { el, from, y: e.clientY, at: performance.now(), dy: 0, id: e.pointerId };
   try { g.setPointerCapture(e.pointerId); } catch { /* still follows the finger over the sheet */ }
@@ -2372,14 +2428,14 @@ document.addEventListener('pointermove', (e) => {
   pull.dy = e.clientY - pull.y;
   const y = pull.from + pull.dy;
   pull.el.style.translate = `0 ${y > 0 ? y : -Math.sqrt(-y) * 2}px`;
-  const scrim = document.querySelector('.scrim'); if (scrim) scrim.style.opacity = String(Math.max(0, 1 - Math.max(0, y) / pull.el.offsetHeight));
+  const scrim = pull.el.previousElementSibling; if (scrim) scrim.style.opacity = String(Math.max(0, 1 - Math.max(0, y) / pull.el.offsetHeight));
 });
 function endPull(e) {
   if (!pull || e.pointerId !== pull.id) return;
   const { el, dy, at } = pull, speed = dy / Math.max(1, performance.now() - at); pull = null;
   if (!el.isConnected) return;
   const offset = sheetOffset(el);
-  if (e.type !== 'pointercancel' && dy > 0 && (offset > el.offsetHeight * 0.3 || (dy > 24 && speed > 0.5))) { if (S.chunk) leave(); else closeCard(speed); return; }
+  if (e.type !== 'pointercancel' && dy > 0 && (offset > el.offsetHeight * 0.3 || (dy > 24 && speed > 0.5))) { if (el.matches('.phone-sheet, .walk, .cal-prep')) dismissSheet(el, speed); else closeCard(speed); return; }
   slide(el, true, offset, -speed);
 }
 document.addEventListener('pointerup', endPull); document.addEventListener('pointercancel', endPull);
@@ -2599,7 +2655,12 @@ const revert = (id) => changes.change('Put back', (db) => { edit.putBack(db.item
 const hasLine = (t) => !!(t.done || t.gone || t.acted || t.snz);
 /** Any set of to-dos becomes a walk: one in focus, the rest a short index. Back returns to where it began. */
 function walk(label, items) { const ids = items.filter(inWalk).map((t) => t.id); if (!ids.length) { toast('Nothing left to go through there'); return; } walkSaw = null; Object.assign(S, { chunk: { label, ids, back: S.chunk?.back || S.view, origin: S.origin }, view: 'walk', sel: null, cur: ids[0] }); render(); scrollTo(0, 0); focusSoon('#card-title'); }
-const leave = () => { const from = S.chunk?.origin; Object.assign(S, { view: S.chunk?.back || 'work', chunk: null, cur: null }); render(); if (from) focusSoon(from); };
+const leave = () => {
+  const sheet = S.phone && document.querySelector('.walk');
+  if (sheet) dismissSheet(sheet);
+  else finishWalk();
+};
+const finishWalk = () => { const from = S.chunk?.origin; Object.assign(S, { view: S.chunk?.back || 'work', chunk: null, cur: null }); render(); if (from) focusSoon(from); };
 
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* a frame may refuse the clipboard: fall back to a selection the browser copies */ }
@@ -2637,7 +2698,11 @@ const RUN = {
   view: (a) => { peek(false); if (a === 'work') S.group = lists.work.first; if (a === 'calendar') S.poolBy = lists.pool.first; Object.assign(S, { view: a, page: 0, calDay: 0, calPool: false, area: null, chunk: null, sel: null, cur: null, fetched: false, meeting: null }); PANE = {}; if (!$('keys').hidden) showKey(false); render(); scrollTo(0, 0); $('view').scrollTop = 0; },
   page: (a) => RUN.week(a === '0' ? 0 : S.page + Number(a)),
   // a phone's Calendar: a day of the date picker comes into view; No time yet takes the days' place, pressed again gives it back
-  meeting: toggleMeeting, readprep: markPrep,
+  meeting: id => {
+    const prep = S.phone && !id && document.querySelector('.cal-prep');
+    if (prep) dismissSheet(prep);
+    else toggleMeeting(id);
+  }, readprep: markPrep,
   calday: (a) => { S.calDay = calGoing = Number(a); const el = document.querySelector('.cal-days'); el?.scrollTo({ left: rtl() * S.calDay * el.clientWidth, behavior: duration('large') && !keyed() ? 'smooth' : 'auto' }); markCalDay(); },
   cleararea: () => { S.area = S.sel = S.cur = null; render(); },
   group: a => { S.groupChosen = true; S.group = a; render(); },
@@ -2896,9 +2961,37 @@ document.addEventListener('drop', (e) => {
   const s = Math.max(H0 * 60, Math.min(Math.round((((e.clientY - box.top) / px) * 60 + H0 * 60 - len / 2) / 15) * 15, H1 * 60 - len)), day = DAYS.find((x) => x.key === z.dataset.drop);
   changes.change(`Planned ${day.key === D.today ? 'today' : day.short}, ${hm(s)}`, (db) => edit.plan(db.items[itemIndex.get(id)], { day: day.key, s, e: s + len }, D.today), { ids: [id] });
 });
-function fitScreen() { S.phone = PHONE.matches; }
+// The host owns the viewport. A software keyboard can shorten only the visual
+// viewport. Let Search and Snooze use that rectangle, without following a pinch.
+function fitKeyboard() {
+  const v = window.visualViewport;
+  const inset = S.phone && v?.scale === 1 ? Math.max(0, root.clientHeight - v.height - v.offsetTop) : 0;
+  if (inset) root.style.setProperty('--keyboard', inset + 'px');
+  else root.style.removeProperty('--keyboard');
+  if (inset && document.activeElement?.matches('[data-snooze-words]')) {
+    document.activeElement.scrollIntoView({ block: 'nearest' });
+  }
+}
+window.visualViewport?.addEventListener('resize', fitKeyboard);
+window.visualViewport?.addEventListener('scroll', fitKeyboard);
+function fitScreen() { S.phone = PHONE.matches; fitKeyboard(); }
 matchMedia('(max-width: 1100px)').addEventListener('change', () => render());
-PHONE.addEventListener('change', () => { fitScreen(); render(); });
+PHONE.addEventListener('change', () => {
+  fitScreen();
+  render();
+  // Rotation can move a live plan between its phone sheet and the anchored
+  // dialog. Keep the actual fields, including any unconfirmed choices.
+  if (planner.open) {
+    const body = planner.querySelector('.plan-body'), actions = planner.querySelector('.plan-actions');
+    if (S.phone) {
+      planner.innerHTML = sheetContents('');
+      planner.querySelector('.sheet-body').append(body, actions);
+    } else {
+      planner.replaceChildren(body, actions);
+      placePlan();
+    }
+  }
+});
 fitScreen();
 // Keep the Key trigger mounted. The same time control ends Work on a phone.
 function stamp() {

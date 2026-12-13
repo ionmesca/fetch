@@ -253,7 +253,7 @@ dialog.planner{--gap:var(--ls-space-m);--width:calc(9 * var(--ls-space-xxl));pos
 .plan-actions [data-confirm]{flex:auto}
 @media (--phone){
   dialog.planner{inset:auto 0 0;inline-size:100%;max-inline-size:none;max-block-size:calc(100dvh - var(--ls-space-m) - env(safe-area-inset-top,0px));border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0;padding-block-end:env(safe-area-inset-bottom,0px)}
-  .planner::backdrop{background:var(--ls-scrim)}
+  .planner::backdrop{background:transparent}
   .plan-caption .k-button,.plan-head .k-button{min-inline-size:var(--tap);min-block-size:var(--tap)}
   .plan-actions .k-button{padding-inline:var(--ls-space-s)}
 }
@@ -1285,7 +1285,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
     --tray-offset:max(var(--ls-space-m),env(safe-area-inset-bottom,0px));
     --tray-clear:calc(var(--tray-height) + var(--tray-offset) + var(--ls-space-xl));
   }
-  .app{position:relative;display:grid;grid-template:"main" minmax(0,1fr) / minmax(0,1fr);block-size:100%;padding:0}
+  .app{position:relative;display:grid;grid-template:"main" minmax(0,1fr) / minmax(0,1fr);block-size:100%;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}
   .side{display:contents}
   .status,.keys,.side .nav-i .soft{display:none}
   .sky{--k-size:var(--tap)}
@@ -1304,7 +1304,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   }
   .side::after{
     background:var(--ls-neutral-3);
-    mask-image:linear-gradient(transparent,currentColor calc(var(--ls-space-xxl) + var(--ls-space-xs)));
+    mask-image:linear-gradient(transparent,currentColor var(--ls-space-xxl));
   }
   .tray{
     position:absolute;inset-inline:0;inset-block-end:max(var(--ls-space-m),env(safe-area-inset-bottom,0px));z-index:4;
@@ -1395,10 +1395,12 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   /* A to-do opened from the list: a sheet that comes up over it (main.js, slide), with a handle to pull it down by.
      Its top line and its button stay; what is between them scrolls. Fixed over the page, so it keeps clear of the
      home bar itself. */
-  .scrim{position:fixed;inset:0;z-index:40;background:var(--ls-scrim)}
+  .scrim,.sheet-dim{position:fixed;inset:0;z-index:40;background:var(--ls-scrim);touch-action:pinch-zoom}
   .app :is(.listwrap,.calwrap,.history) .panel{position:fixed;z-index:41;inset-inline:0;inset-block:auto 0;align-self:auto;display:flex;flex-direction:column;gap:0;min-block-size:60dvh;max-block-size:calc(100dvh - var(--ls-space-xxl) - env(safe-area-inset-top,0px));padding:0;overflow:visible;border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0;background:var(--ls-neutral-1);box-shadow:var(--ls-shadow-xl)}
-  .panel .grab{flex:none;display:grid;place-items:center;block-size:var(--ls-space-l);touch-action:none;cursor:grab}
-  .panel .grab i{inline-size:calc(var(--ls-space-xl) + var(--ls-space-xs));block-size:var(--ls-space-xxs);border-radius:var(--ls-radius-full);background:var(--ls-neutral-5)}
+  .panel .grab{touch-action:none}
+  .layer-grab{touch-action:none}
+  .grab,.layer-grab{flex:none;display:grid;place-items:center;block-size:var(--tap);cursor:grab;user-select:none}
+  :is(.grab,.layer-grab) i{inline-size:calc(var(--ls-space-xl) + var(--ls-space-xs));block-size:var(--ls-space-xxs);border-radius:var(--ls-radius-full);background:var(--ls-neutral-5)}
   .panel>.f-top{flex:none;padding-inline:var(--ls-space-m) var(--ls-space-xs);touch-action:none}
   .panel .f-body{flex:1 1 auto;min-block-size:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:var(--k-gap);padding:var(--ls-space-s) var(--ls-space-m) var(--ls-space-l)}
   .panel .f-foot{flex:none;padding:var(--ls-space-xxs) var(--ls-space-m) calc(var(--ls-space-xxs) + env(safe-area-inset-bottom,0px))}
@@ -1417,6 +1419,9 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .walk .stage>.bar>.f-foot{padding:var(--ls-space-xs) var(--ls-space-m);border:0}
   .walk-head .pager{display:flex;align-items:center;justify-content:center;gap:var(--ls-space-s)}
   .walk-head .count{min-inline-size:calc(var(--ls-space-xxl) + var(--ls-space-xs));text-align:center}
+  /* At the end of a walk, the last Undo stays above the completion toast. */
+  .walk>.stage:not(:has(.track)){--walk-actions:var(--bar)}
+  @media (max-height:700px){.walk .stage>.k-empty-big{padding-block:var(--ls-space-xs)}}
   .stage>.k-empty-big{flex:1 1 auto;justify-content:center;padding-inline:var(--ls-space-l)}
   .acteds{margin-block:0 var(--ls-space-m)}
   .upnext,.acted{padding-inline:var(--ls-space-m)}
@@ -1426,7 +1431,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
 
   /* reading, and what stops it: the picture and its words take the whole view */
   .app .main>.sheet:has(>.wait){background:none}
-  .sheet>.nothing.wait{block-size:100%;min-block-size:0;padding:var(--ls-space-l)}
+  .sheet>.nothing.wait{align-self:stretch;inline-size:100%;block-size:100%;min-block-size:0;padding:var(--ls-space-l)}
   .k-empty-big .k-empty-title{font-size:var(--ls-text-l);line-height:var(--ls-leading-l)}
   .k-empty-big .k-empty-text{font-size:var(--ls-text-m);line-height:var(--ls-leading-m)}
   .k-empty .k-empty-mark.k-empty-pup{--k-size:var(--ls-space-xl)}
@@ -1434,7 +1439,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .k-empty:has(>.k-empty-pup) .k-empty-body{padding-block-start:calc((var(--ls-space-xl) - var(--ls-leading-s)) / 2)}
 
   /* search takes the screen, with a way out a thumb can find */
-  #cmdk .k-dialog{inset:0;translate:none;inline-size:100%;max-inline-size:none;block-size:100%;border-radius:0;padding:max(var(--ls-space-xs),env(safe-area-inset-top,0px)) 0 0}
+  #cmdk .k-dialog{inset:0 0 auto;translate:none;inline-size:100%;max-inline-size:none;block-size:calc(100dvh - var(--keyboard,0px));border-radius:0;padding:max(var(--ls-space-xs),env(safe-area-inset-top,0px)) 0 0}
   #cmdk .k-command{flex:1 1 0;min-block-size:0}
   #cmdk ui-command-list{flex:1 1 0;min-block-size:0;max-block-size:none;overflow-y:auto;overscroll-behavior:contain}
   #cmdk ui-command-list{padding-inline:var(--ls-space-xxs)}
@@ -1450,7 +1455,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .cal-pool{flex:none;gap:var(--ls-space-xs)}
   .app .cal-pool[aria-pressed="true"]{background:var(--ls-neutral-10);color:var(--ls-neutral-1);box-shadow:none}
   .cal-pool[aria-pressed="true"] .soft{color:inherit;opacity:.7}
-  .cal-line{display:flex;align-items:center;gap:var(--ls-space-s);min-block-size:var(--ls-space-xl);padding:0 var(--ls-space-m) var(--ls-space-xs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
+  .cal-line{display:flex;align-items:center;gap:var(--ls-space-s);min-block-size:calc(var(--tap) + var(--ls-space-xs));padding:0 var(--ls-space-m) var(--ls-space-xs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
   .cal-line .dayload{flex:0 1 auto;flex-direction:row;align-items:center;gap:var(--ls-space-s);inline-size:auto;min-inline-size:0}
   .cal-line .dayload .bar{flex:none;inline-size:var(--ls-space-xl)}
   .cal-line .dl-t{flex-wrap:nowrap;gap:var(--ls-space-s);white-space:nowrap}
@@ -1458,11 +1463,17 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .cal-line>.k-button{flex:none;margin-inline-end:calc(-1 * var(--ls-space-xs))}
   .app .sheet.calwrap{display:flex;flex-direction:column;align-items:stretch;overflow:hidden;background:var(--ls-neutral-1)}
   .cal-y{flex:1 1 0;min-block-size:0;overflow-y:auto;overscroll-behavior:contain;padding-block:var(--ls-space-s) var(--ls-space-l)}
-  .cal-p{--h:calc(var(--ls-space-xxl) + var(--ls-space-xs));display:grid;grid-template-columns:var(--ls-space-xxl) minmax(0,1fr)}
+  .cal-p{--h:calc(2 * (var(--tap) + var(--ls-space-xxs)));display:grid;grid-template-columns:var(--ls-space-xxl) minmax(0,1fr)}
   .cal-days{display:grid;grid-auto-flow:column;grid-auto-columns:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y pinch-zoom}
   .cal-days::-webkit-scrollbar{display:none}
   .cal-days>.col{min-inline-size:0;margin-inline-end:var(--ls-space-s);scroll-snap-align:start;scroll-snap-stop:always}
-  .cal-p .blk{font-size:var(--ls-text-xs)}
+  /* The elapsed-time tint and clock line sit over focus blocks. Let taps reach their titles. */
+  .cal-p :is(.past,.nowl){pointer-events:none}
+  .cal-p .blk{font-size:var(--ls-text-xs);min-block-size:var(--tap)}
+  .cal-p .blk[data-kind=meeting]{padding-block:0;align-items:center}
+  .cal-p .prep-open{align-items:center}
+  .cal-p .with{position:relative;min-inline-size:var(--tap);min-block-size:var(--tap);background:radial-gradient(circle closest-side,var(--ls-neutral-10) 44%,transparent 46%);margin-inline-end:calc(-1 * var(--ls-space-xs))}
+  .cal-p .blk:active,.cal-p .with:active{opacity:.76}
   .cal-y>.legend{justify-content:center;padding:var(--ls-space-m) var(--ls-space-m) 0}
   .calwrap .poolrow{min-block-size:var(--bar);padding:var(--ls-space-xs) var(--ls-space-m);border-radius:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .calwrap .poolrow span{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
@@ -1605,7 +1616,7 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .cal-prep .poolrow>.ico{margin-inline-start:auto}
 .cal-prep .f-acts{border-block-start:var(--ls-border-s) solid var(--ls-border-color);padding-block-start:var(--ls-space-s)}
 @media (--phone){
-  .cal-prep{flex:none;min-block-size:0;max-block-size:88%;gap:var(--ls-space-xxs);padding:var(--ls-space-xs) var(--ls-space-m) var(--ls-space-s);border-block-end:var(--ls-border-s) solid var(--ls-border-color)}
+  .cal-prep.panel .f-body{padding-block-end:calc(var(--ls-space-l) + env(safe-area-inset-bottom,0px))}
   .cal-prep .f-body{--k-gap:var(--ls-space-s);min-block-size:0;overflow-y:auto;overscroll-behavior:contain}
   .cal-prep .draft{gap:var(--ls-space-s)}
   .cal-prep .meta{margin-block-end:var(--ls-space-xs)}
@@ -1702,10 +1713,10 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .main .plan-column>.cal>:is(.calh,span:first-child)::after{inset-block-start:100%;block-size:var(--ls-space-m)}
 @media (max-height:600px){.main .plan-column>.cal>:is(.calh,span:first-child)::after{content:none}}
 @media (--phone){
-  .main{--surface:var(--ls-neutral-1)}
+  .main{--surface:var(--ls-neutral-1);--fade:var(--ls-space-m)}
   .main>.merged:has(+ .prog,+ .history){border-radius:0}
   .main[data-view=calendar]>.merged,.cal-line,.main .sheet.prog{background:var(--surface)}
-  .app .main>.cal-line + .sheet.calwrap:not(:has(.cal-prep)){margin-block-start:calc(-1 * var(--under))}
+  .app .main>.cal-line + .sheet.calwrap{margin-block-start:calc(-1 * var(--under))}
   .main .history .agos,.main .cal-y{padding-block-start:var(--fade);scroll-padding-block-start:var(--fade)}
   .app .main .walk-head::after{inset-block-start:100%;block-size:var(--ls-space-xs)}
 }
@@ -1824,28 +1835,101 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
   .vh.work-head .pick{inline-size:var(--tap)}
   .vh.work-head .pick.moment{padding:0}
   .vh.work-head .moment .pup{inline-size:min(100%,calc(var(--tap) - var(--ls-space-xxs)))}
-  @media (max-width:360px){
-    .vh.work-head .pick{inline-size:calc(var(--tap) - var(--ls-space-xs))}
-    .vh.work-head{padding-inline:var(--ls-space-xxs)}
-  }
-  .pills .k-button{min-block-size:calc(var(--tap) - var(--ls-space-xxs))}
+  .pills .k-button{min-block-size:var(--tap)}
   /* The sticky inset starts after the list's top padding for the fade. */
   .bands .bh{position:sticky;inset-block-start:calc(var(--under) - var(--fade));z-index:2;background:var(--ls-neutral-2)}
-  .bands .bh-fold{min-block-size:var(--tap)}
-  .bands .bh .k-button{min-block-size:var(--ls-space-xl)}
+  .bands .bh-fold,.poolg .bh-fold{min-block-size:var(--tap)}
+  .bands .bh .k-button{min-block-size:var(--tap)}
   .bands .row{padding-inline:var(--ls-space-xs);gap:var(--ls-space-xs);border-radius:var(--ls-radius-m)}
   .bands .row[data-act]{padding-block-end:calc(var(--ls-space-s) + var(--ls-leading-xs) + var(--ls-space-xxs));min-block-size:calc(var(--bar) + var(--ls-leading-xs))}
   .bands .row-act{inset-inline:calc(var(--ls-space-xs) * 2 + var(--ls-leading-s)) var(--ls-space-xs)}
   .calwrap[data-pool]>.pool{flex:1 1 0;min-block-size:0;border:0}
-  .app .main>.sheet.walk{position:fixed;inset:auto 0 0;block-size:90dvh;z-index:41;display:flex;flex-direction:column;background:var(--ls-neutral-1);border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0}
+  .app .main>.sheet.walk{position:fixed;inset:auto 0 0;block-size:min(90dvh,100dvh - env(safe-area-inset-top,0px) - var(--ls-space-l));z-index:41;display:flex;flex-direction:column;background:var(--ls-neutral-1);border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0}
   .walk-head{display:flex;flex:none;align-items:center;gap:var(--ls-space-xxs);padding:var(--ls-space-xs);touch-action:none;font-size:var(--ls-text-s)}
   .walk-head strong{flex:1;min-inline-size:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
   .walk-head .back{align-self:center}
   .walk-head .pager{gap:0;white-space:nowrap;font-size:var(--ls-text-xs)}
   .walk-head .count{order:-1}
-  .walk-head .k-button{padding:var(--ls-space-xs)}
+  .walk-head .k-button{padding:var(--ls-space-xs);min-inline-size:var(--tap);min-block-size:var(--tap)}
   .walk .track>.focus{box-shadow:none;padding-inline:var(--ls-space-xs);padding-block-end:0}
   .behind .sheet.listwrap{margin:0}
+
+  /* The kit positions anchored popovers inline. Only the phone's top layer spans the
+     viewport, so a press on its dim area stays inside the same control. */
+  .app ui-popover-content.k-popover:has(>.phone-sheet),dialog.planner:has(>.phone-sheet){
+    inset:0 0 auto!important;inline-size:100%;max-inline-size:none;block-size:calc(100dvh - var(--keyboard,0px));max-block-size:none;
+    justify-content:flex-end;gap:0;padding:0;overflow:hidden;background:none;box-shadow:none;border:0;border-radius:0;
+    backdrop-filter:none;opacity:1;scale:none;transition:none;white-space:normal
+  }
+  .sheet-dim{position:absolute;z-index:0}
+  /* The kit puts notifications in the top layer too. A previous action's
+     Undo must not take taps meant for a choice on the next sheet. */
+  body:has(ui-popover-content:popover-open>.phone-sheet,dialog.planner[open]) ui-toast-region.k-toasts{visibility:hidden}
+  .phone-sheet{
+    position:relative;display:flex;flex-direction:column;max-block-size:calc(100% - var(--ls-space-xxl) - env(safe-area-inset-top,0px));
+    padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+    border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0;background:var(--ls-neutral-1);box-shadow:var(--ls-shadow-xl)
+  }
+  .sheet-body{display:flex;flex-direction:column;gap:var(--ls-space-xxs);padding:0 var(--ls-space-m) var(--ls-space-m);overflow-y:auto;overscroll-behavior:contain}
+  .sheet-body>*{flex:none}
+  .sheet-body .settings{padding:0}
+  /* Reserve the second row of Open with before a fifth pill is enabled.
+     Only unused space shrinks when there is very little height. */
+  .sheet-body:has(.settings[data-list=work]){gap:0}
+  .sheet-body:has(.settings[data-list=work] [data-choice=first] [data-count]:not([data-count="5"],[data-count="6"]))::after{content:"";flex:0 1 var(--tap)}
+  @media (max-height:700px){
+    .sheet-body .settings{gap:var(--ls-space-xxs)}
+    .sheet-body .pill-rows{gap:0}
+    .sheet-body .segments>div{margin-block-start:0}
+    .sheet-body:has(.settings){padding-block-end:var(--ls-space-xxs)}
+  }
+  .sheet-body .week-list{max-block-size:none}
+  [data-options=dates] .sheet-body{padding-inline:var(--ls-space-xs)}
+  .sheet-body .day-strip{grid-auto-columns:minmax(var(--tap),1fr);overflow-x:auto;overscroll-behavior-x:contain}
+  .sheet-body .settings .segments .choice{min-inline-size:var(--tap)}
+  .sheet-body .k-empty-big{padding-block-start:0}
+  [data-options=impact] .sheet-body{gap:var(--ls-space-s)}
+  .planner .sheet-body{min-block-size:0;overflow:hidden;padding:0}
+  .planner .plan-body{flex:1 1 auto;padding-block-start:0}
+  .planner .plan-actions{padding-block-start:var(--ls-space-xs)}
+  .snz-pick{gap:var(--ls-space-xs);align-items:center}
+  .snz-pick>span{white-space:normal}
+  .snz-pick .soft{text-align:end}
+  .snz .k-field{margin-block-start:var(--ls-space-xs)}
+  .main .sheet .panel>.f-top,.walk-head{min-block-size:var(--tap);padding-block:0 var(--ls-space-xs)}
+  .panel>.f-top .k-button,.walk-head .k-button,.pool-h .pick,.cal-strip .k-button,.pick.impact-help,.pr-card .strip-l,
+  .prog .tk,.prog [data-do],.pr-card .k-button,.k-command-field .cmdk-x{min-inline-size:var(--tap);min-block-size:var(--tap)}
+  .glance-trigger,.list-foot .k-button,.band-more .k-button,.snz-pick,.k-menu ui-menu-item,.k-empty-big .k-button,.acted .k-button,
+  .focus .k-button,.focus a.rel,.cal-line .k-button,.prog :is(.fkey,.pk-name,.tally-b,.time,button.k-chip),
+  .sheet-body :is(.k-chip,.urgent-l),#cmdk-input,ui-toast .k-toast-action{min-block-size:var(--tap)}
+  .glance-trigger{align-items:center;margin-inline:0;padding-inline:0}
+  .glance-trigger:active,.k-menu ui-menu-item:active,.focus a.rel:active,.k-toast-action:active{background:var(--ls-quiet-strong)}
+  .focus a.ev-w{min-block-size:var(--tap);margin-block:calc(-1 * var(--ls-space-xs))}
+  .focus a.ev-w:active{opacity:.7}
+  ui-toast.k-toast{align-items:center}
+  .walk .track .f-body{padding-inline:var(--ls-space-xs)}
+  .walk .track>.focus{gap:var(--ls-space-xs)}
+  .prog .stk{min-block-size:var(--tap)}
+  /* Seven 44px columns need the label space on a narrow phone. Put each
+     label over its tier, keeping all seven days in the same picture. */
+  @media (max-width:387px){
+    .prog .shelf{inline-size:auto;margin-inline:calc(-1 * var(--ls-space-s))}
+    .prog .sh-names{inline-size:0;pointer-events:none}
+    .prog .sh-names span{align-items:flex-start;white-space:nowrap;padding-inline-start:var(--ls-space-s);padding-block-end:var(--ls-space-l)}
+    .prog .sh-tier{padding-block-start:var(--ls-space-l)}
+  }
+  .prog :is(.sh-tier,.sh-names span){block-size:calc(var(--rows) * (max(var(--cell),var(--tap)) + var(--ls-space-xs)))}
+  .prog .stacks{grid-template-columns:repeat(min(var(--n),4),minmax(0,1fr))}
+  .pr-card>*{flex:none}
+  .pr-card .pc-h{align-items:center}
+  .pr-card .strip[data-big]{flex-wrap:wrap}
+  @media (min-width:384px){.prog .stacks:not([data-wide]){grid-template-columns:repeat(min(var(--n),8),minmax(0,1fr))}}
+  @media (max-width:365px){
+    .main[data-view=calendar]>.vh{gap:var(--ls-space-xxs)}
+    .cal-strip .pick.period{padding-inline:var(--ls-space-xxs)}
+    .main[data-view=calendar] .vh-actions{gap:0}
+    .main[data-view=calendar]>.vh>.k-button{padding-inline:var(--ls-space-xxs)}
+  }
 }
 /* On a computer the bars keep their divider and the content does not fade under them; the fade is the phone's. */
 @media not (--phone){
