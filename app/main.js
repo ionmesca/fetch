@@ -14,7 +14,7 @@ import { palette, DOODLES, MOTIF_NAMES, OWN, OWN_PICTURES, PLAIN, THEMES, doodle
 import { playPup } from './play.mjs';
 import { fetchedOf, isOpeningDay, lookOf, nothingFetched, toolsOf } from './fetched.mjs';
 import * as edit from './changes.mjs';
-import { briefOf, shortUrl, webUrl } from './text.mjs';
+import { bareUrl, briefOf, shortUrl, webUrl } from './text.mjs';
 import { GROUPS, LISTS, NAME, PRI, RS, byDay as dayOrder, dayOf as dayOfTodo, groupsOf, inWalk, listControls, live, oldFolds, onToday as isOnToday, overdue, partOf, readyOf, scopeOf, stateOf } from './groups.mjs';
 import { PUP_ICON, MARK_DEFS, SCENE_DEFS } from '../pup/scene-defs.gen.mjs';
 
@@ -602,6 +602,7 @@ function markPrep(key) {
     render();
   };
   set(at);
+  if (S.phone && S.meeting) return; // a phone's prep sheet: the button pressed says it, and takes it back; a toast would sit on the sheet's last lines
   toast(at ? 'Prep marked as read.' : 'Prep marked as unread.', { id: 'prep-read', action: { label: 'Undo', onAction: () => set(before) } });
 }
 function readButton(p) {
@@ -615,10 +616,10 @@ function readButton(p) {
  * escaped and only an http(s) address is a link. The text copied from the draft stays as written, addresses and all. */
 const briefLine = (line) => {
   let out = '', at = 0;
-  for (const m of line.matchAll(/https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)]/gi)) {
-    const url = webUrl(m[0]);
-    out += esc(line.slice(at, m.index)) + (url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(m[0])}">${esc(shortUrl(url))}</a>` : esc(m[0]));
-    at = m.index + m[0].length;
+  for (const m of line.matchAll(/https?:\/\/[^\s<>"']+/gi)) {
+    const found = bareUrl(m[0]), url = webUrl(found);
+    out += esc(line.slice(at, m.index)) + (url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(found)}">${esc(shortUrl(url))}</a>` : esc(found));
+    at = m.index + found.length;
   }
   return out + esc(line.slice(at));
 };
@@ -977,6 +978,9 @@ function changeList(input) {
     const pane = document.querySelector('.bands'), f = fetched(), bands = bandsOf(scope(f));
     pane.dataset.pane = listPane();
     pane.innerHTML = workRows(f, bands);
+    // the title counts by the grouping in use: redrawn with the list, the controls beside it left as they are
+    const h1 = document.querySelector('.work-head h1');
+    if (h1) { glance(false); $('glance')?.remove(); h1.outerHTML = workTitle(S.fetched ? null : bands); }
     if (S.phone) asOf(); // the list ends with the fetched time (stamp), drawn empty
     const moment = document.querySelector('[data-options=moment]');
     if (moment) moment.innerHTML = sheetContents(sideMoment(f, bands));
@@ -1068,7 +1072,7 @@ function readRevealPill() {
 function applyRevealPill(moves) { for (const [strip, dx] of moves) strip.scrollLeft += dx; }
 function revealPill() { applyRevealPill(readRevealPill()); }
 /** A list as groups (groups.mjs, groupsOf), by the grouping chosen for it, in its list controls' order. */
-const bandsOf = (list, which = 'work') => groupsOf(list, { which, by: which === 'work' ? S.group : S.poolBy, order: lists[which].order, today: D.today, slotOf });
+const bandsOf = (list, which = 'work') => groupsOf(list, { which, by: which === 'work' ? S.group : S.poolBy, order: lists[which].order, today: D.today, slotOf, people: Object.keys(D.people) });
 /** A to-do's priority as Linear draws it: three bars, as many filled as the level (the agent sets it; not every
  * to-do has one). `said`: the words beside it already say the level, so it is a picture only. */
 const priMark = (level, said = false) => (PRI[level] ? `<span class="pri" data-pri="${level}" ${said ? 'aria-hidden="true"' : `role="img" aria-label="${PRI[level]} priority" title="${PRI[level]} priority"`}><i></i><i></i><i></i></span>` : '');
@@ -1164,7 +1168,7 @@ const TONE = { due: 'var(--ls-danger)', ready: 'var(--ls-neutral-9)', flight: 'v
   high: 'var(--ls-neutral-9)', medium: 'var(--ls-neutral-7)', low: 'var(--ls-neutral-6)' };
 function toneOf({ by, id }, i, n) {
   if (!id) return 'var(--ls-neutral-5)';
-  if (by === 'area') return palette[folderNo(id) % palette.length][1];
+  if (by === 'area') return palette[pairOf(folderNo(id))][1];
   if (by === 'person') return doodlePaper(D.people[id]?.name || id);
   if (by === 'type') return `color-mix(in srgb,var(--ls-neutral-8) ${Math.round(100 - (100 * i) / Math.max(1, n - 1))}%,var(--ls-neutral-5))`;
   return TONE[id];
@@ -1198,7 +1202,7 @@ function glance(show) {
 }
 document.addEventListener('pointerover', e => {
   if (e.pointerType !== 'mouse' || !HOVERS.matches) return;
-  if (e.target.closest('.glance-trigger') && !document.querySelector('.picker[data-open]')) {
+  if (e.target.closest('.glance-trigger') && !document.querySelector('ui-popover-content[data-open]:not(#keys)')) {
     clearTimeout(glanceTimer);
     if (!$('glance').matches(':popover-open')) glanceTimer = setTimeout(() => glance(true), 180);
   } else if (e.target.closest('#glance')) clearTimeout(glanceTimer);
@@ -1212,9 +1216,18 @@ document.addEventListener('focusin', e => {
   if (keyed() && e.target.matches('.glance-trigger')) glance(true);
   else if (!e.target.closest('#glance,.glance-trigger')) glance(false);
 });
+// A finger outside the card puts it away and does nothing else: the press that closes it never also opens the row under it.
+let glanceShut = false;
 document.addEventListener('pointerdown', e => {
-  if (!e.target.closest('#glance,.glance-trigger')) glance(false);
+  glanceShut = false;
+  if (e.target.closest('#glance,.glance-trigger')) return;
+  glanceShut = e.pointerType !== 'mouse' && !!$('glance')?.matches(':popover-open');
+  glance(false);
 });
+document.addEventListener('click', e => {
+  if (glanceShut) { e.preventDefault(); e.stopPropagation(); }
+  glanceShut = false;
+}, true);
 document.addEventListener('click', e => {
   if (e.target.closest('.glance-trigger')) glance(!$('glance').matches(':popover-open'));
 });
@@ -2947,7 +2960,7 @@ document.addEventListener('input', (e) => {
   says.toggleAttribute('data-bad', !!inp.value.trim() && !w);
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && rail.hasAttribute('data-peek') && !$('cmdk').open && !keysPop.open && !document.querySelector('.picker[data-open]')) { peek(false); return; }
+  if (e.key === 'Escape' && rail.hasAttribute('data-peek') && !$('cmdk').open && !keysPop.open && !document.querySelector('ui-popover-content[data-open]:not(#keys)')) { peek(false); return; }
   if (e.key === 'Escape' && $('glance')?.matches(':popover-open')) { glance(false); return; }
   if (planner.open) return;
   const inp = e.target.closest?.('[data-snooze-words]');
@@ -2955,7 +2968,7 @@ document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); if ($('cmdk').open) $('cmdk').open = false; else openSearch(); return; }
   if (e.target.closest?.('.settings')) return;
   if (e.metaKey || e.ctrlKey || e.altKey || $('cmdk').open || e.target.closest?.('input, textarea, [contenteditable]')) return;
-  const layer = document.querySelector('ui-menu[data-open], ui-popover[data-open]:not(#keys-pop)');
+  const layer = document.querySelector('ui-menu[data-open], ui-popover-content[data-open]:not(#keys)');
   // Escape puts away one thing: an open menu or the key (UI SDK does both), else the to-do open beside the list, else the walk
   if (e.key === 'Escape') {
     const tipUp = !!tipFor; hideTip();
@@ -3090,7 +3103,7 @@ render();
 // Every redraw the page starts on its own (new data, late preferences) goes through renderFree: while the person is
 // typing or choosing (a field in focus, a menu, the planner, a popover or the search open, a drag under way) the data is
 // taken in at once but the redraw waits, so it never empties a field, moves the focus or closes a menu under them.
-const busy = () => !!(document.activeElement?.closest?.('input, textarea, [contenteditable]') || document.querySelector('ui-menu[data-open], ui-popover[data-open]:not(#keys-pop), ui-menu-content:not([hidden])') || planner.open || $('cmdk').open || grip || splitDrag || pull);
+const busy = () => !!(document.activeElement?.closest?.('input, textarea, [contenteditable]') || document.querySelector('ui-menu[data-open], ui-popover-content[data-open]:not(#keys), ui-menu-content:not([hidden])') || planner.open || $('cmdk').open || grip || splitDrag || pull);
 /** What names a control across a redraw: its id, what it does and to which to-do, the group it folds, the menu it
  * opens, where it links to. Null for one with no name of its own. */
 function nameOf(el) {

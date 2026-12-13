@@ -14,9 +14,9 @@
 // Grouping:
 //   GROUPS, FOCUS, PRI       the groupings' names, Focus's groups in their order, the priorities' names
 //   focusKey(t, today)       the Focus group that takes a to-do: the first that matches
-//   personKey(t)             the Person group that takes a to-do: whom it waits on, else the first of its people
+//   personKey(t, known)      the Person group that takes a to-do: whom it waits on, else the first of its people
 //   byDay(today, slotOf)     the order of a day, as a comparator
-//   groupsOf(list, { which, by, order, today, slotOf })  the list as groups, each { id, key, by, label, items,
+//   groupsOf(list, { which, by, order, today, slotOf, people })  the list as groups, each { id, key, by, label, items,
 //                            missing }, in the grouping's order; by Person a group's id is its person's name
 //   scopeOf(items, f, fetched, area)  the to-dos Work lists: what was fetched, or the open ones (of one area)
 //   LISTS, listControls(which, saved)  the list controls as stored, made whole
@@ -84,19 +84,22 @@ export function focusKey(t, today) {
 const firstWord = (name) => String(name || '').trim().split(/[\s(,:;/]+/)[0].toLowerCase();
 /**
  * Person: the one person whose group takes a to-do (decided 13 Dec 2026: a person a group, never the people
- * together). While it waits, whom it waits on: the one of its people `waitingOn` names first, or, with none of
+ * together). While it waits, whom it waits on: the one of its people `waitingOn` names first; or, with none of
  * them named, `waitingOn` itself when it is a name on its own: one to three capitalised words (a note in brackets
- * aside), by its first word as the page names people, or an address, as written. Otherwise the first of its people, in the record's order (the
- * agent lists whoever asked, or whom it is for, first). '' with nobody: Just me. The record has no field for who
- * asked, and two colleagues with one first name are one person here.
+ * aside), or an address. Such a name is the one of the record's people (`known`, their names) it names in full or
+ * by first name; a name the record does not know stays whole, as written, so a team ("Customer Success") is never
+ * cut to its first word. Otherwise the first of its people, in the record's order (the agent lists whoever asked,
+ * or whom it is for, first). '' with nobody: Just me. The record has no field for who asked, and two colleagues
+ * with one first name are one person here.
  */
-export function personKey(t) {
+export function personKey(t, known = []) {
   const people = t.people || [], on = t.state === 'waiting' ? String(t.waitingOn || '').trim() : '';
+  const among = (names, name) => names.find((p) => p.toLowerCase() === name.toLowerCase()) || names.find((p) => firstWord(p) === firstWord(name));
   if (on) {
-    const named = people.find((p) => p.toLowerCase() === on.toLowerCase() || firstWord(p) === firstWord(on));
+    const named = among(people, on);
     if (named) return named;
     const words = on.replace(/\s*\([^)]*\)/g, '').trim().split(/\s+/);
-    if (words.length <= 3 && words.every((w) => /^\p{Lu}[\p{L}\p{M}'’.-]*$/u.test(w))) return words[0];
+    if (words.length <= 3 && words.every((w) => /^\p{Lu}[\p{L}\p{M}'’.-]*$/u.test(w))) return among(known, words.join(' ')) || words.join(' ');
     if (words.length === 1 && /^[^@\s]+@[^@\s]+$/.test(words[0])) return words[0];
   }
   return people[0] || '';
@@ -107,13 +110,13 @@ export function personKey(t) {
  * key, under which its fold is remembered; `order` is the list controls' order inside a group. Focus, Status and
  * Priority keep their own order of groups; the others put the largest first and what has no value last.
  */
-export function groupsOf(list, { which = 'work', by, order = 'smart', today, slotOf }) {
+export function groupsOf(list, { which = 'work', by, order = 'smart', today, slotOf, people = [] }) {
   const sequence = { focus: Object.keys(FOCUS), state: ['todo','flight','waiting','maybe'], priority: ['high','medium','low',''] }[by];
   const groups = new Map();
   for (const t of list) {
     if (!live(t)) continue;
     const id = by === 'focus' ? focusKey(t, today) : by === 'state' ? partOf(t) : by === 'priority' ? t.pri || '' :
-      by === 'person' ? personKey(t) : t[by] || '';
+      by === 'person' ? personKey(t, people) : t[by] || '';
     if (!groups.has(id)) {
       const label = by === 'focus' ? FOCUS[id] : by === 'state' ? NAME[id] : by === 'priority' ? PRI[id] || 'No priority' :
         by === 'person' ? id || 'Just me' : id || 'No ' + by;

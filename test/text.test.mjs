@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setNow } from '../app/days.mjs';
-import { ago, briefOf, shortUrl, webUrl, whereShort } from '../app/text.mjs';
+import { ago, bareUrl, briefOf, shortUrl, webUrl, whereShort } from '../app/text.mjs';
 
 setNow('2026-12-04T09:40:00');
 
@@ -63,4 +63,13 @@ test('a bare address, short enough to read', () => {
   assert.equal(shortUrl('https://example.com/an-address-with-one-part-that-runs-on-and-on-and-on'), 'example.com/an-address-with-one-part-th…');
   assert.equal(shortUrl('https://example.com/caf%C3%A9/men%C3%BC'), 'example.com/café/menü');
   assert.equal(shortUrl('not an address'), 'not an address');
+});
+
+test('an address found in running words: the sentence\'s own full stop or bracket is not part of it', () => {
+  assert.equal(bareUrl('https://example.com/plan.'), 'https://example.com/plan');
+  assert.equal(bareUrl('https://example.com/plan),'), 'https://example.com/plan');
+  assert.equal(bareUrl('https://example.com/wiki/Rust_(language)'), 'https://example.com/wiki/Rust_(language)', 'a bracket the address opened stays');
+  assert.equal(bareUrl('https://example.com/wiki/Rust_(language)).'), 'https://example.com/wiki/Rust_(language)');
+  assert.equal(bareUrl('https://example.com/a?b=1'), 'https://example.com/a?b=1');
+  assert.deepEqual(briefOf('https://example.com/plan.')[0].body, [{ kind: 'links', items: [{ label: '', url: 'https://example.com/plan' }] }], 'an address alone on a line, with the full stop that ends it');
 });

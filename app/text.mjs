@@ -2,6 +2,7 @@
 // short enough for a row, and how long ago. And a prep's plain text read as a brief, for the page to draw:
 //   briefOf(text)   its parts, each a heading (or none) over runs of text, of links and of list items
 //   webUrl(u)       an address the page may open (http or https), or null
+//   bareUrl(found)  an address found in running words, without the sentence's own full stop or bracket
 //   shortUrl(u)     a bare address short enough to read
 // Pure (no DOM); test/text.test.mjs checks them in Node. (The trail helpers moved from the first version's
 // src/lists.mjs; the rest of that module served the first version only and stayed behind.)
@@ -34,6 +35,16 @@ export function webUrl(u) {
   if (!/^https?:\/\/\S+$/i.test(s)) return null;
   try { const x = new URL(s); return /^https?:$/.test(x.protocol) ? x.href : null; } catch { return null; }
 }
+/** An address as it was meant, found in running words: without the full stop, comma or bracket that only ends the
+ * sentence around it. A closing bracket stays when the address opened it (…/Rust_(language)). */
+export function bareUrl(found) {
+  let s = String(found || '');
+  for (;;) {
+    const cut = /[.,;:!?]$/.test(s) || (s.endsWith(')') && s.split(')').length > s.split('(').length);
+    if (!cut) return s;
+    s = s.slice(0, -1);
+  }
+}
 /** A bare address short enough to read: its host (no "www.") and its path, with no query and no fragment. One too
  * long keeps its host and its last part; still too long, it is cut. */
 export function shortUrl(u, max = 40) {
@@ -45,7 +56,7 @@ export function shortUrl(u, max = 40) {
 /** What one line of a prep is: a link (`Label | https://…`, or an address alone), a list item (`- `), else text. */
 function lineOf(line) {
   const l = line.trim(), item = /^[-*•]\s+(.*)$/.exec(l), words = item ? item[1].trim() : l;
-  const named = /^(.*\S)\s*\|\s*(\S+)$/.exec(words), url = webUrl(named ? named[2] : words);
+  const named = /^(.*\S)\s*\|\s*(\S+)$/.exec(words), url = webUrl(bareUrl(named ? named[2] : words));
   if (url) return { kind: 'links', value: { label: named ? named[1] : '', url } };
   return item ? { kind: 'list', value: words } : { kind: 'text', value: l };
 }

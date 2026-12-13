@@ -169,20 +169,23 @@ const SEG = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const oneMark = (s) => { const first = SEG.segment(String(s || '').trim())[Symbol.iterator]().next().value?.segment || ''; return /[<>&"'\s]/.test(first) ? '' : first; };
 /**
  * Each area's sticker, area → one emoji or null, from every row of the area (open, closed and done earlier): rows of
- * one area may carry different stickers, and the answer must not hang on the order they were read in. The sticker
- * of the open row changed last (`Last updated`, else when it was created) among those that carry one; with no such
- * row, the sticker most of its rows carry (of two as common, the one changed last). An area whose rows carry none has
- * null: the page then goes by the area's name (sets.mjs, folderOf), the one place words become pictures.
+ * one area may carry different stickers, and the answer must hang neither on the order they were read in nor on
+ * which row was touched last (every write to a row moves its `Last updated`). The sticker most of its open rows
+ * carry; with no open row carrying one, the one most of its rows carry. Of two as common, the one on the row changed
+ * last (`Last updated`, else when it was created). An area whose rows carry none has null: the page then goes by
+ * the area's name (sets.mjs, folderOf), the one place words become pictures.
  */
 function areaStickers(rows) {
   const byArea = new Map(), when = (t) => Date.parse(t.updated || t.created || '') || 0, latest = (list) => list.reduce((a, b) => (when(b) > when(a) ? b : a));
   for (const t of rows) if (t.area) { let list = byArea.get(t.area); if (!list) byArea.set(t.area, list = []); list.push(t); }
+  const common = (list) => {
+    const groups = new Map(); for (const t of list) groups.set(t.sticker, [...(groups.get(t.sticker) || []), t]);
+    return [...groups].sort(([x, a], [y, b]) => b.length - a.length || when(latest(b)) - when(latest(a)) || (x < y ? -1 : 1))[0][0];
+  };
   const out = {};
   for (const [area, list] of byArea) {
     const marked = list.filter((t) => t.sticker), open = marked.filter((t) => !CLOSED.has(t.state));
-    if (open.length || !marked.length) { out[area] = open.length ? latest(open).sticker : null; continue; }
-    const groups = new Map(); for (const t of marked) groups.set(t.sticker, [...(groups.get(t.sticker) || []), t]);
-    out[area] = [...groups].sort(([x, a], [y, b]) => b.length - a.length || when(latest(b)) - when(latest(a)) || (x < y ? -1 : 1))[0][0];
+    out[area] = marked.length ? common(open.length ? open : marked) : null;
   }
   return out;
 }

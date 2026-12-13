@@ -1921,10 +1921,11 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
   .main .sheet .panel>.f-top,.walk-head{min-block-size:var(--tap);padding-block:0 var(--ls-space-xs)}
   .panel>.f-top .k-button,.walk-head .k-button,.pool-h .pick,.cal-strip .k-button,.pick.impact-help,.pr-card .strip-l,
   .prog .tk,.prog [data-do],.pr-card .k-button,.k-command-field .cmdk-x{min-inline-size:var(--tap);min-block-size:var(--tap)}
-  .glance-trigger,.list-foot .k-button,.band-more .k-button,.snz-pick,.k-menu ui-menu-item,.k-empty-big .k-button,.acted .k-button,
+  .glance-trigger,.stats-key>button,.list-foot .k-button,.band-more .k-button,.snz-pick,.k-menu ui-menu-item,.k-empty-big .k-button,.acted .k-button,
   .focus .k-button,.focus a.rel,.cal-line .k-button,.prog :is(.fkey,.pk-name,.tally-b,.time,button.k-chip),
   .sheet-body :is(.k-chip,.urgent-l),#cmdk-input,ui-toast .k-toast-action{min-block-size:var(--tap)}
   .glance-trigger{align-items:center;margin-inline:0;padding-inline:0}
+  .stats-key{row-gap:0}
   .glance-trigger:active,.k-menu ui-menu-item:active,.focus a.rel:active,.k-toast-action:active{background:var(--ls-quiet-strong)}
   .focus a.ev-w{min-block-size:var(--tap);margin-block:calc(-1 * var(--ls-space-xs))}
   .focus a.ev-w:active{opacity:.7}

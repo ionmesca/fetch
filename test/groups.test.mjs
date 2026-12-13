@@ -115,7 +115,10 @@ test('Person: the group that takes a to-do is whom it waits on, else the first o
   assert.equal(waits('Lea'), 'Lea', 'waiting on one of its people: that one, though another is listed first');
   assert.deepEqual([waits('lea'), waits('Lea (the last line)'), waits('Lea Okafor'), waits('Lea, then legal'), waits('Lea', ['Mo', 'Lea Okafor'])], ['Lea', 'Lea', 'Lea', 'Lea', 'Lea Okafor'], 'matched by first name, as its people name them');
   assert.equal(waits('juno@example.com', ['Mo', 'juno@example.com']), 'juno@example.com', 'a name written the same way');
-  assert.deepEqual([waits('Noor'), waits('Noor Haddad'), waits('Noor (the wording)'), waits('Noor', [])], ['Noor', 'Noor', 'Noor', 'Noor'], 'someone not among its people, named on their own: by first name');
+  assert.deepEqual([waits('Noor'), waits('Noor Haddad'), waits('Noor (the wording)'), waits('Noor', [])], ['Noor', 'Noor Haddad', 'Noor', 'Noor'], 'someone not among its people, named on their own: as written');
+  const known = (waitingOn) => personKey(todo('a', { state: 'waiting', waitingOn, people: ['Mo'] }), ['Mo', 'Noor', 'Lea Okafor']);
+  assert.deepEqual([known('Noor Haddad'), known('Noor'), known('Lea'), known('Lea Okafor (her notes)')], ['Noor', 'Noor', 'Lea Okafor', 'Lea Okafor'], 'one of the record’s people, in full or by first name: that person');
+  assert.deepEqual([known('Customer Success'), known('The Board'), known('Dr. Smith')], ['Customer Success', 'The Board', 'Dr. Smith'], 'a name the record does not know stays whole: a team is never cut to its first word');
   assert.equal(waits('noor@example.com'), 'noor@example.com', 'or by an address, as written');
   assert.deepEqual([waits('the agency'), waits('Lea’s manager'), waits('legal, for the last line'), waits('2 approvals'), waits('')], ['Mo', 'Mo', 'Mo', 'Mo', 'Mo'], 'words that name nobody: the first of its people');
   assert.equal(waits('the agency', []), '', 'and with no people, nobody');
@@ -126,8 +129,9 @@ test('Person: the group that takes a to-do is whom it waits on, else the first o
 test('by Person: one person a group, a shared to-do once under one of them; Just me last', () => {
   const list = [todo('a', { people: ['Mo', 'Lea'] }), todo('b', { people: ['Lea', 'Mo', 'Mo'] }), todo('c', { people: ['Mo'] }), todo('d'), todo('e'), todo('f'),
     todo('g', { people: ['Mo', 'Lea'], state: 'waiting', waitingOn: 'Lea (her review)' }), todo('h', { state: 'waiting', waitingOn: 'Noor Haddad' })];
-  const groups = group(list, 'person');
+  const groups = group(list, 'person', { people: ['Mo', 'Lea', 'Noor'] });
   assert.deepEqual(shape(groups), [['Lea', ['b', 'g']], ['Mo', ['a', 'c']], ['Noor', ['h']], ['Just me', ['d', 'e', 'f']]]);
+  assert.deepEqual(shape(group(list, 'person')).map(([label]) => label), ['Lea', 'Mo', 'Noor Haddad', 'Just me'], 'told none of the record’s people, a name stays as written');
   assert.deepEqual(groups.map((g) => [g.id, g.missing, g.by]), [['Lea', false, 'person'], ['Mo', false, 'person'], ['Noor', false, 'person'], ['', true, 'person']]);
   assert.deepEqual(groups.map((g) => g.key), ['work:person:Lea', 'work:person:Mo', 'work:person:Noor', 'work:person:']);
   assert.ok(groups.every((g) => !g.label.includes('+')), 'never the people together');
