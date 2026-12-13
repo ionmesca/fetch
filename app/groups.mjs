@@ -13,7 +13,7 @@
 //   readyOf(t), RS           what is ready for it, from its draft's kind, and each kind's words
 // Grouping:
 //   GROUPS, FOCUS, PRI       the groupings' names, Focus's groups in their order, the priorities' names
-//   focusKey(t, today)       the Focus group that takes a to-do: the first that matches
+//   focusKey(t, today, picked)  the Focus group that takes a to-do: on today by hand (`picked`, a Set of ids), else the first that matches
 //   personKey(t, known)      the Person group that takes a to-do: whom it waits on, else the first of its people
 //   byDay(today, slotOf)     the order of a day, as a comparator
 //   groupsOf(list, { which, by, order, today, slotOf, people })  the list as groups, each { id, key, by, label, items,
@@ -74,7 +74,8 @@ const priorityRank = t => ({ high: 0, medium: 1, low: 2 }[t.pri] ?? 3);
 /** The order inside a group: the day's ('smart'), or by priority first. */
 const sortFor = (order, today, slotOf) => { const day = byDay(today, slotOf); return order === 'priority' ? (a,b) => priorityRank(a) - priorityRank(b) || day(a,b) : day; };
 /** Focus: the first matching group takes the to-do. A suggested time alone is no plan. */
-export function focusKey(t, today) {
+export function focusKey(t, today, picked) {
+  if (picked?.has(t.id)) return 'ready'; // put on today by hand: there whatever else it is, its lateness still said on its row
   if (t.due?.late) return 'due';
   if (readyOf(t) || (t.slot?.set && t.slot.day === today)) return 'ready';
   return partOf(t);
@@ -108,14 +109,15 @@ export function personKey(t, known = []) {
  * A list as groups, by the grouping `by` (a key of GROUPS): the live to-dos of `list`, each in one group. Person
  * groups a to-do under one person alone (personKey); who else is on it shows in the opened to-do. `which` ('work' or 'pool', No time yet) goes into each group's
  * key, under which its fold is remembered; `order` is the list controls' order inside a group. Focus, Status and
- * Priority keep their own order of groups; the others put the largest first and what has no value last.
+ * Priority keep their own order of groups; the others put the largest first and what has no value last. In Focus,
+ * `picked` (a Set of ids) is what the person put on today by hand, and `hand` (ids) their own order of today.
  */
-export function groupsOf(list, { which = 'work', by, order = 'smart', today, slotOf, people = [] }) {
+export function groupsOf(list, { which = 'work', by, order = 'smart', today, slotOf, people = [], picked, hand = [] }) {
   const sequence = { focus: Object.keys(FOCUS), state: ['todo','flight','waiting','maybe'], priority: ['high','medium','low',''] }[by];
   const groups = new Map();
   for (const t of list) {
     if (!live(t)) continue;
-    const id = by === 'focus' ? focusKey(t, today) : by === 'state' ? partOf(t) : by === 'priority' ? t.pri || '' :
+    const id = by === 'focus' ? focusKey(t, today, picked) : by === 'state' ? partOf(t) : by === 'priority' ? t.pri || '' :
       by === 'person' ? personKey(t, people) : t[by] || '';
     if (!groups.has(id)) {
       const label = by === 'focus' ? FOCUS[id] : by === 'state' ? NAME[id] : by === 'priority' ? PRI[id] || 'No priority' :
@@ -126,6 +128,10 @@ export function groupsOf(list, { which = 'work', by, order = 'smart', today, slo
   }
   const bands = [...groups.values()];
   for (const b of bands) b.items.sort(sortFor(order, today, slotOf));
+  // Today is the person's to order: what they placed by hand (`hand`, ids in their order) comes first, in that order;
+  // what has come since follows in the day's order.
+  const mine = by === 'focus' && hand.length ? groups.get('ready') : null;
+  if (mine) { const at = new Map(hand.map((id, i) => [id, i])), place = (t) => at.get(t.id) ?? hand.length; mine.items.sort((a, b) => place(a) - place(b)); }
   return bands.sort((a,b) => sequence ? sequence.indexOf(a.id) - sequence.indexOf(b.id) :
     a.missing - b.missing || b.items.length - a.items.length || a.label.localeCompare(b.label));
 }

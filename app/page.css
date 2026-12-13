@@ -117,7 +117,7 @@ html,.side,.f-body,.cal,.ago,.bands,.stage,.pool,.index,.sheet,.keys{scrollbar-w
   .blk:hover .grip::after{opacity:1;transition-duration:var(--ls-hover-in)}
   .nav-i:hover:not([aria-current="page"]),.ix:hover:not([aria-current="true"]),.upnext:hover,.snz-pick:hover{background:var(--ls-quiet);transition-duration:var(--ls-hover-in)}
   .row:hover:not([aria-current="true"]){--fill:var(--row-bg)}
-  .row-snz:hover{color:var(--ls-neutral-10);background:var(--ls-quiet-strong)}
+  .row-snz:hover,.row-grip:hover{color:var(--ls-neutral-10);background:var(--ls-quiet-strong)}
   :is(.bands,.bands-x) .bh:hover{background:var(--ls-quiet-strong)}
   :is(.side,.f-body,.bands,.stage,.pool,.index,.cal,.sheet):hover{scrollbar-color:var(--ls-neutral-7) transparent}
   /* What is not needed until the pointer is there: a row's snooze, the tick a mark would become. */
@@ -714,6 +714,19 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .row-acts:dir(rtl){background:linear-gradient(to left,transparent,var(--row-bg) var(--ls-space-xl))}
 .row-snz{--k-font:var(--ls-text-xs);display:inline-flex;align-items:center;gap:var(--ls-space-xxs);min-block-size:var(--ls-space-l);padding:0 var(--ls-space-xs);border:0;border-radius:calc(var(--ls-space-l) * var(--ls-pill-share) / 2);background:none;color:var(--ls-neutral-9);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);font-weight:var(--ls-weight-medium);cursor:pointer}
 .row-snz:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
+/* Today's order by hand (main.js, orderGrip): a row's grip sits with its other actions, there with the pointer; on a
+   phone it is the row's last thing. The row being moved rides above the rest, which slide to make its place. */
+.row-order{display:contents}
+.row-grip{position:relative;z-index:1;flex:none;display:inline-flex;align-items:center;justify-content:center;min-block-size:var(--tap,var(--ls-space-l));min-inline-size:var(--tap,var(--ls-space-l));padding:0;border:0;border-radius:calc(var(--ls-space-l) * var(--ls-pill-share) / 2);background:none;color:var(--ls-neutral-8);cursor:grab;touch-action:none}
+.row-grip .ico{--k-icon:var(--ls-leading-s)}
+.row-grip:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
+.rows[data-sorting]{cursor:grabbing;user-select:none}
+.rows[data-sorting] .row{transition:transform 160ms cubic-bezier(.23,1,.32,1)}
+.rows[data-sorting] .row[data-moving]{z-index:2;transition:none;--fill:var(--ls-neutral-1);box-shadow:var(--ls-shadow-s)}
+.rows[data-sorting] .row[data-moving] .row-acts{display:flex;opacity:1}
+.rows[data-sorting] .row-grip{cursor:grabbing}
+@media (prefers-reduced-motion:reduce){.rows[data-sorting] .row{transition:none}}
+.row-due[data-suggested]{color:var(--ls-neutral-8)}
 /* A narrow list keeps the title, the state, what is ready and the signs; faces, activity and the hover action step aside. */
 @container list (max-width:720px){
   .row :is(.row-m:empty,.row-due:empty){display:none}
