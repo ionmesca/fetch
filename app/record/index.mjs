@@ -727,7 +727,7 @@ function change(b, a) {
 /* ---------- private state: the artifact's own database ---------- */
 // The document is written only once it has been read (or is known not to exist): a read that is slow or fails must
 // never be taken for an empty document and written over. Until then, what the person changes is kept here and merged in.
-let privTimer = 0, docRead = false, kept = {};
+let privTimer = 0, docRead = false, kept = {}, lookedAt = 0; // lookedAt: when the document was last read
 const touched = new Set();
 function keep() {
   try { localStorage.setItem(MIRROR, JSON.stringify({ theme: priv.theme, listW: priv.listW, shut: priv.shut, range: priv.range, navShut: priv.navShut, today: priv.today })); } catch { /* this device keeps nothing */ }
@@ -735,9 +735,10 @@ function keep() {
   privTimer = setTimeout(async () => {
     if (!doc || !docRead) return;
     // today's order may have been set in another tab or on another device since this page read the document: the
-    // later of the two stays, here and in what is written (the whole document is written at once). The look is given
-    // two seconds: a slow database does not hold the save back.
-    try { const there = (await Promise.race([doc.get(), sleep(2e3).then(() => null)]))?.data?.()?.today; if (laterToday(there, priv.today)) { priv.today = there; kept = { ...kept, today: there }; app.prefs(); } } catch { /* not read: written as this page has it */ }
+    // later of the two stays, here and in what is written (the whole document is written at once). A document read
+    // in the last ten seconds is not read again, and the look is given two seconds: a slow database does not hold
+    // the save back.
+    if (Date.now() - lookedAt > 10e3) try { const snap = await Promise.race([doc.get(), sleep(2e3).then(() => null)]), there = snap?.data?.()?.today; if (snap) lookedAt = Date.now(); if (laterToday(there, priv.today)) { priv.today = there; kept = { ...kept, today: there }; app.prefs(); } } catch { /* not read: written as this page has it */ }
     // what was opened is kept for the to-dos Notion holds now; the last visit's copy does not say which those are
     const ids = new Set(latest.map((t) => t.id)), seen = Object.fromEntries(Object.entries(priv.seen).filter(([id]) => ids.has(id) || !latest.length || last?.kept));
     doc.set({ ...kept, theme: priv.theme ?? null, listW: priv.listW ?? null, shut: priv.shut ?? {}, range: priv.range ?? null, navShut: priv.navShut ?? null, seen, since: priv.since, looked: priv.looked ?? null, winSeen: priv.winSeen ?? null, prepRead: priv.prepRead ?? {}, today: priv.today ?? null }).catch((e) => console.warn('Today: private state not kept', e?.code || e));
@@ -762,7 +763,7 @@ function adoptPrivate(snap) {
   for (const [id, at] of Object.entries(mine)) if (!priv.seen[id] || priv.seen[id] < at) priv.seen[id] = at;
   priv.since = v.since || priv.since || dayBack();
   if (v.looked && (!priv.looked || v.looked > priv.looked)) priv.looked = v.looked; // the later look, here or on another device
-  docRead = true;
+  docRead = true; lookedAt = Date.now();
   if (!v.since || touched.size || Object.keys(mine).length || ahead) keep();
   app.prefs();
 }

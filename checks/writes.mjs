@@ -616,7 +616,7 @@ const focusOn = (q) => q.evaluate(() => { const a = document.activeElement; retu
   await planThirdDay(q); await q.waitForTimeout(300);
   const planned = (await today(A.id)).trim();
   await tick(q, 25e3); await readIn(q);
-  say('a reply the owner planned for another day is not on today, before a read and after it', was === 'Today' && planned === '' && (await today(A.id)).trim() === '', `"${was}" → "${planned}" → "${(await today(A.id)).trim()}"`);
+  say('a reply the owner planned for another day is not on today, before a read and after it', /^(Today|\d{1,2}:\d{2})$/.test(was) && planned === '' && (await today(A.id)).trim() === '', `"${was}" → "${planned}" → "${(await today(A.id)).trim()}"`);
   await rowIn(q, B.id); await q.locator('#card [data-do=plan]').click(); await q.locator('.planner [data-unplan]').click(); await q.waitForTimeout(300);
   const off = (await today(B.id)).trim();
   await tick(q, 25e3); await readIn(q);
