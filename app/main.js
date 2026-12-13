@@ -787,13 +787,17 @@ const pageDays = () => DAYS.slice(S.page * 5, S.page * 5 + 5);
 const dm = (k) => dayShort(k).split(' ').slice(1).join(' ');
 const rangeText = (a, b) => (a === b ? dm(a) : a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))}–${dm(b)}` : `${dm(a)} – ${dm(b)}`);
 const poolItems = () => DB.items.filter(t => inWalk(t) && !slotOf(t));
-function poolRows(pool) {
+function poolGroup(b, folded = false) {
   const one = x => `<button type="button" class="poolrow"${S.phone ? '' : ` draggable="true" data-drag="${esc(x.id)}"`}${S.sel === x.id ? ' aria-current="true"' : ''} data-do="show" data-id="${esc(x.id)}">${markOf(x)}<span>${esc(x.title)}</span></button>`;
-  const groups = bandsOf(pool, 'pool').map((b) => {
-    const { key, label, items } = b, sign = signOf(b), open = !S.shut[key];
-    const toggle = foldBtn(`<button type="button" class="bh-fold" data-arg="${esc(key)}" aria-expanded="${open}">${caret}${sign}<span class="bh-n">${esc(label)}</span><span class="soft">${num(items.length)}</span></button>`);
-    return `<section class="poolg">${foldOf('shut', key, open, toggle + foldPanel(open, () => items.map(one).join('')))}</section>`;
-  }).join('');
+  const { key, label, items } = b, sign = signOf(b);
+  const selected = S.sel && items.some(x => x.id === S.sel);
+  const open = !(S.shut[key] ?? (folded && !selected));
+  const toggle = foldBtn(`<button type="button" class="bh-fold" data-arg="${esc(key)}" aria-expanded="${open}">${caret}${sign}<span class="bh-n">${esc(label)}</span><span class="soft">${num(items.length)}</span></button>`);
+  return `<section class="poolg">${foldOf('shut', key, open, toggle + foldPanel(open, () => items.slice(0, shown(key)).map(one).join('') + more(key, items.length)))}</section>`;
+}
+function poolRows(pool) {
+  const large = pool.length > PAGE;
+  const groups = bandsOf(pool, 'pool').map((b, i) => poolGroup(b, large && i >= 2)).join('');
   return groups ? pills(lists.pool.pills, S.poolBy, 'poolgroup') + groups : empty('done', 'Every open to-do has a time', S.phone ? 'Open one and choose No time yet to take it off its day.' : 'Drag one here to take it off its day.', { cls: 'pool-empty', small: true });
 }
 function poolHTML(pool) {
