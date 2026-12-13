@@ -38,7 +38,7 @@ export function fixtures(now, { person = 'Robin Example', missed = false, data }
       ...date('Snooze until', o.snooze), 'State before snooze': o.snooze ? 'Not started' : null, 'Wake reason': o.wake || null,
       'Next step': o.next ?? 'Write the first pass and share it in the channel.', Context: o.ctx ?? 'A short note on why this matters now.', Decided: o.decided || null, 'Still open': o.open || null, Outcome: o.outcome || null,
       Links: o.links || null, 'Related work': o.related || null, 'Part of': J(o.partOf ? [url(o.partOf, 1)] : []), Parts: J((o.parts || []).map((p) => url(p, 1))), Follows: J(o.follows ? [url(o.follows, 1)] : []), 'Followed by': J([]), 'Related to-dos': J([]), Meeting: J(o.meeting ? [o.meeting] : []),
-      'Person-locked fields': J(o.locked || []), 'Field reasons': null, ...date('Created at', created), ...date('Done at', o.doneAt), ...date('Last updated', o.doneAt || hoursAgo(3)), 'External key': `slack:C0:${id}`,
+      'Person-locked fields': J(o.locked || []), 'Field reasons': o.reasons || null, ...date('Created at', created), ...date('Done at', o.doneAt), ...date('Last updated', o.doneAt || hoursAgo(3)), 'External key': `slack:C0:${id}`,
     });
     // a trail line: [where, what, hours ago, who, tool]; the tool is Slack for a channel or a DM, else the where
     for (const [i, e] of (o.trail || []).entries()) { const tool = e[4] || (e[0].startsWith('#') || /DM/.test(e[0]) ? 'Slack' : e[0]); events.push({ url: url(++ev, 4), What: e[1], 'Action ID': `run-${id}-${i}`, 'To-do': J([url(id, 1)]), Kind: 'Source activity', Who: e[3] || PEOPLE[i % PEOPLE.length], Where: e[0], Tool: tool, 'userDefined:URL': (LINK[tool] || LINK.Slack)(`${id}${i}`), ...date('When', hoursAgo(e[2])) }); }
@@ -113,11 +113,23 @@ export function fixtures(now, { person = 'Robin Example', missed = false, data }
   const OUTCOMES = ['Shipped a higher-contrast focus ring for every button in the library.', 'Reduced the delay from 800 to 300 ms. Moving between controls now shows the next tooltip at once.', 'Shipped to everyone'];
   const DONE = ['Ship the button states', 'Review the date picker', 'Answer the newsletter question', 'Fix the tooltip delay', 'Write the changelog', 'Update the help article', 'Decide the chip sizes', 'Prep the retro', 'Tidy the colour tokens', 'Reply about the logo'];
   const areas = Object.keys(AREAS), types = ['Design', 'Review', 'Decision', 'Admin', 'Meeting prep', 'Automation', 'Brand & Web'];
+  // What a finished to-do moved, as the automation leaves it in Field reasons (app/progress.mjs, movedOf): two whole
+  // lines on high-impact to-dos, the later of which Track progress opens on, and one line with parts missing, which
+  // is no evidence. `worst` and `many` carry none, so the page's other opening is seen too.
+  const WITH = PEOPLE.filter((p) => !p.startsWith('Juno'));
+  const MOVED = {
+    '1-0': (day, who) => `Impact: High, a decision others acted on.\nMoved: ${who.split(' ')[0]} closed 4 support tickets after your fix. | ${who} | ${day} | "The tooltips answer at once now. I’ve closed the four tickets about the delay." | https://example.slack.com/archives/C0/p4104`,
+    '3-0': (day, who) => `Moved: ${who.split(' ')[0]} updated 3 sites after your reply. | ${who} | ${day} | "Your reply settled which logo to use. I’ve shipped it on all 3 sites." | https://example.slack.com/archives/C0/p4102`,
+    '2-2': () => 'Moved: The palette was picked | Juno Brandt | soon | no words | example.com',
+  };
   for (let back = 0; back < 10; back++) {
     const k = wd(-back), many = back === 2 ? 5 : back === 0 ? 2 : 3;
     for (let i = 0; i < many; i++) {
       const created = back > 6 && i === 0 ? iso(wd(-back - 9), 9) : i === 1 ? iso(k, 8) : iso(wd(-back - 2), 9);
-      todo(DONE[(back * 3 + i) % DONE.length], { status: 'Done', doneAt: iso(k, back === 0 ? 8 : 11 + i), created, closedBy: back === 0 ? iso(k, 7, 55) : null, area: areas[(back + i) % areas.length], type: types[(back * 2 + i) % types.length], outcome: i % 2 ? OUTCOMES[(back + i) % OUTCOMES.length] : back === 0 && i === 0 ? OUTCOMES[0] : null, trail: back === 0 && i === 0 ? [['GitHub', 'Merged the fix and published the library.', 4, 'Mo Varga']] : undefined, origin: i % 3 ? 'Asked' : 'Self-started', source: ['Slack', 'Notion', 'Linear', 'GitHub', 'Calendar'][(back + i) % 5], related: i === 0 && back < 6 ? [`pr | A made-up pull request | done | https://github.com/example/app/pull/${40 + back}`, ...(back === 1 ? ['pr | Its follow-up | done | https://github.com/example/plugins/pull/7'] : []), ...(back === 2 ? ['pr | Still in review | flight | https://github.com/example/app/pull/99'] : [])].join('\n') : null });
+      // who each was with: one or two people on most, nobody on every third (Juno is on open work only: the search
+      // checks count the matches for her name)
+      const people = i % 3 === 2 ? [] : [WITH[(back * 2 + i) % WITH.length], ...(i === 0 && back % 2 ? [WITH[(back + 3) % WITH.length]] : [])];
+      todo(DONE[(back * 3 + i) % DONE.length], { status: 'Done', doneAt: iso(k, back === 0 ? 8 : 11 + i), created, people, reasons: MOVED[`${back}-${i}`]?.(k, people[0]), closedBy: back === 0 ? iso(k, 7, 55) : null, area: areas[(back + i) % areas.length], type: types[(back * 2 + i) % types.length], outcome: i % 2 ? OUTCOMES[(back + i) % OUTCOMES.length] : back === 0 && i === 0 ? OUTCOMES[0] : null, trail: back === 0 && i === 0 ? [['GitHub', 'Merged the fix and published the library.', 4, 'Mo Varga']] : undefined, origin: i % 3 ? 'Asked' : 'Self-started', source: ['Slack', 'Notion', 'Linear', 'GitHub', 'Calendar'][(back + i) % 5], related: i === 0 && back < 6 ? [`pr | A made-up pull request | done | https://github.com/example/app/pull/${40 + back}`, ...(back === 1 ? ['pr | Its follow-up | done | https://github.com/example/plugins/pull/7'] : []), ...(back === 2 ? ['pr | Still in review | flight | https://github.com/example/app/pull/99'] : [])].join('\n') : null });
     }
   }
   todo('One from four weeks back', { status: 'Done', doneAt: iso(wd(-18), 10), created: iso(wd(-19), 9), area: 'Other', impact: null }); // from before the record had Impact
@@ -174,6 +186,7 @@ export function fixtures(now, { person = 'Robin Example', missed = false, data }
       Links: Array.from({ length: 12 }, (_, i) => `${area} v${i + 1} | ${path}/${i}`).join('\n') });
     Object.assign(events[0], { Who: mail, Where: path, What: path });
     Object.assign(prepared[0], { To: mail, Where: path, Text: Array.from({ length: 40 }, (_, i) => `Check ${i + 1} · ${path}`).join('\n') });
+    for (const r of todos) r['Field reasons'] = null; // no evidence: Track progress opens on the count and the folders
     Object.assign(todos[1], { Title: '好', Area: null, Type: null, Estimate: null });
     todos[2].Title = '👩🏽‍💻 Đặng · مراجعة الألوان <b>R&D</b> & 日本語';
     todos[3].Title = '';

@@ -51,8 +51,8 @@ today. Type to find a to-do, including finished work, or pick a person to go thr
 - **Plan ahead** shows five working days by the hour, with earlier and later weeks a press away.
   No time yet groups to-dos by Area, Status or Work type. Open a to-do and press its plan to pick a day, start
   and length together. Tap a crossed-out time to see what’s there.
-- **Track progress** shows what came in, what got done and what is stuck over a range you choose.
-  Group completions by Area or Work type.
+- **Track progress** shows what got done and for whom, what came in and what is stuck over a range you choose.
+  Point at or tap a folder, a sticker or a day for its card. Every to-do named there opens in Work.
 
 Press **Go through** on a Work group to start a walk through its remaining actions. The heading shows the group count.
 The pup beside the list gives you one suggestion or update for the grouping you chose. Press the ball to
@@ -61,7 +61,7 @@ filter Work to what Fetch brought since your last look. Press × to clear it. Ne
 **On a phone** Search sits beside the tabs under your thumb. Work’s badge matches the ball’s total and clears when
 you open the ball. In Work, tap the pup for the summary or swipe sideways through the pills.
 Open a to-do or tap **Go through** to see a group in a sheet. In Plan ahead, swipe between days and tap to plan. Track progress
-keeps the first two sections open and folds the rest.
+shows every part in one column; tap anything drawn for its card.
 
 **Every change has Undo.** The page saves each change to Notion behind you and says when it is saved. If a part of a
 change does not land, it reads what Notion holds, shows that, and offers Retry.

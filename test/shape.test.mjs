@@ -454,6 +454,21 @@ test('impact: read from the To-dos property onto open and done to-dos, empty whe
   assert.equal(todoOf({ url: 'https://www.notion.so/x', Impact: 'Huge' }).impact, null);
 });
 
+test('a done to-do for Track progress: who it was with, the tool it came through, where the automation closed it, and what it moved', () => {
+  const shown = D.closed.filter((x) => x.moved);
+  assert.deepEqual(shown.map((x) => [x.title, x.impact, x.moved.logo, x.moved.date === x.day, x.people.includes(x.moved.who), x.moved.person.startsWith(`${x.moved.who} `)]), [['Fix the tooltip delay', 'high', 'slack', true, true, true], ['Reply about the logo', 'high', 'slack', true, true, true]], 'two whole lines of evidence, each naming one of the to-do\'s people; the one with parts missing is none');
+  assert.match(shown[0].moved.headline, /^\w+ closed 4 support tickets after your fix\.$/); assert.match(shown[0].moved.url, /^https:\/\/example\.slack\.com\//);
+  const today = D.closed.filter((x) => x.day === D.today);
+  assert.ok(today.length && today.every((x) => x.closedIn === 'github'), 'closed by the automation today: its closing names the tool');
+  assert.ok(D.closed.some((x) => !x.closedIn && x.entry), 'closed by the person: no closing tool, only the one it came through');
+  assert.ok(D.closed.some((x) => x.people.length === 2) && D.closed.some((x) => !x.people.length) && D.closed.every((x) => !x.people.includes('Robin')));
+  assert.equal(todoOf({ url: 'https://www.notion.so/x' }).reasons, null, 'a record without Field reasons reads as none');
+  const row = { url: 'https://www.notion.so/00000000000000000000000000000001', Title: 'Done with the owner on it', Status: 'Done', People: JSON.stringify([PERSON, 'Nora Reed']), 'date:Done at:start': '2026-12-03T10:00:00+01:00', Impact: 'High', 'Field reasons': `Moved: You shipped it. | ${PERSON} | 2026-12-03 | "Mine." | https://example.com/m` };
+  const own = toPage({ todos: [row] }, { person: PERSON }).closed[0];
+  assert.deepEqual([own.people, own.moved], [['Nora'], null], 'the owner is never among the people, nor the one who was moved');
+  assert.equal(toPage({ todos: [], past: [{ ...row, Area: 'Old area', 'Area sticker': '🧭' }] }, { person: PERSON }).areas['Old area'], '🧭', 'an area only earlier done work is in keeps its sticker');
+});
+
 test('the working days behind: each one\'s meetings counted and its longest stretch free of them, 9:00 to 18:00', () => {
   assert.ok(D.met.length >= 9 && D.met.every((m) => m.day <= D.today && m.day >= '2026-11-21' && m.free >= 0 && m.free <= 540));
   assert.deepEqual(D.met.find((m) => m.day === '2026-12-04'), { day: '2026-12-04', n: 5, free: 150 });
