@@ -1471,13 +1471,13 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .cal-line>.k-button{flex:none;margin-inline-end:calc(-1 * var(--ls-space-xs))}
   .app .sheet.calwrap{display:flex;flex-direction:column;align-items:stretch;overflow:hidden;background:var(--ls-neutral-1)}
   .cal-y{flex:1 1 0;min-block-size:0;overflow-y:auto;overscroll-behavior:contain;padding-block:var(--ls-space-s) var(--ls-space-l)}
-  .cal-p{--h:calc(2 * (var(--tap) + var(--ls-space-xxs)));display:grid;grid-template-columns:var(--ls-space-xxl) minmax(0,1fr)}
+  .cal-p{--h:calc(1.5 * (var(--tap) + var(--ls-space-xxs)));display:grid;grid-template-columns:var(--ls-space-xxl) minmax(0,1fr)}
   .cal-days{display:grid;grid-auto-flow:column;grid-auto-columns:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y pinch-zoom}
   .cal-days::-webkit-scrollbar{display:none}
   .cal-days>.col{min-inline-size:0;margin-inline-end:var(--ls-space-s);scroll-snap-align:start;scroll-snap-stop:always}
   /* The elapsed-time tint and clock line sit over focus blocks. Let taps reach their titles. */
   .cal-p :is(.past,.nowl){pointer-events:none}
-  .cal-p .blk{font-size:var(--ls-text-xs);min-block-size:var(--tap)}
+  .cal-p .blk{font-size:var(--ls-text-xs);min-block-size:calc(var(--h) / 2 - var(--ls-space-xxs))}
   .cal-p .blk[data-kind=meeting]{padding-block:0;align-items:center}
   .cal-p .prep-open{align-items:center}
   .cal-p .with{position:relative;min-inline-size:var(--tap);min-block-size:var(--tap);background:radial-gradient(circle closest-side,var(--ls-neutral-10) 44%,transparent 46%);margin-inline-end:calc(-1 * var(--ls-space-xs))}
