@@ -654,7 +654,7 @@ if (!phone) {
   await page.keyboard.press('?'); await w();
   say('the key explains every box, every mark on a row, the stickers and the keys', (await page.locator('#keys .key-c section').count()) === 4 && /On today/.test(await text('#keys')) && (await page.locator('#keys .st').count()) === 7 && (await page.locator('#keys kbd').count()) >= 8);
   await page.locator('#keys .key-f .k-button', { hasText: 'Every mark' }).click(); await w();
-  say('behind the key, every mark: each set whole (64 folders, 24 doodles, the kinds of work, the tools)', (await text('.vh h1')) === 'Every mark' && (await page.locator('.sets .set-f .folder').count()) === 64 && (await page.locator('.sets .set-p .doodle').count()) === 24 && (await page.locator('.sets .type-m').count()) >= 10 && (await page.locator('.sets .set-i .logo').count()) >= 8);
+  say('behind the key, every mark: each set whole (72 folders with a picture and the 8 plain ones, 24 doodles, the kinds of work, the tools)', (await text('.vh h1')) === 'Every mark' && (await page.locator('.sets .set-f .folder').count()) === 80 && (await page.locator('.sets .set-f .folder:has(path + path)').count()) === 72 && (await page.locator('.sets .set-p .doodle').count()) === 24 && (await page.locator('.sets .type-m').count()) >= 10 && (await page.locator('.sets .set-i .logo').count()) >= 8);
   await shot('sets');
   await page.locator('.vh .k-button', { hasText: 'Back to Work' }).click(); await w();
   await page.keyboard.press('?'); await w();

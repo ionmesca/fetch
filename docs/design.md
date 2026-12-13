@@ -333,16 +333,22 @@ what was done since. Nothing loops. Keyboard navigation and reduced motion skip 
 Beside the pup, three sets are drawn for the page (`app/sets.mjs`), on one palette of eight paper and ink pairs whose
 papers also fill the ready stickers:
 
-- **Areas are folders**: 64 of them, eight rows of eight motifs, each column one pair. An area wears the folder its
-  record sticker (one emoji) names, else a motif its name mentions, else a stable pick from its name. The life ring is
-  the Rescued badge's alone: a life ring sticker on an area becomes the help folder.
+- **Areas are folders**: 72 with a picture, nine rows of eight motifs, each column one pair, and the plain folder in
+  the same eight pairs. An area wears the picture its record sticker (one emoji) names; else the one a whole word of
+  its name names ("Billing", "Help centre"; a plural counts, a word inside another does not); else the plain folder,
+  for a sticker the page cannot draw and for a name that says "the rest" (Other, Misc, General); else a stable pick
+  from its name among the neutral pictures (`NEUTRAL`: ones that say nothing about a field of work, so none
+  misleads). Rows of one area that carry different stickers give the open row's that changed last. The life ring is
+  the Rescued badge's alone: a life ring sticker on an area becomes the help folder. The stickers each picture
+  answers to are `PICTURES` in `app/sets.mjs`; `scripts/area-pictures.mjs` writes them for the set-up instructions
+  (`plugins/fetch/skills/setup/references/area-pictures.md`), and a unit test keeps the two in step.
 - **People are doodles**: 24 drawn faces, picked from the person's name when the record has no picture (a supplied
   picture wins, and a broken one falls back to the doodle). Each is cut by its circle, with no line round it. Nothing
   about a person is read from their name.
 - **Types are icons** from the icon set (main.js, `typeIcon`); a type the page does not know keeps the tag.
 
 The key's **Every mark** opens one small page with each set whole: the boxes, the ready stickers, the record's areas and
-all 64 folders, the 24 doodles, the types and the tools.
+every folder, the 24 doodles, the types and the tools.
 
 ## The pup
 

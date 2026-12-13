@@ -10,7 +10,7 @@ import { toast } from '../vendor/kit/components/toast/behaviour.js';
 import { DAY_END, DAY_START, addDays, busyMinutes, dayLong, dayShort, daysApart, earlierPages, fit, hm, isWorkday, keyOf as dayKey, nextWorkday, parseSnooze, span, whenText, workdayFrom } from './days.mjs';
 import { IMPACT, LEVELS, shelfFit, waited } from './signals.mjs';
 import { RANGES, STATES, bundled, closedIn, marksOf, progressOf, rangeOf, startOf, unitFor } from './progress.mjs';
-import { palette, DOODLES, MOTIF_NAMES, THEMES, doodle, doodleAt, folder, folderOf, hash, jacket } from './sets.mjs';
+import { palette, DOODLES, MOTIF_NAMES, PLAIN, THEMES, doodle, doodleAt, folder, folderOf, hash, jacket } from './sets.mjs';
 import { playPup } from './play.mjs';
 import { fetchedOf, isOpeningDay, lookOf, nothingFetched, toolsOf } from './fetched.mjs';
 import * as edit from './changes.mjs';
@@ -57,8 +57,8 @@ const num = (n) => NUM.format(n);
 const plural = (n, one, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
 /** A sticker: an emoji that stands for a kind of thing. Never a state: the box is. */
 const emo = (e) => (e ? `<span class="emo" aria-hidden="true">${esc(e)}</span>` : '');
-/** An area's folder (sets.mjs): the motif its record sticker names, else a word in its name, else a stable pick from
- * its name. "No area" has none. */
+/** An area's folder (sets.mjs, folderOf): the picture its record sticker names, else a word in its name, else the
+ * plain folder or a stable pick among the neutral pictures. "No area" has none. */
 const folderNo = (a) => folderOf(a, D.areas?.[a]);
 const areaMark = (a) => (a && !/^No /.test(a) ? `<span class="area-m" aria-hidden="true">${folder(folderNo(a))}</span>` : '');
 /** A kind of work as its icon; a kind the page does not know keeps the tag. Each name written out, so the build packs it. */
@@ -2096,7 +2096,7 @@ function renderSets() {
 <div class="k-card sheet sets" data-pane="sets">
 ${sec('A to-do’s box', `<div class="set-g">${BOX_KEY.map(([k]) => one(mark(k), NAME[k])).join('')}</div>`)}
 ${sec('Ready', `<div class="set-g">${Object.keys(RS).map((k) => one(readyArt(k), RS[k])).join('')}</div>`)}
-${sec('Areas', `${areas.length ? `<div class="set-g">${areas.map((a) => one(areaMark(a), a)).join('')}</div>` : ''}<div class="set-f">${THEMES.map((th, r) => `<span class="set-th">${th}</span>${MOTIF_NAMES.slice(r * 8, r * 8 + 8).map((m, c) => `<span title="${m}">${folder(r * 8 + c)}</span>`).join('')}`).join('')}</div>`)}
+${sec('Areas', `${areas.length ? `<div class="set-g">${areas.map((a) => one(areaMark(a), a)).join('')}</div>` : ''}<div class="set-f">${THEMES.map((th, r) => `<span class="set-th">${th}</span>${MOTIF_NAMES.slice(r * 8, r * 8 + 8).map((m, c) => `<span title="${m}">${folder(r * 8 + c)}</span>`).join('')}`).join('')}<span class="set-th">Plain</span>${palette.map((_, c) => `<span title="Plain">${folder(PLAIN + c)}</span>`).join('')}</div>`)}
 ${sec('People', `<div class="set-p">${Array.from({ length: DOODLES }, (_, i) => doodleAt(i)).join('')}</div>`)}
 ${sec('Kinds of work', `<div class="set-g">${TYPE_NAMES.map((t) => one(typeMark(t), t)).join('')}</div>`)}
 ${sec('Tools', `<div class="set-g">${SET_TOOLS.filter((t) => tool(t)).map((t) => one(tool(t), logoLabel(t))).join('')}${one(icon('inbox'), 'Any other')}</div>`)}

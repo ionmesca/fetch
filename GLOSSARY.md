@@ -212,7 +212,8 @@ _Avoid_: project, domain, category, tag, workstream
 
 **Area sticker**:
 The single emoji the **record** keeps for an **area**. The **page** draws the area as the folder that emoji names (one
-of 64 drawn folders; a stable pick from the area's name when it names none).
+of 72 drawn pictures; with none it can draw, a picture a word of the area's name names, else the plain folder or a
+stable pick among the neutral pictures).
 _Avoid_: emoji, icon, badge; never the **ball** or the **fetched** groups' marks
 
 **Type**:

@@ -455,6 +455,25 @@ test('an area\'s sticker is one emoji of text: markup or a sentence written into
   assert.equal(oneMark(null), '');
 });
 
+test('an area\'s sticker when its rows disagree: the open row changed last, else the one most rows carry; whatever order they are read in', () => {
+  const url = (n) => `https://www.notion.so/${String(n).padStart(32, '0')}`;
+  const row = (n, area, sticker, more = {}) => ({ url: url(n), Title: `To-do ${n}`, Status: 'Not started', Area: area, 'Area sticker': sticker, 'date:Created at:start': '2026-11-20T09:00:00+01:00', 'date:Last updated:start': `2026-12-0${n % 4 + 1}T10:00:00+01:00`, ...more });
+  const done = { Status: 'Done', 'date:Done at:start': '2026-12-03T10:00:00+01:00' };
+  const rows = [
+    row(1, 'Billing', '💰'), row(2, 'Billing', '🧾'), row(3, 'Billing', '💳', { 'date:Last updated:start': '2026-12-04T08:00:00+01:00' }), row(4, 'Billing', null, { 'date:Last updated:start': '2026-12-04T09:00:00+01:00' }),
+    row(5, 'Hiring', '👥', done), row(6, 'Hiring', '🤝', done), row(7, 'Hiring', '👥', done), row(8, 'Hiring', null),
+    row(9, 'Legal', '⚖️', done), row(10, 'Legal', '📜', { ...done, 'date:Last updated:start': '2026-12-04T08:00:00+01:00' }),
+    row(11, 'Website', null), row(12, 'Website', ''),
+    row(13, 'Docs', '📖', { 'date:Last updated:start': null, 'date:Created at:start': '2026-12-01T09:00:00+01:00' }), row(14, 'Docs', '📚', { 'date:Last updated:start': null, 'date:Created at:start': '2026-12-02T09:00:00+01:00' }),
+  ];
+  const want = { Billing: '💳', Hiring: '👥', Legal: '📜', Website: null, Docs: '📚' };
+  const read = (todos, past = []) => toPage({ todos, past }, { person: PERSON }).areas;
+  assert.deepEqual(read(rows), want, 'the open row changed last; no open row with one: the most common; as common: the one changed last; none: none; no update: by when it was made');
+  assert.deepEqual(read([...rows].reverse()), want, 'read the other way round');
+  assert.deepEqual(read(rows.filter((r) => r.Area !== 'Hiring'), rows.filter((r) => r.Area === 'Hiring' && r.Status === 'Done')), { ...want, Hiring: '👥' }, 'an area only earlier done work is in');
+  assert.equal(read([row(1, 'Design system', null)])['Design system'], null, 'the record\'s sticker or none: a name becomes a picture in one place, the page\'s folders');
+});
+
 test('a closed to-do carries the pull requests it shipped: done lines of kind pr with a link, nothing else', () => {
   assert.deepEqual(shippedOf(['pr | A | done | https://github.com/example/app/pull/1', 'pr | B | flight | https://github.com/example/app/pull/2', 'ticket | T | done | https://linear.app/x/1', 'pr | C | done | javascript:alert(1)', 'pr | D | done |']), [{ label: 'A', url: 'https://github.com/example/app/pull/1' }]);
 });

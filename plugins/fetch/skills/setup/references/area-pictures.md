@@ -1,0 +1,76 @@
+The stickers the page can draw as an area's folder, by picture.
+
+- Blocks: components, products, integrations · 🧩 📦 🧱
+- Chart: numbers, dashboards, reporting · 📊 📈 📉 💹
+- Globe: websites, international, languages · 🌐 🌍 🌎 🌏
+- Compass: strategy, direction, leadership · 🧭
+- Chat: feedback, conversations, community · 💬 🗣️ 🗨️ 💭 🗯️ 📞 ☎️
+- Case: business, sales, statements · 💼 👔 🧑‍💼
+- Bolt: automation, speed, energy · ⚡ 🔋 🔌
+- Moon: nights, rest, dark mode · 🌙 🌛 🌜 💤 😴
+- Sun: mornings, summer, daylight · ☀️ 🌞 🌅 🌄 🌤️
+- Sprout: growth, sustainability, plants · 🌱 🌿 🍀 ☘️ 🪴 🍃 ♻️ 🧑‍🌾
+- Wave: water, swimming, flow · 🌊 💧 💦 🏄 🏊
+- Pine: trees, forests, outdoors · 🌲 🌳 🎄 🌴
+- Flower: flowers, gardens, spring · 🌼 🌸 🌺 🌻 🌷 🌹 💐 🪷
+- Cloud: cloud, weather, hosting · ☁️ ⛅ 🌥️ 🌦️ 🌧️ 🌩️
+- Peaks: mountains, hiking, summits · 🏔️ ⛰️ 🗻 🧗
+- Pencil: writing, notes, content · ✏️ 📝 📋 🗒️ ✍️
+- Nib: design, signing, lettering · ✒️ 🖋️ 🖊️
+- Code: software, engineering, development · 💻 ⌨️ 🧑‍💻
+- Layers: data, storage, platforms · 🗄️ 💾 💽
+- Brush: art, illustration, painting · 🖌️ 🖍️
+- Frame: pictures, galleries, images · 🖼️ 🏞️
+- Scissors: crafts, sewing, cutting · ✂️ 🧵 🧶 🪡
+- Wand: magic, polish, delight · ✨ 🪄 🔮 🎩
+- Boat: boats, shipping, logistics · ⛵ 🚢 🛳️ 🚤 ⛴️ 🛶
+- Rocket: launches, releases, startups · 🚀 🛰️ 🧑‍🚀
+- Map: roadmaps, journeys, routes · 🗺️
+- Tent: camping, offsites, festivals · ⛺ 🏕️ 🎪
+- Flag: milestones, flags, races · 🚩 🏁 🏳️ 🏴 🎌
+- Plane: travel, trips, flights · ✈️ 🛫 🛬 🧳
+- Anchor: harbours, sailing, anchors · ⚓
+- Pin: places, locations, venues · 📍 📌
+- House: home, housing, property · 🏠 🏡 🏘️ 🛖
+- Mug: coffee, breaks, kitchen · ☕ 🍵 🫖 🧋
+- Book: docs, reading, learning · 📖 📚 📕 📗 📘 📙 📓 📔 📒 📄 📃 📑 📰 🔖 🎓 🏫 🧑‍🏫
+- Heart: health, care, retention · ❤️ 💜 💙 💚 🧡 💛 🖤 🤍 🤎 💖 💕 💗 💓 💝 🫶 🏥 🩺 💊 ⚕️ 🧑‍⚕️
+- Key: access, logins, permissions · 🔑 🗝️
+- Lamp: ideas, insights, inspiration · 💡 🕯️ 🔦 🪔
+- Pear: food, fruit, cooking · 🍐 🧑‍🍳
+- Cake: birthdays, parties, celebrations · 🎂 🍰 🧁 🎉 🎊 🥳
+- Note: music, songs, concerts · 🎵 🎶 🎼 🎹 🎸 🎻 🎷 🥁
+- Star: awards, highlights, favourites · ⭐ 🌟 🌠 💫 🏆 🏅 🥇
+- Crown: champions, premium, VIPs · 👑
+- Gift: gifts, rewards, benefits · 🎁 🎀
+- Gem: jewels, values, luxury · 💎 💍
+- Kite: play, games, hobbies · 🪁
+- Camera: photos, photography, screenshots · 📷 📸
+- Ticket: tickets, events, bookings · 🎫 🎟️
+- Bell: alerts, reminders, incidents · 🔔 🛎️ 🔕 🚨
+- Calendar: planning, schedules, meetings · 📅 📆 🗓️ ⏰ ⏱️ ⏲️ ⌛ ⏳ 🕐
+- Target: goals, OKRs, priorities · 🎯 🥅 🏹
+- Tree: organisation, structure, hierarchy · 🏢 🏬
+- Help: support, help centre, service · 🎧 🛟 🆘 ❓ ❔ ⛑️ 🙋 💁
+- Mail: email, newsletters, post · 📧 ✉️ 📨 📩 📬 📭 📮 📫 📪 💌 📤 📥
+- People: teams, hiring, customers · 👥 👤 🧑 🤝 🫂 👫 👬 👭 👪 🙌 👋
+- Shield: security, privacy, safety · 🛡️ 🔒 🔐 🔏 🔓
+- Layout: layouts, pages, templates · 🪟
+- Type: typography, fonts, wording · 🔤 🔠 🔡 🔣 🅰️
+- Palette: brand, colour, themes · 🎨 🌈 🧑‍🎨
+- Video: video, film, recordings · 🎬 🎥 📹 📽️ 📺 🎞️
+- Ruler: measuring, sizing, estimates · 📏 📐
+- Sound: audio, podcasts, talks · 🎙️ 🎤 🔊 🔉 🔈 📻 🎚️ 🎛️ 🧑‍🎤
+- Screen: apps, devices, presentations · 🖥️ 📱 📲
+- Cursor: interaction, UX, prototypes · 🖱️ 👆 🖲️
+- Robot: AI, agents, bots · 🤖 🧠 👾 🦾
+- Megaphone: marketing, announcements, comms · 📣 📢 📯
+- Magnifier: research, search, reviews · 🔍 🔎 👀 👁️ 🕵️ 🔭
+- Flask: experiments, science, labs · 🧪 ⚗️ 🔬 🧫 🧬 🥼 🧑‍🔬
+- Bug: bugs, quality, testing · 🐛 🐞 🪲 🐜 🕷️ 🦟 🪳
+- Gear: operations, settings, tools · ⚙️ 🛠️ 🔧 🔨 ⚒️ 🧰 🔩 🪛 🪚 ⛏️ 🏭 🏗️ 🧑‍🔧 🧑‍🏭
+- Coin: money, billing, finance · 💰 💵 💶 💷 💴 💸 💳 🪙 🏦 🧾 💲 🤑 🏷️ 🛒 🛍️ 🧮
+- Scales: legal, compliance, policy · ⚖️ 🏛️ 📜 🧑‍⚖️
+- Plain folder: everything else, no picture · 📁 📂 🗂️ 🗃️ 📎 🖇️
+
+Any other sticker: the plain folder.
