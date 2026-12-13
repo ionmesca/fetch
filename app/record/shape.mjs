@@ -516,13 +516,14 @@ export function toPage(raw, opts = {}) {
   }
 
   const named = new Set([...items.flatMap((t) => [...t.people, t.start.to]), ...closed.flatMap((x) => [...x.people, x.moved?.who])].filter(Boolean));
-  const people = Object.fromEntries([...named].filter((n) => directory[n]).map((n) => [n, directory[n]]));
+  const mine = person && directory[first(person)] ? first(person) : person; // the person's own key in the directory: their picture is theirs too
+  const people = Object.fromEntries([...named, mine].filter((n) => directory[n]).map((n) => [n, directory[n]]));
   const areas = areaStickers([...todos, ...past]); // an area only earlier done work is in keeps its sticker too
   const readAt = opts.readAt || nowAt.toISOString();
   const run = runOf(raw.runs || []);
   return {
     today: t0, dateLine: dayLabel(t0), now: nowAt.getHours() * 60 + nowAt.getMinutes(), asOf: `${dayLabel(keyOf(readAt))}, ${tm(readAt)}`,
-    items, ended, days: everyDay.slice(0, 5), done, ahead: everyDay.slice(5), readTo, closed, met, people, areas, run, me: person || null,
+    items, ended, days: everyDay.slice(0, 5), done, ahead: everyDay.slice(5), readTo, closed, met, people, areas, run, me: mine || null,
   };
 }
 

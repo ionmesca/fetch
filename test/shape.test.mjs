@@ -145,6 +145,10 @@ test('activity: the trail in order, the latest as the reason, the person\'s own 
   const row = raw.todos.find((r) => r.Title === 'Tidy the icon set'), said = { ...raw.events.find((e) => e.Kind === 'Source activity'), url: 'https://www.notion.so/eeee', 'To-do': JSON.stringify([row.url]), Who: PERSON };
   const mine = toPage({ todos: [row], events: [said] }, { person: PERSON }).items[0];
   assert.equal(mine.trail.length, 1); assert.equal(mine.trail[0].who, 'You'); assert.equal(mine.unread, false); assert.equal(mine.act, null);
+  // the person's own picture: `me` is their key in the directory, and the directory's entry comes with the page
+  const known = toPage({ todos: [row], events: [said] }, { person: PERSON, directory: { Robin: { name: 'Robin', title: 'Designer', img: 'data:,' } } });
+  assert.equal(known.me, 'Robin'); assert.equal(known.people.Robin.img, 'data:,');
+  assert.equal(toPage({ todos: [row], events: [said] }, { person: PERSON }).me, PERSON, 'no directory: the name as written');
   assert.equal(D.ended.find((x) => x.title === 'Ship the button states').trail.at(-1).who, 'Fetch');
   const seen = toPage(windowed(), { person: PERSON, seen: { [t.id]: '2026-12-04T09:00:00Z' } });
   assert.equal(seen.items.find((x) => x.id === t.id).unread, false);
