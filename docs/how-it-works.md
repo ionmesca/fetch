@@ -46,7 +46,7 @@ today. Type to find a to-do, including finished work, or pick a person to go thr
 
 - **Work** opens with Focus. Switch to Person, Area or Priority, or turn on Work type and Status in List controls.
   Drag a grip or use its arrow keys to move a pill. Choose a starting group, sort within groups or turn on latest activity.
-  Hover over Work or tap it to see open work by area. Find Waiting on others in Focus or Status.
+  Hover over Work or tap it to see open work by the grouping you chose. Find Waiting on others in Focus or Status.
   Search for Quick wins or For agents to go through those to-dos.
 - **Plan ahead** shows five working days by the hour, with earlier and later weeks a press away.
   No time yet groups to-dos by Area, Status or Work type. Open a to-do and press its plan to pick a day, start

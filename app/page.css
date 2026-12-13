@@ -1648,13 +1648,23 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .stats-track{display:flex;gap:var(--ls-border-m);height:var(--ls-space-s);margin-block:var(--ls-space-s) var(--ls-space-m);border-radius:var(--ls-radius-full);overflow:hidden}
 .stats-track i{min-width:var(--ls-border-m);border-radius:var(--ls-radius-xs)}
 .stats-key{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ls-space-s) var(--ls-space-l)}
-.stats-key>span{display:flex;align-items:center;gap:var(--ls-space-xs);min-inline-size:0;color:var(--ls-neutral-9)}
-.stats-key>span>span:not(.area-m){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats-key>*{display:flex;align-items:center;gap:var(--ls-space-xs);min-inline-size:0;color:var(--ls-neutral-9)}
+.stats-key>*>span:not(.area-m,.stats-m){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stats-key .area-m{flex:none;--art:var(--ls-leading-m)}
+/* Work's title: a line of the key is its group's mark in one slot, the name and the count, and is pressed to reach
+   the group; the same track sits small beside the open count, quiet until the title is pointed at. */
+.stats-m{flex:none;display:inline-grid;place-items:center;inline-size:var(--ls-leading-m);block-size:var(--ls-leading-m)}
+.stats-key>button{appearance:none;border:0;background:none;font:inherit;text-align:start;cursor:pointer;margin:calc(-1 * var(--ls-space-xxs));padding:var(--ls-space-xxs);border-radius:var(--ls-radius-s);transition:background-color var(--ls-hover-out)}
+.stats-key>button:active{background:var(--ls-quiet-strong)}
+.stats-key[data-long]{grid-template-columns:minmax(0,1fr)}
+/* The small track gives way before the title does: beside a long count in a narrow bar it shortens, then is gone. */
+.glance-trigger .set-name{flex:none}
+.stats-track[data-mini]{flex:0 1 auto;inline-size:var(--ls-space-xxl);min-inline-size:0;align-self:center;block-size:calc(var(--ls-space-xxs) + var(--ls-border-s));margin:0 0 0 var(--ls-space-xxs);gap:var(--ls-border-s)}
+.stats-track[data-mini] i{min-width:var(--ls-border-s);border-radius:0}
 .stats-key b{margin-inline-start:auto;color:var(--ls-neutral-10)}
 @media (max-width:360px){
   .stats-key{font-size:var(--ls-text-xs);column-gap:var(--ls-space-s)}
-  .stats-key>span{gap:var(--ls-space-xxs)}
+  .stats-key>*{gap:var(--ls-space-xxs)}
   .stats-key .area-m{--art:var(--ls-leading-s)}
 }
 @media (prefers-reduced-motion:no-preference){
@@ -1814,7 +1824,7 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
   .pill-rows:has([data-moving]) .pref:not([data-moving]){transition:transform var(--ls-hover-in) var(--ls-ease-large)}
   :root:not([data-keyboard]) .slot-pill{transition:background-color var(--ls-hover-in),color var(--ls-hover-in)}
 }
-:root[data-keyboard] :is(.choice:has(:focus-visible) i,.segments .choice:has(:focus-visible),.reorder:focus-visible,.glance-trigger:focus-visible){outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
+:root[data-keyboard] :is(.choice:has(:focus-visible) i,.segments .choice:has(:focus-visible),.reorder:focus-visible,.glance-trigger:focus-visible,.stats-key>button:focus-visible){outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
 :root[data-keyboard] .segments .choice:has(:focus-visible) i{outline:none}
 .pool .poolrow[aria-current=true]{background:var(--ls-quiet-strong)}
 :root:not([data-keyboard]) :is(.pick,.option,.pref button,.pills button,.poolrow,.bh-fold):active{scale:97%}
@@ -1823,6 +1833,7 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
 }
 @media (hover:hover) and (pointer:fine){
   .pref:hover,.pool .poolrow:hover,.glance-trigger:hover{background:var(--ls-quiet)}
+  .stats-key>button:hover{background:var(--ls-quiet);transition-duration:var(--ls-hover-in)}
   .bands .bh .k-button:hover{background:var(--ls-neutral-1);color:var(--ls-neutral-10)}
 }
 :root:not([data-keyboard]) :is(button,input,select,a,h1,h2,[tabindex]):focus,:root:not([data-keyboard]) .row:has(.row-t:focus){outline:none}

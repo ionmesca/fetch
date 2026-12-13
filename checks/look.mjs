@@ -282,9 +282,19 @@ say('the Work bar has only ghost actions and no list menu', await page.evaluate(
   !document.querySelector('[data-menu=sets]') && [...document.querySelectorAll('.vh-actions button:not(.options *)')].every(b => b.matches('.k-button[data-variant=ghost]'))));
 if (!phone) {
   await page.locator('.glance-trigger').hover(); await w();
-  say('the title shows one track accounting for every open row', await page.locator('#glance').isVisible() &&
-    await page.evaluate(() => [...document.querySelectorAll('.stats-key b')].reduce((n,b) => n + Number(b.textContent),0) === parseInt(document.querySelector('.set-count').textContent)));
-  await page.keyboard.press('Escape'); await page.mouse.move(700,500);
+  say('the title shows one track accounting for every open row, by the grouping chosen: a line a group, with its mark', await page.locator('#glance').isVisible() &&
+    await page.evaluate(() => { const lines = [...document.querySelectorAll('#glance .stats-key > button')], heads = [...document.querySelectorAll('.bands > .band .bh-fold')];
+      return lines.reduce((n, b) => n + Number(b.querySelector('b').textContent), 0) === parseInt(document.querySelector('.set-count').textContent) && document.querySelector('#glance strong').textContent.endsWith(' open by focus') &&
+        lines.length === heads.length && lines.every((b, i) => b.dataset.arg === heads[i].dataset.arg && b.querySelector(':scope > span:not(.stats-m)').textContent === heads[i].querySelector('.bh-n').textContent && b.querySelector('.stats-m').firstElementChild.className === heads[i].children[1].className); }));
+  say('the same track sits small beside the open count, in the colours the page draws each group in', await page.evaluate(() => { const tone = (el) => [...el.children].map((i) => `${i.style.flexGrow} ${getComputedStyle(i).backgroundColor}`).join(), mini = document.querySelector('.glance-trigger .stats-track[data-mini]'), box = mini.getBoundingClientRect(), count = document.querySelector('.set-count').getBoundingClientRect();
+    const paint = (sel) => { const el = document.querySelector(sel), s = getComputedStyle(el); return s.boxShadow.match(/rgba?\([^)]+\)/)?.[0] || s.color; }, seg = [...mini.children].map((i) => getComputedStyle(i).backgroundColor);
+    return tone(mini) === tone(document.querySelector('#glance .stats-track')) && box.width >= 40 && box.width <= 56 && box.height >= 4 && box.height <= 6 && box.left > count.right && mini.getAttribute('aria-hidden') === 'true' &&
+      seg[0] === getComputedStyle(document.querySelector('.row-due[data-over]')).color && seg[2] === paint('.bh-fold[data-arg="work:focus:flight"] .st') && seg[4] === paint('.bh-fold[data-arg="work:focus:waiting"] .st'); }));
+  await page.locator('#glance .stats-key > button').last().click(); await w(500);
+  say('a line of the key goes to its group: the card put away, the group unfolded and brought up the list', await page.evaluate(() => { const fold = document.querySelector('.bands > .band:last-of-type .bh-fold'), list = document.querySelector('.bands');
+    return !document.querySelector('#glance').matches(':popover-open') && fold.getAttribute('aria-expanded') === 'true' && list.scrollTop > 0 && fold.getBoundingClientRect().bottom <= list.getBoundingClientRect().bottom; }));
+  await page.locator('.bands > .band:last-of-type .bh-fold').click(); await w(); await page.evaluate(() => { document.querySelector('.bands').scrollTop = 0; });
+  await page.mouse.move(700,500);
   await page.locator('.bands .row .row-t').first().click(); await w();
   await page.locator('[data-menu=controls]').click(); await w();
   const grip = page.locator('.pref[data-key=focus] .reorder');
@@ -687,6 +697,7 @@ if (!phone) {
 await activity();
     say('with the latest activity on, its line says who spoke with their doodle, the same one their heading wears', await page.evaluate(() => { const h = [...document.querySelectorAll('.bh')].find((b) => b.querySelector('.bh-n').textContent === 'Juno')?.querySelector('.doodle'), said = document.querySelector('.row-who[title="Juno Brandt"] .doodle'); return !!h && !!said && h.outerHTML === said.outerHTML; }) && (await page.locator('.row-act .row-src').count()) > 3);
 await activity();
+    say('the title’s breakdown follows the grouping: by person, a face a line, and Just me last', await page.evaluate(() => { const lines = [...document.querySelectorAll('#glance .stats-key > button')]; return document.querySelector('#glance strong').textContent.endsWith(' open by person') && lines.length > 3 && lines.slice(0, -1).every((b) => b.querySelector('.stats-m .k-avatar')) && lines.at(-1).textContent.startsWith('Just me') && lines.at(-1).dataset.arg === 'work:person:'; }));
     await groupBy('area');
     say('grouped by area, each heading wears its area’s folder', (await page.locator('.bh .area-m .folder').count()) >= (await page.locator('.bands > .band .bh').count()) - (await page.locator('.bh', { hasText: 'No area' }).count()));
     await groupBy('type');

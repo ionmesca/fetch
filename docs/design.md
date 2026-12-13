@@ -27,9 +27,13 @@ record cannot say (a run that has not happened, a list it could not read), the p
 ## Work
 
 All three bars use a small title and quiet actions. Work and its open count share a baseline.
-Hover, focus or tap Work for a track of all open to-dos by area. Segment width shows the count, its colour
-matches the folder, and the key names every area, including work with no area. Escape dismisses the card.
-The count stays the same when the ball filters the list. An area opened from Search or Track progress
+Beside the open count a small track shows the shape of the open work by the grouping chosen (decided 13 Dec 2026;
+it was by area alone, and only in the card). Hover, focus or tap Work for the same track whole, with a key: a line a
+group, its mark, name and count, in the list's order. Segment width shows the count. Its colour is the one the page
+already draws the group in: an area's folder paper, a person's doodle paper, the late flag's red, the ink of the today
+sun, each state's box; Priority and Work type have no hue on the page, so they run from ink to pale. A group with no
+value is pale grey. Pressing a line of the key unfolds that group and brings it to the top of the list (clearing the
+ball's filter). Escape dismisses the card. The count stays the same when the ball filters the list. An area opened from Search or Track progress
 keeps its own name, folder, count and clear button.
 
 The sliders appear with the grouping pills. Focus, Person, Area and Priority start visible. Work type and Status

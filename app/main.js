@@ -10,7 +10,7 @@ import { toast } from '../vendor/kit/components/toast/behaviour.js';
 import { DAY_END, DAY_START, addDays, busyMinutes, dayLong, dayShort, daysApart, earlierPages, fit, hm, isWorkday, keyOf as dayKey, nextWorkday, parseSnooze, span, whenText, workdayFrom } from './days.mjs';
 import { IMPACT, LEVELS, shelfFit, waited } from './signals.mjs';
 import { RANGES, STATES, bundled, closedIn, marksOf, progressOf, rangeOf, startOf, unitFor } from './progress.mjs';
-import { palette, DOODLES, MOTIF_NAMES, THEMES, doodle, doodleAt, folder, folderOf, hash, jacket } from './sets.mjs';
+import { palette, DOODLES, MOTIF_NAMES, THEMES, doodle, doodleAt, doodlePaper, folder, folderOf, hash, jacket } from './sets.mjs';
 import { playPup } from './play.mjs';
 import { fetchedOf, isOpeningDay, lookOf, nothingFetched, toolsOf } from './fetched.mjs';
 import * as edit from './changes.mjs';
@@ -1115,24 +1115,42 @@ function sideMoment(f, bands = bandsOf(scope(f))) {
   }
   return note(titleOf(next), 'Start here. ' + why(next));
 }
-// Each segment takes its folder’s paper colour and its share of the total.
+/** A track of parts, each { n, paper }: a segment takes its part's colour and its share of the total. `mini` is the
+ * same track small, beside a count. */
+const trackBar = (parts, mini = false) => `<${mini ? 'span' : 'div'} class="stats-track"${mini ? ' data-mini' : ''} aria-hidden="true">${parts.map(({ n, paper }) => `<i style="flex:${n};background:${paper}"></i>`).join('')}</${mini ? 'span' : 'div'}>`;
+/** The track with its key under it: a line a part, its mark, name and count, two lines abreast, or one where a name
+ * is long (Ready or planned today). A part with `go` (a group's key) is pressed to reach that group in the list. */
 function statsTrack(parts) {
-  const bar = parts.map(({ n, paper }) => `<i style="flex:${n};background:${paper}"></i>`).join('');
-  const key = parts.map(({ n, label, art }) => `<span>${art}<span>${esc(label)}</span><b>${num(n)}</b></span>`).join('');
-  return `<div class="stats-track" aria-hidden="true">${bar}</div><div class="stats-key">${key}</div>`;
+  const line = ({ n, label, art }) => `${art}<span>${esc(label)}</span><b>${num(n)}</b>`;
+  const key = parts.map((p) => (p.go == null ? `<span>${line(p)}</span>` : `<button type="button" data-do="togroup" data-arg="${esc(p.go)}">${line(p)}</button>`)).join('');
+  return `${trackBar(parts)}<div class="stats-key"${parts.some((p) => p.label.length > 18) ? ' data-long' : ''}>${key}</div>`;
 }
-function workTitle() {
+/* A group's colour in the title's breakdown: the one the page already draws it in. An area has its folder's paper and
+   a person their doodle's; Focus and Status take their marks' colours (the late flag's red, the ink of the today sun,
+   each state's box); Priority has no hue on the page, so its levels run from the bars' ink to pale, and so do the
+   kinds of work, largest first. What has no value is pale grey. */
+const TONE = { due: 'var(--ls-danger)', ready: 'var(--ls-neutral-9)', flight: 'var(--ls-cat-2)', todo: 'var(--ls-neutral-7)', waiting: 'var(--ls-warning)', maybe: 'var(--ls-neutral-5)',
+  high: 'var(--ls-neutral-9)', medium: 'var(--ls-neutral-7)', low: 'var(--ls-neutral-6)' };
+function toneOf({ by, id }, i, n) {
+  if (!id) return 'var(--ls-neutral-5)';
+  if (by === 'area') return palette[folderNo(id) % palette.length][1];
+  if (by === 'person') return doodlePaper(D.people[id]?.name || id);
+  if (by === 'type') return `color-mix(in srgb,var(--ls-neutral-8) ${Math.round(100 - (100 * i) / Math.max(1, n - 1))}%,var(--ls-neutral-5))`;
+  return TONE[id];
+}
+/** Work's title: the open count, and the open work's shape by the grouping chosen, small beside the count and whole
+ * in the card the title opens (the same groups as the list's, with their marks; a line goes to its group). An area
+ * opened on its own keeps its name, folder and count. `bands` is the list's own groups when it lists every open
+ * to-do, so they are grouped once. */
+function workTitle(bands) {
   const open = DB.items.filter(live);
-  const title = (label, n) => `<span class="set-name">${esc(label)}</span> <span class="set-count">${num(n)} open</span>`;
+  const title = (label, n, shape = '') => `<span class="set-name">${esc(label)}</span> <span class="set-count">${num(n)} open</span>${shape}`;
   if (S.area) return `<h1>${areaMark(S.area)}${title(S.area, scope().length)}</h1>`;
-  const areas = new Map();
-  for (const t of open) areas.set(t.area || '', (areas.get(t.area || '') || 0) + 1);
-  const parts = [...areas].sort((a,b) => b[1] - a[1]).map(([name,n]) => ({
-    n, label: name || 'No area', art: areaMark(name) || icon('folder'),
-    paper: name ? palette[folderNo(name) % palette.length][1] : 'var(--ls-neutral-6)'
-  }));
-  return `<h1><button type="button" class="glance-trigger" aria-expanded="false" aria-controls="glance" aria-describedby="glance">${title('Work', open.length)}</button></h1>
-    <div popover="manual" id="glance" class="glance-card k-material-float"><strong>${num(open.length)} open${open.length ? ' by area' : ''}</strong>${open.length ? statsTrack(parts) : ''}</div>`;
+  const groups = bands || bandsOf(open);
+  const parts = groups.map((g, i) => ({ n: g.items.length, label: g.label, paper: toneOf(g, i, groups.length), go: g.key,
+    art: `<span class="stats-m">${signOf(g) || (g.by === 'area' ? icon('folder') : `<i class="meter-k" style="background:${toneOf(g)}"></i>`)}</span>` }));
+  return `<h1><button type="button" class="glance-trigger" aria-expanded="false" aria-controls="glance" aria-describedby="glance">${title('Work', open.length, open.length ? trackBar(parts, true) : '')}</button></h1>
+    <div popover="manual" id="glance" class="glance-card k-material-float"><strong>${num(open.length)} open${open.length ? ` by ${GROUPS[S.group].toLowerCase()}` : ''}</strong>${open.length ? statsTrack(parts) : ''}</div>`;
 }
 // Reading a summary never moves focus off the title. Allow crossing the small gap to the card.
 let glanceTimer;
@@ -1173,7 +1191,7 @@ window.addEventListener('resize', () => glance(false));
 function workHead(f, bands) {
   const pupButton = !S.phone && innerWidth > 1100 ? '' : picker('moment', 'List summary', pup('pup'), sideMoment(f, bands), 'moment');
   const filter = S.area ? iconBtn('Clear area', 'cleararea', '', icon('xmark')) : fetchedButton(f);
-  return `<header class="vh merged work-head">${pupButton}${workTitle()}<div class="vh-actions">${filter}${scope(f).length ? controls('work') : ''}</div></header>`;
+  return `<header class="vh merged work-head">${pupButton}${workTitle(S.fetched ? null : bands)}<div class="vh-actions">${filter}${scope(f).length ? controls('work') : ''}</div></header>`;
 }
 /** One group of Work: its heading (the fold, its mark, name and count), then its rows. Go through is words alone at
  * the heading's end; where a pointer hovers it shows with the pointer or keyboard focus on the heading (page.css), in
@@ -2657,6 +2675,9 @@ const RUN = {
   calday: (a) => { S.calDay = calGoing = Number(a); const el = document.querySelector('.cal-days'); el?.scrollTo({ left: rtl() * S.calDay * el.clientWidth, behavior: duration('large') && !keyed() ? 'smooth' : 'auto' }); markCalDay(); },
   cleararea: () => { S.area = S.sel = S.cur = null; render(); },
   group: a => { S.groupChosen = true; S.group = a; render(); },
+  // from the title's breakdown: the line's group, unfolded and brought to the top of the whole list; a press from the
+  // keyboard takes focus to the group's heading
+  togroup: (a) => { glance(false); S.fetched = false; S.shut[a] = false; render(); document.querySelector(`ui-collapsible[data-fold="shut"][data-key="${CSS.escape(a)}"]`)?.closest('.band')?.scrollIntoView({ block: 'start' }); if (keyed()) focusSoon(`.bh-fold[data-arg="${CSS.escape(a)}"]`); },
   poolgroup: a => { S.poolByChosen = true; S.poolBy = a; render(); },
   range: (a) => {
     if (RANGES[a] && a !== S.range) { S.range = a; S.pr = { folder: null, proof: false, more: false }; delete S.more.pf; prTop = 0; SRC.setPref('range', a); setRange(); }
