@@ -585,6 +585,28 @@ say('what was seen is kept in the page\'s private store with the person\'s other
   say('and goes to its area in Work, which keeps its folder', (await text('.set-name')) === area && (await page.locator('.vh h1 .area-m .folder').count()) === 1);
   await page.keyboard.press('3'); await w(700);
 }
+{
+  // there and back: a work type's card leads to Work grouped by type with that type's group open at the top of the list, and coming back the sheet is where it was left
+  const row = page.locator('.wing').nth(1).locator('.wg-row').nth(2), type = (await row.locator('.wg-name').textContent()).trim();
+  await pin(row); const left = await page.evaluate(() => document.querySelector('.sheet.prog').scrollTop);
+  await card.locator('[data-do="go"]').click(); await w(600);
+  const there = await page.evaluate((type) => { const b = [...document.querySelectorAll('.bands .band')].find((x) => x.querySelector('.bh-n')?.textContent.trim() === type), list = document.querySelector('.bands').getBoundingClientRect(); return { open: b?.querySelector('.bh-fold')?.getAttribute('aria-expanded') === 'true', rows: b?.querySelectorAll('.row').length || 0, top: b ? Math.round(b.getBoundingClientRect().top - list.top) : -1 }; }, type);
+  say(`"See it in Work" from a work type lands on that type's group, open and at the top of the list (${type})`, there.open && there.rows > 0 && there.top >= 0 && there.top < 80);
+  await page.keyboard.press('3'); await w(700);
+  const back = await page.evaluate(() => ({ top: document.querySelector('.sheet.prog').scrollTop, card: document.getElementById('pcard').hasAttribute('data-pinned') && document.getElementById('pcard').matches(':popover-open') }));
+  say(`back from Work, Track progress is where it was left (${Math.round(left)} px down), with no card pinned`, left > 500 && Math.abs(back.top - left) < 2 && !back.card);
+  await page.mouse.move(700, 70); await w(300);
+}
+{
+  // the states of a drawing: under the pointer, held, pinned; and what is no button does not answer like one
+  const stk = page.locator('.shelf .stk').nth(2); await stk.scrollIntoViewIfNeeded(); const b = await stk.boundingBox(), scale = () => stk.locator('.tile').evaluate((x) => Number(getComputedStyle(x).scale) || 1), fill = () => stk.evaluate((x) => getComputedStyle(x).backgroundColor);
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 3 }); await w(500); const over = await scale(), bare = await fill();
+  await page.mouse.down(); await w(300); const held = await scale(); await page.mouse.up(); await w(400); const pinned = await scale(), under = await fill();
+  say(`a sticker held down gives a little (${held}), unlike one under the pointer (${over}) or pinned (${pinned}), and a pinned one has the quiet fill`, held < 1 && over > 1 && pinned > 1 && under !== bare && under !== 'rgba(0, 0, 0, 0)');
+  await away();
+  say('the Start stack, which has no card, does not answer the pointer like a button', await page.evaluate(() => { const li = document.querySelector('.stacks li.pt:not([data-before])'); return !!li && getComputedStyle(li).cursor === 'default'; }));
+  say('the sheet has no rim layer that scrolls through its content, and its closing tools say what their number is', await page.evaluate(() => { const s = document.querySelector('.sheet.prog'), t = document.querySelector('.pg-wins .tally'); return getComputedStyle(s, '::before').content === 'none' && getComputedStyle(s, '::after').content === 'none' && (!t || t.querySelectorAll('.tally-b').length > 1 || /^[\d,]+ closed in$/.test(t.querySelector('.tally-w')?.textContent.trim() || '')); }));
+}
 const rescue = page.locator('.pg-old [data-do="walkold"]');
 if (await rescue.count()) { const n = Number((await rescue.getAttribute('aria-label')).match(/\d+/)[0]); await rescue.click(); await w(); say(`the oldest ${n} become a walk to go through`, (await page.locator('.hello.chunk').count()) === 1 && (await page.locator('.index .ix').count()) === n); await shot('walk-oldest'); }
 await page.keyboard.press('Escape'); await w(); await page.keyboard.press('3'); await w();

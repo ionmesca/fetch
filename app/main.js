@@ -1257,7 +1257,8 @@ const toolTitle = (t) => { const l = logoLabel(t); return l && l !== t ? l : Str
 const toolWord = (t) => (t ? toolTitle(t) : 'Elsewhere');
 /** Whether a working day was focused: a green dot, or an amber ring for a scattered one. */
 const fdot = (f) => `<i class="fdot" data-focus="${f.focused ? 'focused' : 'scattered'}"></i>`;
-const focusWords = (f) => `${f.focused ? 'Focused' : 'Scattered'}: ${plural(f.meetings, 'meeting')}, ${span(f.free)} free at most, ${f.switches === 1 ? '1 switch' : `${num(f.switches)} switches`} between areas`;
+const focusFacts = (f) => [plural(f.meetings, 'meeting'), `${span(f.free)} free at most`, f.switches === 1 ? '1 switch' : `${num(f.switches)} switches`];
+const focusWords = (f) => { const [met, free, sw] = focusFacts(f); return `${f.focused ? 'Focused' : 'Scattered'}: ${met}, ${free}, ${sw} between areas`; };
 const TILT = [-7, 5, -3, 8, -5, 3, -8, 6];
 const dayOn = (k) => (k === D.today ? 'Today' : dayShort(k));
 const ageWords = (age) => (age == null ? 'Age unknown' : age ? `${plural(age, 'day')} open` : 'New today');
@@ -1272,15 +1273,16 @@ const cardAttrs = (key, label, first = null) => ` data-card="${esc(key)}" aria-e
  * one done before that opens in Work too, as what was recorded of it, read only (RUN.completed). `lead` goes before the title, `meta` after it. */
 const todoAt = (x) => (x.id && !x.key ? `data-do="open" data-id="${esc(x.id)}"` : `data-do="completed" data-arg="${esc(x.key)}"`);
 const todoLink = (x, { lead = '', meta = '' } = {}) => `<button type="button" class="todo-l" ${todoAt(x)}>${lead}<span class="todo-w"><span class="todo-t">${esc(x.title)}</span>${meta}</span>${icon('chevron-right')}</button>`;
-/** To-dos as their stickers in a row, each a link to its to-do, its title on hover; past `cap`, how many more. */
-const strip = (items, cap = 8) => (items.length ? `<div class="strip">${items.slice(0, cap).map((x) => `<button type="button" class="strip-l" ${todoAt(x)} title="${esc(x.title)}" aria-label="Open ${esc(x.title)} in Work">${tile(x)}</button>`).join('')}${items.length > cap ? `<span class="soft">+${num(items.length - cap)}</span>` : ''}</div>` : '');
+/** To-dos as their stickers in a row, each a link to its to-do, its title on hover; past `cap`, how many more. `big`:
+ * a day's few, larger, each with the mark of the tool it is known to have been closed in. */
+const strip = (items, cap = 8, big = false) => (items.length ? `<div class="strip"${big ? ' data-big' : ''}>${items.slice(0, cap).map((x) => `<button type="button" class="strip-l" ${todoAt(x)} title="${esc(x.title)}" aria-label="Open ${esc(x.title)} in Work">${tile(x)}${big && closedIn(x) ? coin(closedIn(x)) : ''}</button>`).join('')}${items.length > cap ? `<span class="soft">+${num(items.length - cap)}</span>` : ''}</div>` : '');
 /** One number against another on Work's own track (statsTrack): done against open, asked against started. */
 const meter = (a, b) => statsTrack([a, b].map(([n, label, paper]) => ({ n, label, art: `<i class="meter-k" style="background:${paper}"></i>`, paper })));
 const GREEN = 'var(--ls-success)', GREY = 'var(--ls-neutral-5)';
 const chips = (list) => (list.length ? `<div class="chips">${list.join('')}</div>` : '');
 const stateChip = (k, n) => chip(pic(k), `${num(n)} ${NAME[k]}`);
 /** Tools with their counts on one line: where a day's to-dos came in from, where they were closed. */
-const toolRow = (pairs) => `<span class="tool-row">${pairs.map(([t, l]) => `<span title="${esc(toolWord(t))}">${coin(t)}${num(l.length)}</span>`).join('')}</span>`;
+const toolRow = (pairs, rest = 0) => `<span class="tool-row">${pairs.map(([t, l]) => `<span title="${esc(toolWord(t))}">${coin(t)}${num(l.length)}</span>`).join('')}${rest > 0 ? `<span class="soft">${num(rest)} unknown</span>` : ''}</span>`; // `rest`: how many of the count no tool is known for
 const byEntry = (list) => { const m = new Map(); for (const x of list) { const k = x.entry ?? x.fx?.entry ?? null; m.set(k, [...(m.get(k) || []), x]); } return [...m].sort((a, b) => b[1].length - a[1].length); };
 const byClosed = (list) => { const m = new Map(); for (const x of list) { const k = closedIn(x); if (k) m.set(k, [...(m.get(k) || []), x]); } return [...m].sort((a, b) => b[1].length - a[1].length); };
 const chunk = (list, u) => { const out = []; for (let i = 0; i < list.length; i += u) out.push(list.slice(i, i + u)); return out; };
@@ -1348,7 +1350,12 @@ function impactHelp() {
   return picker('impact', 'How impact is estimated', '<span aria-hidden="true">?</span>', `${rows}<hr><p>Fetch estimates impact from what changed for others. Hours don’t count.</p>`, 'impact-help');
 }
 /** Tools and their counts, each with its card: where the done to-dos were closed, where what came in came from. */
-const tally = (pairs, kind, words) => (pairs.length ? `<div class="tally" ${ROVE} role="group" aria-label="${words}. Arrow keys move between the tools.">${pairs.map(([t, l], i) => `<button type="button" class="tally-b"${cardAttrs(`${kind}:${t ?? ''}`, `${toolWord(t)}, ${num(l.length)}`, !i)}>${coin(t)}<b>${num(l.length)}</b></button>`).join('')}</div>` : '');
+const tally = (pairs, kind, words, lead = '') => {
+  if (!pairs.length) return '';
+  // `lead` says what the numbers count ("closed in"): before the one tool there is, or over several
+  const one = lead && pairs.length === 1, cols = pairs.length > 5 ? Math.ceil(pairs.length / 2) : 5; // on a narrow sheet: five equal columns, or two rows of six and more
+  return `<div class="tally" style="--n:${cols}" ${ROVE} role="group" aria-label="${words}. Arrow keys move between the tools.">${lead && !one ? `<span class="tally-w">${capFirst(lead)}</span>` : ''}${pairs.map(([t, l], i) => `<button type="button" class="tally-b"${one ? ' data-said' : ''}${cardAttrs(`${kind}:${t ?? ''}`, `${toolWord(t)}, ${num(l.length)}`, !i)}>${one ? `<span class="tally-w"><b>${num(l.length)}</b> ${lead}</span>${coin(t)}` : `${coin(t)}<b>${num(l.length)}</b>`}</button>`).join('')}</div>`;
+};
 /** The shelf's rule is signals.mjs's (SHELF, shelfFit): a sticker a to-do, 44 px until the tallest band needs it
  * smaller, then two abreast, then one sticker for 2, 5, 10… and a key that says so. A column's width is reckoned from
  * the window's (no layout is read to draw the page); the styles hold a sticker inside its column whatever it is. */
@@ -1384,7 +1391,7 @@ function winsHTML(P) {
   const words = n === 1 ? (top.key === 'none' ? '1 done, not rated' : `1 done, ${top.label.toLowerCase()} impact`) : P.spot || top.key === 'none' ? `${num(n)} done, ${many}` : capFirst(many);
   const shelf = cols[0]?.week ? weeksHTML(P) : cols.length > 7 ? shelfHTML(P, cols.slice(0, 7)) + shelfHTML(P, cols.slice(7)) : shelfHTML(P);
   const f = focus.known.length, key = `${f ? `<button type="button" class="fkey"${cardAttrs('focus:focused', `${num(focus.focused)} of ${plural(f, 'working day')} focused`, true)}>${fdot({ focused: true })}${num(focus.focused)} of ${plural(f, 'day')} focused</button>${f > focus.focused ? `<button type="button" class="fkey"${cardAttrs('focus:scattered', `${plural(f - focus.focused, 'working day')} scattered`, false)}>${fdot({ focused: false })}${num(f - focus.focused)} scattered</button>` : ''}` : ''}${shelfUnit > 1 && !cols[0]?.week ? `<span class="unit-key">${blank('')}1 sticker = up to ${num(shelfUnit)} done</span>` : ''}${cols.some((c) => c.before) ? '<span class="unit-key"><i class="hatch"></i>Before Fetch kept a record</span>' : ''}`;
-  return pagePart('wins', `<div class="pg-top"><div class="pg-say">${claim('wins', words, impactHelp())}</div>${tally(P.shelf.tools, 'tool', 'Where it was closed')}</div><div class="pg-pic">${shelf}</div>${key ? `<div class="fkeys" ${ROVE} role="group" aria-label="Focused and scattered days">${key}</div>` : ''}`, { wash: 'grey' });
+  return pagePart('wins', `<div class="pg-top"><div class="pg-say">${claim('wins', words, impactHelp())}</div>${tally(P.shelf.tools, 'tool', 'Where it was closed', 'closed in')}</div><div class="pg-pic">${shelf}</div>${key ? `<div class="fkeys" ${ROVE} role="group" aria-label="Focused and scattered days">${key}</div>` : ''}`, { wash: 'grey' });
 }
 
 /* ----- 3. the level and what was earned ----- */
@@ -1417,13 +1424,17 @@ function wingHTML(P, prop, named = {}) {
   // to scale (u over 1) a run is whole folders and the cut share of one more, with its exact count at its end
   const run = (list, side) => { const { whole, part } = marksOf(list.length, u); return `<span class="wg-run" data-side="${side}" data-n="${list.length}"${u > 1 ? ' data-scaled' : ''} aria-hidden="true"><span class="wg-m">${Array.from({ length: whole }, (_, i) => blank(list[i * u].area)).join('')}${part ? blank(list[whole * u].area, part) : ''}</span>${u > 1 && list.length ? `<b class="wg-n">${num(list.length)}</b>` : ''}</span>`; };
   const name = (r) => r.label || (prop === 'area' ? 'No area' : 'No type');
-  return `<div class="wing"><div class="wg-h" aria-hidden="true"><span>Done</span><b>${prop === 'area' ? 'Area' : 'Work type'}</b><span>Open</span></div><ul role="list" ${ROVE} aria-label="Done and open by ${prop === 'area' ? 'area' : 'work type'}. Arrow keys move between the rows.">${rows.map((r, i) => `<li><button type="button" class="wg-row"${r === named.done || r === named.open ? ` data-named="${[r === named.done ? 'done' : '', r === named.open ? 'open' : ''].join(' ').trim()}"` : ''}${cardAttrs(`${prop}:${r.label}`, `${name(r)}, ${num(r.done.length)} done, ${num(r.open.length)} open`, !i)}>${run(r.done, 'done')}<span class="wg-pivot">${prop === 'area' ? (r.label ? sticker(r.label) : '') : r.label ? `<span class="wg-type">${typeIcon(r.label)}</span>` : ''}<span>${esc(name(r))}</span></span>${run(r.open, 'open')}</button></li>`).join('')}</ul>${u > 1 ? `<p class="unit-key">${blank('')}1 folder = ${num(u)} to-dos</p>` : ''}</div>`;
+  return `<div class="wing"><div class="wg-h" aria-hidden="true"><span>Done</span><b>${prop === 'area' ? 'Area' : 'Work type'}</b><span>Open</span></div><ul role="list" ${ROVE} aria-label="Done and open by ${prop === 'area' ? 'area' : 'work type'}. Arrow keys move between the rows.">${rows.map((r, i) => `<li><button type="button" class="wg-row"${r === named.done || r === named.open ? ` data-named="${[r === named.done ? 'done' : '', r === named.open ? 'open' : ''].join(' ').trim()}"` : ''}${cardAttrs(`${prop}:${r.label}`, `${name(r)}, ${num(r.done.length)} done, ${num(r.open.length)} open${named.tag?.row === r ? `, ${named.tag.words.toLowerCase()}` : ''}`, !i)}>${run(r.done, 'done')}<span class="wg-pivot">${prop === 'area' ? (r.label ? sticker(r.label) : '') : r.label ? `<span class="wg-type">${typeIcon(r.label)}</span>` : ''}<span class="wg-name">${esc(name(r))}</span>${named.tag?.row === r ? `<small class="wg-tag">${named.tag.words}</small>` : ''}</span>${run(r.open, 'open')}</button></li>`).join('')}</ul>${u > 1 ? `<p class="unit-key">${blank('')}1 folder = ${num(u)} to-dos</p>` : ''}</div>`;
 }
 function compareHTML(P) {
   const rows = P.mix.area; if (!rows.length) return '';
   const name = (r) => r.label || 'No area', topDone = rows.filter((r) => r.done.length)[0], topOpen = rows.filter((r) => r.open.length).sort((a, b) => b.open.length - a.open.length)[0];
-  const words = topDone && topOpen ? (topDone === topOpen ? `Most done and most open in ${esc(name(topDone))}` : `Most done in ${esc(name(topDone))}, most open in ${esc(name(topOpen))}`) : topDone ? `Most done in ${esc(name(topDone))}` : `Most open in ${esc(name(topOpen))}`;
-  return pagePart('compare', `${claim('compare', words)}<div class="wings">${wingHTML(P, 'area', { done: topDone, open: topOpen })}${wingHTML(P, 'type')}</div>`);
+  // A name the claim cannot hold in two lines (a long one, or one unbroken word) is left out of it: the claim says the
+  // other half, and that area's row says "Most open" (or "Most done") itself.
+  const long = (r) => { const s = name(r); return s.length > 44 || s.split(/\s+/).some((w) => w.length > 20); };
+  const both = topDone && topOpen && topDone !== topOpen, tag = both && long(topOpen) && !long(topDone) ? { row: topOpen, words: 'Most open' } : both && long(topDone) && !long(topOpen) ? { row: topDone, words: 'Most done' } : null;
+  const words = tag ? (tag.row === topOpen ? `Most done in ${esc(name(topDone))}` : `Most open in ${esc(name(topOpen))}`) : topDone && topOpen ? (topDone === topOpen ? `Most done and most open in ${esc(name(topDone))}` : `Most done in ${esc(name(topDone))}, most open in ${esc(name(topOpen))}`) : topDone ? `Most done in ${esc(name(topDone))}` : `Most open in ${esc(name(topOpen))}`;
+  return pagePart('compare', `${claim('compare', words)}<div class="wings">${wingHTML(P, 'area', { done: topDone, open: topOpen, tag })}${wingHTML(P, 'type')}</div>`);
 }
 
 /* ----- 6. what came in: by the tool it came through, and by who started it, a coin a to-do ----- */
@@ -1479,6 +1490,8 @@ function oldHTML(P) {
 }
 
 /* ----- the cards: one for each object, built when it is shown from what the page last drew (PG) ----- */
+/** A name with nowhere to break (words run together) may break where a capital starts a word. */
+const breakable = (name) => esc(name).replace(/([a-z])([A-Z])/g, '$1<wbr>$2');
 const cardHead = (words, extra = '') => `<div class="pc-h"><strong>${words}</strong>${extra}${iconBtn('Close', 'prcard', '', icon('xmark'))}</div>`;
 const line = (html) => `<p class="pc-l">${html}</p>`;
 const links = (items, n = 2, o = () => ({})) => items.slice(0, n).map((x) => todoLink(x, o(x))).join('');
@@ -1500,14 +1513,14 @@ function cardHTML(key) {
   if (!P) return '';
   if (kind === 'folder') {
     const a = P.areas.find((x) => x.area === arg); if (!a) return '';
-    return `${cardHead(esc(a.area || 'No area'))}${a.people.length ? line(`${facesOf(a.people)}${esc(peopleWords(a.people))}`) : ''}${strip(a.done)}${meter([a.done.length, 'Done', GREEN], [a.open, 'Open', GREY])}${line(btn('Open folder', 'prfolder', '', { variant: 'secondary', size: 's', arg: a.area }))}`;
+    return `${cardHead(breakable(a.area || 'No area'))}${a.people.length ? line(`${facesOf(a.people)}${esc(peopleWords(a.people))}`) : ''}${strip(a.done)}${meter([a.done.length, 'Done', GREEN], [a.open, 'Open', GREY])}${line(btn('Open folder', 'prfolder', '', { variant: 'secondary', size: 's', arg: a.area }))}`;
   }
   if (kind === 'k') { const x = P.done.find((y) => y.key === arg); return x ? doneCard(x) : ''; }
   if (kind === 'g') { const [ck, tier, j] = arg.split(':'), c = P.shelf.cols.find((y) => y.key === ck), g = c && chunk(c.by[tier] || [], shelfUnit)[Number(j)]; return g ? `${cardHead(`${plural(g.length, 'to-do')} done ${esc(c.name)}`)}${strip(g)}${links(g)}${andMore(g)}` : ''; }
   if (kind === 'd') {
     const c = P.shelf.cols.find((y) => y.key === arg); if (!c) return '';
     const parts = IMPACT.map(([k, label]) => [label, c.by[k].length]).filter(([, n]) => n), f = c.focus, list = IMPACT.flatMap(([k]) => c.by[k]);
-    return `${cardHead(`${esc(c.title)} · ${num(c.items.length)} done`)}${list.length ? `${strip(list)}${chips(parts.map(([label, n]) => chip('', `${num(n)} ${label}`, { tilt: false })))}` : line('<span class="soft">Nothing done</span>')}${c.week ? (f.length ? line(`${fdot({ focused: true })}${num(f.filter((x) => x.focused).length)} of ${plural(f.length, 'day')} focused`) : '') : f[0] ? line(`<span class="pc-f">${fdot(f[0])}${esc(focusWords(f[0]))}</span>`) : ''}${links(list)}${andMore(list)}`;
+    return `${cardHead(`${esc(c.title)} · ${num(c.items.length)} done`)}${list.length ? `${c.week ? strip(list) : strip(list, 5, true)}${chips(parts.map(([label, n]) => chip('', `${num(n)} ${label}`, { tilt: false })))}` : line('<span class="soft">Nothing done</span>')}${c.week ? (f.length ? line(`${fdot({ focused: true })}${num(f.filter((x) => x.focused).length)} of ${plural(f.length, 'day')} focused`) : '') : f[0] ? `<div class="chips pc-facts"><span class="pc-f">${fdot(f[0])}${f[0].focused ? 'Focused' : 'Scattered'}</span>${focusFacts(f[0]).map((w) => chip('', w, { tilt: false })).join('')}</div>` : ''}${links(list)}${andMore(list)}`;
   }
   if (kind === 'tool') { const list = (P.shelf.tools.find(([t]) => t === arg) || [])[1] || [], who = [...new Set(list.flatMap((x) => x.people || []))]; return `${cardHead(`Closed in ${esc(toolTitle(arg))} · ${num(list.length)}`)}${strip(list)}${who.length ? line(`${facesOf(who, 6)}`) : ''}${links(list)}${andMore(list)}`; }
   if (kind === 'focus') {
@@ -1529,13 +1542,13 @@ function cardHTML(key) {
   if (kind === 'area' || kind === 'type') {
     const r = P.mix[kind].find((y) => y.label === arg); if (!r) return '';
     const name = r.label || (kind === 'area' ? 'No area' : 'No type'), clear = r.done.length && !r.open.length && r.label, list = r.done.length ? r.done : r.open;
-    return `${cardHead(`${kind === 'area' ? areaMark(r.label) : typeMark(r.label)}${esc(name)}`)}${meter([r.done.length, 'Done', GREEN], [r.open.length, 'Open', GREY])}${strip(r.done)}${clear ? line(`${drawn('broom')}Nothing left open`) : chips(STATES.filter((k) => r.parts[k]).map((k) => stateChip(k, r.parts[k])))}${links(list, 1, (x) => (x.key ? {} : { lead: pic(stateOf(x)) }))}${r.open.length && r.label ? line(ghost('See it in Work', 'go', { arg: `${kind}:${r.label}` })) : ''}`;
+    return `${cardHead(`${kind === 'area' ? areaMark(r.label) : typeMark(r.label)}<span>${breakable(name)}</span>`)}${meter([r.done.length, 'Done', GREEN], [r.open.length, 'Open', GREY])}${strip(r.done)}${clear ? line(`${drawn('broom')}Nothing left open`) : chips(STATES.filter((k) => r.parts[k]).map((k) => stateChip(k, r.parts[k])))}${links(list, 1, (x) => (x.key ? {} : { lead: pic(stateOf(x)) }))}${r.open.length && r.label ? line(ghost('See it in Work', 'go', { arg: `${kind}:${r.label}` })) : ''}`;
   }
   if (kind === 'src') { const list = (P.came.tools.find(([t]) => (t ?? '') === arg) || [])[1] || [], asked = list.filter((x) => x.origin === 'asked').length, own = list.filter((x) => x.origin === 'self-started').length; return `${cardHead(`${esc(toolWord(arg || null))} · ${num(list.length)} came in`)}${meter([asked, 'Asked of you', 'var(--ls-neutral-9)'], [own, 'You started', GREY])}${links(list, 2, (x) => ({ lead: x.key ? tile(x) : pic(stateOf(x)) }))}${andMore(list)}`; }
   if (kind === 'origin') { const list = P.came.origins[arg] || [], words = { asked: 'Asked of you', own: 'You started', unknown: 'Unknown who started it' }[arg]; return `${cardHead(`${words} · ${num(list.length)}`)}${line(toolRow(byEntry(list)))}${links(list, 2, (x) => ({ lead: x.key ? tile(x) : pic(stateOf(x)) }))}${andMore(list)}`; }
   if (kind === 'pt' || kind === 'net') {
     const p = kind === 'pt' ? P.pile.points[Number(arg)] : null, came = p ? p.came : P.pile.came, done = p ? p.done : P.pile.done, other = p ? p.other : P.pile.other;
-    const closed = byClosed(done), row = (n, words, pairs) => `<div class="pc-flow"><b>${num(n)} ${words}</b>${pairs.length ? toolRow(pairs) : ''}</div>`;
+    const closed = byClosed(done), row = (n, words, pairs) => `<div class="pc-flow"><b>${num(n)} ${words}</b>${pairs.length ? toolRow(pairs, n - sum(pairs.map(([, l]) => l.length))) : ''}</div>`;
     return `${cardHead(p ? `${esc(p.col.title)} · ${num(p.level)} open` : `${num(P.pile.then)} → ${num(P.pile.now)} open`)}${row(came.length, 'came in', byEntry(came))}${row(done.length, 'done', closed)}${other ? chips([chip('', `${signed(other)} unexplained`, { tilt: false })]) : ''}${links(done, 1, (x) => ({ lead: tile(x) })) || links(came.filter((x) => x.id && live(x)), 1, (x) => ({ lead: pic(stateOf(x)) }))}`;
   }
   if (kind === 'o' || kind === 'old') { const x = [...P.states.flatMap((s) => s.items)].find((y) => y.t.id === arg); return x ? openCard(x) : ''; }
@@ -1559,7 +1572,7 @@ function cardRoom(el) {
   const sheet = document.querySelector('.prog'); if (!el?.isConnected || !sheet) return null;
   const pane = sheet.getBoundingClientRect(), r = (el.closest('.pocket') || el).getBoundingClientRect(), gap = 8, tray = S.phone ? document.querySelector('.tray')?.getBoundingClientRect() : null;
   const top = pane.top + gap, end = Math.min(pane.bottom, tray?.top ?? Infinity) - gap, said = el.closest('.pg')?.querySelector('.claim'), block = said?.closest('.spot-say') || said;
-  return r.bottom < top || r.top > end ? null : { sheet, pane, r, gap, top, end, c: block && !el.contains(block) ? block.getBoundingClientRect() : null, up: sheet.scrollTop, down: sheet.scrollHeight - sheet.clientHeight - sheet.scrollTop };
+  return r.bottom < top || r.top > end ? null : { sheet, pane, r, gap, top, end, c: block && !el.contains(block) ? block.getBoundingClientRect() : null, under: el.matches('.sh-day'), up: sheet.scrollTop, down: sheet.scrollHeight - sheet.clientHeight - sheet.scrollTop };
 }
 /** The card's place, from the room read for it and its own size. The size is never read: a ResizeObserver hands it
  * over after each layout, before the frame is painted, so a card of a new size takes its true place in the same frame
@@ -1568,13 +1581,14 @@ let cardAt = null, cardBox = { w: 0, h: 0 }, cardRoomy = false; // cardRoomy: th
 function placeIt() {
   const card = $('pcard'), { w, h } = cardBox;
   if (!cardFor || !cardAt || !w) return;
-  const { sheet, pane, r, gap, top, end, c, up, down } = cardAt, mid = Math.max(pane.left + gap, Math.min(r.left + r.width / 2 - w / 2, pane.right - w - gap));
+  const { sheet, pane, r, gap, top, end, c, under: low, up, down } = cardAt, mid = Math.max(pane.left + gap, Math.min(r.left + r.width / 2 - w / 2, pane.right - w - gap));
   const over = (b, x, y) => !!b && x < b.right && x + w > b.left && y < b.bottom && y + h > b.top, held = (y) => Math.max(top, Math.min(y, end - h)), beside = held(r.top + r.height / 2 - h / 2);
   const inside = ([x, y]) => x >= pane.left + gap && x + w <= pane.right - gap && y >= top && y + h <= end;
   // Over the object, else under it; beside it where neither has room (a short window); under or over the claim where
   // the object stands right at it (the spotlight's folder on a phone). A place counts only where the card ends up
   // after it is held inside the sheet: it never covers its own object, and its part's claim only when nothing else is left.
   const ways = [[mid, r.top - h - gap], [mid, r.bottom + gap], [r.right + gap, beside], [r.left - w - gap, beside], ...(c ? [[mid, c.bottom + gap], [mid, c.top - h - gap]] : [])];
+  if (low) ways.unshift(ways.splice(1, 1)[0]); // a day's card goes under the day first: its column of stickers stays in view
   let at = ways.find((p) => inside(p) && !over(c, ...p) && !over(r, ...p));
   if (!at && cardRoomy) {
     // No room on the screen as it stands: the page makes room, once. The sheet scrolls just far enough for the card to go
@@ -1599,10 +1613,10 @@ function showCard(el, pin = false) {
   if (cardBusy && !pin) { cardNext = el; return; }
   const card = $('pcard'), html = cardHTML(el.dataset.card), room = html && cardRoom(el);
   if (!room) return hideCard();
-  if (cardFor && cardFor !== el) { cardFor.setAttribute('aria-expanded', 'false'); cardFor.removeAttribute('aria-controls'); }
+  if (cardFor && cardFor !== el) { cardFor.setAttribute('aria-expanded', 'false'); cardFor.removeAttribute('aria-controls'); cardFor.removeAttribute('data-pinned'); }
   const fresh = !card.matches(':popover-open');
   cardFor = el; cardPinned = pin; hideTip();
-  el.setAttribute('aria-expanded', 'true'); el.setAttribute('aria-controls', 'pcard');
+  el.setAttribute('aria-expanded', 'true'); el.setAttribute('aria-controls', 'pcard'); el.toggleAttribute('data-pinned', pin);
   card.innerHTML = html; card.setAttribute('aria-label', card.querySelector('.pc-h strong')?.textContent || 'Details'); card.toggleAttribute('data-pinned', pin);
   if (fresh) { card.setAttribute('data-fresh', ''); card.showPopover(); }
   cardRoomy = pin || keyed(); // a card that follows the pointer never scrolls the page
@@ -1614,7 +1628,7 @@ function hideCard(back = false) {
   clearTimeout(cardTimer);
   const card = $('pcard'), el = cardFor;
   cardFor = null; cardPinned = false; cardNext = null;
-  if (el) { el.setAttribute('aria-expanded', 'false'); el.removeAttribute('aria-controls'); }
+  if (el) { el.setAttribute('aria-expanded', 'false'); el.removeAttribute('aria-controls'); el.removeAttribute('data-pinned'); }
   if (card?.matches(':popover-open')) card.hidePopover();
   // the object takes its focus back without its card coming up again
   if (back && el?.isConnected) { cardMute = true; el.focus({ preventScroll: true }); cardMute = false; }
@@ -1650,7 +1664,10 @@ document.addEventListener('keydown', (e) => {
   const panel = e.target.closest?.('.opened');
   if (panel) { const proof = panel.dataset.kind === 'proof', area = S.pr.folder; e.stopImmediatePropagation(); if (proof) RUN.prproof(); else RUN.prfolder(area); focusSoon(proof ? '[data-do="prproof"][aria-controls]' : `.pk-name[data-arg="${CSS.escape(area)}"]`); }
 }, true);
-document.addEventListener('scroll', () => { if (!cardFor) return; if (!cardPinned && !keyed()) return hideCard(); cancelAnimationFrame(cardSeat); cardSeat = requestAnimationFrame(() => seatCard()); }, true);
+document.addEventListener('scroll', (e) => {
+  if (e.target.classList?.contains('prog')) prTop = e.target.scrollTop; // where the sheet is, for coming back to it (afterProgress)
+  if (!cardFor) return; if (!cardPinned && !keyed()) return hideCard(); cancelAnimationFrame(cardSeat); cardSeat = requestAnimationFrame(() => seatCard());
+}, true);
 addEventListener('resize', () => { if (cardFor) seatCard(); });
 
 /** What opened in place comes in once, on the press that opened it (never on a redraw), and is brought into view when
@@ -1666,6 +1683,7 @@ function unfold(id) {
 /** Before the record has a single day: one place for the whole page, no pictures of nothing and no counts from before. */
 const firstDay = () => `<div class="pr-first">${empty('peek', 'Fetch starts counting today', 'Finish a to-do and it lands here as a sticker.', { cls: 'win-empty', small: true, actions: walkToday() })}</div>`;
 function renderProgress() {
+  prBack = !document.querySelector('.sheet.prog'); // drawn after another view (read before anything is written)
   const P = PG = progress(), n = P.done.length;
   if (S.pr.folder != null && !P.areas.some((a) => a.area === S.pr.folder)) S.pr.folder = null;
   if (!P.spot) S.pr.proof = false;
@@ -1687,12 +1705,16 @@ function renderProgress() {
    medal once, as the last sticker settles. It runs once, as the shelf first comes into view, and ends; reduced motion
    and keyboard navigation skip it (duration() is 0): the view is complete without it. */
 let winSeen = null, winLevel = null, landing = null;
+/** Where the sheet was scrolled to, and whether the view is being drawn after another one: coming back from a to-do in
+ * Work (or from anywhere), the page is where it was left, with no card up. A new range starts from the top. */
+let prTop = 0, prBack = false;
 /** The stickers seen and each range's level at the last look, as kept: null before the first look ever. */
 function keptWin() { if (winSeen) return; const k = SRC.pref('winSeen'); winSeen = k ? new Set(k.keys || []) : null; winLevel = { ...(k?.levels || {}) }; }
 /** Preferences that arrived after Progress had shown its win: what earlier visits had shown joins this one's. */
 function lateWin() { const k = SRC.pref('winSeen'); if (!winSeen || !k) return; for (const key of k.keys || []) winSeen.add(key); winLevel = { ...(k.levels || {}), ...winLevel }; }
 const LAND = 22, LAND_MAX = 240, OVERLAP = 80; // between two stickers landing, the most the landing waits for the last, and how far the medal's tip starts before the last settles
 function afterProgress() {
+  if (prBack) { prBack = false; const sheet = document.querySelector('.sheet.prog'); if (sheet && prTop) sheet.scrollTop = prTop; }
   // a card that was up when the page was drawn again finds its object again, or goes
   if (cardFor) { const again = document.querySelector(`.prog [data-card="${CSS.escape(cardFor.dataset.card)}"]`); if (again) showCard(again, cardPinned); else hideCard(); }
   keptWin();
@@ -2409,7 +2431,7 @@ const RUN = {
   group: a => { S.groupChosen = true; S.group = a; render(); },
   poolgroup: a => { S.poolByChosen = true; S.poolBy = a; render(); },
   range: (a) => {
-    if (RANGES[a] && a !== S.range) { S.range = a; S.pr = { folder: null, proof: false, more: false }; delete S.more.pf; SRC.setPref('range', a); setRange(); }
+    if (RANGES[a] && a !== S.range) { S.range = a; S.pr = { folder: null, proof: false, more: false }; delete S.more.pf; prTop = 0; SRC.setPref('range', a); setRange(); }
     render(); if (keyed()) focusSoon('[data-menu="ranges"]');
   },
   week: (a) => {
@@ -2421,7 +2443,10 @@ const RUN = {
   calpool: () => { Object.assign(S, { calPool: !S.calPool, sel: null, meeting: null }); render(); if (keyed()) focusSoon('.cal-pool'); },
   // from Progress: a bar goes to its area, or to Work grouped the same way; a dot opens its to-do there. A grouping
   // that is not among the pills shown is a pill for this visit (workRows); the stored list controls stay as they are.
-  go: (a) => { const kind = a.slice(0, a.indexOf(':')), label = a.slice(kind.length + 1); if (kind === 'area' && label !== 'No area') { S.shut.done = false; RUN.area(label); return; } RUN.view('work'); if (GROUPS[kind]) { S.group = kind; render(); } },
+  go: (a) => { const kind = a.slice(0, a.indexOf(':')), label = a.slice(kind.length + 1); if (kind === 'area' && label !== 'No area') { S.shut.done = false; RUN.area(label); return; } RUN.view('work'); if (!GROUPS[kind]) return;
+    // grouped the same way, with the group it names unfolded and brought to the top of the list
+    const key = `work:${kind}:${label.startsWith('No ') ? '' : label}`; S.group = kind; S.shut[key] = false; render();
+    document.querySelector(`ui-collapsible[data-fold="shut"][data-key="${CSS.escape(key)}"]`)?.closest('.band')?.scrollIntoView({ block: 'start' }); },
   // (from search too) its group is unfolded, the Done and Snoozed ones as well, so its row is there beside its card
   open: (a, id) => { RUN.view('work'); const t = item(id); if (!t) return; if (t.done) S.shut.done = false; if (t.snz) S.shut.snz = false; for (const b of bandsOf(scope())) { const i = b.items.findIndex((t) => t.id === id); if (i < 0) continue; S.shut[b.key] = false; if (i >= shown(b.key)) S.more[b.key] = Math.ceil((i + 1) / PAGE) * PAGE; } Object.assign(S, { sel: id, cur: id }); markSeen(id); render(); focusSoon('#card-title'); },
   // A finished to-do, from Track progress or from search. One the page still holds opens as any to-do does; one it

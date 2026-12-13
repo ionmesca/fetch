@@ -224,7 +224,8 @@ phone at 390 and 320 px wide.
 
 ## Track progress
 
-The sheet scrolls inside the same frame as the other views. The range picker shows dates beside a miniature calendar
+The sheet scrolls inside the same frame as the other views, without the rim the other sheets draw (a rim as tall as
+the window would scroll through the parts). The range picker shows dates beside a miniature calendar
 for each choice: five rows, Monday to Sunday, filled from the first day of the range to today's dot. This week starts
 on Monday and 5 weeks includes the four preceding weeks.
 
@@ -241,7 +242,8 @@ say, the page says so or leaves the part out.
    with the faces of the people on its to-dos (never the owner). More than six areas show three and a chip for the
    rest. Nothing done: the pup asleep and one line. A folder opened by its name is part of the page's flow, so what
    is under it moves down: a row of the rack, or for the spotlight's own folder a block after the spotlight and
-   before its message.
+   before its message. On a sheet under 400 px every folder's count and chevron go under its name, so the row's
+   labels share their lines.
 2. **The shelf.** Every done to-do is a sticker (its area's folder, a paw with no area, a star when it mattered) in a
    column for its day and a band for its impact; what has no rating is its own band, Not rated. Under a working day
    the record holds meetings for, a dot: green when focused (a free stretch of two hours or more, at most two switches
@@ -249,7 +251,9 @@ say, the page says so or leaves the part out.
    the areas' colours. The shelf's rule is `shelfFit` in `app/signals.mjs`: a sticker is 44 px, smaller as the tallest
    band fills, then two abreast, then one sticker stands for 2, 5, 10 and a key says so. Beside the claim, the tools
    the to-dos are known to have been closed in (a merged pull request is GitHub; else the tool of the automation's
-   closing; the tool a to-do came in through is never called where it was closed). The question mark explains impact.
+   closing; the tool a to-do came in through is never called where it was closed): one tool says so in words ("6
+   closed in" and its mark), several are a row of marks and counts. A card that counts by tool says how many it
+   knows no tool for ("2 unknown"). The question mark explains impact.
 3. **The level and what was earned.** The medal with the week's level (the weekly pace over a longer range), and a
    badge for each thing earned: a streak, the best day, done the day they came in, an area cleared, done after more
    than a week. No empty badges.
@@ -257,16 +261,22 @@ say, the page says so or leaves the part out.
    different times the rows are spans. A to-do with no first day is Unknown, never Same day.
 5. **Done against open** by area and by work type: a small folder a to-do, filled when done, an outline while open,
    either side of the area's own folder. The rows the claim names stand out: their name heavier, the side it speaks
-   of drawn larger. Past twelve to a side the picture is to scale (see below).
+   of drawn larger. Past twelve to a side the picture is to scale (see below). An open folder is an outline with a
+   tint of its paper, on an edge mixed toward the paper so it counts on the dark sheet too; one with no area takes the
+   neutral edge. When a named row's name is too long for the claim (over 44 letters, or a word over 20), the claim
+   names the other row and this one carries "Most open" or "Most done" beside its name; its card has the whole name,
+   free to break at its capitals.
 6. **What came in.** By the tool it came through, and a coin for each in the group that says who started it: asked of
    you, you started, unknown. To-dos snoozed or set aside since still came in. What the record held on its first day is
    where the count starts, as for the pile: when the record began inside the range, the part says the day it counts
-   from. Past sixty the coins are to scale (see below).
+   from. Past sixty the coins are to scale (see below). The tools stand in equal columns, five to a row on a phone,
+   their counts under their marks below 360 px.
 7. **The pile.** A stack of paper for the day before the range and for each day's end, as tall as its count. The chip
    says what came in, what was done and what neither explains (snoozes, Not mine, put back: the record keeps no day
    for them), without naming a cause. A stack's number stays on one line: a count of four figures gets four stacks to
    a row on a phone, on one height scale. A stack too short to hold what came in and went under its number leaves
-   them to its card.
+   them to its card. Start, the day before the range, has no card: it is not a button and does not answer the
+   pointer.
 8. **Open by state.** Each state under its own mark and name, as Work shows it; a folder a to-do with the days it has
    been open written on it, oldest first. A to-do with no first day shows a question mark.
 9. **Open over a week.** A calendar page for each to-do open eight days or more, the pup asleep on top until one is
@@ -294,12 +304,23 @@ outcome, with nothing to change. A grouped card of open to-dos names their state
 another card. An area's name under its folder opens the folder in place, under its own row. Escape puts away the card, then
 whatever is open.
 
+A day's card is its picture: five of its stickers in a row, each a link and each with the mark of the tool it was
+closed in where that is known, the impact chips, and for a day with meetings its dot and three short facts
+("5 meetings", "1 h 15 free at most", "4 switches"). It goes under its day when there is room, so the column stays in
+view.
+
+**Coming back.** The range is the saved preference, and the sheet remembers how far it was scrolled: a to-do opened
+from here and closed again finds the page where it was left. Changing the range starts at the
+top. "See it in Work" from an area, a work type or a state groups Work by it, opens that group and brings it into
+view.
+
 **Keyboard and screen readers.** Each picture is one tab stop (the first object the record has: a week before the
 record began is no stop) and the arrow keys move between its objects; Enter pins a card and goes into it. Every object says what it stands for (its `aria-label` is the picture's words), and the card
 is announced when it shows.
 
 **Motion.** An object lifts under the pointer (transform only, the kit's duration and ease, so a fast pointer only
-retargets it); the one card glides to the next object; a folder or the message fades in once, on the press that
+retargets it), gives under a press (it shrinks a little, then settles), and stays lifted on the quiet fill while its
+card is pinned; with reduced motion the fill alone says pinned. The one card glides to the next object; a folder or the message fades in once, on the press that
 opened it. The first time a sticker is seen it lands on the shelf as the shelf comes into view, and a level gained
 tips the medal once; what was seen is kept in the page's private store (`winSeen`), so a later sitting lands only
 what was done since. Nothing loops. Keyboard navigation and reduced motion skip all of it.

@@ -724,6 +724,12 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
    An object's hover is a lift (transform only, the kit's duration and ease), so a fast pointer retargets it. */
 .prog{container:prog/inline-size;--paper:var(--ls-neutral-3);--edge:var(--ls-neutral-7)}
 .app .sheet.prog{display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;font-variant-numeric:tabular-nums}
+/* The sheet itself scrolls, and a card's two rim layers (::before, ::after, a sheet tall) would scroll with what is
+   in it, a faint line through the page: this one sheet goes without them. Its head, shadow and corners are as ever. */
+.app .sheet.prog::before,.app .sheet.prog::after{content:none}
+/* How far a drawing moves under the pointer, pinned and pressed. With reduced motion nothing grows or lifts: the fill says it. */
+.prog{--grow:1.1;--pin:1.14;--give:.96;--rise:calc(-1 * var(--ls-space-xxs))}
+@media (prefers-reduced-motion:reduce){.prog{--grow:1;--pin:1;--give:1;--rise:0px}}
 .prog>*{flex:none}
 .prog :is(ul,ol){margin:0;padding:0;list-style:none}
 /* A part out of sight is not laid out or painted until it is scrolled to (the sheet is nine screens long); its room
@@ -859,6 +865,11 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 /* To-dos as stickers in a row, each a link. */
 .strip{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-xxs);font-size:var(--ls-space-l)}
 .strip-l{display:grid;place-items:center;padding:var(--ls-space-xxs);border:0;border-radius:var(--ls-radius-m);background:none;font:inherit;line-height:0;cursor:pointer;transition:background-color var(--ls-hover-out)}
+.strip[data-big]{font-size:calc(var(--ls-space-xl) + var(--ls-space-xxs));flex-wrap:nowrap}
+.strip[data-big] .strip-l{position:relative}
+.strip[data-big] .coin{--coin:calc(var(--ls-text-s) + var(--ls-space-xxs));position:absolute;inset-inline-start:calc(-1 * var(--ls-space-xxs));inset-block-end:calc(-1 * var(--ls-space-xxs));font-size:var(--ls-text-s);box-shadow:0 0 0 var(--ls-border-s) var(--ls-neutral-4)}
+.pc-facts{align-items:center}
+.pc-facts .pc-f{display:inline-flex;align-items:center;font-weight:var(--ls-weight-medium)}
 .strip>.soft{margin-inline-start:var(--ls-space-xxs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
 
 /* 2. The shelf: a column a day, a band for each impact, a sticker a to-do stacked up from the band's foot. Its rule is
@@ -866,6 +877,10 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .tally{display:flex;flex-wrap:wrap;gap:var(--ls-space-xs)}
 .tally-b{display:inline-flex;align-items:center;gap:var(--ls-space-xs);border-radius:var(--ls-radius-full);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);transition:background-color var(--ls-hover-out)}
 .tally-b{padding:var(--ls-space-xxs) var(--ls-space-s) var(--ls-space-xxs) var(--ls-space-xxs)}
+.tally{align-items:center}
+.tally-w{font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9)}
+.tally-w b{color:var(--ls-neutral-10)}
+.tally-b[data-said]{padding:var(--ls-space-xxs) var(--ls-space-xxs) var(--ls-space-xxs) var(--ls-space-s)}
 .shelf{display:flex;inline-size:100%}
 .shelf+.shelf{margin-block-start:var(--ls-space-xl)}
 .sh-names{flex:none;display:flex;flex-direction:column;inline-size:calc(var(--ls-space-xxl) * 2);text-align:start;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8)}
@@ -933,7 +948,8 @@ li.wk{padding-inline:var(--ls-space-s)}
 .wg-pivot{display:grid;justify-items:center;gap:0;min-inline-size:0;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);font-weight:var(--ls-weight-medium)}
 .wg-pivot>:is(.art-f,.art){font-size:var(--ls-space-l)}
 .wg-type{display:grid;place-items:center;block-size:var(--ls-space-l);color:var(--ls-neutral-8)}
-.wg-pivot>span:last-child{max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wg-name{max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wg-tag{font-size:var(--ls-text-xxs);line-height:var(--ls-leading-xxs);font-weight:var(--ls-weight-heavy);color:var(--ls-neutral-10)}
 .wg-run{display:flex;min-inline-size:0;font-size:calc(var(--ls-space-l) - var(--ls-space-xxs))}
 .wg-run[data-side="done"],.wg-run[data-side="done"] .wg-m{flex-direction:row-reverse}
 .wg-run{align-items:center}
@@ -941,10 +957,12 @@ li.wk{padding-inline:var(--ls-space-s)}
 .wg-run[data-side="done"] .art-f[data-share]>.folder:last-child{clip-path:inset(0 0 0 calc((1 - var(--f)) * 100%))}
 .wg-run .art-f[data-share]{flex:none}
 .wg-n{flex:none;margin-inline:var(--ls-space-xs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);font-weight:var(--ls-weight-medium);color:var(--ls-neutral-9)}
-.wg-row[data-named] .wg-pivot>span:last-child{font-weight:var(--ls-weight-heavy);color:var(--ls-neutral-10)}
+.wg-row[data-named] .wg-name{font-weight:var(--ls-weight-heavy);color:var(--ls-neutral-10)}
 .wg-row[data-named~="done"] .wg-run[data-side="done"],.wg-row[data-named~="open"] .wg-run[data-side="open"]{font-size:calc(var(--ls-space-l) + var(--ls-space-xxs))}
 .wg-run .art-f{flex:0 1 auto;min-inline-size:var(--ls-space-xs)}
-.wg-run[data-side="open"] .folder{fill:none;stroke:color-mix(in oklab,var(--edge) 45%,var(--paper))}
+.wg-run[data-side="open"] .folder{fill:color-mix(in oklab,var(--paper) 12%,transparent);stroke:color-mix(in oklab,var(--edge) 40%,var(--paper))}
+.wg-run[data-side="open"] .folder path{vector-effect:non-scaling-stroke;stroke-width:var(--ls-border-m)}
+.wg-run[data-side="open"] .art-f[data-none] .folder{stroke:var(--ls-neutral-8)}
 
 /* 6. What came in: a coin for each, in the group that says who started it. */
 .streams{display:flex;flex-wrap:wrap;align-items:flex-start;gap:var(--ls-space-l) var(--ls-space-xxl);inline-size:100%;text-align:start}
@@ -1037,15 +1055,15 @@ li.wk{padding-inline:var(--ls-space-s)}
 
 /* Hover and press, as everywhere: a fill for what has one, a lift for what is a drawing. */
 @media (hover:hover) and (pointer:fine){
-  :is(.pk-name,.tally-b,.fkey,.wk,.time,.wg-row,.stream,.pt,.sh-day,.strip-l):hover{background:var(--ls-quiet);transition-duration:var(--ls-hover-in)}
+  :is(.pk-name,.tally-b,.fkey,.wk,.time,.wg-row,.stream,button.pt,.sh-day,.strip-l):hover{background:var(--ls-quiet);transition-duration:var(--ls-hover-in)}
   .todo-l:hover{background:var(--ls-quiet-strong);transition-duration:var(--ls-hover-in)}
   .opened[data-kind="folder"] .todo-l:hover{background:color-mix(in srgb,var(--paper) 22%,var(--ls-neutral-1))}
   .sh-col:hover:not([data-before]){background:var(--ls-quiet)}
-  .stk:hover .tile,.tk:hover .art-f{scale:1.1;rotate:0deg}
+  .stk:hover .tile,.tk:hover .art-f{scale:var(--grow);rotate:0deg}
   .bdg:hover>.art,.medal:hover>.art{scale:1.05;rotate:calc(var(--r,-6deg) * .5)}
-  .leaf:hover>span{translate:0 calc(-1 * var(--ls-space-xxs));scale:1.06;rotate:0deg}
-  .pt:hover .stack{translate:0 calc(-1 * var(--ls-border-l))}
-  .pt:hover .stack-d{opacity:1;transition-duration:var(--ls-hover-in)}
+  .leaf:hover>span{translate:0 var(--rise);scale:1.06;rotate:0deg}
+  button.pt:hover .stack{translate:0 calc(-1 * var(--ls-border-l))}
+  button.pt:hover .stack-d{opacity:1;transition-duration:var(--ls-hover-in)}
   .pk-art:hover .pk-f{translate:0 calc(-1 * var(--ls-space-xxs));scale:1.05;rotate:0deg}
   .pk-art:hover .faces{translate:0 calc(-1 * var(--ls-space-xxs))}
   .pk-art:hover .jacket-f{transform:perspective(calc(var(--ls-space-xxl) * 7)) rotateX(-26deg)}
@@ -1053,10 +1071,15 @@ li.wk{padding-inline:var(--ls-space-s)}
   .leaves:hover+.sleeper .pup:first-child{opacity:0}
   .leaves:hover+.sleeper .pup+.pup{opacity:1}
 }
-:is(.pk-name,.tally-b,.fkey,.wk,.time,.wg-row,.stream,.pt,.sh-day,.strip-l,.todo-l):active{background:var(--ls-quiet-strong);transition-duration:var(--ls-hover-in)}
-:is(.stk,.tk):active :is(.tile,.art-f),:is(.bdg,.medal):active>.art,.leaf:active>span{scale:.96}
-.stk[aria-expanded="true"] .tile,.tk[aria-expanded="true"] .art-f{scale:1.14;rotate:0deg}
-.leaf[aria-expanded="true"]>span{translate:0 calc(-1 * var(--ls-space-xxs));scale:1.06;rotate:0deg;background:var(--paper);color:var(--edge)}
+:is(.pk-name,.tally-b,.fkey,.wk,.time,.wg-row,.stream,button.pt,.sh-day,.strip-l,.todo-l):active{background:var(--ls-quiet-strong);transition-duration:var(--ls-hover-in)}
+li.pt{cursor:default}
+.stk[aria-expanded="true"] .tile,.tk[aria-expanded="true"] .art-f{scale:var(--pin);rotate:0deg}
+.leaf[aria-expanded="true"]>span{translate:0 var(--rise);scale:1.06;rotate:0deg;background:var(--paper);color:var(--edge)}
+/* Pinned (its card stays): the quiet fill under the drawing. Pressed comes last, so it shows over hover and pinned
+   alike: the drawing gives a little, then settles back in the transition it already has. */
+:is(.stk,.tk,.leaf)[data-pinned]{background:var(--ls-quiet-strong)}
+.leaf[data-pinned]{border-radius:var(--ls-radius-l)}
+:is(.stk,.tk):active :is(.tile,.art-f),:is(.bdg,.medal):active>.art,.leaf:active>span{scale:var(--give)}
 :is(.tally-b,.fkey,.wk,.time,.wg-row,.stream)[aria-expanded="true"]{background:var(--ls-quiet-strong)}
 .pk-art[aria-expanded="true"] .pk-f,.pocket[data-open] .pk-f{translate:0 calc(-1 * var(--ls-space-xxs));scale:1.05;rotate:0deg}
 .pk-art[aria-expanded="true"] .jacket-f,.pocket[data-open] .jacket-f{transform:perspective(calc(var(--ls-space-xxl) * 7)) rotateX(-26deg)}
@@ -1116,6 +1139,12 @@ li.wk{padding-inline:var(--ls-space-s)}
   .wg-run[data-scaled] .wg-n{margin-inline:0}
   .wg-row[data-named~="done"] .wg-run[data-side="done"],.wg-row[data-named~="open"] .wg-run[data-side="open"]{font-size:calc(var(--ls-space-m) + var(--ls-space-xxs))}
   .coin{--coin:calc(var(--ls-space-xl) + var(--ls-space-xxs))}
+  /* the tools stand in equal columns (five to a row; six or more in two rows), so none is left alone on a line */
+  .tally{display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:var(--ls-space-xxs);inline-size:100%}
+  .tally>.tally-w{grid-column:1/-1}
+  .tally-b{justify-content:center;gap:var(--ls-space-xxs);padding:var(--ls-space-xxs);min-inline-size:0}
+  .tally-b[data-said]{grid-column:1/-1;justify-self:start;padding-inline-start:var(--ls-space-s)}
+  .tally .coin{--coin:var(--ls-space-xl)}
   .stacks{grid-template-columns:repeat(min(var(--n),8),minmax(0,1fr));row-gap:var(--ls-space-l)}
   .stack{inline-size:84%}
   .tk{font-size:calc(var(--ls-space-xxl) - var(--ls-space-xs))}
@@ -1126,6 +1155,15 @@ li.wk{padding-inline:var(--ls-space-s)}
 /* A count of four figures does not fit a stack an eighth of a phone wide: four stacks to a row, on one height scale. */
 @container prog (width < 480px){
   .stacks[data-wide]{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+/* The narrowest sheets: under every folder its name on one line and its count and caret on the next, so the labels of
+   a row share their baselines (the room comes from the gap between rows); a tool's count goes under its coin. */
+@container prog (width < 400px){
+  .pk-name{flex-direction:column;flex-wrap:nowrap;gap:0}
+  .rack{row-gap:var(--ls-space-m)}
+}
+@container prog (width < 360px){
+  .tally-b:not([data-said]){flex-direction:column;gap:0;border-radius:var(--ls-radius-l)}
 }
 /* Before the record has a day: the pup and one line where the page will be. */
 .win-empty{margin:0}
