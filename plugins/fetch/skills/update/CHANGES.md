@@ -42,6 +42,9 @@ Save draft and the top line from the route read `Send to`, which only drafts mad
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 **Then:** read the page's declaration (`read_declaration`) and, keeping the rest as it is, add the person's Slack connector with its draft tool only and their Gmail connector with its draft tool only, and only the connectors the person has and wants; never add a send tool. Name each server as this session's connectors list it, and each draft tool by the one of its two spellings that connector lists (without the `mcp__…__` part): Slack's `slack_send_message_draft` or `send_message_draft`, Gmail's `create_draft` or `gmail_create_draft`. The page calls a draft tool by either spelling and by no other name. Tell the person that Claude asks once, on the first Save draft, before the page may use each, and that the page never sends. Without a connector, its drafts keep Copy only.
 
+### 9-4 · page · A failed read's message offers Retry and Dismiss, and goes away by itself once Notion answers again. Every other error message offers Dismiss too
+**Files:** `app.js`
+
 ## Version 8 (draft, alpha)
 
 ### 8-1 · record · Adds Prep to your Meetings, so Calendar can show context-only meeting prep without creating a to-do
