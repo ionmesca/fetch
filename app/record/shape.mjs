@@ -161,6 +161,10 @@ const toolOf = (url) => { let host = ''; try { host = new URL(url).host; } catch
 /** A tool named in the record (Events.Tool, Sessions.Tool) as a kit logo, or null. */
 const LOGOS = { slack: 'slack', notion: 'notion', linear: 'linear', github: 'github', 'google calendar': 'google-calendar', calendar: 'google-calendar', gmail: 'gmail', claude: 'claude', 'claude code': 'claude-code', cursor: 'cursor', figma: 'figma', jira: 'jira', confluence: 'confluence', atlassian: 'atlassian', 'google drive': 'google-drive', drive: 'google-drive', 'google meet': 'google-meet', zoom: 'zoom', loom: 'loom', 'microsoft teams': 'microsoft-teams', teams: 'microsoft-teams', outlook: 'outlook', discord: 'discord', asana: 'asana', trello: 'trello', webflow: 'webflow' };
 const logoOf = (name, url) => LOGOS[String(name || '').toLowerCase()] || toolOf(url);
+/** What a to-do's links hold besides code, by the tool each lives in: a document, a design file, a video. The record
+ * says a thing is linked, not who made it. */
+const MADE = { notion: 'doc', 'google-drive': 'doc', confluence: 'doc', figma: 'design', loom: 'video' };
+const madeOf = (rows) => linksOf(rows).filter((l) => MADE[l.logo]).map((l) => ({ kind: MADE[l.logo], label: l.label, url: l.url, logo: l.logo }));
 
 /** An area's sticker as the record has it, cut to its first character as a reader sees it (one emoji, however many
  * code points): the property is free text that the automation or anyone with the record can write, and the page
@@ -459,7 +463,7 @@ export function toPage(raw, opts = {}) {
     .filter(({ day }) => day && day <= t0).sort((a, b) => b.day.localeCompare(a.day) || at_(b.t.doneAt) - at_(a.t.doneAt))
     .map(({ t, day }) => {
       const e = closedBy(t), entry = logoOf(t.source ? t.source.split(/[:(]/)[0].trim() : '');
-      return { id: t.id, title: t.title, area: t.area, type: t.type, project: t.project, projectKind: t.projectKind, impact: t.impact, outcome: t.outcome, when: dayName(day, t0), day, at: e?.wrote || null, tool: e ? logoOf(e.tool, e.url) : entry, seen: t.created ? keyOf(t.created) : null, origin: t.origin ? t.origin.toLowerCase() : null, source: t.source ? t.source.split(/[ :(]/)[0].toLowerCase() : null, prs: shippedOf(t.related),
+      return { id: t.id, title: t.title, area: t.area, type: t.type, project: t.project, projectKind: t.projectKind, impact: t.impact, outcome: t.outcome, when: dayName(day, t0), day, at: e?.wrote || null, tool: e ? logoOf(e.tool, e.url) : entry, seen: t.created ? keyOf(t.created) : null, origin: t.origin ? t.origin.toLowerCase() : null, source: t.source ? t.source.split(/[ :(]/)[0].toLowerCase() : null, prs: shippedOf(t.related), made: madeOf(t.links),
         // for Track progress: who it was with (never the owner), the tool it came in through, the tool the automation
         // closed it in (its own closing; the owner's leaves none), and the evidence of what it moved (progress.mjs, movedOf)
         people: [...new Set(t.people.filter(notMe).map(who))], entry, closedIn: e ? logoOf(e.tool, e.url) : null, moved: provenOf(t) };
