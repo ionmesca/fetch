@@ -22,6 +22,7 @@ await page.waitForSelector('#today-data', { state: 'attached', timeout: 15e3 });
 await page.evaluate(() => { window.__adopts = 0; window.addEventListener('fetch:adopted', () => { window.__adopts++; }); });
 const w = (ms = 350) => page.waitForTimeout(ms);
 let fails = 0;
+const toastText = () => page.locator('ui-toast').allTextContents().then((a) => a.join(' '));
 const say = (m, c, more = '') => { if (!c) fails++; console.log(c ? 'ok  ' : 'FAIL', m, !c && more ? more : ''); };
 const idOf = (title) => page.evaluate((t) => JSON.parse(document.getElementById('today-data').textContent).items.find((x) => x.title === t)?.id, title);
 const urlOf = (title) => page.evaluate((t) => JSON.parse(document.getElementById('today-data').textContent).items.find((x) => x.title === t)?.n.url, title);
@@ -322,6 +323,75 @@ async function planThirdDay(q) {
 t = 'Check the FAQ draft'; url = await urlOf(t); await onRow(t); from = await mark();
 await planThirdDay(page); calls = await sent(from); p = props(updateOf(calls, url));
 say('planning sends Plan start and end, set by the person, and its day', /T/.test(p['date:Plan start:start']) && /T/.test(p['date:Plan end:start']) && p['Plan set by'] === 'Person' && /^\d{4}-\d\d-\d\d$/.test(p['date:Do on:start']) && p['date:Do on:is_datetime'] === 0 && locks(p, 'Plan', 'Do on') && event(calls, url, /Planned/));
+{
+  const q = await ctx.newPage();
+  await q.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
+  await q.goto(`file://${here('../dist/fetch-stand-in.html')}`);
+  const row = q.locator('.row-t', { hasText: 'Decide the empty state wording' }).first();
+  await row.click();
+  const action = q.locator('#card [data-do=block]');
+  await action.click();
+  await q.locator('#card [data-do=done]').first().click();
+  await q.locator('ui-toast button', { hasText: 'Undo' }).last().click();
+  if (!await action.isVisible()) await row.click();
+  say('Mark done cancels the hold even if undone immediately', await action.textContent() === 'Block this time');
+  await q.clock.fastForward(6000); await q.waitForTimeout(500);
+  say('undoing Done does not revive Calendar dispatch', await q.evaluate(() => !window.__notionCalls.some(c => c.tool === 'create_event')));
+  await q.close();
+}
+// Keep refusal and mismatch cases on their own clock. Each press freezes a suggestion.
+{
+  const q = await ctx.newPage();
+  await q.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
+  await q.goto(`file://${here('../dist/fetch-stand-in.html')}`);
+  await q.locator('.row-t', { hasText: 'Decide the empty state wording' }).first().click();
+  const action = q.locator('#card [data-do=block]');
+  await q.evaluate(() => { window.__blockFail = { code: 'invalid_params' }; });
+  await action.click(); await q.clock.fastForward(5100);
+  await q.locator('#card').getByText('Google Calendar refused these settings').waitFor();
+  say('a validation refusal leaves the button available', await action.isEnabled());
+  await q.evaluate(() => { window.__blockEcho = { visibility: 'public' }; });
+  await action.click(); await q.clock.fastForward(5100);
+  await q.locator('#card').getByText('The event doesn’t match the requested block').waitFor();
+  say('a mismatched event offers inspection without claiming success', await q.locator('#card a', { hasText: 'Open in Google Calendar' }).isVisible() && !await action.count());
+  await q.close();
+}
+/* 5b. Block this time: the to-do's time as a private busy event in the stand-in's Google Calendar, after five seconds to undo */
+{
+  const cals = (n) => page.evaluate((k) => window.__notionCalls.slice(k).filter((c) => c.server === 'Google_Calendar').map((c) => ({ tool: c.tool, input: c.input })), n);
+  const blockB = page.locator('#card [data-do="block"]'), inCal = page.locator('#card a.k-button', { hasText: 'Open in Google Calendar' });
+  await onRow('Prep the roadmap check-in');
+  say('a time already in Google Calendar is not offered again: the way to its event instead', !(await blockB.count()) && (await inCal.getAttribute('href'))?.includes('example-roadmap-prep'));
+  t = 'Decide the empty state wording'; url = await urlOf(t); await onRow(t); // on today, with only a suggested time (Sam's nudge is sent by 3b above)
+  say('a to-do with a time ahead, only suggested, offers Block this time beside its plan', /Today ·/.test(await page.locator('#card [data-do="plan"]').textContent()) && (await page.locator('#card .meta.plan [data-do="plan"] + [data-do="block"]').count()) === 1);
+  from = await mark(); await blockB.click(); await w(300);
+  say('one press holds for five seconds and shows privacy and availability', /Blocking in 5s · Undo/.test(await blockB.textContent()) && (await page.locator('#card').innerText()).includes('Private · Busy · Google Calendar') && !(await cals(from)).length);
+  await blockB.click(); await page.clock.fastForward(6000); await w(200);
+  say('Undo cancels before Google', /Block this time/.test(await blockB.textContent()) && !(await cals(from)).length);
+  await blockB.click(); await page.keyboard.press('Escape'); await page.clock.fastForward(6000);
+  say('Escape cancels the hold', !(await cals(from)).length && await blockB.isVisible());
+  const hold = async () => { await blockB.click(); await page.clock.fastForward(5100); await w(1000); };
+  await page.evaluate(() => { window.__blockFail = { code: 'not_in_manifest' }; });
+  await hold();
+  await page.locator('#card').getByText('Connect Google Calendar · Choose one account').waitFor();
+  say('Calendar refusal is inline with a next step', (await page.locator('#card').innerText()).includes('Connect Google Calendar') && !(await sent(from)).length && await blockB.isEnabled());
+  await page.evaluate(() => { window.__blockFail = { hang: true }; }); from = await mark();
+  await hold();
+  say('while Google answers the button takes no second press', await blockB.isDisabled());
+  await page.clock.fastForward(21000); await w(600);
+  say('unclear outcome prevents another press', (await page.locator('#card').innerText()).includes('This time may already be blocked') && !(await blockB.count()) && (await cals(from)).length === 1);
+  await page.locator('#card [data-do="notblocked"]').click();
+  from = await mark(); await hold(); calls = await sent(from);
+  const made = await cals(from), ev = made[0]?.input || {};
+  say('one private busy event, no guests or conference', made.length === 1 && made[0].tool === 'create_event' && ev.summary === t && ev.eventType === 'DEFAULT' && ev.availability === 'AVAILABILITY_BUSY' && ev.timeZone === cfg.timezone && ev.endTime > ev.startTime && ev.description === 'From Fetch' && ev.calendarId === 'primary' && !ev.focusTimeProperties && ev.visibility === 'private' && ev.notificationLevel === 'NONE' && !ev.attendees && !ev.conferenceData, JSON.stringify(made));
+  p = props(updateOf(calls, url));
+  say('… and the to-do keeps it: the suggested time made the owner\'s, the event\'s id and link, and an Events line that says it went from the page', p['Plan set by'] === 'Person' && /T/.test(p['date:Plan start:start']) && /^stand-in-event-\d+$/.test(p['Calendar block ID']) && /^https:\/\/calendar\.google\.com\//.test(p['Calendar block URL']) && locks(p, 'Plan') && event(calls, url, /Blocked .* in Google Calendar from the page/), JSON.stringify(p));
+  say('… then it is not offered again: the way to the event instead', !(await blockB.count()) && (await inCal.count()) === 1);
+  for (let i = 0; i < 25; i++) { await page.clock.fastForward(1000); await w(40); }
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); for (let i = 0; i < 10; i++) { await page.clock.fastForward(1000); await w(60); }
+  await onRow(t);
+  say('… through the reads after it too', !(await blockB.count()) && (await inCal.count()) === 1 && (await cals(from)).length === 1);
+}
 /* a save that fails: the page says it is not finished, shows what Notion holds, and Retry finishes it */
 const retryButton = () => page.locator('ui-toast button', { hasText: 'Retry' });
 t = 'Draft the quarterly design update'; url = await urlOf(t);

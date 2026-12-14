@@ -39,6 +39,8 @@ One row per to-do. Subtasks (`Parts`) and follow-ups (`Follows`) are rows in thi
 | `Plan start` | Date (with time) | ISO 8601 datetime | Page, Automation (suggestions) | Calendar block start; Fix my calendar |
 | `Plan end` | Date (with time) | ISO 8601 datetime | Page, Automation (suggestions) | Calendar block end; Fix my calendar |
 | `Plan set by` | Select | `Person`, `Agent` | Page (`Person`), Automation (`Agent`) | Solid slot (`Person`) vs dashed suggestion (`Agent`), conflict handling |
+| `Calendar block ID` | Text | Verified Google Calendar event ID. Replanning keeps it. | Page sets, Automation clears only on confirmed cancellation or deletion | Match the focus block to its to-do |
+| `Calendar block URL` | URL | Verified HTTPS Google Calendar event link | Page saves with the ID, Automation clears with it | Open in Google Calendar |
 | `Estimate` | Number | Positive integer minutes; required on every open to-do | Automation, Person | Quick wins lens (≤ 20 min), day load, slot length |
 | `Effort` | Select | `Light`, `Deep`; required on every open to-do | Automation, Person | Energy/gap lenses, slot pairing |
 | `Who can do it` | Select | `Me`, `Delegate`, `Agent`; required on every open to-do | Automation, Person | "For agents" lens, delegation triage |

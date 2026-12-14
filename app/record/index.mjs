@@ -6,6 +6,10 @@
 // (the record's data sources under `notion`, or flat), `directory` the colleague directory ({} when none ships).
 //
 // The source, which the page (main.js, startPage) is started on:
+//   calendarAccount()    server name, undefined while listing, null if unavailable. relistCalendar() resets it.
+//   freezeBlock(t, slot) immutable snapshot for block(snap, current). It and retryLink(id) resolve to
+//                        { ok: true, event, slot } or { ok: false, why }. rememberBlock(id, value) persists an
+//                        attempt or clears it with null, rejecting when the private store is unavailable.
 //   now()                minutes since midnight that the page treats as now
 //   pref(key)            a remembered preference (theme, divider width, folded groups, the folded side; `winSeen`, the done
 //                        to-dos Track progress has shown and each range's level then; `looked`, when the pup's ball
@@ -29,6 +33,8 @@
 //                        sends, writes nothing to Notion → { ok: true, url } or { ok: false, why: 'changed' | 'gone' |
 //                        'unread' (nothing called) | 'checking' (nothing called: ask again `after` ms from now) |
 //                        'consent' | 'policy' | 'disconnected' | 'refused' | 'unsure' }
+//   freezeBlock, block    capture the destination and time, then verify the row and reserve it once.
+//   retryLink             retry only the Notion association.
 //   readFailed()         the last read failed in whole or in part
 //   start(app)           called once, with the page's hooks: { adopt(data), status(s), prefs(), asOf(), drop(s), redraw() };
 //                        until the first adopt the page shows that it is reading; adopt takes the data in at once
@@ -80,8 +86,10 @@
 //     as not finished, the newer change takes its place (the page says so), worked out from what the screen shows.
 // A save cannot be made conditional on what Notion holds, so between the read and the write a narrow window remains,
 // and a write that answers late, after the page has read it as missing, can still land.
-import { todayKey } from '../days.mjs';
+import { blocked } from '../changes.mjs';
+import { at, todayKey } from '../days.mjs';
 import { VIA, draftCall, draftNames, routeOf } from './send.mjs';
+import { zoneOf, blockCall, eventOf, acceptsBlock, matchesBlock } from './calendar.mjs';
 import { STATUS, actionQuery, clearWake, editText, dsId, https, inputOf, iso, list, lostLink, mendLinks, multi, pageId, queries, rowQuery, statusOf, textOf, toPage, toWrites } from './shape.mjs';
 
 const SERVER = 'Notion', EVERY = 5 * 60e3, QUIET = 8e3, RETURN_COOLDOWN = 20e3;
@@ -274,7 +282,7 @@ const pins = new Map(); // page id → { key: the list it is read in, keys: Set 
 const listed = {}; // the last fresh list read of each database: page id → the row as Notion's SQL returned it
 const UNCOMPARED = /^date:.*:is_datetime$|^Person-locked fields$/; // another writer's lock is no conflict
 /** What the screen shows of a row the page fetched but did not write, and the time stamp a write of it moves. */
-const SHOWN = { todos: ['Status', 'date:Done at:start', 'date:Snooze until:start', 'Waiting on', 'date:Do on:start', 'date:Plan start:start', 'date:Plan end:start', 'Plan set by'], prepared: ['State'], sessions: ['State'] };
+const SHOWN = { todos: ['Calendar block ID', 'Calendar block URL', 'Status', 'date:Done at:start', 'date:Snooze until:start', 'Waiting on', 'date:Do on:start', 'date:Plan start:start', 'date:Plan end:start', 'Plan set by'], prepared: ['State'], sessions: ['State'] };
 const STAMP = { todos: 'date:Last updated:start', sessions: 'date:Updated at:start' };
 /** A property as a list and a fetch both give it: empty as '', a time to the minute (Notion keeps no seconds). */
 function norm(k, v) {
@@ -419,7 +427,7 @@ function read(why) {
         for (const [id, p, n] of agreed) if (pins.get(id) === p && p.versions.length === n) pins.delete(id); // the lists agree
         readFailed = !stale && missed.length > 0;
         if (!stale) lastReadAt = Date.now();
-        last = data; latest = data.items; app.adopt(data); // the page redraws when the person is not typing or choosing
+        last = data; latest = data.items; if (!stale) reconcileCalendar(raw.todos); app.adopt(data); // the page redraws when the person is not typing or choosing
         window.dispatchEvent(new CustomEvent('fetch:adopted', { detail: data }));
         const news = twice.filter((k) => !reported.has(k)); news.forEach((k) => reported.add(k));
         if (news.length) app.status({ kind: 'error', title: `Notion holds two agent sessions for ${news.length === 1 ? 'one start' : `${news.length} starts`} of yours. The page shows one; the other can be removed in Notion.` });
@@ -586,6 +594,12 @@ async function drive(u) {
   const main = u.parts.find((p) => p.op.main);
   if (!row) return moot(u, 'deleted', null);
   // closed or reopened elsewhere: Notion holds this change only when it holds the very status asked for
+  if (main?.state !== 'done' && main?.op.input.properties?.['Calendar block ID']) {
+    const props = main.op.input.properties;
+    if (['Calendar block ID', 'Calendar block URL'].some(k => row[k] && row[k] !== props[k])) return changed(u, main, row);
+    // A plan changed after creation belongs to the owner. Save only the link on a fresh retry.
+    if (row['Plan set by'] === 'Person' && props['date:Plan start:start'] && row['date:Plan start:start'] && Date.parse(iso(row['date:Plan start:start'])) !== Date.parse(props['date:Plan start:start'])) return changed(u, main, row);
+  }
   if (main?.state !== 'done' && closedOf(row.Status) !== u.wasClosed) return moot(u, row.Status === u.wants ? 'already' : closedOf(row.Status) ? (u.willClose ? 'closedAs' : 'closed') : 'reopened', row);
   // a snooze is for an open to-do: one Notion holds closed is not snoozed, whatever the page took it for
   if (main && main.state !== 'done' && closedOf(row.Status) && !('Status' in main.op.input.properties) && main.op.input.properties['date:Snooze until:start']) return moot(u, 'closed', row);
@@ -634,7 +648,7 @@ async function drive(u) {
     }
     // a draft or brief marked used: an answer that looks like success proves nothing, so the row is fetched again (current
     // at once) and must hold the write before it counts; else the change stops and the page checks what Notion holds
-    if (p.op.copied != null) {
+    if (p.op.copied != null || input.properties?.['Calendar block ID']) {
       let back, e = null;
       try { back = await rowOf(p); } catch (x) { e = x; }
       if (e || !back || !holds(back, input.properties)) {
@@ -713,10 +727,12 @@ function settle(u, job) {
   sleep(Math.max(0, ...u.parts.map((p) => at(p) - Date.now()))).then(() => enqueue(job));
 }
 const looking = (u) => u.parts.some((p) => isCreate(p.op) && ['sent', 'missing', 'unknown'].includes(p.state) && Date.now() < p.sentAt + LOOK);
+// The card owns recovery for an unlinked event. A later failure writing the activity line still uses normal Retry.
+const missingCalendarLink = u => u.calendarLink && u.parts.some(p => p.op.main && p.state !== 'done');
 /** A part failed: the change stops, and the page checks what Notion holds. */
 function halt(u, e) {
   u.err = e; u.phase = 'checking';
-  app.status({ kind: 'note', id: say(u), title: looking(u) ? 'Notion did not answer for all of this change. Checking whether Notion took it…' : 'Notion did not take all of this change. Checking what it holds…' });
+  if (!missingCalendarLink(u)) app.status({ kind: 'note', id: say(u), title: looking(u) ? 'Notion did not answer for all of this change. Checking whether Notion took it…' : 'Notion did not take all of this change. Checking what it holds…' });
   settle(u, async () => { if (held.get(u.todo) !== u) return; if (await check(u)) await saved(u); else unfinished(u); });
 }
 /** A read failed, or a create's outcome is not known: nothing is sent, and the change is not finished. */
@@ -728,7 +744,8 @@ function unknown(u, p, e) {
 /** Notion holds part of the change: the page shows what it holds, says the change is not finished, and offers Retry. */
 function unfinished(u) {
   u.phase = 'open'; u.shown = true; u.release();
-  app.status({ kind: 'error', id: say(u), title: `Not finished in Notion: ${trouble(u.err).title.toLowerCase()}. Showing what Notion holds; Retry sends the rest.`, retry: () => retry(u) });
+  if (missingCalendarLink(u)) held.delete(u.todo);
+  else app.status({ kind: 'error', id: say(u), title: `Not finished in Notion: ${trouble(u.err).title.toLowerCase()}. Showing what Notion holds; Retry sends the rest.`, retry: () => retry(u) });
   read('after a change that did not finish');
 }
 /** Retry: read again, then send only what Notion does not hold. Pressed again, or after a newer change, it does nothing. */
@@ -788,7 +805,7 @@ function save(before, after) {
     if (b && b !== a) change(b, a);
   }
 }
-function change(b, a) {
+function change(b, a, calendarLink = false) {
   const id = a.id;
   if (!toWrites([b], [a], ctx()).length) return; // the page hands over every to-do anew: only one that differs is a change
   const run = async () => {
@@ -799,7 +816,7 @@ function change(b, a) {
     // worked out now, not when the change was made: the saves before it have made their rows
     const ops = toWrites([b], [a], ctx());
     if (!ops.length) return;
-    const u = { todo: id, parts: ops.map((op) => ({ op, state: 'new' })), phase: 'running', wasClosed: closedOf(statusOf(b)), willClose: closedOf(statusOf(a)), wants: statusOf(a) };
+    const u = { todo: id, calendarLink, parts: ops.map((op) => ({ op, state: 'new' })), phase: 'running', wasClosed: closedOf(statusOf(b)), willClose: closedOf(statusOf(a)), wants: statusOf(a) };
     u.wait = new Promise((r) => { u.release = r; });
     held.set(id, u);
     await drive(u);
@@ -810,7 +827,7 @@ function change(b, a) {
 /* ---------- private state: the artifact's own database ---------- */
 // The document is written only once it has been read (or is known not to exist): a read that is slow or fails must
 // never be taken for an empty document and written over. Until then, what the person changes is kept here and merged in.
-let privTimer = 0, docRead = false, kept = {}, lookedAt = 0; // lookedAt: when the document was last read
+let privTimer = 0, docRead = false, lookedAt = 0; // lookedAt: when the document was last read
 const touched = new Set();
 function keep() {
   try { localStorage.setItem(MIRROR, JSON.stringify({ theme: priv.theme, listW: priv.listW, shut: priv.shut, range: priv.range, navShut: priv.navShut, today: priv.today })); } catch { /* this device keeps nothing */ }
@@ -818,13 +835,13 @@ function keep() {
   privTimer = setTimeout(async () => {
     if (!doc || !docRead) return;
     // today's order may have been set in another tab or on another device since this page read the document: the
-    // later of the two stays, here and in what is written (the whole document is written at once). A document read
+    // later of the two stays, here and in what is written. A document read
     // in the last ten seconds is not read again, and the look is given two seconds: a slow database does not hold
     // the save back.
-    if (Date.now() - lookedAt > 10e3) try { const snap = await Promise.race([doc.get(), sleep(2e3).then(() => null)]), there = snap?.data?.()?.today; if (snap) lookedAt = Date.now(); if (laterToday(there, priv.today)) { priv.today = there; kept = { ...kept, today: there }; app.prefs(); } } catch { /* not read: written as this page has it */ }
+    if (Date.now() - lookedAt > 10e3) try { const snap = await Promise.race([doc.get(), sleep(2e3).then(() => null)]), there = snap?.data?.()?.today; if (snap) lookedAt = Date.now(); if (laterToday(there, priv.today)) { priv.today = there; app.prefs(); } } catch { /* not read: written as this page has it */ }
     // what was opened is kept for the to-dos Notion holds now; the last visit's copy does not say which those are
     const ids = new Set(latest.map((t) => t.id)), seen = Object.fromEntries(Object.entries(priv.seen).filter(([id]) => ids.has(id) || !latest.length || last?.kept));
-    doc.set({ ...kept, theme: priv.theme ?? null, listW: priv.listW ?? null, shut: priv.shut ?? {}, range: priv.range ?? null, navShut: priv.navShut ?? null, seen, since: priv.since, looked: priv.looked ?? null, winSeen: priv.winSeen ?? null, prepRead: priv.prepRead ?? {}, today: priv.today ?? null }).catch((e) => console.warn('Today: private state not kept', e?.code || e));
+    doc.update({ theme: priv.theme ?? null, listW: priv.listW ?? null, shut: priv.shut ?? {}, range: priv.range ?? null, navShut: priv.navShut ?? null, seen, since: priv.since, looked: priv.looked ?? null, winSeen: priv.winSeen ?? null, prepRead: priv.prepRead ?? {}, today: priv.today ?? null }).catch((e) => console.warn('Today: private state not kept', e?.code || e));
   }, 1500);
 }
 const dayBack = () => new Date(Date.now() - 864e5).toISOString(); // on the first open, a day back is new
@@ -833,8 +850,15 @@ const laterToday = (a, b) => !!a && (!b || String(a.at || '') > String(b.at || '
 /** The document as read, merged under what the person changed while it was being read. */
 function adoptPrivate(snap) {
   const v = (snap?.exists === false ? null : snap?.data?.()) || {};
-  kept = v;
-  for (const k of ['theme', 'listW', 'shut', 'range', 'navShut', 'winSeen', 'prepRead']) if (v[k] != null && !touched.has(k)) priv[k] = v[k];
+
+  for (const k of ['calendarAttempts', 'calendarTimes', 'theme', 'listW', 'shut', 'range', 'navShut', 'winSeen', 'prepRead']) if (v[k] != null && !touched.has(k)) priv[k] = v[k];
+  for (const key of ['calendarAttempts', 'calendarTimes']) {
+    priv[key] = { ...priv[key] };
+    for (const [field, value] of Object.entries(v)) if (field.startsWith(key + '_')) {
+      const id = field.slice(key.length + 1);
+      if (value) priv[key][id] = value; else delete priv[key][id];
+    }
+  }
   // today's order: the later of what is stored and what this device holds (a move made just before the tab closed
   // is in this device's copy only)
   const ahead = laterToday(priv.today, v.today);
@@ -1035,6 +1059,162 @@ async function deliver(route, snap) {
     return { ok: false, why: 'refused' };
   }
 }
+/* ---------- blocking time ---------- */
+// The declaration is authoritative. A named account still has to list the exact tool once.
+async function calendarListing(input = blockCall({ day: todayKey(), s: 600, e: 630 }, { title: 'Busy', timeZone: zoneOf() }).input, read = false) {
+  const name = typeof CFG.calendar === 'string' ? CFG.calendar : CFG.calendar?.server;
+  try {
+    const { servers } = await bounded(mcp.listTools(), LIMIT.read);
+    const matches = servers.filter(s => name ? s.server === name : /(?:^|[^a-z0-9])google[ _-]+calendar(?:$|[^a-z0-9])/i.test(s.server))
+      .flatMap(s => (s.tools || []).filter(t => t.name === 'create_event').map(tool => ({ s, tool })));
+    if (matches.length !== 1 || !acceptsBlock(matches[0].tool.inputSchema, input)) return null;
+    const { s } = matches[0];
+    if (read && !s.tools.some(t => t.name === 'get_event' && acceptsBlock(t.inputSchema, { calendarId: 'primary', eventId: read }))) return null;
+    return s.server;
+  } catch { return null; }
+}
+let calendarServer, listingCalendar = false;
+function calendarAccount() {
+  if (calendarServer === undefined && !listingCalendar) {
+    listingCalendar = true;
+    calendarListing().then(server => { calendarServer = server; listingCalendar = false; app?.redraw?.(); });
+  }
+  return calendarServer;
+}
+function freezeBlock(t, slot) {
+  const { day, s, e } = slot;
+  return Object.freeze({ id: t.id, slot: Object.freeze({ day, s, e }), planned: !!t.slot?.set,
+    account: calendarAccount(), timeZone: zoneOf(CFG.timezone), reader: zoneOf() });
+}
+const startOf = (day, min) => at(day, Math.floor(min / 60), min % 60).getTime();
+function samePlan(row, snap) {
+  const { day, s, e } = snap.slot;
+  if (!snap.planned) return row['Plan set by'] !== 'Person';
+  return row['Plan set by'] === 'Person' && Date.parse(iso(row['date:Plan start:start'])) === startOf(day, s) &&
+    Date.parse(iso(row['date:Plan end:start'])) === startOf(day, e);
+}
+// Update one top-level field per to-do. A preference write never includes Calendar state.
+// A null tombstone also masks an entry from an older page's nested map.
+async function calendarValue(key, id, value) {
+  if (!docRead || !doc) throw new Error('Private state unavailable');
+  await bounded(doc.update({ [key + '_' + id]: value }), LIMIT.write);
+  if (value) (priv[key] ??= {})[id] = value; else if (priv[key]) delete priv[key][id];
+}
+const rememberBlock = (id, value) => calendarValue('calendarAttempts', id, value);
+function reconcileCalendar(rows) {
+  for (const row of rows || []) {
+    const id = pageId(row.url), attempt = priv.calendarAttempts?.[id], saved = priv.calendarTimes?.[id];
+    const closed = closedOf(row.Status), event = row['Calendar block ID'];
+    if (attempt && (closed || (event && event === attempt.event?.id && row['Calendar block URL'] === attempt.event.url)))
+      rememberBlock(id, null).catch(() => {});
+    if (saved && (closed || event !== saved.eventId)) calendarValue('calendarTimes', id, null).catch(() => {});
+  }
+}
+function busyAt(m, start, end, day) {
+  if (/^declined$/i.test(m.RSVP || '')) return false;
+  const from = m['date:Start:start'], to = m['date:End:start'] || from;
+  if (m['All day'] === '__YES__') return m.RSVP !== 'Needs action' && from?.slice(0, 10) <= day && to.slice(0, 10) >= day;
+  return Date.parse(iso(from)) < end && Date.parse(iso(to)) > start;
+}
+const why = reason => ({ ok: false, why: reason });
+const invalid = code => ['invalid_params', 'invalid_arguments', 'validation_error', -32602].includes(code);
+function calendarAnswer(response) {
+  let answer = payloadOf(response);
+  if (!answer?.event && !answer?.id && !answer?.eventId && response?.content?.[0]?.text) {
+    try { answer = JSON.parse(response.content[0].text); } catch { return {}; }
+  }
+  return answer?.event || answer;
+}
+const pendingBlocks = new Set();
+async function block(snap, current = () => true) {
+  const { id, slot, account, timeZone } = snap;
+  if (!timeZone) return why('zone');
+  if (!account) { calendarServer = undefined; return why('account'); }
+  if (pendingBlocks.has(id) || priv.calendarAttempts?.[id]) return why('unsure');
+  pendingBlocks.add(id);
+  try {
+    await queue;
+    const pending = held.get(id);
+    if (pending) await pending.wait;
+    return await enqueue(async () => {
+      if (held.has(id) || !docRead) return why('read');
+      const q = queries(CFG, todayKey()).find(q => q.key === 'meetings');
+      const meetings = await readAll(q, { cache: FRESH });
+      const row = await readRow(id);
+      if (!row || closedOf(row.Status)) return why('closed');
+      if (row['Calendar block ID'] || row['Calendar block URL']) return why('exists');
+      if (!samePlan(row, snap) || !current() || snap.reader !== zoneOf() || timeZone !== zoneOf(CFG.timezone)) return why('changed');
+      const start = startOf(slot.day, slot.s), end = startOf(slot.day, slot.e);
+      if (!(start > Date.now() && end > start)) return why('past');
+      const overlaps = time => time?.day === slot.day && time.s < slot.e && time.e > slot.s;
+      if (meetings.some(m => busyAt(m, start, end, slot.day)) ||
+          Object.values(priv.calendarTimes || {}).some(overlaps) ||
+          Object.values(priv.calendarAttempts || {}).some(a => overlaps(a.slot))) return why('busy');
+      const call = blockCall(slot, { title: textOf(row.Title) || latest.find(t => t.id === id)?.title, timeZone });
+      if (account !== await calendarListing(call.input)) { calendarServer = undefined; return why('account'); }
+      const stored = (await bounded(doc.get(), LIMIT.read)).data?.();
+      const key = 'calendarAttempts_' + id;
+      const previous = Object.hasOwn(stored || {}, key) ? stored[key] : stored?.calendarAttempts?.[id];
+      if (previous) { priv.calendarAttempts[id] = previous; return why('unsure'); }
+      await rememberBlock(id, { state: 'unsure', slot });
+      if (!current() || start <= Date.now()) { await rememberBlock(id, null); return why('changed'); }
+      let response;
+      try { response = await bounded(mcp.callTool(account, call.tool, call.input), LIMIT.write); }
+      catch (e) {
+        if (invalid(e?.code)) { await rememberBlock(id, null); return why('invalid'); }
+        if (['not_in_manifest','blocked_by_policy','approval_required','consent_required','not_granted','server_not_connected','server_not_found','needs_reauth'].includes(e?.code)) {
+          await rememberBlock(id, null); calendarServer = undefined; return why('account');
+        }
+        return why('unsure');
+      }
+      const echo = calendarAnswer(response), event = eventOf(echo);
+      if (response?.isError && invalid(response.code ?? echo?.error?.code ?? response.content?.[0]?.text)) {
+        await rememberBlock(id, null); return why('invalid');
+      }
+      if (response?.isError || !event.id || !event.url) return why('unsure');
+      if (!matchesBlock(echo, call.input, start, end)) {
+        await rememberBlock(id, { state: 'mismatch', event, slot }); return why('mismatch');
+      }
+      await rememberBlock(id, { state: 'link', event, slot, account, input: call.input });
+      return { created: true };
+    }).then(result => result?.created ? retryLink(id, snap) : result || why(priv.calendarAttempts?.[id]?.state || 'read'));
+  } finally { pendingBlocks.delete(id); }
+}
+async function retryLink(id, snap = null) {
+  const attempt = priv.calendarAttempts?.[id];
+  if (attempt?.state !== 'link' || !attempt.event) return why('unsure');
+  const { event, slot } = attempt;
+  try {
+    await queue;
+    const pending = held.get(id);
+    if (pending) await pending.wait;
+    const row = await readRow(id), t = latest.find(t => t.id === id);
+    if (!row || !t || closedOf(row.Status)) return why('closed');
+    if ((row['Calendar block ID'] && row['Calendar block ID'] !== event.id) || (row['Calendar block URL'] && row['Calendar block URL'] !== event.url)) return why('link');
+    if (row['Calendar block ID'] !== event.id || row['Calendar block URL'] !== event.url) {
+      if (!snap) {
+        if (!attempt.input || !attempt.account || await calendarListing(attempt.input, event.id) !== attempt.account) return why('verify');
+        const res = await bounded(mcp.callTool(attempt.account, 'get_event', { calendarId: 'primary', eventId: event.id }, { cache: false }), LIMIT.read);
+        const found = calendarAnswer(res);
+        if (res?.isError || found?.id !== event.id ||
+            !matchesBlock(found, attempt.input, startOf(slot.day, slot.s), startOf(slot.day, slot.e))) return why('verify');
+      }
+      const after = { ...t, block: event };
+      if (snap && !snap.planned && samePlan(row, snap)) {
+        blocked(after, slot, event, todayKey());
+      }
+      change(t, after, true);
+      await queue;
+    }
+    const back = await readRow(id);
+    if (back?.['Calendar block ID'] !== event.id || back?.['Calendar block URL'] !== event.url) return why('link');
+    await calendarValue('calendarTimes', id, { ...slot, eventId: event.id });
+    await rememberBlock(id, null);
+    learn('todos', id, back);
+    read('calendar block');
+    return { ok: true, event, slot };
+  } catch { return why('link'); }
+}
 
 /* ---------- start ---------- */
 async function boot() {
@@ -1080,6 +1260,8 @@ return {
   edit,
   draftable,
   deliver,
+  block, freezeBlock, retryLink, calendarAccount, rememberBlock,
+  relistCalendar() { calendarServer = undefined; calendarAccount(); },
   refresh: () => read('refresh'),
   retry: () => { app.status({ kind: 'reading', title: 'Fetching your to-dos', text: 'From Notion, through your connector.' }); return read('retry'); },
   start(a) { app = a; boot(); },

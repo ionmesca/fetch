@@ -36,7 +36,7 @@ function setDB(next) {
   for (let i = 0; i < DB.items.length; i++) { const t = DB.items[i]; itemsById.set(t.id, t); itemIndex.set(t.id, i); }
 }
 const VIEWS = [['work', 'Work'], ['calendar', 'Plan ahead'], ['progress', 'Track progress']];
-const S = { navShut: SRC.pref('navShut') !== false, view: 'work', now: SRC.now(), page: 0, detail: false, chunk: null, cur: null, sel: null, area: null, group: 'focus', more: {}, open: {}, kids: {}, shut: { done: true, snz: true, ...(SRC.pref('shut') || {}) }, copied: {}, poolBy: 'area', range: '7', calDay: 0, calPool: false, meeting: null,
+const S = { navShut: SRC.pref('navShut') !== false, view: 'work', now: SRC.now(), page: 0, detail: false, chunk: null, cur: null, sel: null, area: null, group: 'focus', more: {}, open: {}, kids: {}, shut: { done: true, snz: true, ...(SRC.pref('shut') || {}) }, copied: {}, blocking: {}, poolBy: 'area', range: '7', calDay: 0, calPool: false, meeting: null,
   // set as the page runs: the screen (phone, listW), what was fetched and the look it is counted from (fetched, took,
   // fromKept, bounce, landed), the pup's mood, the source's status, where focus goes back to (origin), the walk's card
   // held through a read (keep), a grouping the person chose (groupChosen, poolByChosen), No time yet's order (poolOrder)
@@ -243,7 +243,51 @@ const out = (label, url, variant = 'secondary') => `<a class="k-button" data-var
 function planned(t) {
   const sl = slotOf(t);
   const label = sl ? `${sl.day === D.today ? 'Today' : dayShort(sl.day)} · ${hm(sl.s)} · ${span(sl.e - sl.s)}` : 'Plan';
-  return `<button type="button" class="k-button" data-variant="ghost" data-size="s" aria-haspopup="dialog" data-do="plan" data-id="${esc(t.id)}">${icon('calendar')}${label}${icon('chevron-down')}</button>`;
+  return `<button type="button" class="k-button" data-variant="ghost" data-size="s" aria-haspopup="dialog" data-do="plan" data-id="${esc(t.id)}">${icon('calendar')}${label}${icon('chevron-down')}</button>${blockBtn(t)}`;
+}
+const canBlock = t => {
+  const sl = slotOf(t);
+  return live(t) && !t.block && sl && (sl.day > D.today || (sl.day === D.today && sl.s > S.now));
+};
+let holdBlock = null;
+const blockMessages = new Map();
+const blockWords = {
+  invalid: 'Google Calendar refused these settings',
+  verify: 'Couldn’t verify this event · Check Google Calendar',
+  zone: 'Check the calendar time zone in settings',
+  account: 'Connect Google Calendar · Choose one account',
+  read: 'Couldn’t check Notion · Refresh and try again',
+  changed: 'The plan changed · Review time',
+  busy: "You're busy then · Choose another time",
+  past: 'That time has passed · Choose another time',
+  exists: 'Already blocked · Refresh to see the event',
+  closed: 'This to-do is closed · Refresh Fetch',
+};
+function blockBtn(t) {
+  if (!live(t)) return '';
+  const id = t.id, attempt = SRC.pref('calendarAttempts')?.[id], busy = S.blocking[id];
+  const button = (action, label, lead = false) => `<button type="button" class="k-button" data-variant="${lead ? 'primary' : 'ghost'}" data-size="s" data-do="${action}" data-id="${esc(id)}"${busy ? ' disabled' : ''}>${esc(label)}</button>`;
+  const line = words => `<span class="block-line" role="status">${esc(words)}</span>`;
+  const open = url => outBtn('Open in Google Calendar', url, { mark: tool('google-calendar') });
+  if (busy) return button('block', busy === 'link' ? 'Saving link…' : 'Blocking…');
+  if (t.block?.id && t.block.url) {
+    const saved = SRC.pref('calendarTimes')?.[id];
+    const sl = t.blockTime || (saved?.eventId === t.block.id && saved);
+    const when = sl ? ` · ${dayShort(sl.day)} · ${hm(sl.s)}–${hm(sl.e)}` : '';
+    return line('In Google Calendar' + when) + open(t.block.url);
+  }
+  const removed = button('notblocked', 'I checked · No block');
+  if (attempt?.state === 'mismatch') return line('The event doesn’t match the requested block') + open(attempt.event.url) + removed;
+  if (attempt?.state === 'link') return line(blockMessages.get(id) || 'Blocked in Google Calendar · Link not saved in Notion') + button('retrylink', 'Retry link', true) + open(attempt.event.url) + removed;
+  if (attempt?.state === 'unsure') return line('This time may already be blocked · Check Google Calendar') + button('isblocked', "It's blocked", true) + button('notblocked', "It isn't");
+  if (attempt?.state === 'confirmed') return line('Blocked · Check Google Calendar') + open('https://calendar.google.com/calendar/') + removed;
+  if (t.block) return line('Blocked · Check Google Calendar') + open(t.block?.url || 'https://calendar.google.com/calendar/');
+  if (holdBlock?.snap.id === id) return button('block', `Blocking in ${holdBlock.left}s · Undo`, true) + line('Private · Busy · Google Calendar');
+  const message = blockMessages.get(id);
+  if (!canBlock(t)) return message ? line(message) : '';
+  const account = SRC.calendarAccount();
+  if (!account) return message ? line(message) : '';
+  return button('block', 'Block this time') + line(message || 'Availability as of the last run');
 }
 
 const handle = (cls = 'grab') => `<div class="${cls}" data-grab aria-hidden="true"><i></i></div>`;
@@ -384,8 +428,10 @@ planner.addEventListener('change', e => {
   if (name === 'start') planResult();
   else drawPlan(name);
 });
+/** Said when a time that is in the owner's calendar moves: the event does not move with it. */
+const stays = (t) => (t?.block ? '. Its Google Calendar event stays where it was: move it there' : '');
 function clearPlan(id) {
-  changes.change('Back to no time', db => edit.unplan(db.items[itemIndex.get(id)]), { ids: [id] });
+  changes.change(`Back to no time${stays(item(id))}`, db => edit.unplan(db.items[itemIndex.get(id)]), { ids: [id] });
 }
 planner.addEventListener('click', e => {
   const b = e.target.closest('button');
@@ -415,7 +461,7 @@ planner.addEventListener('click', e => {
     planner.close();
     const end = start + length;
     if (t.slot?.set && t.slot.day === day && t.slot.s === start && t.slot.e === end) return;
-    changes.change(`Planned ${day === D.today ? 'today' : dayShort(day)}, ${hm(start)}–${hm(end)}`, db => edit.plan(db.items[itemIndex.get(id)], { day, s: start, e: end }, D.today), { ids: [id] });
+    changes.change(`Planned ${day === D.today ? 'today' : dayShort(day)}, ${hm(start)}–${hm(end)}${stays(t)}`, db => edit.plan(db.items[itemIndex.get(id)], { day, s: start, e: end }, D.today), { ids: [id] });
   }
   focusSoon('#card [data-do=plan]');
 });
@@ -2730,6 +2776,7 @@ function adopt(next) {
   asOf();
 }
 function render() {
+  if (holdBlock && (!onBlockCard(holdBlock) || !item(holdBlock.snap.id) || !live(item(holdBlock.snap.id)))) cancelBlock();
   clearTimeout(glanceTimer);
   if (S.view === 'walk' && !S.chunk) S.view = 'work';
   document.querySelector('.app').dataset.nav = S.navShut && !S.phone ? 'shut' : 'open';
@@ -2868,6 +2915,7 @@ document.addEventListener('keydown', e => {
   stops[i < 0 ? 0 : (i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus();
 });
 function closePanel(speed = 0) {
+  cancelBlock();
   isolateSheet(null);
   const back = S.meeting ? `[data-do="meeting"][data-arg="${CSS.escape(S.meeting)}"]` : `[data-do="show"][data-id="${CSS.escape(S.sel || '')}"]`;
   const sheet = S.phone && SHEETS.has(S.view) && document.querySelector('#view article.panel');
@@ -3325,6 +3373,62 @@ async function saveDraft(id) {
   if (r.ok) S.copied[id] = `${key}\n${to}`; // Mark sent, for the words saved, there
   renderFree();
 }
+/** Only this timer can dispatch. Leaving the card during preflight also cancels the request. */
+function cancelBlock() {
+  if (!holdBlock) return;
+  clearTimeout(holdBlock.timer); clearInterval(holdBlock.tick);
+  holdBlock.cancelled = true; holdBlock = null;
+}
+function onBlockCard(h) {
+  return !h.cancelled && S.view === h.view && (S.view === 'walk' ? S.cur : S.sel) === h.snap.id;
+}
+async function finishBlock(id, job) {
+  const result = await job.catch(() => null);
+  delete S.blocking[id];
+  if (result?.ok) {
+    const t = item(id);
+    if (t) {
+      setDB({ ...DB, items: DB.items.map(x => x === t ? { ...x, block: result.event, blockTime: result.slot } : x) });
+      changes.reset();
+    }
+  } else if (blockWords[result?.why]) blockMessages.set(id, blockWords[result.why]);
+  render();
+}
+function blockNow(id) {
+  if (holdBlock) { cancelBlock(); render(); return; }
+  const t = item(id);
+  if (!t || !canBlock(t) || S.blocking[id]) return;
+  blockMessages.delete(id);
+  const snap = SRC.freezeBlock(t, slotOf(t));
+  if (!snap.account) { blockMessages.set(id, blockWords.account); SRC.relistCalendar(); render(); return; }
+  const h = holdBlock = { snap, view: S.view, left: 5 };
+  render(); focusSoon(`[data-do="block"][data-id="${CSS.escape(id)}"]`);
+  h.tick = setInterval(() => {
+    if (h.left <= 1) return;
+    h.left--;
+    const button = document.querySelector(`[data-do="block"][data-id="${CSS.escape(id)}"]`);
+    if (button) button.textContent = `Blocking in ${h.left}s · Undo`;
+  }, 1000);
+  h.timer = setTimeout(async () => {
+    clearInterval(h.tick);
+    if (!onBlockCard(h)) return cancelBlock();
+    S.blocking[id] = true; render();
+    await finishBlock(id, SRC.block(snap, () => {
+      const now = item(id), sl = now && slotOf(now);
+      return onBlockCard(h) && now && live(now) && sl && sl.day === snap.slot.day && sl.s === snap.slot.s && sl.e === snap.slot.e;
+    }));
+    if (holdBlock === h) { cancelBlock(); render(); }
+  }, 5000);
+}
+function resolveBlock(id, confirmed) {
+  blockMessages.delete(id);
+  SRC.rememberBlock(id, confirmed ? { state: 'confirmed' } : null).then(render, () => { blockMessages.set(id, blockWords.read); render(); });
+}
+window.addEventListener('pagehide', cancelBlock);
+document.addEventListener('visibilitychange', () => { if (document.hidden && holdBlock) { cancelBlock(); render(); } });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && holdBlock && !S.blocking[holdBlock.snap.id]) { e.preventDefault(); e.stopImmediatePropagation(); cancelBlock(); render(); }
+}, true);
 const RUN = {
   // a view chosen from inside the key (Every part) puts the key away, so it never covers the view it opened
   view: (a) => { peek(false); if (a === 'work') S.group = lists.work.first; if (a === 'calendar') S.poolBy = lists.pool.first; Object.assign(S, { view: a, page: 0, calDay: 0, calPool: false, area: null, chunk: null, sel: null, cur: null, fetched: false, meeting: null }); PANE = {}; if (!$('keys').hidden) showKey(false); render(); scrollTo(0, 0); $('view').scrollTop = 0; },
@@ -3425,6 +3529,10 @@ const RUN = {
   // a conflict is settled on the draft the card shows, and only while it still shows it
   useLatest: (a, id) => { const t = item(id), e = edOf(t); if (!e || e.status !== 'conflict') return; ED.delete(e.prep); t.start.text = e.latest; render(); focusCard(id); },
   keepMine: (a, id) => { const e = edOf(item(id)); if (!e || e.status !== 'conflict') return; Object.assign(e, { base: e.latest, status: 'dirty', latest: null }); render(); saveEdit(e.prep); focusCard(id); },
+  block: (a, id) => blockNow(id),
+  isblocked: (a, id) => resolveBlock(id, true),
+  notblocked: (a, id) => resolveBlock(id, false),
+  retrylink: (a, id) => { S.blocking[id] = 'link'; render(); finishBlock(id, SRC.retryLink(id)); },
   kids: (a, id) => { S.kids[id] = !S.kids[id]; render(); },
   onToday: (a, id) => { const t = item(id); if (!t || !canPick(t)) return; const card = !!document.activeElement?.closest?.('#card'); HAND = [...todayIds().filter((x) => x !== id), id]; PICK.add(id); keepToday(); toast('On today, last in your order'); render(); todayFocus(id, card ? '#card [data-do="offToday"]' : `[data-menu="order:${CSS.escape(id)}"]`); },
   offToday: (a, id) => { const card = !!document.activeElement?.closest?.('#card'); PICK.delete(id); HAND = HAND.filter((x) => x !== id); keepToday(); render(); todayFocus(id, card ? '#card [data-do="onToday"]' : `.row-t[data-id="${CSS.escape(id)}"]`); },
@@ -3490,7 +3598,7 @@ document.addEventListener('pointermove', (e) => {
 const endGrip = () => {
   if (!grip) return; const g = grip; grip = null; gripEnded = Date.now();
   const t = item(g.id); // a read may have taken it away, or closed it, while its edge was held
-  if (g.e !== g.from && t && live(t)) changes.change(`${span(g.e - g.s)} now, until ${hm(g.e)}`, (db) => edit.stretch(db.items[itemIndex.get(g.id)], g), { ids: [g.id] }); else render();
+  if (g.e !== g.from && t && live(t)) changes.change(`${span(g.e - g.s)} now, until ${hm(g.e)}${stays(t)}`, (db) => edit.stretch(db.items[itemIndex.get(g.id)], g), { ids: [g.id] }); else render();
 };
 document.addEventListener('pointerup', endGrip); document.addEventListener('pointercancel', endGrip);
 
@@ -3615,7 +3723,7 @@ document.addEventListener('drop', (e) => {
   if (!z.dataset.drop) return clearPlan(id);
   const cur = slotOf(t), len = cur ? cur.e - cur.s : lenOf(t), box = z.getBoundingClientRect(), px = box.height / (H1 - H0);
   const s = Math.max(H0 * 60, Math.min(Math.round((((e.clientY - box.top) / px) * 60 + H0 * 60 - len / 2) / 15) * 15, H1 * 60 - len)), day = DAYS.find((x) => x.key === z.dataset.drop);
-  changes.change(`Planned ${day.key === D.today ? 'today' : day.short}, ${hm(s)}`, (db) => edit.plan(db.items[itemIndex.get(id)], { day: day.key, s, e: s + len }, D.today), { ids: [id] });
+  changes.change(`Planned ${day.key === D.today ? 'today' : day.short}, ${hm(s)}${stays(item(id))}`, (db) => edit.plan(db.items[itemIndex.get(id)], { day: day.key, s, e: s + len }, D.today), { ids: [id] });
 });
 // The host owns the viewport. A software keyboard can shorten only the visual
 // viewport. Let Search and Snooze use that rectangle, without following a pinch.

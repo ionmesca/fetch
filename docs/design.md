@@ -165,7 +165,11 @@ reads top to bottom as the story so far (the Briefing, chosen on 12 Dec 2026 fro
   the list beside it (`4 / 49`), up and down (also J and K), and Close. In Plan ahead the state scrolls with the title. Plan sits beside the estimate and offers the same
   fifteen working days as the grid. Previous and Next follow the order of the list or grid that opened the to-do.
 - **The title, then its properties:** area (its folder), type (its icon), the people on it (stacked faces beside their names), estimate,
-  high priority; the plan opens the [plan sheet](#plan-sheet). The due day turns red only when late.
+  high priority; the plan opens the [plan sheet](#plan-sheet). The due day turns red only when late. Beside a time
+  still ahead, **Block this time** gives five seconds to undo before reserving a private busy event on the
+  owner's primary Google Calendar. It invites, notifies and declines no one. The busy check uses the last run’s meetings and focus blocks. The page saves the event
+  link in Notion and offers **Open in Google Calendar**. Replanning leaves the event at its actual time.
+  A lost answer asks the person to check Google Calendar. A failed link save offers **Retry link**.
 - **Where it stands, said once:** snoozed until when; waiting on whom since when (with They replied), in the waiting
   amber, the same colour as the waiting box everywhere; back for a reason.
 - **Latest activity:** who said what (their face: their picture, else their doodle; the person's own words as

@@ -351,6 +351,34 @@ test('3b. a message carries its route when Send to holds a valid one; none, or a
   assert.match(JSON.stringify(ops.at(-1).input), /Marked sent to Juno/);
 });
 
+test('3c. a time blocked in Google Calendar from the page: kept on the to-do, the time the owner\'s; the event read back is not drawn twice', () => {
+  const r = byTitle('Prep the roadmap check-in');
+  assert.deepEqual(r.block, { id: 'ev-block-roadmap-prep', url: 'https://calendar.google.com/calendar/event?eid=example-roadmap-prep' });
+  assert.equal(byTitle('Check the FAQ draft').block, undefined);
+  const focus = [...D.days, ...D.ahead].flatMap((d) => d.focus.map((f) => f.title));
+  assert.ok(!focus.includes('Prep the roadmap check-in') && focus.includes('Focus time'), 'the block is drawn as its to-do, other focus time as focus');
+  // the to-do closed, its event is the person's focus time again
+  const closedRaw = { ...windowed(), todos: windowed().todos.map((x) => (x.Title === 'Prep the roadmap check-in' ? { ...x, Status: 'Done', ...{ 'date:Done at:start': '2026-12-04T09:00:00+01:00' } } : x)) };
+  assert.ok(toPage(closedRaw, { person: PERSON }).days.flatMap((d) => d.focus.map((f) => f.title)).includes('Prep the roadmap check-in'));
+  // blocked from a suggestion: the time becomes the owner's (locked), the event is kept, and the Events line says so
+  const { ops } = change('Check the FAQ draft', (x) => { x.slot = { day: '2026-12-07', s: 600, e: 630, set: true }; x.day = '2026-12-07'; x.block = { id: 'ev-1', url: 'https://calendar.google.com/calendar/event?eid=1' }; });
+  const p = props(ops)[0];
+  assert.equal(p['Plan set by'], 'Person'); assert.equal(p['Calendar block ID'], 'ev-1'); assert.equal(p['Calendar block URL'], 'https://calendar.google.com/calendar/event?eid=1');
+  assert.ok(JSON.parse(p['Person-locked fields']).includes('Plan'));
+  assert.match(JSON.stringify(ops.at(-1).input), /Blocked 2026-12-07 10:00–10:30 in Google Calendar from the page/);
+  assert.equal(change('Check the FAQ draft', x => { x.block = { id: null, url: null }; }).ops.length, 0);
+  assert.equal(change('Prep the roadmap check-in', x => { x.block = null; }).ops.length, 0);
+  const moved = windowed();
+  const event = moved.meetings.find(m => m['Event ID'] === r.block.id);
+  event['date:Start:start'] = '2026-12-04T17:00:00';
+  event['date:End:start'] = '2026-12-04T17:30:00';
+  const page = toPage(moved, { person: PERSON });
+  assert.equal(page.items.find(x => x.id === r.id).blockTime.s, 1020);
+  assert.ok(page.days[0].focus.some(f => f.s === 1020));
+  event.Kind = 'Meeting';
+  assert.ok(toPage(moved, { person: PERSON }).days[0].meetings.some(f => f.s === 1020));
+});
+
 test('4. marked started: In flight, and a Sessions row started by the person', () => {
   const { ops, t } = change('Audit the spacing tokens', (x) => { x.state = 'flight'; x.flightBy = 'you'; x.acted = 'Started · in flight'; });
   assert.equal(props(ops)[0].Status, 'In flight');

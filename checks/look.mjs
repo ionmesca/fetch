@@ -1084,6 +1084,8 @@ if (!file) for (const [data, what, test] of [
   // on its to-do, in Work
   await brief.locator('.row-t', { hasText: 'Prep the roadmap check-in' }).click(); await brief.waitForTimeout(400);
   if (await brief.locator('#card [data-do=fold][data-arg^="p:"][aria-expanded=false]').count()) { await brief.locator('#card [data-do=fold][data-arg^="p:"]').click(); await brief.waitForTimeout(300); }
+  // the pointer leaves the opened prep: a link it rests on shows its title as a tooltip, which takes the title while it shows
+  await brief.mouse.move(1, 1); await brief.waitForTimeout(300);
   say('a prep on its to-do reads as a brief: headings, one group of links with their tools\' marks, a list, no raw address', asBrief(await read('#card .prep[data-ready="prep"]')));
   await brief.screenshot({ path: here(`../shots/polish/prep-todo-${tag}.png`) });
   if (phone) { await brief.locator('#card [data-do=close], .back').first().click(); await brief.waitForTimeout(300); await brief.locator('.views .nav-i[data-arg="calendar"]').click(); } else await brief.locator('.nav-i', { hasText: 'Plan ahead' }).click();
@@ -1163,7 +1165,9 @@ if (!file) for (const [data, what, test] of [
   await press(col.locator('.blk[data-kind="meeting"]:has(.art) .entry-open').first()); await pause();
   const row = ev.locator('#entry .prep-for .todo-l').first();
   if (await row.count()) {
-    const t = await row.locator('.todo-t').textContent(); await row.click(); await pause();
+    const t = await row.locator('.todo-t').textContent(); await row.click();
+    // The card replaces the row under the pointer. A hovered tooltip would take Escape first.
+    await ev.mouse.move(1, 1); await pause();
     say('a to-do opened from an entry\'s panel opens in its place, with its steps', (await ev.locator('#card-title').textContent()) === t && !await ev.locator('#entry').count() && (await frame()).steps === 2);
     await ev.keyboard.press('Escape'); await pause(700);
     say('… and Escape closes it', await closed());
@@ -1197,6 +1201,29 @@ if (!file) for (const [data, what, test] of [
 
   }
   await ev.close();
+}
+if (phone) {
+  const blockPage = await ctx.newPage();
+  await blockPage.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
+  await blockPage.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
+  const row = blockPage.locator('.row-t', { hasText: 'Decide the empty state wording' }).first();
+  await row.click(); await blockPage.waitForTimeout(600);
+  const action = blockPage.locator('#card [data-do=block]');
+  await action.click();
+  say('phone: five seconds to undo and the privacy line fits the sheet', /Blocking in 5s/.test(await action.textContent()) && await blockPage.locator('#card').evaluate(el => el.innerText.includes('Private · Busy · Google Calendar') && el.scrollWidth <= el.clientWidth));
+  await blockPage.locator('#card .f-top [data-do=close]').click();
+  await blockPage.clock.fastForward(6000); await blockPage.waitForTimeout(600);
+  say('closing the sheet cancels before Google', await blockPage.evaluate(() => !window.__notionCalls.some(c => c.tool === 'create_event')));
+  await row.click(); await blockPage.waitForTimeout(600);
+  await blockPage.evaluate(() => { window.__notionFail = { tool: 'notion-update-page' }; });
+  await action.click(); await blockPage.clock.fastForward(5100);
+  const retryLink = blockPage.locator('#card [data-do=retrylink]');
+  await retryLink.waitFor({ timeout: 5000 });
+  say('phone: a failed link has a retry and the event is still reachable', (await blockPage.locator('#card').innerText()).includes('Blocked in Google Calendar · Link not saved in Notion') && await blockPage.locator('#card a[href*="calendar.google.com"]').count() === 1);
+  say('phone: only the inline link retry is offered', !(await blockPage.locator('ui-toast', { hasText: 'Not finished in Notion' }).count()));
+  await retryLink.click(); await blockPage.waitForTimeout(1500);
+  say('phone: retrying the link never creates another event', await blockPage.evaluate(() => window.__notionCalls.filter(c => c.tool === 'create_event').length === 1) && !(await retryLink.count()) && (await blockPage.locator('#card').innerText()).includes('In Google Calendar'));
+  await blockPage.close();
 }
 /* A day off: Plan ahead shows working days only, so what is prepared for today is planned into the first of them, from
    its start. Work still lists it as today's, each row saying the day; Keep counts the suggestions and keeps them. */
