@@ -934,6 +934,22 @@ Check every open to-do from Step 1 against Step 2's signals by rules 1 to 9, and
    - How many pieces of own work were logged, how many closed to-dos were rated or re-rated for `Impact` (with how many unrated remain in the 14-day window), and, when any were, how many to-dos were filed to a project.
 ````
 
+### 10-23 · automation · Reads your Settings from your hub page at the start of each run, so what you change there (on your page's Settings view or in Notion) takes effect from the next run; falls back to the task's copy, and says so, when the hub cannot be read
+**Before:**
+````
+### Step 1 — Load the active window from Notion
+````
+**After:**
+````
+### Step 1 — Load the active window from Notion
+
+First `fetch` `hub_page_url` and read the YAML block under its `Settings` heading: the person changes Settings there. If it parses, use it as **Settings** for this run, taking any group it lacks, `notion`, `setup` and `person.timezone` from the copy above. If the link is empty, the page cannot be fetched or the block does not parse, use the copy above and add `settings (hub not read, task copy used)` to Step 7's errors, counted like a source's.
+````
+
+### 10-24 · page · Adds Settings, in the sidebar and in ⌘K: your working hours, sources, options and own rules from your hub page, changed and saved there (said Saved only once Notion holds it); what Fetch keeps up to date (areas, kinds of work, projects, key people) and what your scheduled task holds are shown folded. Plan ahead's hours follow your working hours
+**Needs:** 10-23
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+
 ### 10-25 · automation · Rates impact on finished to-dos by how far the result travels: work delivered to customers or the team counts as High without waiting for a reaction, a launch counts once, and desk work, routine updates, unlanded pieces and work closed with no outcome stay Medium or Low
 **Needs:** 8-5, 8-20, 8-24, 10-16
 **Before:**

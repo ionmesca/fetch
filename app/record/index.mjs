@@ -13,7 +13,8 @@
 //   now()                minutes since midnight that the page treats as now
 //   pref(key)            a remembered preference (theme, divider width, folded groups, the folded side; `winSeen`, the done
 //                        to-dos Track progress has shown and each range's level then; `looked`, when the pup's ball
-//                        was last taken, and `since`, the day back a first open counts from), or undefined
+//                        was last taken, `since`, the day back a first open counts from, and `hours`, the working hours the hub last
+//                        held), or undefined
 //   setPref(key, value)  remember one
 //   seen(id)             the person opened a to-do (what is unread is counted from it)
 //   save(before, after)  the to-dos changed from `before` to `after` (each a { items } snapshot); undo is a change too
@@ -36,6 +37,8 @@
 //   freezeBlock, block    capture the destination and time, then verify the row and reserve it once.
 //   retryLink             retry only the Notion association.
 //   readFailed()         the last read failed in whole or in part
+//   hours()              the owner's working hours ("09:00-18:00"): as the hub last held them, else the config's
+//   settings             the owner's Settings on their hub (hub.mjs): read(), and save(edit, tell) of one edit
 //   start(app)           called once, with the page's hooks: { adopt(data), status(s), prefs(), asOf(), drop(s), redraw() };
 //                        until the first adopt the page shows that it is reading; adopt takes the data in at once
 //                        and redraws when the person is not typing or choosing; drop takes it down again and shows
@@ -90,6 +93,7 @@ import { blocked } from '../changes.mjs';
 import { at, todayKey } from '../days.mjs';
 import { VIA, draftCall, draftNames, routeOf } from './send.mjs';
 import { zoneOf, blockCall, eventOf, acceptsBlock, matchesBlock } from './calendar.mjs';
+import { openHub } from './hub.mjs';
 import { STATUS, actionQuery, clearWake, editText, dsId, https, inputOf, iso, list, lostLink, mendLinks, multi, pageId, queries, rowQuery, statusOf, textOf, toPage, toWrites } from './shape.mjs';
 
 const SERVER = 'Notion', EVERY = 5 * 60e3, QUIET = 8e3, RETURN_COOLDOWN = 20e3;
@@ -138,7 +142,7 @@ const held = new Map();
 const good = {}, goodAt = {};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const local = (() => { try { return JSON.parse(localStorage.getItem(MIRROR) || '{}'); } catch { return {}; } })();
-const priv = { theme: local.theme, listW: local.listW, shut: local.shut, range: local.range, navShut: local.navShut, today: local.today, seen: {}, since: null, looked: null }; // looked: when the person last took the pup's ball (main.js, fetched)
+const priv = { theme: local.theme, listW: local.listW, shut: local.shut, range: local.range, navShut: local.navShut, today: local.today, hours: local.hours, seen: {}, since: null, looked: null }; // looked: when the person last took the pup's ball (main.js, fetched)
 
 /* ---------- the connector ---------- */
 const late = () => Object.assign(new Error('Notion did not answer in time'), { code: 'timeout', uncertain: true });
@@ -840,7 +844,7 @@ function change(b, a, calendarLink = false) {
 let privTimer = 0, docRead = false, lookedAt = 0; // lookedAt: when the document was last read
 const touched = new Set();
 function keep() {
-  try { localStorage.setItem(MIRROR, JSON.stringify({ theme: priv.theme, listW: priv.listW, shut: priv.shut, range: priv.range, navShut: priv.navShut, today: priv.today })); } catch { /* this device keeps nothing */ }
+  try { localStorage.setItem(MIRROR, JSON.stringify({ theme: priv.theme, listW: priv.listW, shut: priv.shut, range: priv.range, navShut: priv.navShut, today: priv.today, hours: priv.hours })); } catch { /* this device keeps nothing */ }
   clearTimeout(privTimer);
   privTimer = setTimeout(async () => {
     if (!doc || !docRead) return;
@@ -851,7 +855,7 @@ function keep() {
     if (Date.now() - lookedAt > 10e3) try { const snap = await Promise.race([doc.get(), sleep(2e3).then(() => null)]), there = snap?.data?.()?.today; if (snap) lookedAt = Date.now(); if (laterToday(there, priv.today)) { priv.today = there; app.prefs(); } } catch { /* not read: written as this page has it */ }
     // what was opened is kept for the to-dos Notion holds now; the last visit's copy does not say which those are
     const ids = new Set(latest.map((t) => t.id)), seen = Object.fromEntries(Object.entries(priv.seen).filter(([id]) => ids.has(id) || !latest.length || last?.kept));
-    doc.update({ theme: priv.theme ?? null, listW: priv.listW ?? null, shut: priv.shut ?? {}, range: priv.range ?? null, navShut: priv.navShut ?? null, seen, since: priv.since, looked: priv.looked ?? null, winSeen: priv.winSeen ?? null, prepRead: priv.prepRead ?? {}, today: priv.today ?? null }).catch((e) => console.warn('Today: private state not kept', e?.code || e));
+    doc.update({ theme: priv.theme ?? null, listW: priv.listW ?? null, shut: priv.shut ?? {}, range: priv.range ?? null, navShut: priv.navShut ?? null, seen, since: priv.since, looked: priv.looked ?? null, winSeen: priv.winSeen ?? null, prepRead: priv.prepRead ?? {}, today: priv.today ?? null, hours: priv.hours ?? null }).catch((e) => console.warn('Today: private state not kept', e?.code || e));
   }, 1500);
 }
 const dayBack = () => new Date(Date.now() - 864e5).toISOString(); // on the first open, a day back is new
@@ -861,7 +865,7 @@ const laterToday = (a, b) => !!a && (!b || String(a.at || '') > String(b.at || '
 function adoptPrivate(snap) {
   const v = (snap?.exists === false ? null : snap?.data?.()) || {};
 
-  for (const k of ['calendarAttempts', 'calendarTimes', 'theme', 'listW', 'shut', 'range', 'navShut', 'winSeen', 'prepRead']) if (v[k] != null && !touched.has(k)) priv[k] = v[k];
+  for (const k of ['calendarAttempts', 'calendarTimes', 'theme', 'listW', 'shut', 'range', 'navShut', 'winSeen', 'prepRead', 'hours']) if (v[k] != null && !touched.has(k)) priv[k] = v[k];
   for (const key of ['calendarAttempts', 'calendarTimes']) {
     priv[key] = { ...priv[key] };
     for (const [field, value] of Object.entries(v)) if (field.startsWith(key + '_')) {
@@ -1266,6 +1270,8 @@ return {
     }
   },
   save,
+  settings: openHub({ call, config: CFG, sleep }),
+  hours: () => priv.hours ?? CFG.workingHours,
   readFailed: () => readFailed,
   edit,
   draftable,

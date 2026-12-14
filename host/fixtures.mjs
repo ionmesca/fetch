@@ -230,3 +230,111 @@ export function fixtures(now, { person = 'Robin Example', missed = false, data, 
   }
   return { todos, prepared, sessions, events, meetings, rollup };
 }
+
+/** The made-up owner's hub page: its markdown as the connector's fetch gives a page's content, with its Settings block
+ * (automation-work-template.md's, filled with invented values), and where the page sits. `hubOf(config)` takes the
+ * page's config: the block names the same data sources. */
+export const HUB_URL = url(1, 9);
+export function hubOf({ person = 'Robin Example', notion = {} } = {}) {
+  const ds = (k) => notion[`${k}DsId`] || `collection://00000000-0000-4000-8000-00000000000${['todos', 'prepared', 'sessions', 'events', 'meetings', 'rollup'].indexOf(k) + 1}`;
+  const md = `Private workspace for your Fetch automation and page. Keep this page private — never move it to a shared teamspace.
+<database url="{{${url(2, 9)}}}" inline="true">To-dos</database>
+## Settings
+\`\`\`yaml
+person:
+  name: "${person}"                 # e.g. Maya Chen
+  role: "Product designer, Design system"   # tells you which asks are theirs to do
+  email: "robin@example.com"
+  slack_handle: "@robin"                # Optional
+  timezone: "Europe/Berlin"             # e.g. Europe/Zurich
+  working_hours: "09:00-18:00"          # Monday to Friday
+
+notion:
+  hub_page_url: "${HUB_URL}"
+  todos_ds_id: "${ds('todos')}"
+  prepared_ds_id: "${ds('prepared')}"
+  sessions_ds_id: "${ds('sessions')}"
+  events_ds_id: "${ds('events')}"
+  meetings_ds_id: "${ds('meetings')}"
+  rollup_ds_id: "${ds('rollup')}"
+
+sources:
+  slack:
+    enabled: true                       # Optional; set true when Slack is connected
+    user_id: "U0123ABCD"                # e.g. U0123ABCD; search mentions by the user ID
+    channels:                           # Channels to watch, each as "#name (channel ID)"
+      - "#kit-crew (C0123ABCD)"
+      - "#site-relaunch (C0456EFGH)"
+      - "#charts-squad (C0789IJKL)"
+    review_channels: []                 # Optional, same form
+    maybe_channels: ["#faq-crew (C0000MNOP)"]
+    watch_dms_and_mentions: true
+    name_keywords: ["Robin"]
+    user_groups: []
+    key_people: ["Mo Varga", "Juno Brandt"]   # Kept by Fetch
+  transcripts:
+    enabled: false                      # Optional
+    kind: "none"                        # notion_ai_meeting_notes | notion_database | google_drive | none
+    location_url: ""
+  calendar:
+    enabled: true                       # Optional; set true when Google Calendar is connected
+    calendar_id: "robin@example.com"
+  linear:
+    enabled: true
+    team_keys: ["PUP"]                  # e.g. ["PROD", "ENG"]
+    assignee: "Robin Example"
+  github:
+    enabled: false
+    username: "robin-example"
+    repos: ["example/kit"]
+  work_gmail:
+    enabled: false                      # Leave false unless real action items arrive by email
+  personal_sheet:
+    enabled: false
+    sheet_url: ""
+    tasks_tab: "Personal Tasks"
+    meetings_tab: ""
+  other:
+    - name: "Figma"
+      kind: "notes"
+      scope: "comments on files Robin owns or is mentioned in"
+      read: "Read comments since \`since\`."
+
+areas:                                  # What the work is for
+${Object.entries(AREAS).map(([name, sticker]) => `  - { name: "${name}", sticker: "${sticker}", covers: "work on ${name.toLowerCase()}" }`).join('\n')}
+  - { name: "Other", sticker: "📁", covers: "one-offs that fit nowhere else" }
+
+types:                                  # Activities
+  - { name: "Design", covers: "drawing screens, flows and components" }
+  - { name: "Review", covers: "feedback, edits or sign-off on someone else's work" }
+  - { name: "Decision", covers: "a call or trade-off to make or get made" }
+  - { name: "Admin", covers: "access, forms, bookings and routine housekeeping" }
+  - "Automation"
+
+projects:                               # Optional: named projects with an end
+  - { name: "Table component", kind: "Epic", covers: "the new data table, sorting and filtering; Linear project Table" }
+
+options:
+  first_run_lookback_hours: 48
+  prepare_drafts: true                  # Set false only if a separate drafts automation handles Prepared
+  draft_tone: "short, direct, friendly" # Optional: tone guidance for Prepared drafts
+  nudge_after_working_days: 2
+  log_own_work: true                    # Records what the person finished unasked as Done to-dos
+  prep_lookahead_working_days: 2        # Working days ahead (in working_hours) a meeting gets prep
+  open_todo_target: 0                   # Above 0: the run report names the open to-dos beyond this many
+  team_pulse_people: []                 # Optional
+  own_rules:                            # Optional: standing rules added on top of the rules below
+    - "Asks in #faq-crew start as Maybe unless they name Robin."
+
+setup:                                  # Read by /fetch:setup and /fetch:update; the run itself ignores this group
+  task_name: "Fetch — Work Sync"
+  task_id: "trig_EXAMPLE"
+  schedule: "Weekdays at 07:38 and 17:38, Europe/Berlin"
+  page_url: "https://claude.ai/code/artifact/example"
+  model: "Claude Opus 5.5"
+  template_version: "8"
+  skipped: []
+\`\`\`
+`;
+  return { url: HUB_URL, md };
+}

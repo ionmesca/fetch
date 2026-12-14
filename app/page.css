@@ -1371,6 +1371,57 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
 .markc b{font-weight:var(--ls-weight-medium)}
 .markc>span:not(.pic){grid-column:1/-1;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8);text-wrap:pretty}
 
+/* ---------- Settings: the owner's Settings from their hub (settings-view.mjs) ---------- */
+.app .sheet.your-settings{display:flex;flex-direction:column;gap:var(--ls-space-xl);padding:var(--ls-space-xl)}
+.your-settings code{font-size:var(--ls-text-xs)}
+.sg-s{display:flex;flex-direction:column;gap:var(--ls-space-s);min-inline-size:0;max-inline-size:calc(var(--ls-space-xxl) * 18)}
+.sg-h h2{margin:0;font-size:var(--ls-text-m);line-height:var(--ls-leading-m);font-weight:var(--ls-weight-heavy)}
+.sg-h p{margin:0;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);text-wrap:pretty}
+.sg-rows{display:flex;flex-direction:column}
+.sg-r{display:grid;grid-template-columns:calc(var(--ls-space-xxl) * 5) minmax(0,1fr) auto;align-items:center;gap:var(--ls-space-xs) var(--ls-space-l);padding-block:var(--ls-space-s);min-inline-size:0}
+.sg-r+.sg-r,.sg-rule+.sg-rule{border-block-start:var(--ls-border-s) solid var(--ls-neutral-3)}
+.sg-l{display:flex;flex-direction:column;min-inline-size:0}
+.sg-k{font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-medium)}
+.sg-n{font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8);text-wrap:pretty}
+.sg-v{min-inline-size:0;font-size:var(--ls-text-s);line-height:var(--ls-leading-s);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.sg-a{display:flex;justify-content:flex-end}
+.sg-r:has(.sg-v:empty) .sg-l{grid-column:1/3}
+.sg-r:has(.sg-v:empty) .sg-v{display:none}
+.sg-src{display:flex;flex-direction:column;color:var(--ls-neutral-8)}
+.sg-f{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--ls-space-s) var(--ls-space-m);min-inline-size:0}
+.sg-f .k-field{flex:1 1 calc(var(--ls-space-xxl) * 3);min-inline-size:0}
+.sg-f textarea{resize:vertical;inline-size:100%}
+.sg-fa{display:flex;flex-wrap:wrap;gap:var(--ls-space-xs)}
+.sg-bad{flex-basis:100%;margin:0;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-danger-text)}
+.sg-say{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-xs) var(--ls-space-s);margin:0;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8)}
+.sg-say[data-phase="saved"]::before{content:"";inline-size:var(--ls-space-xs);block-size:var(--ls-space-xs);border-radius:var(--ls-radius-full);background:var(--ls-success)}
+.sg-say[data-phase="error"]{color:var(--ls-neutral-10)}
+.sg-list{list-style:none;margin:0;padding:0}
+.sg-rule{display:flex;align-items:center;gap:var(--ls-space-m);padding-block:var(--ls-space-s);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
+.sg-rule>span{flex:1 1 auto;min-inline-size:0;text-wrap:pretty}
+.sg-rule>.sg-f{flex:1 1 auto}
+.sg-empty{margin:0;font-size:var(--ls-text-s)}
+.sg-add .k-button{margin-inline-start:calc(-1 * var(--ls-space-m))}
+.sg-folds{display:flex;flex-direction:column;border-block-start:var(--ls-border-s) solid var(--ls-neutral-3)}
+.sg-fold{border-block-end:var(--ls-border-s) solid var(--ls-neutral-3)}
+.sg-fold ui-collapsible-trigger>button{display:flex;align-items:center;gap:var(--ls-space-s);inline-size:100%;padding:var(--ls-space-s) 0;border:0;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.sg-fold ui-collapsible-trigger>button .soft{flex:1 1 auto;min-inline-size:0;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
+.sg-fold ui-collapsible-trigger>button svg{flex:none;transition:rotate var(--ls-duration) var(--ls-ease)}
+.sg-fold:has(ui-collapsible-panel) ui-collapsible-trigger>button svg{rotate:180deg}
+.sg-ft{font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-medium)}
+.sg-fold ui-collapsible-panel{display:block;padding-block-end:var(--ls-space-m)}
+.sg-kept{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--ls-space-xs)}
+.sg-kept li{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:0 var(--ls-space-s);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
+.sg-kept li>:only-child,.sg-kept li>.sg-kn:first-child{grid-column:1/-1}
+.sg-kc{grid-column:2;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
+.sg-kept .area-m{display:inline-flex;align-self:center}
+.sg-kp{margin:0;font-size:var(--ls-text-s)}
+.sg-id{overflow-wrap:anywhere}
+.sg-wait{display:flex;flex-direction:column;align-items:flex-start;gap:var(--ls-space-xs)}
+.sg-wait p{margin:0}
+.sg-wait-t{font-weight:var(--ls-weight-medium)}
+.sg-wait[data-reading] .sg-wait-t::after{content:"…"}
+
 /* ---------- the frame's scrolling parts (after every sheet's own layout, which they adjust) ---------- */
 @media not (--phone){
   html,body{block-size:100dvh;overflow:hidden}
@@ -1379,7 +1430,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .main>*{flex:none}
   .app .main>.sheet{flex:1 1 0;min-block-size:0;overflow:hidden}
   .app .sheet:is(.listwrap,.walk,.calwrap){grid-template-rows:minmax(0,1fr);align-items:stretch}
-  .app .sheet:is(.prog,.agos,.parts){overflow-y:auto;overscroll-behavior:contain}
+  .app .sheet:is(.prog,.agos,.parts,.your-settings){overflow-y:auto;overscroll-behavior:contain}
   .bands,.stage,.calwrap .plan-column>.cal,.pool,.index{min-block-size:0;overflow-y:auto;overscroll-behavior:contain}
   .panel,.index,.nothing{position:static;align-self:stretch;max-block-size:none}
   /* narrower than the two-part layouts: the calendar and "No time yet" stack, and each keeps a share of the height */
@@ -1523,6 +1574,11 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   }
   .main>.hello{margin-inline:var(--ls-space-m)}
   .app .sheet.parts{padding:var(--ls-space-m);gap:var(--ls-space-xl);overflow-y:auto;overscroll-behavior:contain}
+  .app .sheet.your-settings{padding:var(--ls-space-m);gap:var(--ls-space-l);overflow-y:auto;overscroll-behavior:contain}
+  .sg-r{grid-template-columns:minmax(0,1fr) auto}
+  .sg-r .sg-v{grid-column:1;grid-row:2}
+  .sg-r .sg-a{grid-column:2;grid-row:1/3}
+  .sg-r:has(.sg-v:empty) .sg-l{grid-column:1}
   .part{grid-template-columns:minmax(0,1fr);gap:var(--ls-space-xs)}
 
   /* Work: one list from edge to edge. A group's heading stays at the top while its rows pass under it; a row is as
