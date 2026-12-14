@@ -83,10 +83,19 @@ def main():
             args.append(a)
     if len(args) != 2:
         sys.exit(__doc__)
-    with open(args[0], encoding="utf-8") as f:
-        settings = f.read()
-    with open(args[1], encoding="utf-8") as f:
-        rows = json.load(f)
+    # the two files are written by the skill a moment before; one that is missing, cut short or not a list of
+    # rows stops the check with a line the skill can show, not a traceback
+    try:
+        with open(args[0], encoding="utf-8") as f:
+            settings = f.read()
+        with open(args[1], encoding="utf-8") as f:
+            rows = json.load(f)
+    except (OSError, ValueError) as e:
+        print(f"STOPPED: could not read the Settings text or the rows file ({e})")
+        sys.exit(1)
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        print("STOPPED: the rows file must hold a JSON list of rows")
+        sys.exit(1)
     areas, types = [entry(i) for i in block(settings, "areas")], [entry(i) for i in block(settings, "types")]
     if not areas:
         print("STOPPED: no `areas:` list found in the Settings text")
