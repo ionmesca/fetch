@@ -870,6 +870,22 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .op-sum .strip{font-size:var(--ls-space-xl)}
 .op-meter{flex:1 1 calc(var(--ls-space-xxl) * 4);max-inline-size:calc(var(--ls-space-xxl) * 7)}
 .op-meter .stats-track{margin-block:0 var(--ls-space-xs)}
+.drawer{position:fixed;z-index:6;inset-block:var(--ls-space-m);inset-inline-end:var(--ls-space-m);inline-size:min(calc(var(--ls-space-xxl) * 12),50vw);display:flex;flex-direction:column;gap:var(--ls-space-m);padding:var(--ls-space-l);overflow-y:auto;overscroll-behavior:contain;border-radius:var(--ls-radius-xl);background:var(--ls-neutral-1);box-shadow:var(--ls-shadow-l),inset 0 0 0 var(--ls-border-s) var(--ls-border-color);font-variant-numeric:tabular-nums;--paper:var(--ls-neutral-3);--edge:var(--ls-neutral-7)}
+.drawer[data-kind="folder"]{background:color-mix(in srgb,var(--paper) 9%,var(--ls-neutral-1));box-shadow:var(--ls-shadow-l),inset 0 0 0 var(--ls-border-s) color-mix(in srgb,var(--edge) 28%,transparent),inset 0 var(--ls-space-xxs) 0 var(--paper)}
+.drawer>.op-h{position:sticky;inset-block-start:calc(-1 * var(--ls-space-l));z-index:1;margin:calc(-1 * var(--ls-space-l)) calc(-1 * var(--ls-space-l)) 0;padding:var(--ls-space-l) var(--ls-space-l) var(--ls-space-xs);background:inherit;border-start-start-radius:inherit;border-start-end-radius:inherit}
+.drawer>.op-h>.type-m{font-size:var(--ls-text-l)}
+.drawer .pills{flex-wrap:wrap;overflow:visible}
+.drawer .pills .k-button{gap:var(--ls-space-xxs)}
+.drawer .todo-ls{grid-template-columns:minmax(0,1fr);list-style:none;margin:0;padding:0}
+.drawer .todo-l{background:var(--ls-neutral-1);box-shadow:inset 0 0 0 var(--ls-border-s) var(--ls-border-color)}
+.drawer[data-kind="type"] .todo-l{background:var(--ls-quiet);box-shadow:none}
+.drawer .todo-m .type-m,.drawer .todo-m .area-m{display:inline-flex}
+@media (--phone){
+  .drawer{z-index:41;inset-inline:0;inset-block:auto 0;inline-size:auto;max-block-size:82dvh;padding-block-end:calc(var(--ls-space-l) + env(safe-area-inset-bottom,0px));border-end-start-radius:0;border-end-end-radius:0}
+  .drawer .pills{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior:contain}
+  .drawer .todo-w{flex-direction:column;align-items:flex-start;gap:0}
+  .drawer .todo-t{flex:none;inline-size:100%}
+}
 .op-more{margin:0}
 .op-more .k-button{margin-inline-start:calc(-1 * var(--ls-space-m))}
 /* A to-do named on the page (kit gap: a row that is a link): what leads it, its title, what follows, the way in. */

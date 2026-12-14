@@ -1474,7 +1474,7 @@ function progress() {
 const ROVE = 'data-rove';
 const markAttrs = (first) => ` data-mark tabindex="${first ? 0 : -1}"`;
 /* What is open on the page besides a card: one area's folder, the spotlight's message, the areas past the first few. */
-S.pr = { folder: null, proof: false, more: false };
+S.pr = { folder: null, by: 'area', pick: null, proof: false, more: false };
 
 /* ----- the page's small pieces ----- */
 /** A reward's picture (a level's, a badge's): the set's drawing for it (pup/stickers/, drawn into the page's styles by
@@ -1541,10 +1541,10 @@ const walkToday = () => { const n = todayLeft().length; return n ? btn(`Walk thr
 
 /* ----- 1. the spotlight, or the count; then the areas as folders, with the people on their to-dos ----- */
 /** An area on the rack: its folder, as big as its share of what was done, the faces of who it was with, and under it
- * its name and count, which open the folder in place. The spotlight's area is the folder standing open, the message
- * in it. `at` is the folder's place in the rack, by which its opened panel finds the end of its row. */
+ * its name and count, which open the folder in the drawer (drawerHTML). The spotlight's area is the folder standing open, the
+ * message in it. `at` is the folder's place in the rack. */
 function pocket(a, { first = false, at = 0, top = 1, lead = null } = {}) {
-  const name = a.area || 'No area', n = a.done.length, open = S.pr.folder === a.area;
+  const name = a.area || 'No area', n = a.done.length, open = S.pr.by === 'area' && S.pr.folder === (a.area || '');
   const said = `${name}, ${num(n)} done, ${num(a.open)} open${a.people.length ? `, with ${peopleWords(a.people)}` : ''}`;
   let art = `<span class="pk-f" style="--s:${(0.5 + (0.5 * n) / top).toFixed(2)}">${sticker(a.area)}</span>`;
   if (lead) {
@@ -1553,19 +1553,24 @@ function pocket(a, { first = false, at = 0, top = 1, lead = null } = {}) {
   }
   return `<li class="pocket"${lead ? ' data-big' : ''}${open ? ' data-open' : ''} style="--o6:${Math.floor(at / 6)};--o3:${Math.floor(at / 3)};${inkOf(a.area)}"><button type="button" class="pk-art"${cardAttrs(`folder:${a.area}`, said, first)}>${art}${facesOf(a.people)}</button><button type="button" class="pk-name" data-do="prfolder" data-arg="${esc(a.area)}" aria-expanded="${open}" aria-controls="pr-folder" aria-label="${esc(name)}, ${num(n)} done. ${open ? 'Close' : 'Open'} the folder"><b>${esc(name)}</b><span class="pk-n"><span class="soft">${num(n)}</span>${caret}</span></button></li>`;
 }
-/** An area's folder, opened in place: its done to-dos as stickers, done against open, then each to-do a link with who
- * it was with, the day and where it was closed. It is part of the page's flow, so what is under it moves down: a row
- * of the rack for a folder on the rack, a block after the spotlight for the spotlight's own folder (`tag`). */
-function folderPanel(P, at = 0, tag = 'li') {
-  const a = P.areas.find((x) => x.area === S.pr.folder); if (!a) return '';
-  // what was done there, by kind of work: the kind with the most first, what has none last; in each, as it was done
-  const kinds = new Map(); for (const x of a.done) { const k = x.type || ''; if (!kinds.has(k)) kinds.set(k, []); kinds.get(k).push(x); }
-  const groups = [...kinds].sort((p, q) => !p[0] - !q[0] || q[1].length - p[1].length), plain = groups.length === 1 && !groups[0][0];
-  const name = a.area || 'No area', shown = new Set(groups.flatMap(([, list]) => list).slice(0, S.more.pf || 8)), left = a.done.length - shown.size;
-  const row = (x) => todoLink(x, { lead: x.people?.length ? facesOf(x.people, 2) : tile(x), meta: `<span class="todo-m">${x.impact === 'high' ? drawn('star') : ''}${esc(dayOn(x.day))}${x.prs?.length ? `<span class="todo-pr" title="${plural(x.prs.length, 'pull request')}">${num(x.prs.length)} PR${x.prs.length === 1 ? '' : 's'}</span>` : ''}${closedIn(x) ? coin(closedIn(x)) : ''}</span>`, under: x.outcome || '' });
-  // each kind under its own name and count; a record with no kinds of work is one plain list
-  const lists = groups.map(([type, list]) => { const mine = list.filter((x) => shown.has(x)); return mine.length ? `${plain ? '' : `<p class="op-type">${typeMark(type)}<b>${esc(type || 'No type')}</b><span class="soft">${num(list.length)}</span></p>`}<ul class="todo-ls" role="list">${mine.map((x) => `<li>${row(x)}</li>`).join('')}</ul>` : ''; }).join('');
-  return `<${tag} class="opened" id="pr-folder" data-kind="folder" role="region" aria-label="${esc(name)}, opened" style="--o6:${Math.floor(at / 6)};--o3:${Math.floor(at / 3)};${inkOf(a.area)}"><div class="op-h">${sticker(a.area)}<b>${esc(name)}</b>${iconBtn('Close', 'prfolder', '', icon('xmark'), { arg: a.area })}</div><div class="op-sum">${strip(a.done, 12)}<div class="op-meter">${meter([a.done.length, 'Done', GREEN], [a.open, 'Open', GREY])}</div></div>${lists}${left > 0 ? `<p class="op-more">${ghost(`Show ${num(left)} more`, 'more', { arg: 'pf' })}</p>` : ''}${a.open && hasArea(a.area) ? `<p class="op-more">${ghost(`See ${num(a.open)} open in Work`, 'go', { arg: `area:${a.area}` })}</p>` : ''}</${tag}>`;
+/** What an area holds, or a kind of work, in a drawer beside the page: the page under it stays where it is. It
+ * says what the page does not: the done to-dos split the other way (an area's by kind of work, a kind's by area), as
+ * pills that filter, then each to-do a link with its outcome, who it was with, the day, its pull requests and where
+ * it was closed. The count, the stickers and done against open are on the page already (the folder, its card). */
+function drawerHTML(P) {
+  const by = S.pr.by, key = S.pr.folder; if (key == null) return '';
+  const a = by === 'type' ? P.mix.type.find((r) => r.label === key) : P.areas.find((x) => (x.area || '') === key); if (!a) return '';
+  const other = by === 'type' ? 'area' : 'type', mark = other === 'type' ? typeMark : areaMark, none = other === 'type' ? 'No type' : 'No area';
+  const name = key || (by === 'type' ? 'No type' : 'No area'), open = by === 'type' ? a.open.length : a.open;
+  // the other way of splitting it: the largest first, what has none last
+  const parts = new Map(); for (const x of a.done) { const k = x[other] || ''; if (!parts.has(k)) parts.set(k, []); parts.get(k).push(x); }
+  const groups = [...parts].sort((p, q) => !p[0] - !q[0] || q[1].length - p[1].length), pick = S.pr.pick != null && parts.has(S.pr.pick) ? S.pr.pick : null;
+  const list = pick == null ? groups.flatMap(([, l]) => l) : parts.get(pick), shown = list.slice(0, S.more.pf || 30), left = list.length - shown.length;
+  const pill = (k, label, n, on, first) => `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="prpick" data-arg="${esc(k)}"${markAttrs(first)} aria-pressed="${on}">${label}<span class="soft">${num(n)}</span></button>`;
+  const pills = groups.length > 1 ? `<div class="pills" data-rove role="group" aria-label="${other === 'type' ? 'Kind of work' : 'Area'}">${pill('*', 'All', a.done.length, pick == null, true)}${groups.map(([k, l]) => pill(k, `${mark(k)}${esc(k || none)}`, l.length, pick === k, false)).join('')}</div>` : '';
+  const row = (x) => todoLink(x, { lead: x.people?.length ? facesOf(x.people, 2) : tile(x), meta: `<span class="todo-m">${x.impact === 'high' ? drawn('star') : ''}${pick == null && x[other] ? `<span title="${esc(x[other])}">${mark(x[other])}</span>` : ''}${esc(dayOn(x.day))}${x.prs?.length ? `<span class="todo-pr" title="${plural(x.prs.length, 'pull request')}">${num(x.prs.length)} PR${x.prs.length === 1 ? '' : 's'}</span>` : ''}${closedIn(x) ? coin(closedIn(x)) : ''}</span>`, under: x.outcome || '' });
+  const head = by === 'type' ? typeMark(key) : sticker(key);
+  return `<aside class="drawer" id="pr-folder" data-kind="${by === 'type' ? 'type' : 'folder'}" data-pane="drawer:${esc(by)}:${esc(key)}" role="region" aria-label="${esc(name)}, opened" style="${by === 'type' ? '' : inkOf(key)}"><div class="op-h">${head}<b>${esc(name)}</b>${iconBtn('Close', 'prshut', '', icon('xmark'))}</div>${pills}${shown.length ? `<ul class="todo-ls" role="list">${shown.map((x) => `<li>${row(x)}</li>`).join('')}</ul>` : '<p class="soft">Nothing done here in this range.</p>'}${left > 0 ? `<p class="op-more">${ghost(`Show ${num(left)} more`, 'more', { arg: 'pf' })}</p>` : ''}${open && key ? `<p class="op-more">${ghost(`See ${num(open)} open in Work`, 'go', { arg: `${by}:${key}` })}</p>` : ''}</aside>`;
 }
 /** The message behind the spotlight: who said it, where and when, their words, the to-do it was about and the way to
  * the message itself. All of it is the record's (shape.mjs, `moved`). */
@@ -1578,12 +1583,11 @@ function heroHTML(P) {
   if (!n) return pagePart('hero', `<span class="pg-pup" aria-hidden="true"><svg class="pup" viewBox="0 0 32 32" focusable="false"><use href="#m-doze-ball"/></svg></span>${claim('hero', `Nothing done ${R.in} yet`)}${P.open.length ? `<p class="sub">Finish a to-do and it lands here.</p>${walkToday()}` : ''}`); // a still mark: nothing on this page moves unprompted
   const lead = P.spot, mine = lead && P.areas.find((a) => a.area === (lead.area || '')), rest = P.areas.filter((a) => a !== mine);
   const limit = S.pr.more || rest.length <= 6 ? rest.length : 3, shown = rest.slice(0, limit), top = Math.max(1, ...P.areas.map((a) => a.done.length)), named = P.areas.filter((a) => a.area).length;
-  const at = shown.findIndex((a) => a.area === S.pr.folder);
-  const rack = shown.length ? `<ul class="rack" role="list" ${ROVE} aria-label="Done by area. Arrow keys move between the folders.">${shown.map((a, i) => pocket(a, { first: !i, at: i, top })).join('')}${at >= 0 ? folderPanel(P, at) : ''}</ul>` : '';
+  const rack = shown.length ? `<ul class="rack" role="list" ${ROVE} aria-label="Done by area. Arrow keys move between the folders.">${shown.map((a, i) => pocket(a, { first: !i, at: i, top })).join('')}</ul>` : '';
   const more = rest.length > 6 ? `<p class="rack-more"><button type="button" class="k-chip" data-do="prmore" aria-expanded="${!!S.pr.more}">${S.pr.more ? 'Fewer areas' : `${num(rest.length - 3)} more areas`}${caret}</button></p>` : '';
   if (!lead) return pagePart('hero', `${claim('hero', `${num(n)} done${named ? ` in ${plural(named, 'area')}` : ''}`)}${rack}${more}`);
   const m = lead.moved, words = `${m.person.split(' ')[0]}’s message${m.logo ? ` on ${toolTitle(m.logo)}` : ''}`;
-  return pagePart('hero', `<div class="spot"><ul class="rack" role="list" data-solo>${pocket(mine, { first: true, lead })}</ul><div class="spot-say">${claim('hero', esc(m.headline))}<p><button type="button" class="k-chip" data-do="prproof" aria-expanded="${!!S.pr.proof}" aria-controls="pr-proof">${m.logo ? toolMark(m.logo) : ''}${esc(words)}${caret}</button></p></div></div>${S.pr.folder === mine.area ? folderPanel(P, 0, 'div') : ''}${S.pr.proof ? proofPanel(lead) : ''}${rack}${more}`);
+  return pagePart('hero', `<div class="spot"><ul class="rack" role="list" data-solo>${pocket(mine, { first: true, lead })}</ul><div class="spot-say">${claim('hero', esc(m.headline))}<p><button type="button" class="k-chip" data-do="prproof" aria-expanded="${!!S.pr.proof}" aria-controls="pr-proof">${m.logo ? toolMark(m.logo) : ''}${esc(words)}${caret}</button></p></div></div>${S.pr.proof ? proofPanel(lead) : ''}${rack}${more}`);
 }
 
 /* ----- 2. every done to-do, a sticker on a shelf: a column a day, a band for each impact ----- */
@@ -1792,7 +1796,7 @@ function cardHTML(key) {
   if (kind === 'area' || kind === 'type') {
     const r = P.mix[kind].find((y) => y.label === arg); if (!r) return '';
     const name = r.label || (kind === 'area' ? 'No area' : 'No type'), clear = r.done.length && !r.open.length && r.label, list = r.done.length ? r.done : r.open;
-    return `${cardHead(`${kind === 'area' ? areaMark(r.label) : typeMark(r.label)}<span>${breakable(name)}</span>`)}${meter([r.done.length, 'Done', GREEN], [r.open.length, 'Open', GREY])}${strip(r.done)}${clear ? line(`${drawn('broom')}Nothing left open`) : chips(STATES.filter((k) => r.parts[k]).map((k) => stateChip(k, r.parts[k])))}${links(list, 1, (x) => (x.key ? {} : { lead: pic(stateOf(x)) }))}${r.open.length && r.label ? line(ghost('See it in Work', 'go', { arg: `${kind}:${r.label}` })) : ''}`;
+    return `${cardHead(`${kind === 'area' ? areaMark(r.label) : typeMark(r.label)}<span>${breakable(name)}</span>`)}${meter([r.done.length, 'Done', GREEN], [r.open.length, 'Open', GREY])}${strip(r.done)}${clear ? line(`${drawn('broom')}Nothing left open`) : chips(STATES.filter((k) => r.parts[k]).map((k) => stateChip(k, r.parts[k])))}${links(list, 1, (x) => (x.key ? {} : { lead: pic(stateOf(x)) }))}${r.done.length ? line(btn(`See the ${num(r.done.length)} done`, kind === 'type' ? 'prtype' : 'prfolder', '', { variant: 'secondary', size: 's', arg: r.label })) : ''}${r.open.length && r.label ? line(ghost('See it in Work', 'go', { arg: `${kind}:${r.label}` })) : ''}`;
   }
   if (kind === 'src') { const list = (P.came.tools.find(([t]) => (t ?? '') === arg) || [])[1] || [], asked = list.filter((x) => x.origin === 'asked').length, own = list.filter((x) => x.origin === 'self-started').length; return `${cardHead(`${esc(toolWord(arg || null))} · ${num(list.length)} came in`)}${meter([asked, 'Asked of you', 'var(--ls-neutral-9)'], [own, 'You started', GREY])}${links(list, 2, (x) => ({ lead: x.key ? tile(x) : pic(stateOf(x)) }))}${andMore(list)}`; }
   if (kind === 'origin') { const list = P.came.origins[arg] || [], words = { asked: 'Asked of you', own: 'You started', unknown: 'Unknown who started it' }[arg]; return `${cardHead(`${words} · ${num(list.length)}`)}${line(toolRow(byEntry(list)))}${links(list, 2, (x) => ({ lead: x.key ? tile(x) : pic(stateOf(x)) }))}${andMore(list)}`; }
@@ -1926,8 +1930,8 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || S.view !== 'progress') return;
   if (cardFor) { hideCard(true); e.stopImmediatePropagation(); return; }
-  const panel = e.target.closest?.('.opened');
-  if (panel) { const proof = panel.dataset.kind === 'proof', area = S.pr.folder; e.stopImmediatePropagation(); if (proof) RUN.prproof(); else RUN.prfolder(area); focusSoon(proof ? '[data-do="prproof"][aria-controls]' : `.pk-name[data-arg="${CSS.escape(area)}"]`); }
+  if (e.target.closest?.('.opened[data-kind="proof"]')) { e.stopImmediatePropagation(); RUN.prproof(); focusSoon('[data-do="prproof"][aria-controls]'); return; }
+  if (S.pr.folder != null && !e.target.closest?.('ui-popover-content,ui-dialog-content,ui-menu-content')) { e.stopImmediatePropagation(); RUN.prshut(); }
 }, true);
 document.addEventListener('scroll', (e) => {
   if (e.target.classList?.contains('prog')) prTop = e.target.scrollTop; // where the sheet is, for coming back to it (afterProgress)
@@ -1937,6 +1941,15 @@ addEventListener('resize', () => { if (cardFor) seatCard(); });
 
 /** What opened in place comes in once, on the press that opened it (never on a redraw), and is brought into view when
  * it would end below the sheet's foot. */
+/** Open the drawer on an area or a kind of work, or put it away when it is that one already. It comes in from the
+ * side it rests on (from under, on a phone); the page under it does not move. */
+function drawer(by, key) {
+  const was = S.pr.folder != null, same = was && S.pr.by === by && S.pr.folder === key;
+  Object.assign(S.pr, { folder: same ? null : key, by, pick: null }); delete S.more.pf; hideCard(); render();
+  const el = $('pr-folder');
+  if (el && !was && !keyed()) { const ms = duration('large'); if (ms) el.animate([{ opacity: 0, transform: S.phone ? 'translateY(24px)' : `translateX(${24 * rtl()}px)` }, { opacity: 1, transform: 'none' }], { duration: ms, easing: easing('large') }); }
+  if (keyed()) focusSoon(el ? '#pr-folder .k-button' : by === 'type' ? `[data-card="type:${CSS.escape(key)}"]` : `.pk-name[data-arg="${CSS.escape(key)}"]`);
+}
 function unfold(id) {
   const el = $(id), sheet = document.querySelector('.prog'); if (!el || !sheet) return;
   // every read first (the timings, then the places), then the writes
@@ -1950,7 +1963,7 @@ const firstDay = () => `<div class="pr-first">${empty('peek', 'Fetch starts coun
 function renderProgress() {
   prBack = !document.querySelector('.sheet.prog'); // drawn after another view (read before anything is written)
   const P = PG = progress(), n = P.done.length;
-  if (S.pr.folder != null && !P.areas.some((a) => a.area === S.pr.folder)) S.pr.folder = null;
+  if (S.pr.folder != null && !(S.pr.by === 'type' ? P.mix.type.some((r) => r.label === S.pr.folder && r.done.length) : P.areas.some((a) => (a.area || '') === S.pr.folder))) S.pr.folder = null;
   if (!P.spot) S.pr.proof = false;
   const ranges = `<div class="range-list" data-rove role="group" aria-label="Range">${rangeChoices()}</div>`;
   const dates = period(WEEK);
@@ -1961,7 +1974,7 @@ function renderProgress() {
   if (!P.start || (P.opening && !n)) return `${head}<div class="k-card sheet prog" data-pane="progress">${firstDay()}</div>`;
   const wins = n ? winsHTML(P) + awardsHTML(P) + speedHTML(P) : '';
   return `${head}
-<div class="k-card sheet prog" data-pane="progress">${heroHTML(P)}${wins}${P.opening ? '' : compareHTML(P) + arriveHTML(P) + (P.pile.from < P.pile.points.length - 1 ? pileHTML(P) : '') + boardHTML(P) + oldHTML(P)}</div>`;
+<div class="k-card sheet prog" data-pane="progress">${heroHTML(P)}${wins}${P.opening ? '' : compareHTML(P) + arriveHTML(P) + (P.pile.from < P.pile.points.length - 1 ? pileHTML(P) : '') + boardHTML(P) + oldHTML(P)}</div>${drawerHTML(P)}`;
 }
 /* The view's one moment, after it is drawn: a sticker lands only the first time it is seen, ever (the stickers seen
    and each range's level are kept with the person's settings, `winSeen`), so opening the page again moves nothing.
@@ -2909,7 +2922,7 @@ const RUN = {
   togroup: (a) => { glance(false); S.fetched = false; S.shut[a] = false; render(); document.querySelector(`ui-collapsible[data-fold="shut"][data-key="${CSS.escape(a)}"]`)?.closest('.band')?.scrollIntoView({ block: 'start' }); if (keyed()) focusSoon(`.bh-fold[data-arg="${CSS.escape(a)}"]`); },
   poolgroup: a => { S.poolByChosen = true; S.poolBy = a; render(); },
   range: (a) => {
-    if (RANGES[a] && a !== S.range) { S.range = a; S.pr = { folder: null, proof: false, more: false }; delete S.more.pf; prTop = 0; SRC.setPref('range', a); setRange(); }
+    if (RANGES[a] && a !== S.range) { S.range = a; S.pr = { folder: null, by: 'area', pick: null, proof: false, more: false }; delete S.more.pf; prTop = 0; SRC.setPref('range', a); setRange(); }
     render(); if (keyed()) focusSoon('[data-menu="ranges"]');
   },
   week: (a) => {
@@ -2936,9 +2949,12 @@ const RUN = {
     RUN.view('work'); Object.assign(S, { sel: key, cur: null }); render(); focusSoon('#card-title');
   },
   walkold: () => walk('Open more than a week', (PG || progress()).old.map((x) => x.t).filter(inWalk)),
-  // Track progress: an area's folder opens in place under its row (pressed again, it closes), the spotlight's message
+  // Track progress: an area's folder, or a kind of work, opens in the drawer (pressed again, it closes), the spotlight's message
   // under the claim, the areas past the first few in the rack. A press from the keyboard takes focus into what opened.
-  prfolder: (a) => { S.pr.folder = S.pr.folder === a ? null : a; delete S.more.pf; hideCard(); render(); unfold('pr-folder'); if (keyed()) focusSoon(S.pr.folder === a ? '#pr-folder .k-button' : `.pk-name[data-arg="${CSS.escape(a)}"]`); },
+  prfolder: (a) => drawer('area', a),
+  prtype: (a) => drawer('type', a),
+  prshut: () => drawer(S.pr.by, S.pr.folder),
+  prpick: (a) => { S.pr.pick = a === '*' ? null : a; delete S.more.pf; delete PANE[`drawer:${S.pr.by}:${S.pr.folder}`]; render(); if (keyed()) focusSoon('#pr-folder .pills [aria-pressed="true"]'); },
   prproof: () => { S.pr.proof = !S.pr.proof; render(); unfold('pr-proof'); if (keyed()) focusSoon(S.pr.proof ? '#pr-proof .k-button' : '[data-do="prproof"][aria-controls]'); },
   prmore: () => { S.pr.more = !S.pr.more; if (!S.pr.more) S.pr.folder = null; render(); if (keyed()) focusSoon('[data-do="prmore"]'); },
   area: (a) => { Object.assign(S, { view: 'work', area: a, chunk: null, sel: null, cur: null, fetched: false, group: lists.work.first }); render(); scrollTo(0, 0); $('view').scrollTop = 0; },
