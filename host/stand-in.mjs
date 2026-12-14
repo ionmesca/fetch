@@ -144,12 +144,12 @@ const CACHE = 'today-stub-cache' + (CASE || '');
 const cached = (() => { try { return new Map(JSON.parse(sessionStorage.getItem(CACHE) || '[]')); } catch { return new Map(); } })();
 // What the page's declaration lists (window.__declared, server → tool names; Notion's four, Slack's and Gmail's draft
 // tools by default), as listTools answers it.
-const DECLARED = { Google_Calendar: ['create_event'], Notion: ['query-data-sources', 'notion-update-page', 'notion-create-pages', 'fetch'], Slack: ['slack_send_message_draft'], Gmail: ['create_draft'] };
+const DECLARED = { Google_Calendar: ['create_event', 'get_event'], Notion: ['query-data-sources', 'notion-update-page', 'notion-create-pages', 'fetch'], Slack: ['slack_send_message_draft'], Gmail: ['create_draft'] };
 const mcp = Object.freeze({
   async listTools(server) {
     await wait(5);
     const all = window.__declared || DECLARED;
-    return { servers: Object.entries(all).filter(([k]) => !server || k === server).map(([k, tools]) => ({ server: k, tools: tools.map((name) => ({ name })) })) };
+    return { servers: Object.entries(all).filter(([k]) => !server || k === server).map(([k, tools]) => ({ server: k, tools: tools.map(declaredTool) })) };
   },
   async callTool(server, tool, input, opts) {
     const c = opts?.cache || null, id = c ? `${tool}|${JSON.stringify(input)}` : null, had = id && !c.refresh ? cached.get(id) : null;
@@ -159,7 +159,12 @@ const mcp = Object.freeze({
     return res;
   },
 });
-const CALENDAR = { Google_Calendar: ['create_event'] };
+const CALENDAR = { Google_Calendar: ['create_event', 'get_event'] };
+export function declaredTool(name) {
+  const keys = name === 'create_event' ? ['summary', 'startTime', 'endTime', 'timeZone', 'eventType', 'availability', 'description', 'calendarId', 'visibility', 'notificationLevel'] : ['calendarId', 'eventId'];
+  return { name, inputSchema: { type: 'object', properties: Object.fromEntries(keys.map(k => [k, { type: 'string' }])) } };
+}
+const calendarEvents = new Map();
 let events = 0;
 async function run(server, tool, input) {
   calls.push({ server, tool, input: structuredClone(input), at: Date.now() });
@@ -177,7 +182,9 @@ async function run(server, tool, input) {
   if (CALENDAR[server]) {
     const f = window.__blockFail; if (f && (!f.tool || f.tool === tool)) { window.__blockFail = null; if (f.hang) return new Promise(() => {}); throw fail(f.code || 'upstream_error'); }
     if (!(window.__declared || DECLARED)[server]?.includes(tool)) throw fail('not_in_manifest');
-    const payload = { id: `stand-in-event-${++events}`, status: 'confirmed', summary: input.summary, htmlLink: `https://calendar.google.com/calendar/event?eid=stand-in-${events}` };
+    if (tool === 'get_event') return { payload: window.__deletedEvent ? { status: 'cancelled' } : calendarEvents.get(input.eventId) };
+    const payload = { ...input, id: `stand-in-event-${++events}`, status: 'confirmed', summary: input.summary, htmlLink: `https://calendar.google.com/calendar/event?eid=stand-in-${events}`, ...window.__blockEcho };
+    calendarEvents.set(payload.id, payload);
     return { payload, content: [{ type: 'text', text: JSON.stringify(payload) }] };
   }
   if (server !== 'Notion') throw fail('server_not_connected');

@@ -1165,7 +1165,9 @@ if (!file) for (const [data, what, test] of [
   await press(col.locator('.blk[data-kind="meeting"]:has(.art) .entry-open').first()); await pause();
   const row = ev.locator('#entry .prep-for .todo-l').first();
   if (await row.count()) {
-    const t = await row.locator('.todo-t').textContent(); await row.click(); await pause();
+    const t = await row.locator('.todo-t').textContent(); await row.click();
+    // The card replaces the row under the pointer. A hovered tooltip would take Escape first.
+    await ev.mouse.move(1, 1); await pause();
     say('a to-do opened from an entry\'s panel opens in its place, with its steps', (await ev.locator('#card-title').textContent()) === t && !await ev.locator('#entry').count() && (await frame()).steps === 2);
     await ev.keyboard.press('Escape'); await pause(700);
     say('… and Escape closes it', await closed());
@@ -1208,7 +1210,7 @@ if (phone) {
   await row.click(); await blockPage.waitForTimeout(600);
   const action = blockPage.locator('#card [data-do=block]');
   await action.click();
-  say('phone: five seconds to undo and the new-invite rule fits the sheet', /Blocking in 5s/.test(await action.textContent()) && await blockPage.locator('#card').evaluate(el => el.innerText.includes('Declines new invites in this time') && el.scrollWidth <= el.clientWidth));
+  say('phone: five seconds to undo and the privacy line fits the sheet', /Blocking in 5s/.test(await action.textContent()) && await blockPage.locator('#card').evaluate(el => el.innerText.includes('Private · Busy · Google Calendar') && el.scrollWidth <= el.clientWidth));
   await blockPage.locator('#card .f-top [data-do=close]').click();
   await blockPage.clock.fastForward(6000); await blockPage.waitForTimeout(600);
   say('closing the sheet cancels before Google', await blockPage.evaluate(() => !window.__notionCalls.some(c => c.tool === 'create_event')));

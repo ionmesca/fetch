@@ -61,7 +61,7 @@ const sent = (x) => edit.sent(x), start = (x) => edit.started(x), done = (x) => 
 const plain = (x) => x.state === 'todo' && !x.start.prep && !x.slot && !x.snz && !x.done;
 const message = (x) => x.start.kind === 'message' && x.state !== 'waiting';
 const brief = (x) => x.state === 'todo' && x.start.copy && x.start.prep && x.start.kind !== 'message';
-const slot = { day: '2026-12-07', s: 600, e: 660 }, BLOCK = { id: 'ev-made-1', url: 'https://calendar.google.com/calendar/event?eid=made-1' };
+const slot = { day: '2026-12-07', s: 600, e: 660 };
 const one = (items, id) => items.find((x) => x.id === id);
 // main.js makes a change to a to-do's standing through change() (h.change: what it was is kept for Put back), and a
 // plan, a kept suggestion and Put back straight on the to-dos (h.changeAll). "Move 2 to a day" has no control on the
@@ -77,8 +77,6 @@ const ACTIONS = [
   { name: 'Move 2 to a day (bulk)', pick: plain, two: true, act: (h, t, c, u) => h.changeAll((items) => { for (const id of [t.id, u.id]) one(items, id).day = '2026-12-08'; }) },
   { name: 'Keep 2 suggestions (bulk plan)', pick: plain, two: true, act: (h, t, c, u) => h.changeAll((items) => { for (const id of [t.id, u.id]) edit.plan(one(items, id), slot, TODAY); }) },
   { name: 'Plan a time', pick: plain, act: (h, t) => h.changeAll((items) => edit.plan(one(items, t.id), slot, TODAY)) },
-  // Block this time: the event is made first (no Notion write), then the change that records it on the to-do
-  { name: 'Block this time', pick: plain, act: (h, t) => h.change(t.id, (x) => edit.blocked(x, slot, BLOCK, TODAY)) },
   { name: 'Reopen', pick: plain, setup: (h, t) => h.change(t.id, done), act: (h, t) => h.changeAll((items) => edit.putBack(one(items, t.id))) },
 ];
 const A = Object.fromEntries(ACTIONS.map((a) => [a.name, a]));
@@ -136,7 +134,6 @@ const SPEC = {
   'Move 2 to a day (bulk)': { writes: ['todo', 'event', 'todo', 'event'], props: { 'date:Do on:start': '2026-12-08' }, locks: ['Do on'], record: (b) => ({ ...b, doOn: '2026-12-08' }) },
   'Keep 2 suggestions (bulk plan)': { writes: ['todo', 'event', 'todo', 'event'], props: { 'Plan set by': 'Person', 'date:Do on:start': '2026-12-07' }, locks: ['Plan', 'Do on'], record: (b) => ({ ...b, plan: PLANNED, doOn: '2026-12-07' }) },
   'Plan a time': { writes: ['todo', 'event'], props: { 'Plan set by': 'Person', 'date:Plan start:start': PLANNED, 'date:Do on:start': '2026-12-07' }, locks: ['Plan', 'Do on'], record: (b) => ({ ...b, plan: PLANNED, doOn: '2026-12-07' }) },
-  'Block this time': { writes: ['todo', 'event'], props: { 'Plan set by': 'Person', 'date:Plan start:start': PLANNED, 'Calendar block ID': BLOCK.id, 'Calendar block URL': BLOCK.url }, locks: ['Plan', 'Do on'], record: (b) => ({ ...b, plan: PLANNED, doOn: '2026-12-07', block: BLOCK.id }) },
   Reopen: { writes: ['todo', 'event'], props: { Status: 'Not started', 'date:Done at:start': null }, locks: ['Status'], record: (b, t, o) => o },
 };
 /** What a write is, by where it lands. */
@@ -1116,19 +1113,97 @@ for (const a of ACTIONS) {
 }
 // The Calendar call is outside Notion retries. Exercise the boundary over the same lagging record.
 {
-  const apps = { Google_Calendar: ['create_event'] };
+  const apps = { Google_Calendar: ['create_event', 'get_event'] };
   const make = async (more = {}) => {
     const h = await harness({ apps, ...more }), t = h.current.items.find(plain);
     h.src.calendarAccount(); await h.tick(100);
     const snap = h.src.freezeBlock(t, { day: '2026-12-07', s: 1080, e: 1110 });
     return { h, t, snap, creates: () => h.calls().filter(c => c.tool === 'create_event').length };
   };
-  for (const reason of ['closed', 'changed', 'exists', 'busy', 'past']) {
+  for (const omit of ['schema', 'visibility', 'availability', 'notificationLevel', 'attendees']) {
+    const { snap } = await make({ listing: async (_, all) => {
+      const list = await all(), tool = list.servers.at(-1).tools[0];
+      if (omit === 'schema') delete tool.inputSchema;
+      else if (tool.inputSchema) {
+        if (omit === 'attendees') tool.inputSchema.required = ['attendees'];
+        else delete tool.inputSchema.properties[omit];
+      }
+      return list;
+    } });
+    ok('no unsafe Calendar declaration: ' + omit, !snap.account);
+  }
+  {
+    const { h, t, snap } = await make();
+    Object.assign(rowOf(h, t.id), { 'Plan set by': 'Agent', 'date:Plan start:start': '2026-12-07T08:00:00Z', 'date:Plan end:start': '2026-12-07T09:00:00Z' });
+    const job = h.src.block(snap); await h.tick(6000);
+    ok('a suggestion replaces the Agent plan', (await job)?.ok && rowOf(h, t.id)['Plan set by'] === 'Person');
+  }
+  for (const kind of ['Meeting', 'Focus', 'All day']) {
+    const { h, snap, creates } = await make();
+    const day = kind === 'All day';
+    Object.assign(h.tables().meetings[0], { Kind: kind, RSVP: 'Accepted', 'All day': day ? '__YES__' : '__NO__',
+      'date:Start:start': day ? snap.slot.day : '2026-12-07T17:10:00Z', 'date:End:start': day ? snap.slot.day : '2026-12-07T17:40:00Z' });
+    await h.tick(21000);
+    const job = h.src.block(snap); await h.tick(4000);
+    ok('future overlap stops creation: ' + kind, (await job)?.why === 'busy' && creates() === 0);
+  }
+  for (const field of ['status', 'visibility', 'availability', 'startTime', 'endTime', 'eventType']) {
+    const { h, t, snap } = await make();
+    h.win.__blockEcho = { [field]: 'wrong' };
+    const job = h.src.block(snap); await h.tick(6000);
+    ok('unverified event: ' + field, (await job)?.why === 'mismatch' && !rowOf(h, t.id)['Calendar block ID']);
+  }
+  {
+    const { h, t, snap } = await make();
+    h.win.__blockFail = { code: 'invalid_params' };
+    const job = h.src.block(snap); await h.tick(4000);
+    ok('definite refusal leaves no attempt', (await job)?.why === 'invalid' && !h.src.pref('calendarAttempts')?.[t.id]);
+  }
+  {
+    const { h, t } = await make(), key = 'data/users/u-stand-in/today';
+    h.docs.set(key, { ['calendarAttempts_' + t.id]: { state: 'unsure' } });
+    h.src.setPref('theme', 'dark'); await h.tick(3000);
+    const restored = await harness({ apps, db: { seed: h.docs.get(key) } });
+    ok('a stale preference save preserves another device’s attempt', restored.src.pref('calendarAttempts')?.[t.id]?.state === 'unsure');
+  }
+  for (const mode of ['fail', 'hang', 'late']) {
+    for (const part of [1, 2]) {
+      const { h, t, snap, creates } = await make();
+      h.arm(n => n === part ? mode : null);
+      const job = h.src.block(snap); await h.tick(180000);
+      const result = await job, row = rowOf(h, t.id);
+      await h.refresh();
+      const attempt = h.src.pref('calendarAttempts')?.[t.id];
+      ok('Calendar save through retryLink: ' + part + ' ' + mode, creates() === 1 && (row['Calendar block ID']
+        ? !attempt && !!row['Calendar block URL'] : result?.why === 'link' && attempt?.state === 'link' && !h.statuses.some(s => s.retry)));
+    }
+  }
+  {
+    const { h, t, snap } = await make();
+    const job = h.src.block(snap); await h.tick(6000); await job;
+    await h.tick(35000);
+    rowOf(h, t.id).Status = 'Done'; await h.tick(21000); await h.refresh();
+    ok('a closed to-do drops its saved time', !h.src.pref('calendarTimes')?.[t.id]);
+  }
+  {
+    const { h, t, snap, creates } = await make();
+    await h.src.rememberBlock(t.id, { state: 'confirmed' });
+    rowOf(h, t.id).Status = 'Done'; await h.tick(21000); await h.refresh();
+    ok('closing a to-do releases a manually confirmed attempt', !h.src.pref('calendarAttempts')?.[t.id] && creates() === 0);
+  }
+  {
+    const { h, t, snap, creates } = await make();
+    const job = h.src.block(snap); await h.tick(6000); await job;
+    const second = h.current.items.find(x => x.id !== t.id && plain(x));
+    const again = h.src.block(h.src.freezeBlock(second, snap.slot)); await h.tick(6000);
+    ok('a just-created Fetch block is busy before the next run', (await again)?.why === 'busy' && creates() === 1);
+  }
+  for (const reason of ['closed', 'changed', 'exists', 'past']) {
     const { h, t, snap, creates } = await make(), row = rowOf(h, t.id);
     if (reason === 'closed') row.Status = 'Done';
     if (reason === 'changed') { row['Plan set by'] = 'Person'; row['date:Plan start:start'] = '2026-12-07T08:00:00Z'; }
     if (reason === 'exists') row['Calendar block ID'] = 'existing';
-    const frozen = reason === 'busy' || reason === 'past' ? h.src.freezeBlock(t, { day: '2026-12-04', s: reason === 'busy' ? 600 : 480, e: 630 }) : snap;
+    const frozen = reason === 'past' ? h.src.freezeBlock(t, { day: '2026-12-04', s: 480, e: 630 }) : snap;
     const pending = h.src.block(frozen); await h.tick(4000);
     ok('fresh Calendar check stops ' + reason, (await pending)?.why === reason && creates() === 0);
   }
@@ -1136,7 +1211,7 @@ for (const a of ACTIONS) {
     const { h, t, snap, creates } = await make();
     h.win.__blockFail = { hang: true };
     const pending = h.src.block(snap); await h.tick(24000);
-    ok('unclear Calendar outcome is durable', (await pending)?.why === 'unsure' && h.docs.get('data/users/u-stand-in/today').calendarAttempts[t.id].state === 'unsure');
+    ok('unclear Calendar outcome is durable', (await pending)?.why === 'unsure' && h.docs.get('data/users/u-stand-in/today')['calendarAttempts_' + t.id]?.state === 'unsure');
     const again = h.src.block(snap); await h.tick(2000);
     ok('no automatic or repeated create', (await again)?.why === 'unsure' && creates() === 1);
     const restored = await harness({ apps, db: { seed: h.docs.get('data/users/u-stand-in/today') } });
@@ -1148,6 +1223,10 @@ for (const a of ACTIONS) {
     const pending = h.src.block(snap); await h.tick(4000);
     ok('a refused Notion link keeps the confirmed event', (await pending)?.why === 'link' && creates() === 1);
     h.disarm(); await h.tick(35000);
+    h.win.__deletedEvent = true;
+    const missing = h.src.retryLink(t.id); await h.tick(6000);
+    ok('Retry link refuses a deleted event', (await missing)?.why === 'verify' && !rowOf(h, t.id)['Calendar block ID']);
+    h.win.__deletedEvent = false;
     const retry = h.src.retryLink(t.id); await h.tick(6000);
     const r = rowOf(h, t.id);
     ok('Retry link reads back both properties and never creates again', (await retry)?.ok && !!r['Calendar block ID'] && !!r['Calendar block URL'] && creates() === 1);

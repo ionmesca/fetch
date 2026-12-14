@@ -438,6 +438,11 @@ An unanswered invite of four hours or more, or a solo calendar entry of eight ho
 no time.
 _Avoid_: all-day meeting, block, out of office
 
+**Block this time**:
+On the owner's press, after five seconds to undo, the page creates a private busy event on their primary Google Calendar.
+It uses the to-do title and the description `From Fetch`. It invites, notifies and declines no one.
+The automation stores it as a **focus block**.
+
 **Focus block**:
 A focus-time event, or one the owner made with no other attendees that is not a **day marker**: time kept for their own
 work, stored with the **meetings** as `Kind = Focus`. It takes no meeting time, moves no slot and gets no prep.

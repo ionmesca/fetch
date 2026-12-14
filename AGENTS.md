@@ -141,10 +141,9 @@ checkout.
   ticket edit, calendar change or push notification. Tests that need a real record use a throwaway one. The page
   never sends either: on the person's own press of Save draft it may put a prepared message in their own Slack or
   Gmail drafts, a private draft in their own account, which is not sending
-  ([ADR 0016](docs/adr/0016-the-page-saves-drafts-on-the-owners-press.md)). Checks use the stand-in's Slack and Gmail,
-  which keep and send nothing. On the owner's press the page may block private focus time on their own calendar.
-  It invites no one. Google may decline new invitations into that time as it would for any focus time.
-  It never declines existing invitations
+  ([ADR 0016](docs/adr/0016-the-page-saves-drafts-on-the-owners-press.md)). Checks use only the stand-in's Slack, Gmail
+  and Google Calendar. On the owner's press the page may put a private busy block on their own calendar.
+  It invites, notifies and declines no one
   ([ADR 0017](docs/adr/0017-the-page-blocks-time-on-the-owners-press.md)).
 - **Keep the legacy names.** `TODAY_CONFIG_START` / `TODAY_CONFIG_END`, the ids `today-config` and `today-people`, the
   file `today-people.js`, the stored keys (`today-read-day`, `today-private`, the artifact database doc `today`), and

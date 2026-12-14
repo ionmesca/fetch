@@ -252,6 +252,8 @@ const canBlock = t => {
 let holdBlock = null;
 const blockMessages = new Map();
 const blockWords = {
+  invalid: 'Google Calendar refused these settings',
+  verify: 'Couldn’t verify this event · Check Google Calendar',
   zone: 'Check the calendar time zone in settings',
   account: 'Connect Google Calendar · Choose one account',
   read: 'Couldn’t check Notion · Refresh and try again',
@@ -274,14 +276,18 @@ function blockBtn(t) {
     const when = sl ? ` · ${dayShort(sl.day)} · ${hm(sl.s)}–${hm(sl.e)}` : '';
     return line('In Google Calendar' + when) + open(t.block.url);
   }
-  if (attempt?.state === 'link') return line('Blocked in Google Calendar · Link not saved in Notion') + button('retrylink', 'Retry link', true) + open(attempt.event.url);
+  const removed = button('notblocked', 'I checked · No block');
+  if (attempt?.state === 'mismatch') return line('The event doesn’t match the requested block') + open(attempt.event.url) + removed;
+  if (attempt?.state === 'link') return line(blockMessages.get(id) || 'Blocked in Google Calendar · Link not saved in Notion') + button('retrylink', 'Retry link', true) + open(attempt.event.url) + removed;
   if (attempt?.state === 'unsure') return line('This time may already be blocked · Check Google Calendar') + button('isblocked', "It's blocked", true) + button('notblocked', "It isn't");
-  if (attempt?.state === 'confirmed' || t.block) return line('Blocked · Check Google Calendar') + open(t.block?.url || 'https://calendar.google.com/calendar/');
-  if (holdBlock?.snap.id === id) return button('block', `Blocking in ${holdBlock.left}s · Undo`, true) + line('Declines new invites in this time');
+  if (attempt?.state === 'confirmed') return line('Blocked · Check Google Calendar') + open('https://calendar.google.com/calendar/') + removed;
+  if (t.block) return line('Blocked · Check Google Calendar') + open(t.block?.url || 'https://calendar.google.com/calendar/');
+  if (holdBlock?.snap.id === id) return button('block', `Blocking in ${holdBlock.left}s · Undo`, true) + line('Private · Busy · Google Calendar');
   const message = blockMessages.get(id);
   if (!canBlock(t)) return message ? line(message) : '';
   const account = SRC.calendarAccount();
-  return button('block', 'Block this time') + (message || account === null ? line(message || blockWords.account) : '');
+  if (!account) return message ? line(message) : '';
+  return button('block', 'Block this time') + line(message || 'Availability as of the last run');
 }
 
 const handle = (cls = 'grab') => `<div class="${cls}" data-grab aria-hidden="true"><i></i></div>`;
@@ -2770,7 +2776,7 @@ function adopt(next) {
   asOf();
 }
 function render() {
-  if (holdBlock && !onBlockCard(holdBlock)) cancelBlock();
+  if (holdBlock && (!onBlockCard(holdBlock) || !item(holdBlock.snap.id) || !live(item(holdBlock.snap.id)))) cancelBlock();
   clearTimeout(glanceTimer);
   if (S.view === 'walk' && !S.chunk) S.view = 'work';
   document.querySelector('.app').dataset.nav = S.navShut && !S.phone ? 'shut' : 'open';
@@ -3415,6 +3421,7 @@ function blockNow(id) {
   }, 5000);
 }
 function resolveBlock(id, confirmed) {
+  blockMessages.delete(id);
   SRC.rememberBlock(id, confirmed ? { state: 'confirmed' } : null).then(render, () => { blockMessages.set(id, blockWords.read); render(); });
 }
 window.addEventListener('pagehide', cancelBlock);
