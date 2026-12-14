@@ -330,6 +330,8 @@ test('3b. sent from the page: the draft used, and its Events line says it was se
   const j = byTitle('Answer Juno about the chart colours');
   assert.deepEqual(j.start.send, { via: 'slack', channel: 'CEXAMPLE01', thread: '1700000000.000100' });
   assert.equal(byTitle('Nudge Sam about the hiring brief').start.send, null, 'no Send to and no Slack permalink: copy only');
+  assert.deepEqual(byTitle('Book the table for the birthday dinner').start.mail, { client: 'gmail', to: ['bookings@example.com'], subject: 'Table for six on Saturday', reply: null }, 'an email carries its subject for the page to show');
+  assert.equal(j.start.mail, null, 'a Slack reply is no email');
   const { ops } = change(j.title, (x) => { const s = x.start; x.state = 'waiting'; x.waitingOn = s.to; x.sentVia = 'Slack'; x.start = { kind: 'do', label: 'Waiting for', text: `${s.to} to answer`, act: 'They replied' }; });
   assert.equal(props(ops)[1].State, 'Used');
   assert.match(JSON.stringify(ops.at(-1).input), /Sent to Juno in Slack from the page/);

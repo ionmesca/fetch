@@ -536,10 +536,10 @@ function ready(t) {
   const where = meet?.url ? outBtn('Open meeting', meet.url, { mark: tool('google-calendar') }) : go && s.url && s.url !== t.trail?.[t.trail.length - 1]?.url ? outBtn(go, s.url, { mark: tool(hostTool(s.url)) }) : '';
   return `<div class="prep" data-ready="${k}">${message ? destination(s) : `<p class="prep-h">${readyArt(k === 'prep' && s.kind === 'review' ? 'review' : k)}<b>${label}</b>${to ? `<span class="soft">for ${esc(to)}</span>` : ''}</p>`}${subjectLine(s)}${meet ? `<p class="meet">${tool('google-calendar')}<b>${esc(meet.title)}</b><span class="soft">${meet.day === D.today ? 'Today' : dayShort(meet.day)}${meet.s != null ? ` · ${hm(meet.s)}${meet.e != null ? `–${hm(meet.e)}` : ''}` : ''}</span></p>` : ''}<div class="draft"${long && !whole ? ' data-short' : ''}${s.kind === 'message' && s.prep && SRC.edit ? ` contenteditable="plaintext-only" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Your ${k}, to edit" data-edit="${esc(id)}"` : ''}>${k === 'prep' ? prepText(text) : paras(text, k !== 'reply' && k !== 'nudge')}</div>${long ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="fold" data-arg="p:${esc(id)}" aria-expanded="${whole}">${whole ? 'Show less' : 'Read full draft'}${icon('chevron-down')}</button>` : ''}<div class="f-acts">${button}${send}${where}${prep ? readButton(prep) : ''}</div></div>`;
 }
-/** An email's subject, as Send now and Save draft give it to Gmail: a new email's own ("No subject" when the record
- * has none), or, for a reply, the reply mark and the subject of the thread it answers. */
+/** An email's subject, in whichever client it goes: a new email's own ("No subject" when the record has none), or, for
+ * a reply, the reply mark and the subject of the thread it answers. */
 function subjectLine(s) {
-  const g = s.kind === 'message' && s.send?.via === 'gmail' ? s.send : null;
+  const g = s.kind === 'message' ? s.mail : null;
   if (!g) return '';
   const words = (g.subject || '').trim();
   if (g.reply) return `<p class="subject">${icon('reply')}${words ? `<b>${esc(/^re:/i.test(words) ? words : `Re: ${words}`)}</b>` : '<span class="soft">Reply in its thread</span>'}</p>`;

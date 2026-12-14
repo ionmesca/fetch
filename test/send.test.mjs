@@ -2,7 +2,7 @@
 // connector call that sends it or saves it as a draft. Nothing here calls a connector.   node --test test/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sendCall, sendTarget } from '../app/record/send.mjs';
+import { mailOf, sendCall, sendTarget } from '../app/record/send.mjs';
 
 test('Send to: a Slack channel and thread, a DM, a Gmail reply and a new email', () => {
   assert.deepEqual(sendTarget('slack | CEXAMPLE01 | 1700000000.000100'), { via: 'slack', channel: 'CEXAMPLE01', thread: '1700000000.000100' });
@@ -15,6 +15,20 @@ test('no Send to: a Slack permalink is answered in its thread; anything else can
   assert.deepEqual(sendTarget('', 'https://example.slack.com/archives/CEXAMPLE01/p1700000000000100'), { via: 'slack', channel: 'CEXAMPLE01', thread: '1700000000.000100' });
   assert.deepEqual(sendTarget(null, 'https://example.slack.com/archives/CEXAMPLE01/p1700000099000200?thread_ts=1700000000.000100&cid=CEXAMPLE01'), { via: 'slack', channel: 'CEXAMPLE01', thread: '1700000000.000100' });
   for (const [to, url] of [[null, 'https://mail.google.com/mail/u/0/#inbox/abc'], ['', 'https://linear.app/example/issue/PUP-1'], ['slack | #general', null], ['gmail | not an address | Hi', null], ['teams | X', null], [null, 'http://example.slack.com/archives/CEXAMPLE01/p1700000000000100'], [null, 'https://slack.com.example.org/archives/CEXAMPLE01/p1700000000000100']]) assert.equal(sendTarget(to, url), null, `${to} ${url}`);
+});
+
+test('an email in any client shows its subject; only Gmail can be sent to; an email never falls back to Slack', () => {
+  assert.deepEqual(mailOf('outlook | a@example.com | Re: Plan | AAMkAGI2-1'), { client: 'outlook', to: ['a@example.com'], subject: 'Re: Plan', reply: 'AAMkAGI2-1' });
+  assert.deepEqual(mailOf('email | a@example.com | Plan'), { client: 'email', to: ['a@example.com'], subject: 'Plan', reply: null });
+  for (const x of ['', null, 'slack | CEXAMPLE01', 'outlook | not an address | Hi']) assert.equal(mailOf(x), null, String(x));
+  assert.equal(sendTarget('outlook | a@example.com | Plan'), null);
+  // a subject with a "|" of its own keeps it; the message id is the last part only when it reads as one
+  assert.deepEqual(mailOf('gmail | a@example.com | Re: Workshop | Slides | 18c0ffee12'), { client: 'gmail', to: ['a@example.com'], subject: 'Re: Workshop | Slides', reply: '18c0ffee12' });
+  assert.deepEqual(mailOf('gmail | a@example.com | Re: Workshop | Slides'), { client: 'gmail', to: ['a@example.com'], subject: 'Re: Workshop | Slides', reply: null });
+  // an email whose Send to is empty and whose Target URL is the Slack message it came from: Copy only, never Slack
+  const slack = 'https://example.slack.com/archives/CEXAMPLE01/p1700000000000100';
+  assert.equal(sendTarget('', slack, { email: true }), null);
+  assert.deepEqual(sendTarget('', slack, { email: false }), { via: 'slack', channel: 'CEXAMPLE01', thread: '1700000000.000100' });
 });
 
 test('the call: send or draft, in Slack or Gmail, the words as they stand', () => {
