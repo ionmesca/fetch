@@ -578,7 +578,7 @@ ui-menu-item[aria-current="true"]>.ico{margin-inline-start:auto}
 /* ---------- Work: bands that fold, a row pressed as a whole, related work nested ---------- */
 /* The list keeps one width, with the opened to-do (or nothing yet) beside it. The line between them drags
    (kit gap: a splitter); main.js keeps the width as --list. */
-.app .sheet.listwrap{display:grid;grid-template-columns:clamp(max(30%,min(100%,calc(7 * var(--ls-space-xxl)))),var(--list,55%),64%) 0 minmax(0,1fr);align-items:start}
+.app .sheet.listwrap{display:grid;--columns:clamp(max(30%,min(100%,calc(7 * var(--ls-space-xxl)))),var(--list,55%),64%) 0 minmax(0,1fr);grid-template-columns:var(--columns);align-items:start}
 .split-h{position:relative;z-index:2;align-self:stretch;inline-size:var(--ls-space-m);margin-inline-start:calc(var(--ls-space-m) / -2);cursor:col-resize;touch-action:none;outline:none}
 .split-h::after{content:"";position:absolute;inset-block:0;inset-inline-start:calc(50% - var(--ls-border-s) / 2);inline-size:var(--ls-border-s);background:var(--hairline);transition:background-color var(--ls-hover-out),inline-size var(--ls-hover-out)}
 .split-h:is([data-drag],:focus-visible)::after{inset-inline-start:calc(50% - var(--ls-border-l) / 2);inline-size:var(--ls-border-l);background:var(--ls-neutral-8)}
@@ -748,7 +748,7 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
    app's: its text sizes, spacing, corners, fills on hover and press, its float surface for the card, its timings.
    An object's hover is a lift (transform only, the kit's duration and ease), so a fast pointer retargets it. */
 .prog{container:prog/inline-size;--paper:var(--ls-neutral-3);--edge:var(--ls-neutral-7)}
-.app .sheet.prog{display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;font-variant-numeric:tabular-nums}
+.app .prog{min-inline-size:0;min-block-size:0;block-size:100%;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;font-variant-numeric:tabular-nums}
 /* The sheet itself scrolls, and a card's two rim layers (::before, ::after, a sheet tall) would scroll with what is
    in it, a faint line through the page: this one sheet goes without them. Its head, shadow and corners are as ever. */
 .app .sheet.prog::before,.app .sheet.prog::after{content:none}
@@ -870,49 +870,55 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .op-sum .strip{font-size:var(--ls-space-xl)}
 .op-meter{flex:1 1 calc(var(--ls-space-xxl) * 4);max-inline-size:calc(var(--ls-space-xxl) * 7)}
 .op-meter .stats-track{margin-block:0 var(--ls-space-xs)}
-/* The range bar and the scrolling report share the first column. */
-@media not (--phone){
-  .app .main:has(>.drawer){display:grid;grid-template-columns:minmax(0,1fr) clamp(24rem,36%,31rem);grid-template-rows:auto minmax(0,1fr)}
-  .main:has(>.drawer)>.merged{border-start-end-radius:0}
-  .app .main:has(>.drawer)>.prog{border-end-end-radius:0;box-shadow:none}
-  .drawer{grid-area:1/2/3/3;border-inline-start:var(--ls-border-s) solid var(--hairline);border-start-end-radius:var(--ls-radius-xl);border-end-end-radius:var(--ls-radius-xl);background:var(--surface)}
+/* Keep the report beside its breakdown even at the narrow desktop breakpoint. */
+.app .sheet.listwrap.report:not([data-open]){grid-template-columns:minmax(0,1fr)}
+@media (min-width:961px) and (max-width:1100px){
+  .app .sheet.listwrap.report[data-open]{grid-template-columns:var(--columns)}
+  .report .split-h{display:block}
+}
+@media (min-width:641px) and (max-width:960px){
+  .report[data-open]>.prog{display:none}
 }
 .drawer{--pad:var(--ls-space-l);min-inline-size:0;display:flex;flex-direction:column;gap:var(--ls-space-l);padding:0 var(--pad) var(--pad);overflow-y:auto;overscroll-behavior:contain;font-variant-numeric:tabular-nums}
 .drawer>*{flex:none}
 .drawer>.op-h{padding-block-start:var(--pad);font-size:var(--ls-text-l);line-height:var(--ls-leading-l)}
 .drawer .op-h .k-chip{font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
-.dr-summary,.dr-sec{display:grid;gap:var(--ls-space-s)}
-.dr-summary dl{display:flex;gap:var(--ls-space-xs);margin:0}
-.dr-summary dl>div{display:flex;flex-direction:column-reverse;flex:0 1 20%}
-.dr-summary dd{margin:0;font-size:var(--ls-text-l);font-weight:var(--ls-weight-heavy);letter-spacing:var(--ls-tracking-tight)}
-.dr-summary dt,.dr-moved{font-size:var(--ls-text-xs);color:var(--ls-neutral-9)}
-.dr-moved{display:flex;align-items:center;gap:var(--ls-space-xs);margin:0}
-.dr-h{margin:0;font-size:var(--ls-text-s);font-weight:var(--ls-weight-heavy)}
-.dr-sec{gap:var(--ls-space-xxs)}
+.dr-sec{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ls-space-xxs)}
+.dr-h{margin:0;font-size:var(--ls-text-m);font-weight:var(--ls-weight-heavy)}
+.dr-summary,.dr-summary span,.dr-high{display:flex;align-items:center;gap:var(--ls-space-xxs)}
+.dr-summary{justify-content:space-between;flex-wrap:wrap}
+.dr-summary span,.dr-high,.dr-moved{margin:0;font-size:var(--ls-text-s);color:var(--ls-neutral-9)}
+.dr-moved{margin-block-start:calc(-1 * var(--ls-space-m))}
 .dr-back{margin:calc(-1 * var(--ls-space-m)) 0 0 calc(-1 * var(--ls-space-m))}
-.imp-st{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ls-space-xxs);font-size:var(--ls-text-l)}
-.imp-g{display:inline-flex;align-items:center;gap:calc(var(--ls-space-xxs) / 2);padding:var(--ls-space-xxs)}
-.imp-g small{font-size:var(--ls-text-xs);color:var(--ls-neutral-8)}
+.imp-g{display:inline-flex;font-size:var(--ls-text-m);padding:var(--ls-space-xxs)}
 .imp-g[data-imp="high"]{border-radius:var(--ls-radius-m);background:color-mix(in srgb,var(--ls-success) 22%,var(--ls-neutral-1));box-shadow:inset 0 calc(-1 * var(--ls-space-xxs)) 0 var(--ls-success)}
-.imp-g[data-imp="low"]{opacity:.5}
-.imp-g[data-imp="none"]{opacity:.5;filter:grayscale(1)}
-.imp-g{flex-wrap:wrap}
+.dr-made{display:flex;flex-wrap:wrap;column-gap:var(--ls-space-m);row-gap:var(--ls-space-xxs)}
+.dr-made h3,.dr-output[open]{flex-basis:100%}
+.dr-output{min-inline-size:0}
+.dr-output summary{display:flex;align-items:center;gap:var(--ls-space-xs);min-block-size:var(--ls-space-xl);cursor:pointer;border-radius:var(--ls-radius-m)}
+.dr-output summary::-webkit-details-marker{display:none}
+.dr-output summary:hover{background:var(--ls-quiet)}
+.dr-output[open] summary .ico{rotate:90deg}
+.dr-source{padding:var(--ls-space-xs) var(--ls-space-l);overflow-wrap:anywhere}
+.dr-source a{color:inherit;text-decoration:underline}
+.drawer .dr-source .todo-l{font-size:var(--ls-text-xs);color:var(--ls-neutral-9);min-block-size:0}
+.drawer .dr-source .todo-t{white-space:normal}
 .proj-l,.drawer .todo-l{display:flex;align-items:center;gap:var(--ls-space-xs);inline-size:calc(100% + 2 * var(--ls-space-xs));margin-inline:calc(-1 * var(--ls-space-xs));min-block-size:calc(var(--ls-space-xl) + var(--ls-space-s));padding:var(--ls-space-xs);border:0;border-radius:var(--ls-radius-m);background:none;color:var(--ls-neutral-10);font:inherit;text-align:start;cursor:pointer}
 .proj-l:is(:hover,:focus-visible),.drawer .todo-l:is(:hover,:focus-visible){background:var(--ls-quiet)}
 .drawer .todo-l .faces-n{display:none}
 .proj-n{flex:1;min-inline-size:0;display:flex;align-items:center;gap:var(--ls-space-xs);flex-wrap:wrap}
 .proj-n b{font-weight:var(--ls-weight-medium);overflow-wrap:anywhere}
-.proj-l .imp-st{font-size:var(--ls-text-m)}
 .proj-l>.ico{color:var(--ls-neutral-8)}
 .drawer .pills{flex-wrap:wrap;overflow:visible}
 .drawer .pills .k-button{gap:var(--ls-space-xxs)}
 .drawer .todo-ls{grid-template-columns:minmax(0,1fr);gap:0;list-style:none;margin:calc(-1 * var(--ls-space-s)) 0 0;padding:0}
 .drawer .todo-t{display:block;white-space:nowrap;text-overflow:ellipsis}
-.drawer .todo-m{display:grid;grid-template-columns:1.2em 1.2em 5.5em;text-align:end;white-space:nowrap}
+.drawer .todo-m{display:grid;grid-template-columns:1.5em 1.2em 5.5em;text-align:end;white-space:nowrap}
 .drawer .todo-m .type-m,.drawer .todo-m .area-m{display:inline-flex}
 .dr-face{display:grid;place-items:center;inline-size:var(--ls-space-l);font-size:var(--ls-space-l)}
 @media (--phone){
-  .drawer{--pad:var(--ls-space-m);position:fixed;z-index:41;inset-inline:0;inset-block:auto 0;max-block-size:76dvh;padding-block-end:calc(var(--pad) + env(safe-area-inset-bottom,0px));border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0;background:var(--ls-neutral-1);box-shadow:var(--ls-shadow-xl)}
+  .drawer{--pad:var(--ls-space-m);position:fixed;z-index:41;inset-inline:0;inset-block:auto 0;block-size:78dvh;padding-block-end:calc(var(--pad) + env(safe-area-inset-bottom,0px));border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0;background:var(--ls-neutral-1);box-shadow:var(--ls-shadow-xl)}
+  .drawer .todo-ls .todo-t{white-space:normal;display:-webkit-box}
   .drawer .pills{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior:contain}
 }
 .op-more{margin:0}
@@ -1580,7 +1586,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .app .main>.sheet.prog{overflow-y:auto;overscroll-behavior:contain}
 
   /* Leave room only at the end, including when a focused row scrolls into view. */
-  .app :is(.bands,.pool-body,.cal-y,.agos,.sheet.prog,.sheet.parts,.track .f-body,.walk>.stage:not(:has(.track))),#cmdk ui-command-list{
+  .app :is(.bands,.pool-body,.cal-y,.agos,.prog,.sheet.parts,.track .f-body,.walk>.stage:not(:has(.track))),#cmdk ui-command-list{
     padding-block-end:calc(var(--tray-clear) + var(--walk-actions,0px));
     scroll-padding-block-end:calc(var(--tray-clear) + var(--walk-actions,0px));
   }
@@ -1788,10 +1794,10 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 /* Kit gap: the last 8px of each bar overlap the scrollport. Only this narrow strip
    and the space below it soften. The tint works even without backdrop-filter. */
 .main{--under:var(--ls-space-xs);--fade:var(--ls-space-l);--surface:var(--ls-material-frost-fill)}
-:is(.work-head,.pool-h,.panel>.f-top,.main>.merged:has(+ .prog,+ .history),.cal-line,.walk-head){
+:is(.work-head,.pool-h,.panel>.f-top,.main>.merged:has(+ .prog,+ .report,+ .history),.cal-line,.walk-head){
   position:relative;z-index:4
 }
-:is(.work-head,.pool-h,.panel>.f-top,.main>.merged:has(+ .prog,+ .history),.cal-line,.walk-head,
+:is(.work-head,.pool-h,.panel>.f-top,.main>.merged:has(+ .prog,+ .report,+ .history),.cal-line,.walk-head,
     .plan-column>.cal>:is(.calh,span:first-child))::after{
   content:"";position:absolute;inset-inline:0;inset-block-start:calc(100% - var(--under));block-size:var(--fade);
   background:linear-gradient(var(--surface),transparent);pointer-events:none;
@@ -1801,14 +1807,14 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .main :is(.work-column>.bands,.pool-body,.panel>.f-body){
   margin-block-start:calc(-1 * var(--under));padding-block-start:var(--fade);scroll-padding-block-start:var(--fade)
 }
-.main>.merged:has(+ .prog,+ .history){border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0;background:var(--surface)}
-.app .main>.sheet:is(.prog,.history){margin-block-start:calc(-1 * var(--under));border-start-start-radius:0;border-start-end-radius:0}
+.main>.merged:has(+ .prog,+ .report,+ .history){border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0;background:var(--surface)}
+.app .main>.sheet:is(.prog,.report,.history){margin-block-start:calc(-1 * var(--under));border-start-start-radius:0;border-start-end-radius:0}
 .main .prog,.history .agos{scroll-padding-block-start:var(--fade)}
 .main .plan-column>.cal>:is(.calh,span:first-child)::after{inset-block-start:100%;block-size:var(--ls-space-m)}
 @media (max-height:600px){.main .plan-column>.cal>:is(.calh,span:first-child)::after{content:none}}
 @media (--phone){
   .main{--surface:var(--ls-neutral-1);--fade:var(--ls-space-m)}
-  .main>.merged:has(+ .prog,+ .history){border-radius:0}
+  .main>.merged:has(+ .prog,+ .report,+ .history){border-radius:0}
   .main[data-view=calendar]>.merged,.cal-line,.main .sheet.prog{background:var(--surface)}
   .app .main>.cal-line + .sheet.calwrap{margin-block-start:calc(-1 * var(--under))}
   .main .history .agos,.main .cal-y{padding-block-start:var(--fade);scroll-padding-block-start:var(--fade)}
@@ -2037,5 +2043,5 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
   .main{--under:0px;--fade:var(--ls-space-xs)}
   .main .panel>.f-body{padding-block-start:var(--ls-space-s)}
   .main .vh.merged,.pool-h,.listwrap .panel>.f-top,.calwrap .panel>.f-top,.walk-head{border-block-end:var(--ls-border-s) solid var(--hairline)}
-  :is(.work-head,.pool-h,.panel>.f-top,.main>.merged:has(+ .prog,+ .history),.cal-line,.walk-head,.plan-column>.cal>:is(.calh,span:first-child))::after{content:none}
+  :is(.work-head,.pool-h,.panel>.f-top,.main>.merged:has(+ .prog,+ .report,+ .history),.cal-line,.walk-head,.plan-column>.cal>:is(.calh,span:first-child))::after{content:none}
 }
