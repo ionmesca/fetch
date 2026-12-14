@@ -42,6 +42,9 @@ Save draft and the top line from the route read `Send to`, which only drafts mad
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 **Then:** read the page's declaration (`read_declaration`) and, keeping the rest as it is, add the person's Slack connector with its draft tool only and their Gmail connector with its draft tool only, and only the connectors the person has and wants; never add a send tool. Name each server as this session's connectors list it, and each draft tool by the one of its two spellings that connector lists (without the `mcp__…__` part): Slack's `slack_send_message_draft` or `send_message_draft`, Gmail's `create_draft` or `gmail_create_draft`. The page calls a draft tool by either spelling and by no other name. Tell the person that Claude asks once, on the first Save draft, before the page may use each, and that the page never sends. Without a connector, its drafts keep Copy only.
 
+### 9-4 · page · A failed read's message offers Retry and Dismiss, and goes away by itself once Notion answers again. Every other error message offers Dismiss too
+**Files:** `app.js`
+
 ### 9-5 · page · Search becomes Quick action (⌘K), and adds a to-do too: type it as you would say it, like "Send the deck by Friday", and the first row offers "Add to-do: Send the deck", with the day it read beside it. "by", "due" or "before" a day sets its due day, a day alone at the start or end ("tomorrow", "Mon", "on 3 Jan") the day to do it. Enter adds it: it shows at once and says "Saved" once Notion holds it. N, or the + on the phone's bar, opens Quick action ready to add
 **Files:** `app.css`, `app.js`
 
