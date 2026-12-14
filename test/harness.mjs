@@ -31,14 +31,20 @@ export const dsOf = (key) => `collection://00000000-0000-4000-8000-00000000000${
  *   artifact's database takes to give them; `docs` holds what it stores (by path)
  *   storage: a Map that stands in for this device's localStorage (none: the device keeps nothing)
  *   early(src): called with the source before it is started, for a preference set before the owner is known
+ *   apps: the other servers listTools gives, by name, with their tools (the stand-in's Slack and Gmail draft tools by
+ *   default); a call to one goes to the stand-in, which answers it only for a tool its declaration lists
+ *   noList: the runtime has no listTools at all; send: the page config's `send`
+ *   listing(server, all): listTools in place of the default (`all()` gives the default's answer); it may throw, as a
+ *   listing that does not answer does, or answer differently from one call to the next
  */
-export async function harness({ intercept, prefixed = false, unlisted = false, db = null, storage = null, early = null } = {}) {
+const APPS = { Slack: ['slack_send_message_draft'], Gmail: ['create_draft'] };
+export async function harness({ intercept, prefixed = false, unlisted = false, db = null, storage = null, early = null, apps = APPS, noList = false, send = null, listing = null } = {}) {
   let time = Date.parse('2026-12-04T08:40:00Z'), serial = 0;
   const tasks = new Map(), logs = [], adopts = [], statuses = [];
   const later = (fn, ms = 0, ...args) => { const id = ++serial; tasks.set(id, { fn: () => fn(...args), at: time + (Number(ms) || 0) }); return id; };
   class ClockDate extends Date { constructor(...a) { super(...(a.length ? a : [time])); } static now() { return time; } }
   class CE extends Event { constructor(type, opts = {}) { super(type); this.detail = opts.detail; } }
-  const cfg = { personName: 'Robin Example', notion: Object.fromEntries(DS.map((k) => [`${k}DsId`, dsOf(k)])) };
+  const cfg = { personName: 'Robin Example', notion: Object.fromEntries(DS.map((k) => [`${k}DsId`, dsOf(k)])), ...(send ? { send } : {}) };
   const elements = {};
   const doc = Object.assign(new EventTarget(), { getElementById: (id) => elements[id], createElement: () => ({}), body: { append(el) { elements[el.id] = el; } }, hidden: false });
   const win = new EventTarget();
@@ -69,7 +75,11 @@ export async function harness({ intercept, prefixed = false, unlisted = false, d
   const listed = prefixed ? TOOLS.map((t) => (t.startsWith('notion-') ? t : `notion-${t}`)) : TOOLS;
   const own = (t) => (prefixed && READS.has(t.replace(/^notion-/, '')) ? t.replace(/^notion-/, '') : t);
   const call = (a, s, t, i, o) => { named.push(t); if (!listed.includes(t)) return Promise.reject(Object.assign(new Error(`no tool ${t}`), { code: 'blocked_by_policy' })); return route(a, own(t), i, o); };
-  const host = { use: async (name) => { const a = await real.use(name); return name === 'mcp' ? { callTool: (s, t, i, o) => call(a, s, t, i, o), listTools: async () => ({ servers: [{ server: 'Notion', authStatus: 'unknown', tools: unlisted ? [] : listed.map((n) => ({ name: n, description: '' })) }] }) } : a; } };
+  win.__declared = { Notion: TOOLS, ...apps };
+  const others = Object.entries(apps).map(([server, tools]) => ({ server, authStatus: 'unknown', tools: tools.map((n) => ({ name: n, description: '' })) }));
+  const all = async () => ({ servers: [{ server: 'Notion', authStatus: 'unknown', tools: unlisted ? [] : listed.map((n) => ({ name: n, description: '' })) }, ...others] });
+  const listTools = async (server) => (listing ? listing(server, all) : all());
+  const host = { use: async (name) => { const a = await real.use(name); return name === 'mcp' ? { callTool: (s, t, i, o) => (s === 'Notion' ? call(a, s, t, i, o) : a.callTool(s, t, i, o)), ...(noList ? {} : { listTools }) } : a; } };
   const src = record.namespace.openRecord(host, cfg);
   // `current` is the page's data as last read, with the to-dos the page holds after its merge: `items` the open ones
   // and those closed in this sitting, `ended` those the record closed

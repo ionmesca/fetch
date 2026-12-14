@@ -305,8 +305,46 @@ dialog.planner{--gap:var(--ls-space-m);--width:calc(9 * var(--ls-space-xxl));pos
 .prep-h .end{margin-inline-start:auto;font-size:var(--ls-text-xs);font-variant-numeric:tabular-nums;white-space:nowrap}
 .meet{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-xs);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
 .meet b{font-weight:var(--ls-weight-medium)}
+/* A prepared card's top line: where it goes, one link to its source; Outside at its end */
+.dest{display:flex;align-items:center;gap:var(--ls-space-xs);min-block-size:var(--ls-leading-m);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9)}
+.dest-a{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--ls-space-xs);min-inline-size:0;border-radius:var(--ls-radius-xs);color:inherit;text-decoration:none}
+.prep a.dest-a{text-decoration:none}
+.dest-a:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
+.dest .ico,.dest .k-avatar,.dest .logo,.dest .art{flex:none}
+.dest .art{font-size:var(--ls-text-m);rotate:-5deg;filter:var(--lift)}
+.dest-n{min-inline-size:0;font-weight:var(--ls-weight-medium);color:var(--ls-neutral-10);overflow-wrap:anywhere}
+.dest-a .dest-n{text-decoration-line:underline;text-decoration-color:var(--ls-neutral-6);text-underline-offset:var(--ls-space-xxs);transition:text-decoration-color var(--ls-duration) var(--ls-ease)}
+@media (hover:hover) and (pointer:fine){.dest-a:hover .dest-n{text-decoration-color:currentColor}}
+.dest .k-badge{flex:none;margin-inline-start:auto}
+/* An email's subject above its words; a reply's carries the reply mark and its thread's subject */
+.subject{display:flex;align-items:center;gap:var(--ls-space-xs);margin:0}
+.subject b{font-weight:var(--ls-weight-medium);overflow-wrap:anywhere}.subject .ico{flex:none;color:var(--ls-neutral-8)}
 .draft{display:flex;flex-direction:column;gap:var(--ls-space-s);max-inline-size:68ch;overflow-wrap:anywhere}
 .draft[data-short]{max-block-size:calc(var(--ls-leading-m) * 7);overflow:hidden;mask-image:linear-gradient(var(--ls-neutral-10) 55%,transparent)}
+/* A message's words are its field: the text sits where it was read (the field's inset is taken back by its margin);
+   a hover lights a surface behind it, the focus rings it. The field is as tall as its words. */
+.draft-e{display:block}
+.draft-t{display:block;box-sizing:border-box;inline-size:calc(100% + 2 * var(--ls-space-xs));min-block-size:calc(var(--ls-leading-m) + 2 * var(--ls-space-xxs));margin:calc(-1 * var(--ls-space-xxs)) calc(-1 * var(--ls-space-xs));padding:var(--ls-space-xxs) var(--ls-space-xs);border:0;border-radius:var(--ls-radius-s);background:transparent;color:inherit;font:inherit;font-size:var(--ls-text-m);line-height:var(--ls-leading-m);white-space:pre-wrap;overflow-wrap:anywhere;resize:none;overflow:hidden;field-sizing:content;cursor:text;transition:background-color var(--ls-duration) var(--ls-ease)}
+@media (hover:hover) and (pointer:fine){.draft-t:hover{background:var(--ls-quiet-strong)}}
+.draft-t:focus{outline:var(--ls-focus-ring);outline-offset:0;background:var(--ls-neutral-1)}
+.draft-e[data-short] .draft-t{max-block-size:calc(var(--ls-leading-m) * 7)}
+/* Changed elsewhere: the person's words and Notion's latest, one above the other */
+.clash{display:flex;flex-direction:column;gap:var(--ls-space-s);max-inline-size:68ch}
+.clash-h{font-weight:var(--ls-weight-medium)}
+.clash-v{display:flex;flex-direction:column;gap:var(--ls-space-xxs);padding-inline-start:var(--ls-space-s);border-inline-start:var(--ls-border-m) solid var(--ls-neutral-5)}
+.clash-l{font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9)}
+.clash-x{white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty}
+/* A card's footer: one main action (ink), a second at most, ••• for the rest; how an edit or a draft stands beside
+   them, in the same row. While the words are edited (the focus in the field, or gone on from it to Done or the edit
+   line: data-editing), Done takes the actions' place. */
+.acts-rest,.acts-edit{display:contents}
+.acts-edit{display:none}
+.prep[data-editing] .acts-rest,.prep:has(.draft-t:focus) .acts-rest{display:none}
+.prep[data-editing] .acts-edit,.prep:has(.draft-t:focus) .acts-edit{display:contents}
+.prep-say{font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9);text-wrap:pretty}
+.prep-say:empty{display:none}
+.say-b{padding:0;border:0;background:none;color:var(--ls-neutral-10);font:inherit;font-weight:var(--ls-weight-medium);text-decoration-line:underline;text-decoration-color:var(--ls-neutral-6);text-underline-offset:var(--ls-space-xxs);cursor:pointer}
+.say-b:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset);border-radius:var(--ls-radius-xs)}
 .part-p b{display:block;font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-medium)}
 /* A prep read as a brief (prepText): its points a list, its references a to-do's link rows */
 .brief-l{margin:0;padding-inline-start:var(--ls-space-m);display:flex;flex-direction:column;gap:var(--ls-space-xxs)}
@@ -1878,9 +1916,6 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
     .nothing>.k-empty-big:has(>[inert])>.k-empty-body{transform:translateY(var(--ls-border-m))}
   }
 }
-.destination{margin:0;font-size:var(--ls-text-s)}
-.destination .k-chip{max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;background:var(--ls-neutral-1)}
-.destination .k-avatar{inline-size:100%;block-size:100%}
 /* Kit gaps: reorderable checks and compact segmented radios. */
 ui-popover-content.options:has(.settings),ui-popover-content.options[data-options=moment]{inline-size:min(calc(7 * var(--ls-space-xxl)),100vw - var(--ls-space-m));max-block-size:min(var(--available-height),100dvh - var(--ls-space-l));overflow-y:auto;overscroll-behavior:contain}
 .k-menu,.k-popover,.k-command{--ls-border-color:var(--hairline);overscroll-behavior:contain}
