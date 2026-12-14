@@ -492,13 +492,8 @@ ui-popover-content.options:is([data-options=dates],[data-options=ranges]){inline
 .pick.impact-help{justify-content:center;inline-size:var(--ls-space-xl);padding:0}
 .impact-help span{display:grid;place-items:center;inline-size:var(--ls-leading-s);block-size:var(--ls-leading-s);border:var(--ls-border-m) solid currentColor;border-radius:var(--ls-radius-full);color:var(--ls-neutral-8);font-size:var(--ls-text-xs);font-weight:var(--ls-weight-heavy)}
 ui-popover-content.options[data-options="impact"]{padding:var(--ls-space-m);gap:var(--ls-space-s);inline-size:min(calc(7 * var(--ls-space-xxl)),100vw - var(--ls-space-m))}
-.impact-row{display:grid;grid-template-columns:auto 8ch 1fr;gap:var(--ls-space-s)}
-.impact-row span:first-child{display:flex;gap:var(--ls-space-xxs);align-items:center;block-size:var(--ls-leading-s)}
-.impact-row i{inline-size:var(--ls-space-s);block-size:var(--ls-space-s);border-radius:var(--ls-radius-full);box-shadow:inset 0 0 0 var(--ls-border-s) var(--ls-neutral-7)}
-.impact-row i[data-imp]{box-shadow:none}
-.impact-row i[data-imp="high"]{background:var(--ls-success)}
-.impact-row i[data-imp="medium"]{background:color-mix(in srgb,var(--ls-success) 50%,var(--ls-neutral-1))}
-.impact-row i[data-imp="low"]{background:var(--ls-neutral-6)}
+.impact-row{display:grid;grid-template-columns:auto 8ch minmax(0,1fr);gap:var(--ls-space-s);align-items:start}
+.impact-row :is(b,span:last-child){padding-block-start:calc((var(--ls-space-l) - var(--ls-leading-s)) / 2)}
 .options p{margin:0;color:var(--ls-neutral-9)}
 @media (min-width:641px) and (max-width:900px){
   .vh.merged{gap:var(--ls-space-xs)}
@@ -793,7 +788,8 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .art{--lift:drop-shadow(0 1px 1px color-mix(in srgb,#000 18%,transparent))}
 :is(.medal,.k-chip-sticker,.bdg,.tile,.pk-f,.jacket,.op-h,.pc-l)>.art{filter:var(--lift)}
 .tm{display:inline-grid;place-items:center;flex:none;inline-size:1em;block-size:1em;line-height:0;vertical-align:-.125em}
-.tm>svg{inline-size:100%;block-size:100%}
+/* the kit's logo carries the margin that seats it on a line of text; in its own box it has none, or it sits low */
+.tm>svg{inline-size:100%;block-size:100%;margin:0}
 /* A done to-do's sticker (kit gap): its area's folder, with a star over its corner when it mattered. */
 .tile{position:relative;display:inline-grid;place-items:center;flex:none;inline-size:1em;block-size:1em;line-height:0}
 .tile>:first-child{font-size:1em}
@@ -810,7 +806,6 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .art-f[data-share]>.folder:first-child{fill:none;opacity:.4}
 .art-f[data-share]>.folder:last-child{position:absolute;inset:0;clip-path:inset(0 calc((1 - var(--f)) * 100%) 0 0)}
 /* Whether a working day was focused: a green dot; scattered, an amber ring. */
-.pc-f .fdot{margin-inline-end:var(--ls-space-xs)}
 .fdot{display:inline-block;flex:none;inline-size:var(--ls-space-s);block-size:var(--ls-space-s);border-radius:var(--ls-radius-full)}
 .fdot[data-focus="focused"]{background:var(--ls-success)}
 .fdot[data-focus="scattered"]{box-shadow:inset 0 0 0 var(--ls-border-l) var(--ls-warning)}
@@ -951,9 +946,9 @@ button.proj-o{cursor:pointer}
 .strip-l{display:grid;place-items:center;padding:var(--ls-space-xxs);border:0;border-radius:var(--ls-radius-m);background:none;font:inherit;line-height:0;cursor:pointer;transition:background-color var(--ls-hover-out)}
 .strip[data-big]{font-size:calc(var(--ls-space-xl) + var(--ls-space-xxs));flex-wrap:nowrap}
 .strip[data-big] .strip-l{position:relative}
-.strip[data-big] .coin{--coin:calc(var(--ls-text-s) + var(--ls-space-xxs));position:absolute;inset-inline-start:calc(-1 * var(--ls-space-xxs));inset-block-end:calc(-1 * var(--ls-space-xxs));font-size:var(--ls-text-s);box-shadow:0 0 0 var(--ls-border-s) var(--ls-neutral-4)}
-.pc-facts{align-items:center}
-.pc-facts .pc-f{display:inline-flex;align-items:center;font-weight:var(--ls-weight-medium)}
+.strip[data-big] .strip-l{position:relative}
+/* the tool's coin sits on the sticker's top corner: its foot corner is the star's */
+.strip[data-big] .coin{--coin:calc(var(--ls-text-s) + var(--ls-space-xxs));position:absolute;inset-inline-end:calc(-1 * var(--ls-space-xxs));inset-block-start:calc(-1 * var(--ls-space-xxs));font-size:var(--ls-text-s);box-shadow:0 0 0 var(--ls-border-s) var(--ls-neutral-4)}
 .strip>.soft{margin-inline-start:var(--ls-space-xxs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
 
 /* 2. The shelf: a column a day, a band for each impact, a sticker a to-do stacked up from the band's foot. Its rule is
@@ -976,12 +971,6 @@ button.proj-o{cursor:pointer}
 .shelf[data-stack] .sh-tier[data-imp="high"]+.sh-tier[data-imp="medium"]{border-radius:var(--ls-radius-m)}
 .shelf[data-stack] .sh-tier[data-imp="low"] .tile{opacity:.5}
 .shelf[data-stack] .sh-tier[data-imp="none"] .tile{opacity:.55;filter:grayscale(.6)}
-.imp-key{display:inline-flex;align-items:center;gap:var(--ls-space-s)}
-.imp-key span{display:inline-flex;align-items:center;gap:var(--ls-space-xxs)}
-.imp-key i{inline-size:var(--ls-space-s);block-size:var(--ls-space-s);border-radius:var(--ls-radius-xs);background:var(--ls-neutral-4)}
-.imp-key [data-imp="high"] i{background:color-mix(in srgb,var(--ls-success) 20%,var(--ls-neutral-1));box-shadow:inset 0 calc(-1 * var(--ls-border-l)) 0 var(--ls-success)}
-.imp-key [data-imp="low"] i{background:none;box-shadow:inset 0 0 0 var(--ls-border-s) var(--ls-neutral-5)}
-.imp-key [data-imp="none"] i{opacity:.5;filter:grayscale(.6)}
 .sh-cols{flex:1 1 0;display:flex;min-inline-size:0}
 .sh-col{flex:1 1 0;display:flex;flex-direction:column;min-inline-size:0;border-radius:var(--ls-radius-l)}
 .sh-tier{display:flex;flex-flow:row wrap-reverse;align-content:flex-start;justify-content:center;gap:var(--ls-space-xs) 0}
@@ -993,9 +982,20 @@ button.proj-o{cursor:pointer}
 .sh-day{display:grid;justify-items:center;gap:var(--ls-space-xxs);inline-size:100%;margin-block-start:auto;padding-block:var(--ls-space-xs);border-block-start:var(--ls-border-l) solid var(--ls-neutral-5);border-radius:0 0 var(--ls-radius-l) var(--ls-radius-l);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8)}
 .sh-day b{color:var(--ls-neutral-10);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
 .sh-day[aria-expanded="true"]{background:var(--ls-neutral-1);border-block-start-color:var(--ls-neutral-10)}
-.fkeys{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--ls-space-xs) var(--ls-space-m);margin-block-start:calc(-1 * var(--ls-space-l))}
-.fkey{display:inline-flex;align-items:center;gap:var(--ls-space-xs);border-radius:var(--ls-radius-full);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9);transition:background-color var(--ls-hover-out)}
-.fkey{padding:var(--ls-space-xxs) var(--ls-space-s)}
+.fkeys{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--ls-space-s) var(--ls-space-xl);margin-block-start:calc(-1 * var(--ls-space-l));font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-9)}
+/* the key: a group for impact and one for the days, each led by its name; every item its picture then its word, on one size */
+.key-g{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-xxs) var(--ls-space-m)}
+.key-n{font-weight:var(--ls-weight-heavy);color:var(--ls-neutral-10)}
+.key-i{display:inline-flex;align-items:center;gap:var(--ls-space-xs);white-space:nowrap}
+.imp-sw{position:relative;flex:none;display:inline-grid;place-items:center;inline-size:var(--ls-space-l);block-size:var(--ls-space-l);border-radius:var(--ls-radius-s);font-size:var(--ls-text-m);line-height:0}
+.imp-sw[data-imp="high"]{background:color-mix(in srgb,var(--ls-success) 20%,var(--ls-neutral-1));box-shadow:inset 0 calc(-1 * var(--ls-border-l)) 0 var(--ls-success)}
+.imp-sw[data-imp="medium"]{background:var(--ls-neutral-4)}
+.imp-sw[data-imp="low"] .art-f{opacity:.5}
+.imp-sw[data-imp="none"] .art-f{opacity:.55;filter:grayscale(.6)}
+.imp-sw>.art[data-art="star"]{position:absolute;inset-inline-end:-14%;inset-block-end:-8%;font-size:.6em;filter:var(--lift)}
+.fkey{display:inline-flex;align-items:center;gap:var(--ls-space-xs);border-radius:var(--ls-radius-full);color:var(--ls-neutral-9);white-space:nowrap;transition:background-color var(--ls-hover-out)}
+/* its padding is hung outside it, so its dot keeps the key's rhythm */
+.fkey{padding:var(--ls-space-xxs) var(--ls-space-xs);margin:calc(-1 * var(--ls-space-xxs)) calc(-1 * var(--ls-space-xs))}
 .pg-wins .picker{flex:none}
 /* Five weeks: a week a row, a bar in the areas' colours as long as its count. */
 .weeks{display:grid;gap:var(--ls-space-xxs);inline-size:100%}
@@ -1138,6 +1138,13 @@ li.wk{padding-inline:var(--ls-space-s)}
 .pc-l .coin{--coin:var(--ls-space-l);box-shadow:none;background:var(--ls-quiet)}
 .pc-l .k-button[data-variant="ghost"]{margin-inline-start:calc(-1 * var(--ls-space-m));margin-block:calc(-1 * var(--ls-space-xxs))}
 .chips{display:flex;flex-wrap:wrap;gap:var(--ls-space-xxs)}
+/* a card's facts: each a line led by a picture in a slot one size wide, so the words share an edge; they are words, not chips */
+.pc-lead{flex:none;display:inline-grid;place-items:center;inline-size:var(--ls-space-l);min-block-size:var(--ls-leading-s)}
+.pc-fact{flex-wrap:nowrap;align-items:flex-start}
+.pc-fact>span:last-child{min-inline-size:0;padding-block-start:calc((var(--ls-space-l) - var(--ls-leading-s)) / 2)}
+.pc-fact>.pc-lead{min-block-size:var(--ls-space-l)}
+.pc-fact b{font-weight:var(--ls-weight-medium);color:var(--ls-neutral-10)}
+.pc-imp{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-xxs) var(--ls-space-m);color:var(--ls-neutral-9)}
 .pr-card a.k-chip{text-decoration:none;color:inherit}
 .pr-card .stats-track{margin-block:0 var(--ls-space-xs)}
 .pr-card .stats-key{gap:var(--ls-space-xxs) var(--ls-space-m)}

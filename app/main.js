@@ -1501,6 +1501,8 @@ const coin = (t, f = 0) => `<span class="coin"${f ? ` data-share style="--f:${sh
 const toolTitle = (t) => { const l = logoLabel(t); return l && l !== t ? l : String(t).split('-').map(capFirst).join(' '); };
 const toolWord = (t) => (t ? toolTitle(t) : 'Elsewhere');
 /** Whether a working day was focused: a green dot, or an amber ring for a scattered one. */
+/** An impact tier as the shelf draws it, small: a plain folder on green with a star (high), on grey (medium), faint with no plate (low), greyed (not rated). The key, the help and the cards all use it. */
+const impSw = (k) => `<span class="imp-sw" data-imp="${k}" aria-hidden="true">${blank('')}${k === 'high' ? drawn('star') : ''}</span>`;
 const fdot = (f) => `<i class="fdot" data-focus="${f.focused ? 'focused' : 'scattered'}"></i>`;
 const focusFacts = (f) => [plural(f.meetings, 'meeting'), `${span(f.free)} free at most`, f.switches === 1 ? '1 switch' : `${num(f.switches)} switches`];
 const focusWords = (f) => { const [met, free, sw] = focusFacts(f); return `${f.focused ? 'Focused' : 'Scattered'}: ${met}, ${free}, ${sw} between areas`; };
@@ -1637,9 +1639,8 @@ function impactHelp() {
     medium: 'It helped a few people or hasn’t landed yet.',
     low: 'Nobody else’s work changed.',
   };
-  const rows = IMPACT.filter(([k]) => meaning[k]).map(([k, label, weight]) => {
-    const dots = [1,2,3].map(i => `<i${i <= weight ? ` data-imp="${k}"` : ''}></i>`).join('');
-    return `<div class="impact-row"><span aria-label="${weight} of 3" role="img">${dots}</span><b>${label}</b><span>${meaning[k]}</span></div>`;
+  const rows = IMPACT.filter(([k]) => meaning[k]).map(([k, label]) => {
+    return `<div class="impact-row">${impSw(k)}<b>${label}</b><span>${meaning[k]}</span></div>`;
   }).join('');
   return picker('impact', 'How impact is estimated', '<span aria-hidden="true">?</span>', `${rows}<hr><p>Fetch estimates impact from what changed for others. Hours don’t count.</p>`, 'impact-help');
 }
@@ -1683,8 +1684,11 @@ function winsHTML(P) {
   const n = P.done.length, { tiers, focus, cols } = P.shelf, top = tiers[0], many = top.key === 'none' ? 'not rated' : `${num(cols.reduce((a, c) => a + c.by[top.key].length, 0))} with ${top.label.toLowerCase()} impact`;
   const words = n === 1 ? (top.key === 'none' ? '1 done, not rated' : `1 done, ${top.label.toLowerCase()} impact`) : P.spot || top.key === 'none' ? `${num(n)} done, ${many}` : capFirst(many);
   const shelf = cols[0]?.week ? weeksHTML(P) : cols.length > 7 ? shelfHTML(P, cols.slice(0, 7)) + shelfHTML(P, cols.slice(7)) : shelfHTML(P);
-  const f = focus.known.length, key = `${f ? `<button type="button" class="fkey"${cardAttrs('focus:focused', `${num(focus.focused)} of ${plural(f, 'working day')} focused`, true)}>${fdot({ focused: true })}${num(focus.focused)} of ${plural(f, 'day')} focused</button>${f > focus.focused ? `<button type="button" class="fkey"${cardAttrs('focus:scattered', `${plural(f - focus.focused, 'working day')} scattered`, false)}>${fdot({ focused: false })}${num(f - focus.focused)} scattered</button>` : ''}` : ''}${!cols[0]?.week && tiers.some((t) => t.key !== 'none') ? `<span class="unit-key imp-key">${tiers.map((t) => `<span data-imp="${t.key}"><i></i>${t.label}</span>`).join('')}</span>` : ''}${shelfUnit > 1 && !cols[0]?.week ? `<span class="unit-key">${blank('')}1 sticker = up to ${num(shelfUnit)} done</span>` : ''}${cols.some((c) => c.before) ? '<span class="unit-key"><i class="hatch"></i>Before Fetch kept a record</span>' : ''}`;
-  return pagePart('wins', `<div class="pg-top"><div class="pg-say">${claim('wins', words, impactHelp())}</div>${tally(P.shelf.tools, 'tool', 'Where it was closed', 'closed in')}</div><div class="pg-pic">${shelf}</div>${key ? `<div class="fkeys" ${ROVE} role="group" aria-label="Focused and scattered days">${key}</div>` : ''}`, { wash: 'grey' });
+  const f = focus.known.length;
+  const impKey = !cols[0]?.week && tiers.some((t) => t.key !== 'none') ? `<span class="key-g" role="group" aria-label="Impact"><span class="key-n">Impact</span>${tiers.map((t) => `<span class="key-i">${impSw(t.key)}${t.label}</span>`).join('')}</span>` : '';
+  const dayKey = f ? `<span class="key-g" role="group" aria-label="Working days"><span class="key-n">Days</span><button type="button" class="fkey"${cardAttrs('focus:focused', `${num(focus.focused)} of ${plural(f, 'working day')} focused`, true)}>${fdot({ focused: true })}${num(focus.focused)} of ${num(f)} focused</button>${f > focus.focused ? `<button type="button" class="fkey"${cardAttrs('focus:scattered', `${plural(f - focus.focused, 'working day')} scattered`, false)}>${fdot({ focused: false })}${num(f - focus.focused)} scattered</button>` : ''}</span>` : '';
+  const key = `${impKey}${dayKey}${shelfUnit > 1 && !cols[0]?.week ? `<span class="unit-key">${blank('')}1 sticker = up to ${num(shelfUnit)} done</span>` : ''}${cols.some((c) => c.before) ? '<span class="unit-key"><i class="hatch"></i>Before Fetch kept a record</span>' : ''}`;
+  return pagePart('wins', `<div class="pg-top"><div class="pg-say">${claim('wins', words, impactHelp())}</div>${tally(P.shelf.tools, 'tool', 'Where it was closed', 'closed in')}</div><div class="pg-pic">${shelf}</div>${key ? `<div class="fkeys" ${ROVE} role="group" aria-label="Key">${key}</div>` : ''}`, { wash: 'grey' });
 }
 
 /* ----- 3. the level and what was earned ----- */
@@ -1792,7 +1796,7 @@ const andMore = (items, n = 2) => (items.length > n ? line(`<span class="soft">a
 /** One done to-do: when, the to-do itself, what it weighed and how long it took, where its work shipped, who it was with. */
 function doneCard(x) {
   const prs = x.prs || [], t = closedIn(x), imp = IMPACT.find(([k]) => k === (x.impact || 'none'))[1];
-  return `${cardHead(`Done ${esc(dayOn(x.day))}`)}${todoLink(x, { lead: tile(x) })}${chips([chip('', `${imp}${x.impact ? ' impact' : ''}`, { tilt: false }), tookWords(x) ? chip('', tookWords(x), { tilt: false }) : '', ...prs.slice(0, 3).map((p) => `<a class="k-chip" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" title="${esc(p.label || '')}">${esc(prName(p))}</a>`), prs.length > 3 ? `<span class="soft">+${num(prs.length - 3)}</span>` : ''].filter(Boolean))}${line(`${hasArea(x.area) ? `${areaMark(x.area)}${esc(x.area)}` : 'No area'}${x.people?.length ? ` · ${facesOf(x.people, 3)}${esc(peopleWords(x.people))}` : ''}`)}${t ? line(`${coin(t)}Closed in ${esc(toolTitle(t))}`) : x.entry ? line(`${coin(x.entry)}Came in from ${esc(toolTitle(x.entry))}`) : ''}`;
+  return `${cardHead(`Done ${esc(dayOn(x.day))}`)}${todoLink(x, { lead: tile(x) })}<p class="pc-l pc-fact">${impSw(x.impact || 'none')}<span>${imp}${x.impact ? ' impact' : ''}${tookWords(x) ? ` · ${tookWords(x) === 'Same day' ? 'done the same day' : `took ${tookWords(x)}`}` : ''}</span></p>${line(`${hasArea(x.area) ? `<span class="pc-lead">${areaMark(x.area)}</span>${esc(x.area)}` : 'No area'}`)}${x.people?.length ? line(`${facesOf(x.people, 3)}${esc(peopleWords(x.people))}`) : ''}${t ? line(`${coin(t)}Closed in ${esc(toolTitle(t))}`) : x.entry ? line(`${coin(x.entry)}Came in from ${esc(toolTitle(x.entry))}`) : ''}${chips([...prs.slice(0, 3).map((p) => `<a class="k-chip" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" title="${esc(p.label || '')}">${esc(prName(p))}</a>`), prs.length > 3 ? `<span class="soft">+${num(prs.length - 3)}</span>` : ''].filter(Boolean))}`;
 }
 /** One open to-do: how long it has been open, its area, the to-do, and where it stands, in its state's own mark and
  * name, or who it waits on. */
@@ -1812,8 +1816,8 @@ function cardHTML(key) {
   if (kind === 'g') { const [ck, tier, j] = arg.split(':'), c = P.shelf.cols.find((y) => y.key === ck), g = c && chunk(c.by[tier] || [], shelfUnit)[Number(j)]; return g ? `${cardHead(`${plural(g.length, 'to-do')} done ${esc(c.name)}`)}${strip(g)}${links(g)}${andMore(g)}` : ''; }
   if (kind === 'd') {
     const c = P.shelf.cols.find((y) => y.key === arg); if (!c) return '';
-    const parts = IMPACT.map(([k, label]) => [label, c.by[k].length]).filter(([, n]) => n), f = c.focus, list = IMPACT.flatMap(([k]) => c.by[k]);
-    return `${cardHead(`${esc(c.title)} · ${num(c.items.length)} done`)}${list.length ? `${c.week ? strip(list) : strip(list, 5, true)}${chips(parts.map(([label, n]) => chip('', `${num(n)} ${label}`, { tilt: false })))}` : line('<span class="soft">Nothing done</span>')}${c.week ? (f.length ? line(`${fdot({ focused: true })}${num(f.filter((x) => x.focused).length)} of ${plural(f.length, 'day')} focused`) : '') : f[0] ? `<div class="chips pc-facts"><span class="pc-f">${fdot(f[0])}${f[0].focused ? 'Focused' : 'Scattered'}</span>${focusFacts(f[0]).map((w) => chip('', w, { tilt: false })).join('')}</div>` : ''}${links(list)}${andMore(list)}`;
+    const parts = IMPACT.map(([k, label]) => [k, label, c.by[k].length]).filter(([, , n]) => n), f = c.focus, list = IMPACT.flatMap(([k]) => c.by[k]);
+    return `${cardHead(`${esc(c.title)} · ${num(c.items.length)} done`)}${list.length ? `${c.week ? strip(list) : strip(list, 5, true)}<div class="pc-imp">${parts.map(([k, label, n]) => `<span class="key-i">${impSw(k)}${num(n)} ${label}</span>`).join('')}</div>` : line('<span class="soft">Nothing done</span>')}${c.week ? (f.length ? line(`${fdot({ focused: true })}${num(f.filter((x) => x.focused).length)} of ${plural(f.length, 'day')} focused`) : '') : f[0] ? `<p class="pc-l pc-fact"><span class="pc-lead">${fdot(f[0])}</span><span><b>${f[0].focused ? 'Focused' : 'Scattered'}</b> · ${focusFacts(f[0]).join(', ')}</span></p>` : ''}${links(list)}${andMore(list)}`;
   }
   if (kind === 'tool') { const list = (P.shelf.tools.find(([t]) => t === arg) || [])[1] || [], who = [...new Set(list.flatMap((x) => x.people || []))]; return `${cardHead(`Closed in ${esc(toolTitle(arg))} · ${num(list.length)}`)}${strip(list)}${who.length ? line(`${facesOf(who, 6)}`) : ''}${links(list)}${andMore(list)}`; }
   if (kind === 'focus') {
