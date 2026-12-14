@@ -934,6 +934,68 @@ Check every open to-do from Step 1 against Step 2's signals by rules 1 to 9, and
    - How many pieces of own work were logged, how many closed to-dos were rated or re-rated for `Impact` (with how many unrated remain in the 14-day window), and, when any were, how many to-dos were filed to a project.
 ````
 
+### 10-25 · automation · Rates impact on finished to-dos by how far the result travels: work delivered to customers or the team counts as High without waiting for a reaction, a launch counts once, and desk work, routine updates, unlanded pieces and work closed with no outcome stay Medium or Low
+**Needs:** 8-5, 8-20, 8-24, 10-16
+**Before:**
+````
+- **Rate impact by what changed for others.** A quick estimate from what the row and this run's reads already hold (no extra pass over sources): make your best call and move on. `High`: someone else moved because of it on something that matters (unblocked, decided, shipped, reused, for a goal, customer or deadline), it removed recurring work, or it lands an effort that ran across several to-dos (whose slices take its rating). `Medium`: it helped a few people, or is a real step toward something not landed yet. `Low`: nobody else's work changed. Size and hours do not count; a 20-minute reply can be `High`. Write `Impact: <what changed>` in `Field reasons` (keeping the rest as is); for 14 days after `Done at`, rate it when empty and re-rate it when new evidence shows, unless `Impact` is locked.
+````
+**After:**
+````
+- **Rate impact by how far the result travels.** Estimate `Impact` from what the row and this run's reads already hold, with no extra pass over sources. Hours and size do not count, so a small fix or a short reply can still be `High`. Rate a to-do `High` when it was delivered and customers or the team now live with it, or when it unblocked or decided something that mattered. When the result reaches customers or the team, proof of delivery is enough for `High` without waiting for a reaction: a merged pull request, or something published or sent to its audience. Work is not `High` when it never left the person's desk (notes, planning, tidying, admin, or tooling only the person uses), when it kept things moving but changed nothing (a routine reply, a status update, or a review that only approves), when it is a piece of something that has not landed yet, or when it closed with no outcome. Rate a reply by what it did, not by being a reply. A launch counts once: the to-do that put it live carries the launch's `High`, while the pieces built for it do not. Rate each piece by who would have noticed that piece alone, not the whole launch. To sort the rest into `Medium` or `Low`, and whenever `High` is unclear, ask who would have noticed if this had not been done: nobody else is `Low`, one person or a small group such as a colleague or a small pilot is `Medium`, and customers or the team as a whole is `High`. Work that changed nothing or closed with no outcome is `Low`. Write `Impact: <why>` in `Field reasons`, keeping the other lines as they are. For 14 days after `Done at`, rate `Impact` when it is empty and re-rate it on new evidence unless `Impact` is locked.
+````
+**Before:**
+````
+5. **Close completed work:** if Step 2 proves the work is finished (a pull request merged, a ticket closed, the person's own message that they shipped, sent or decided it, an explicit confirmation), set `Status` to `Done` and `Done at` to the time the source shows it finished (the message, merge or close, not the time of the run), write `Outcome`, clear `Urgent`, set `Impact` by **Rate impact by what changed for others**, and append a `Status change` row. When the deliverable is finished but work of another `Type` remains, close it with its `Outcome` and create a to-do for the rest by Step 5, linked in `Follows`.
+````
+**After:**
+````
+5. **Close completed work:** if Step 2 proves the work is finished (a pull request merged, a ticket closed, the person's own message that they shipped, sent or decided it, an explicit confirmation), set `Status` to `Done` and `Done at` to the time the source shows it finished (the message, merge or close, not the time of the run), write `Outcome`, clear `Urgent`, set `Impact` by **Rate impact by how far the result travels**, and append a `Status change` row. When the deliverable is finished but work of another `Type` remains, close it with its `Outcome` and create a to-do for the rest by Step 5, linked in `Follows`.
+````
+**Before:**
+````
+11. **Rate and re-rate Impact:** apply **Rate impact by what changed for others** to every `Status = Done` to-do with `Done at` in the last 14 days and an empty `Impact`, whoever closed it and whenever (at most 20 per run, newest `Done at` first, so later runs pick up the rest), and, on new evidence from this run's reads, to any 14-day `Done` to-do, with no `Events` row.
+````
+**After:**
+````
+11. **Rate and re-rate Impact:** apply **Rate impact by how far the result travels** to every `Status = Done` to-do with `Done at` in the last 14 days and an empty `Impact`, whoever closed it and whenever (at most 20 per run, newest `Done at` first, so later runs pick up the rest), and, on new evidence from this run's reads, to any 14-day `Done` to-do, with no `Events` row.
+````
+**Before:**
+````
+6. **Log what the person finished:** take each piece of work Step 2 shows the person finished since `since`: their own message that they shipped, published, fixed, sent, reviewed, approved or decided something (work an agent did at their request in a channel included), a ticket they own or created that reached done, a pull request they wrote or approved that merged. Work that belongs to an open or `Done` to-do is handled there by Step 4 rules 5 and 6 (including a merged pull request the person wrote, without creating a second to-do). Only when finished work belongs to no to-do and `options.log_own_work` is `true`, create one to-do with `Status = Done`, `Done at` and `Created at` the time the source shows, `Origin = Self-started` (`Asked` when it answered a request), `Outcome`, `Context`, `Type`, `Area`, `Area sticker`, `Project` and `Project kind` by **File to the project it most likely belongs to**, `Impact` by **Rate impact by what changed for others**, `Source`, `External key`, any ticket or pull request in `Related work` and other permalinks in `Links`, and a `Source activity` row with `Who = person.name`. Everything done on one deliverable goes into one to-do. A direct ask the person settled with their reply counts, however short the reply: the test is that the asker needs nothing more from them. A decision that settles something counts too; skip chatter, acknowledgements and opinions that settle nothing.
+````
+**After:**
+````
+6. **Log what the person finished:** take each piece of work Step 2 shows the person finished since `since`: their own message that they shipped, published, fixed, sent, reviewed, approved or decided something (work an agent did at their request in a channel included), a ticket they own or created that reached done, a pull request they wrote or approved that merged. Work that belongs to an open or `Done` to-do is handled there by Step 4 rules 5 and 6 (including a merged pull request the person wrote, without creating a second to-do). Only when finished work belongs to no to-do and `options.log_own_work` is `true`, create one to-do with `Status = Done`, `Done at` and `Created at` the time the source shows, `Origin = Self-started` (`Asked` when it answered a request), `Outcome`, `Context`, `Type`, `Area`, `Area sticker`, `Project` and `Project kind` by **File to the project it most likely belongs to**, `Impact` by **Rate impact by how far the result travels**, `Source`, `External key`, any ticket or pull request in `Related work` and other permalinks in `Links`, and a `Source activity` row with `Who = person.name`. Everything done on one deliverable goes into one to-do. A direct ask the person settled with their reply counts, however short the reply: the test is that the asker needs nothing more from them. A decision that settles something counts too; skip chatter, acknowledgements and opinions that settle nothing.
+````
+
+### 10-26 · automation · Stops reporting a source error ("Waiting not fully read") for Waiting or snoozed to-dos whose source has no thread to read (meeting notes, calendar events or your own entries), while still catching missing or unread thread links
+**Needs:** 5-6, 10-3
+**Before:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Calendar block ID`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**After:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `Source`, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Calendar block ID`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**Before:**
+````
+   From the open rows, write down two lists. The **ticket list**: every `ticket` and `pr` line in their `Related work`, each once. The **thread list**: every to-do with `Status = Waiting` or a `Snooze until` set, with the link to the thread or ticket it waits on (its `External key` or first source link). Step 2 reads every item on both lists, and their lengths are the totals in Step 7's coverage line.
+````
+**After:**
+````
+   From the open rows, write down two lists. The **ticket list**: every `ticket` and `pr` line in their `Related work`, each once. The **thread list**: every to-do with `Status = Waiting` or a `Snooze until` set, with the link to the thread or ticket it waits on (its `External key`, `Related work`, or first thread or ticket link), omitting any to-do whose source has no thread to read (such as meeting notes, a calendar event, or the person's own entry) and that carries no thread or ticket link. Step 2 reads every item on both lists, and their lengths are the totals in Step 7's coverage line.
+````
+**Before:**
+````
+- **Waiting and snoozed threads (fixed):** for every to-do on the thread list, read its source thread in full (`slack_read_thread` on a Slack thread, `list_comments` on a ticket, or the matching read tool for a `sources.other` link) and note any reply after `Waiting since` or since it was snoozed. A to-do with no readable thread link counts as not read, with that as its cause.
+````
+**After:**
+````
+- **Waiting and snoozed threads (fixed):** for every to-do on the thread list, read its source thread in full (`slack_read_thread` on a Slack thread, `list_comments` on a ticket, or the matching read tool for a `sources.other` link) and note any reply after `Waiting since` or since it was snoozed. A to-do on the list whose thread link is missing or fails to read counts as not read, with that as its cause; a Waiting or snoozed to-do whose source has no thread to read (such as meeting notes, a calendar event, or the person's own entry) and that carries no thread or ticket link stays off the list and is not a shortfall or error.
+````
+
 ## Version 9 (draft, alpha)
 
 ### 9-1 · record · Adds Send to to your drafts, so the page knows where a Slack or Gmail message goes
