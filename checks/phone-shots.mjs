@@ -35,8 +35,8 @@ if (await page.locator('.back').count()) { await page.locator('.back').tap(); aw
 const fails = [], check = (m, c) => { if (!c) fails.push(m); };
 await page.locator('.views .nav-i[data-arg="progress"]').tap(); await w(1500); await shot('g-progress');
 await page.locator('.rack:not([data-solo]) .pk-name').first().tap(); await w(600); await shot('h-progress-folder');
-check('a tap on a folder\'s name opens it in place', (await page.locator('#pr-folder .todo-l').count()) > 0);
-await page.locator('#pr-folder [data-do="prfolder"]').tap(); await w(300);
+check('a tap on a folder\'s name opens it as a sheet from the foot', (await page.locator('#pr-folder .todo-l').count()) > 0);
+await page.locator('#pr-folder [data-do="prshut"]').tap(); await w(300);
 await page.locator('#pg-pile').evaluate((el) => el.scrollIntoView({ block: 'center' })); await w(300);
 await page.locator('.stacks button.pt').nth(3).tap(); await shot('i-progress-pile-tapped');
 check('a tap on a day\'s stack shows its numbers in a card', /· \d+ open/.test(await page.locator('#pcard .pc-h').textContent()) && /\d+ came in/.test(await page.locator('#pcard').textContent()) && await page.locator('#pcard').isVisible());

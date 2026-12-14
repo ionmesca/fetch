@@ -164,7 +164,7 @@ const logoOf = (name, url) => LOGOS[String(name || '').toLowerCase()] || toolOf(
 /** What a to-do's links hold besides code, by the tool each lives in: a document, a design file, a video. The record
  * says a thing is linked, not who made it. */
 /** Everything a finished to-do points at, as Work lists it under Related work & links: its tickets and pull requests, then its links. Once each. */
-const pointsOf = (related, links) => { const seen = new Set(); return [...relatedOf(related).filter((k) => k.url).map((k) => ({ label: k.label, url: k.url, logo: toolOf(k.url) })), ...linksOf(links)].filter((l) => !seen.has(l.url) && seen.add(l.url)); };
+const pointsOf = (related, links) => { const seen = new Set(); return [...relatedOf(related).filter((k) => k.url).map((k) => ({ label: k.label, url: k.url, logo: toolOf(k.url), work: true })), ...linksOf(links)].filter((l) => !seen.has(l.url) && seen.add(l.url)); };
 
 /** An area's sticker as the record has it, cut to its first character as a reader sees it (one emoji, however many
  * code points): the property is free text that the automation or anyone with the record can write, and the page
@@ -414,7 +414,7 @@ export function toPage(raw, opts = {}) {
     const meet = meetingFor(t, /^prep$/i.test(sheet?.kind || '') ? sheet : null);
     const due = dueOf(t.due, t0);
     return {
-      id: t.id, title: t.title, area: t.area, type: t.type, project: t.project, impact: t.impact, emoji: '',
+      id: t.id, title: t.title, area: t.area, type: t.type, project: t.project, projectKind: t.projectKind, impact: t.impact, emoji: '',
       state: t.state, pri: t.priority ? t.priority.toLowerCase() : null, est: t.estimate,
       waitingOn: t.state === 'waiting' ? t.waitingOn : null, waitingSince: t.state === 'waiting' ? t.waitingSince : null, due, dueOn: t.due, urgent: t.urgent || !!due?.late, day: t.doOn, people,
       ready: t.doOn === t0 || !!msg, unread: !!last && (!lastSeen || String(last.at) > String(lastSeen)),

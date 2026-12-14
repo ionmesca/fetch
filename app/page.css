@@ -751,7 +751,7 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
    app's: its text sizes, spacing, corners, fills on hover and press, its float surface for the card, its timings.
    An object's hover is a lift (transform only, the kit's duration and ease), so a fast pointer retargets it. */
 .prog{container:prog/inline-size;--paper:var(--ls-neutral-3);--edge:var(--ls-neutral-7)}
-.app .prog{min-inline-size:0;min-block-size:0;block-size:100%;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;font-variant-numeric:tabular-nums}
+.app :is(.report>.prog,.sheet.prog){min-inline-size:0;min-block-size:0;block-size:100%;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;font-variant-numeric:tabular-nums}
 /* The sheet itself scrolls, and a card's two rim layers (::before, ::after, a sheet tall) would scroll with what is
    in it, a faint line through the page: this one sheet goes without them. Its head, shadow and corners are as ever. */
 .app .sheet.prog::before,.app .sheet.prog::after{content:none}
@@ -816,9 +816,9 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .fdot[data-focus="scattered"]{box-shadow:inset 0 0 0 var(--ls-border-l) var(--ls-warning)}
 
 /* 1. The rack: an area a folder, as big as its share of what was done, the faces of who it was with over its foot. Six
-   to a row (three when narrow); an opened folder's panel takes the whole row under its own (--o6, --o3: its row). */
+   to a row (three when narrow); an opened folder is the panel beside the report (.drawer). */
 .rack{display:flex;flex-wrap:wrap;justify-content:center;row-gap:var(--ls-space-l);inline-size:100%}
-.pocket{order:var(--o6);display:flex;flex-direction:column;align-items:center;gap:var(--ls-space-xs);inline-size:calc(100% / 6);min-inline-size:0}
+.pocket{display:flex;flex-direction:column;align-items:center;gap:var(--ls-space-xs);inline-size:calc(100% / 6);min-inline-size:0}
 .pk-art{position:relative;display:flex;flex-direction:column;align-items:center;border-radius:var(--ls-radius-l)}
 .pk-f{--box:calc(var(--ls-space-xxl) * 2);display:grid;place-items:end center;inline-size:var(--box);block-size:var(--box);font-size:calc(var(--box) * var(--s));line-height:0;rotate:-5deg}
 .pocket:nth-child(even) .pk-f{rotate:4deg}
@@ -856,8 +856,7 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 
 /* What opens in place (kit gap: a disclosure panel): an area's folder under its row, the message under the claim. The
    sheet's own surface with a hairline, the folder's in a wash of its paper under a strip of it. */
-.opened{order:var(--o6);position:relative;display:flex;flex-direction:column;gap:var(--ls-space-m);inline-size:min(100%,calc(var(--ls-space-xxl) * 16));margin-inline:auto;padding:var(--ls-space-l);border-radius:var(--ls-radius-xl);background:var(--ls-neutral-1);box-shadow:inset 0 0 0 var(--ls-border-s) var(--ls-border-color);text-align:start;font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
-.rack>.opened{flex:none;margin-block-start:var(--ls-space-xs)}
+.opened{position:relative;display:flex;flex-direction:column;gap:var(--ls-space-m);inline-size:min(100%,calc(var(--ls-space-xxl) * 16));margin-inline:auto;padding:var(--ls-space-l);border-radius:var(--ls-radius-xl);background:var(--ls-neutral-1);box-shadow:inset 0 0 0 var(--ls-border-s) var(--ls-border-color);text-align:start;font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
 .opened[data-kind="proof"]{inline-size:min(100%,calc(var(--ls-space-xxl) * 12))}
 .op-h{display:flex;align-items:center;gap:var(--ls-space-xs);min-block-size:var(--ls-space-xl);font-size:var(--ls-text-m);line-height:var(--ls-leading-m)}
 .op-h>:is(.art-f,.art){font-size:var(--ls-space-xl)}
@@ -885,8 +884,7 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .drawer .sec>.pills{margin-block-end:var(--ls-space-xxs)}
 .dr-summary,.dr-summary>span,.dr-high{display:flex;align-items:center;gap:var(--ls-space-xxs)}
 .dr-summary{justify-content:space-between;flex-wrap:wrap}
-.dr-summary>span,.dr-high,.dr-moved{margin:0;font-size:var(--ls-text-s);color:var(--ls-neutral-9)}
-.dr-moved{margin-block-start:calc(-1 * var(--ls-space-l))}
+.dr-summary>span,.dr-high{margin:0;font-size:var(--ls-text-s);color:var(--ls-neutral-9)}
 .dr-back{margin:calc(-1 * var(--ls-space-l)) 0 0 calc(-1 * var(--ls-space-m))}
 .imp-g{display:inline-flex;font-size:var(--ls-text-m);padding:var(--ls-space-xxs)}
 .imp-g[data-imp="high"]{border-radius:var(--ls-radius-m);background:color-mix(in srgb,var(--ls-success) 22%,var(--ls-neutral-1));box-shadow:inset 0 calc(-1 * var(--ls-space-xxs)) 0 var(--ls-success)}
@@ -984,10 +982,6 @@ button.proj-o{cursor:pointer}
 .imp-key [data-imp="high"] i{background:color-mix(in srgb,var(--ls-success) 20%,var(--ls-neutral-1));box-shadow:inset 0 calc(-1 * var(--ls-border-l)) 0 var(--ls-success)}
 .imp-key [data-imp="low"] i{background:none;box-shadow:inset 0 0 0 var(--ls-border-s) var(--ls-neutral-5)}
 .imp-key [data-imp="none"] i{opacity:.5;filter:grayscale(.6)}
-.sh-names{flex:none;display:flex;flex-direction:column;inline-size:calc(var(--ls-space-xxl) * 2);text-align:start;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8)}
-.sh-names span,.sh-tier{box-sizing:content-box;block-size:calc(var(--rows) * (var(--cell) + var(--ls-space-xs)));padding-block:var(--ls-space-xs)}
-.sh-names span{display:flex;align-items:center}
-.sh-names span+span,.sh-tier+.sh-tier{border-block-start:var(--ls-border-s) dashed var(--ls-neutral-5)}
 .sh-cols{flex:1 1 0;display:flex;min-inline-size:0}
 .sh-col{flex:1 1 0;display:flex;flex-direction:column;min-inline-size:0;border-radius:var(--ls-radius-l)}
 .sh-tier{display:flex;flex-flow:row wrap-reverse;align-content:flex-start;justify-content:center;gap:var(--ls-space-xs) 0}
@@ -1214,7 +1208,6 @@ li.pt{cursor:default}
   .rack[data-solo] .pocket{inline-size:calc(var(--ls-space-xxl) * 3)}
   .jacket>.art{font-size:var(--ls-space-xl)}
   .slip{border-width:var(--ls-border-m);font-size:var(--ls-space-m)}
-  .pocket,.opened{order:var(--o3)}
   .pocket{inline-size:calc(100% / 3)}
   .pk-f{--box:calc(var(--ls-space-xxl) * 1.5)}
   .pk-name{flex-wrap:wrap;padding-inline:var(--ls-space-xxs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
@@ -1225,7 +1218,6 @@ li.pt{cursor:default}
   .todo-t{flex:none;inline-size:100%}
   .todo-m .coin{display:none}
   .opened blockquote{font-size:var(--ls-text-m);line-height:var(--ls-leading-m)}
-  .sh-names{inline-size:var(--ls-space-xxl)}
   .medal{font-size:calc(var(--ls-space-xxl) * 1.75)}
   .badges{inline-size:100%;justify-content:space-around;gap:var(--ls-space-m)}
   .bdg{min-inline-size:0}
@@ -1597,7 +1589,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .app .main>.sheet.prog{overflow-y:auto;overscroll-behavior:contain}
 
   /* Leave room only at the end, including when a focused row scrolls into view. */
-  .app :is(.bands,.pool-body,.cal-y,.agos,.prog,.sheet.parts,.track .f-body,.walk>.stage:not(:has(.track))),#cmdk ui-command-list{
+  .app :is(.bands,.pool-body,.cal-y,.agos,.report>.prog,.sheet.prog,.sheet.parts,.track .f-body,.walk>.stage:not(:has(.track))),#cmdk ui-command-list{
     padding-block-end:calc(var(--tray-clear) + var(--walk-actions,0px));
     scroll-padding-block-end:calc(var(--tray-clear) + var(--walk-actions,0px));
   }
@@ -2015,9 +2007,9 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
   .snz .k-field{margin-block-start:var(--ls-space-xs)}
   .main .sheet .panel>.f-top,.walk-head{min-block-size:var(--tap);padding-block:0 var(--ls-space-xs)}
   .panel>.f-top .k-button,.walk-head .k-button,.pool-h .pick,.cal-strip .k-button,.pick.impact-help,.pr-card .strip-l,
-  .prog .tk,.prog [data-do],.pr-card .k-button,.k-command-field .cmdk-x{min-inline-size:var(--tap);min-block-size:var(--tap)}
+  .prog .tk,.prog [data-do],.drawer :is(.kb,.k-button,.proj-o),.pr-card .k-button,.k-command-field .cmdk-x{min-inline-size:var(--tap);min-block-size:var(--tap)}
   .glance-trigger,.stats-key>button,.list-foot .k-button,.band-more .k-button,.snz-pick,.k-menu ui-menu-item,.k-empty-big .k-button,.acted .k-button,
-  .focus .k-button,.focus a.rel,.cal-line .k-button,.prog :is(.fkey,.pk-name,.tally-b,.time,button.k-chip),
+  .focus .k-button,.focus a.rel,.drawer a.rel,.cal-line .k-button,.prog :is(.fkey,.pk-name,.tally-b,.time,button.k-chip),
   .sheet-body :is(.k-chip,.urgent-l),#cmdk-input,ui-toast .k-toast-action{min-block-size:var(--tap)}
   .glance-trigger{align-items:center;margin-inline:0;padding-inline:0}
   .stats-key{row-gap:0}
@@ -2032,11 +2024,8 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
      label over its tier, keeping all seven days in the same picture. */
   @media (max-width:387px){
     .prog .shelf{inline-size:auto;margin-inline:calc(-1 * var(--ls-space-s))}
-    .prog .sh-names{inline-size:0;pointer-events:none}
-    .prog .sh-names span{align-items:flex-start;white-space:nowrap;padding-inline-start:var(--ls-space-s);padding-block-end:var(--ls-space-l)}
     .prog .sh-tier{padding-block-start:var(--ls-space-l)}
   }
-  .prog :is(.sh-tier,.sh-names span){block-size:calc(var(--rows) * (max(var(--cell),var(--tap)) + var(--ls-space-xs)))}
   .prog .stacks{grid-template-columns:repeat(min(var(--n),4),minmax(0,1fr))}
   .pr-card>*{flex:none}
   .pr-card .pc-h{align-items:center}

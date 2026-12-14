@@ -486,19 +486,26 @@ await page.mouse.move(1, 1); await page.mouse.down(); await page.mouse.up(); awa
 {
   const name = page.locator('.rack:not([data-solo]) .pk-name').first(), area = (await name.locator('b').textContent()).trim();
   await page.locator('.rack:not([data-solo]) .pk-art').first().hover(); await w(600);
-  say('pointing at a folder shows its card: who it was with, its stickers, done against open, and the way into the folder', (await cardUp()) && (await cardTitle()) === area && (await card.locator('.strip-l').count()) === Math.min(8, R.byArea[area]) && (await card.locator('[data-do="prfolder"]').count()) === 1 && (await card.locator('.stats-track i').count()) === 2);
+  say('pointing at a folder shows its card: who it was with, its stickers, done against open, and the way into the folder', (await cardUp()) && (await cardTitle()) === area && (await card.locator('.strip-l').count()) === Math.min(8, R.byArea[area]) && (await card.locator('[data-do="prshow"]').count()) === 1 && (await card.locator('.stats-track i').count()) === 2);
   await shot('progress-folder-card');
   await page.mouse.move(700, 150); await w(500);
   say('and the card goes when the pointer leaves', !(await cardUp()));
   await name.click(); await w(500);
-  say(`a folder opens beside the report: its count of to-dos done in ${area} (${R.byArea[area]}), each one shown a link`, (await page.locator('#pr-folder').isVisible()) && Number(await text('#pr-folder .dr-summary .soft')) === R.byArea[area] && (await page.locator('#pr-folder .todo-l').count()) > 0 && (await page.locator('#pr-folder .todo-l').count()) <= R.byArea[area] && (await name.getAttribute('aria-expanded')) === 'true');
+  say(`a folder opens beside the report: its count of to-dos done in ${area} (${R.byArea[area]}), each one shown a link`, (await page.locator('#pr-folder').isVisible()) && Number(await text('#pr-folder .dr-summary .soft')) === R.byArea[area] && (await page.locator('#pr-folder .todo-l').count()) === await page.evaluate((n) => { const sizes = [...document.querySelectorAll('#pr-folder .dr-group .kb')].map((k) => Number(k.textContent)); return !sizes.length ? (n > 10 ? 8 : n) : sizes.reduce((a, k) => a + (n > 10 && k > 4 ? 3 : k), 0); }, R.byArea[area]) && (await name.getAttribute('aria-expanded')) === 'true');
   await shot('progress-folder');
-  say('the folder\'s to-dos stand under the project each belongs to, the counts adding up and what has none last; what they point at is listed once, as Work lists related work and links', await page.evaluate((n) => { const p = document.getElementById('pr-folder'), groups = [...p.querySelectorAll('.dr-group')], names = groups.map((g) => g.querySelector('.proj-o b').textContent.trim()), links = [...p.querySelectorAll('.dr-points a.rel')], said = Number(p.querySelector('.dr-points .sec-l .soft')?.textContent || 0); return (!groups.length || (groups.reduce((a, g) => a + Number(g.querySelector('.kb').textContent), 0) === n && (!names.includes('No project') || names.at(-1) === 'No project') && groups.every((g) => g.querySelector('.todo-ls li .st[data-state="done"]')))) && links.length === Math.min(said, said > 10 ? 8 : said) && new Set(links.map((a) => a.href)).size === links.length; }, R.byArea[area]));
+  say('the folder\'s to-dos stand under the project each belongs to, the counts adding up and what has none last; what they point at is listed once, as Work lists related work and links', await page.evaluate((n) => { const p = document.getElementById('pr-folder'), groups = [...p.querySelectorAll('.dr-group')], names = groups.map((g) => g.querySelector('.proj-o b').textContent.trim()), links = [...p.querySelectorAll('.dr-points a.rel')], said = Number(p.querySelector('.dr-points .sec-l .soft')?.textContent || 0); return groups.length > 0 && (groups.reduce((a, g) => a + Number(g.querySelector('.kb').textContent), 0) === n && (!names.includes('No project') || names.at(-1) === 'No project') && groups.every((g) => g.querySelector('.todo-ls li .st[data-state="done"]'))) && said > 0 && links.length === Math.min(said, said > 10 ? 8 : said) && [...p.querySelectorAll('.dr-high .art')].length === [...p.querySelectorAll('.todo-l .dr-high[role=img]')].length && new Set(links.map((a) => a.href)).size === links.length; }, R.byArea[area]));
   const first = (await page.locator('#pr-folder .todo-l .todo-t').first().textContent()).trim();
   await page.locator('#pr-folder .todo-l').first().click(); await w(500);
   say('a to-do in the opened folder opens in Work', (await page.locator('.panel #card-title').count()) === 1 && (await title()).trim() === first);
   await page.keyboard.press('Escape'); await w(); await page.keyboard.press('3'); await w(700);
-  if (await page.locator('#pr-folder .proj-o[data-do="prproject"]').count()) {
+  say('the folder has a project to open', (await page.locator('#pr-folder .proj-o[data-do="prproject"]').count()) > 0);
+  {
+    const kb = page.locator('#pr-folder .kb[data-do="prfold"]').first(), rows = await page.locator('#pr-folder .todo-l').count(), own = Number(await kb.textContent());
+    await kb.click(); await w(300);
+    say('a project\'s count folds its to-dos away, and brings them back', (await page.locator('#pr-folder .kb[data-do="prfold"]').first().getAttribute('aria-expanded')) === 'false' && (await page.locator('#pr-folder .todo-l').count()) === rows - own);
+    await page.locator('#pr-folder .kb[data-do="prfold"]').first().click(); await w(300);
+    const pill = page.locator('#pr-folder .dr-points .pills [data-do="prtool"]:not([data-arg="*"])').first();
+    if (await pill.count()) { const want = Number(await pill.locator('.soft').textContent()); await pill.click(); await w(300); say('a tool\'s pill keeps only that tool\'s links, as many as it says', (await page.locator('#pr-folder .dr-points a.rel').count()) === Math.min(want, want > 10 ? 8 : want)); await page.locator('#pr-folder .dr-points .pills [data-arg="*"]').click(); await w(300); }
     const project = (await page.locator('#pr-folder .proj-o[data-do="prproject"] b').first().textContent()).trim();
     await page.locator('#pr-folder .proj-o[data-do="prproject"]').first().click(); await w(500);
     say('a project\'s name opens the project: its own to-dos and what they point at, with the way back to the area', (await text('#pr-folder .op-h b')).trim() === project && (await page.locator('#pr-folder .dr-back').count()) === 1 && (await page.locator('#pr-folder .todo-l').count()) > 0 && (await page.locator('#pr-folder .dr-group').count()) === 0);
@@ -507,6 +514,8 @@ await page.mouse.move(1, 1); await page.mouse.down(); await page.mouse.up(); awa
     say('and the way back returns to the area', (await text('#pr-folder .op-h b')).trim() === area);
   }
   await page.locator('#pr-folder [data-do="prshut"]').click(); await w();
+  await name.click(); await w(400); await page.keyboard.press('Escape'); await w(300);
+  say('Escape closes the folder too', (await page.locator('#pr-folder').count()) === 0);
   say('the folder closes from its own corner', (await page.locator('#pr-folder').count()) === 0);
 }
 if (await page.locator('.bdg[data-card="b:best"]').count()) {
@@ -635,7 +644,7 @@ say('what was seen is kept in the page\'s private store with the person\'s other
   say(`a sticker held down gives a little (${held}), unlike one under the pointer (${over}) or pinned (${pinned}), and a pinned one has the quiet fill`, held < 1 && over > 1 && pinned > 1 && under !== bare && under !== 'rgba(0, 0, 0, 0)');
   await away();
   say('the Start stack, which has no card, does not answer the pointer like a button', await page.evaluate(() => { const li = document.querySelector('.stacks li.pt:not([data-before])'); return !!li && getComputedStyle(li).cursor === 'default'; }));
-  say('the sheet has no rim layer that scrolls through its content, and its closing tools say what their number is', await page.evaluate(() => { const s = document.querySelector('.report>.prog'), t = document.querySelector('.pg-wins .tally'); return getComputedStyle(s, '::before').content === 'none' && getComputedStyle(s, '::after').content === 'none' && (!t || t.querySelectorAll('.tally-b').length > 1 || /^[\d,]+ closed in$/.test(t.querySelector('.tally-w')?.textContent.trim() || '')); }));
+  say('the sheet has no rim layer that scrolls through its content, and its closing tools say what their number is', await page.evaluate(() => { const s = document.querySelector('.report>.prog'), card = s.parentElement, t = document.querySelector('.pg-wins .tally'); return getComputedStyle(s, '::before').content === 'none' && getComputedStyle(s, '::after').content === 'none' && card.scrollHeight <= card.clientHeight + 1 && s.scrollHeight > s.clientHeight && (!t || t.querySelectorAll('.tally-b').length > 1 || /^[\d,]+ closed in$/.test(t.querySelector('.tally-w')?.textContent.trim() || '')); }));
 }
 const rescue = page.locator('.pg-old [data-do="walkold"]');
 if (await rescue.count()) { const n = Number((await rescue.getAttribute('aria-label')).match(/\d+/)[0]); await rescue.click(); await w(); say(`the oldest ${n} become a walk to go through`, (await page.locator('.hello.chunk').count()) === 1 && (await page.locator('.index .ix').count()) === n); await shot('walk-oldest'); }

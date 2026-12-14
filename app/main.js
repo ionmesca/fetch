@@ -187,7 +187,7 @@ const slotOf = (t) => (t.slot?.set ? t.slot : SUG[t.id] || null);
 /** Everything done: what was done in this sitting, then what the record already had, each keyed by its to-do's id, so
  * the key stays put across sittings (Progress lights them by it, and remembers which it has shown). doneList is the part of it in Progress's range (WEEK, set by
  * setRange). */
-const closedAll = () => [...DB.items.filter((t) => t.done && !t.ended).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).map((t) => ({ key: t.id, title: t.title, area: t.area, type: t.type, outcome: '', when: 'Today', day: D.today, seen: t.seen, origin: t.origin, source: t.source, impact: t.impact || null, prs: t.kids.filter((k) => k.kind === 'pr' && k.state === 'done' && k.url).map(({ label, url }) => ({ label, url })), people: t.people, entry: t.fx?.entry || null, closedIn: null, moved: null })), ...D.closed.map((x, i) => ({ key: x.id || `c${i}`, ...x })).filter((x) => { const t = item(x.key); return !t || t.ended; })];
+const closedAll = () => [...DB.items.filter((t) => t.done && !t.ended).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).map((t) => ({ key: t.id, title: t.title, area: t.area, type: t.type, outcome: '', when: 'Today', day: D.today, seen: t.seen, origin: t.origin, source: t.source, impact: t.impact || null, project: t.project || '', projectKind: t.projectKind || '', links: [...t.kids.filter((k) => k.url && k.kind !== 'agent').map((k) => ({ label: k.label, url: k.url, logo: k.logo || null, work: true })), ...(t.links || [])], prs: t.kids.filter((k) => k.kind === 'pr' && k.state === 'done' && k.url).map(({ label, url }) => ({ label, url })), people: t.people, entry: t.fx?.entry || null, closedIn: null, moved: null })), ...D.closed.map((x, i) => ({ key: x.id || `c${i}`, ...x })).filter((x) => { const t = item(x.key); return !t || t.ended; })];
 const doneList = () => closedAll().filter((x) => x.day >= WEEK[0]);
 
 /* ---------- small pieces ---------- */
@@ -1544,14 +1544,14 @@ const walkToday = () => { const n = todayLeft().length; return n ? btn(`Walk thr
  * its name and count, which open the folder in the drawer (drawerHTML). The spotlight's area is the folder standing open, the
  * message in it. `at` is the folder's place in the rack. */
 function pocket(a, { first = false, at = 0, top = 1, lead = null } = {}) {
-  const name = a.area || 'No area', n = a.done.length, open = S.pr.by === 'area' && S.pr.folder === (a.area || '');
+  const name = a.area || 'No area', n = a.done.length, open = (S.pr.by === 'area' && S.pr.folder === (a.area || '')) || (S.pr.by === 'project' && S.pr.from?.by === 'area' && S.pr.from.key === (a.area || ''));
   const said = `${name}, ${num(n)} done, ${num(a.open)} open${a.people.length ? `, with ${peopleWords(a.people)}` : ''}`;
   let art = `<span class="pk-f" style="--s:${(0.5 + (0.5 * n) / top).toFixed(2)}">${sticker(a.area)}</span>`;
   if (lead) {
     const j = hasArea(a.area) ? jacket(folderNo(a.area)) : null;
     art = `<span class="jacket" aria-hidden="true">${j ? j.back : ''}<span class="slip">${lead.moved.logo && tool(lead.moved.logo) ? `<span class="tm">${tool(lead.moved.logo)}</span>` : ''}<i></i></span>${j ? j.front : sticker('')}${drawn('star')}</span>`;
   }
-  return `<li class="pocket"${lead ? ' data-big' : ''}${open ? ' data-open' : ''} style="--o6:${Math.floor(at / 6)};--o3:${Math.floor(at / 3)};${inkOf(a.area)}"><button type="button" class="pk-art"${cardAttrs(`folder:${a.area}`, said, first)}>${art}${facesOf(a.people)}</button><button type="button" class="pk-name" data-do="prfolder" data-arg="${esc(a.area)}" aria-expanded="${open}" aria-controls="pr-folder" aria-label="${esc(name)}, ${num(n)} done. ${open ? 'Close' : 'Open'} the folder"><b>${esc(name)}</b><span class="pk-n"><span class="soft">${num(n)}</span>${caret}</span></button></li>`;
+  return `<li class="pocket"${lead ? ' data-big' : ''}${open ? ' data-open' : ''} style="${inkOf(a.area)}"><button type="button" class="pk-art"${cardAttrs(`folder:${a.area}`, said, first)}>${art}${facesOf(a.people)}</button><button type="button" class="pk-name" data-do="prfolder" data-arg="${esc(a.area)}" aria-expanded="${open}" aria-controls="pr-folder" aria-label="${esc(name)}, ${num(n)} done. ${open ? 'Close' : 'Open'} the folder"><b>${esc(name)}</b><span class="pk-n"><span class="soft">${num(n)}</span>${caret}</span></button></li>`;
 }
 function separator(name) {
   return `<div class="split-h" role="separator" aria-orientation="vertical" aria-label="Width of the ${name}" aria-valuemin="30" aria-valuemax="64" aria-valuenow="55" tabindex="0" title="Drag to resize. Double-click to reset."></div>`;
@@ -1565,7 +1565,7 @@ const todoCount = (n) => `${num(n)} to-do${n === 1 ? '' : 's'}`;
 const CAP = 8, FOLD = CAP + 2, PILLS_FROM = 6; // a list folds to its first eight only when it holds more than ten
 const folded = (rows, key) => rows.slice(0, S.more[key] || (rows.length > FOLD ? CAP : rows.length));
 function pointsHTML(list) {
-  const seen = new Set(), all = list.flatMap((x) => x.links || []).filter((l) => !seen.has(l.url) && seen.add(l.url));
+  const seen = new Set(), met = list.flatMap((x) => x.links || []).filter((l) => !seen.has(l.url) && seen.add(l.url)), all = [...met.filter((l) => l.work), ...met.filter((l) => !l.work)];
   if (!all.length) return '';
   const by = new Map(); for (const l of all) { const k = l.logo || ''; if (!by.has(k)) by.set(k, []); by.get(k).push(l); }
   const tools = [...by].sort((p, q) => !p[0] - !q[0] || q[1].length - p[1].length), pick = S.pr.tool != null && by.has(S.pr.tool) ? S.pr.tool : null;
@@ -1589,7 +1589,7 @@ function drawerHTML(P) {
     lead: `<span class="imp-g" title="${esc(x.impact ? x.impact + ' impact' : 'Not rated')}"${highImpact(x) ? ' data-imp="high" aria-label="High impact"' : ''}>${tile(x)}</span>`,
     meta: `<span class="todo-m"><span class="dr-face">${facesOf(x.people || [], 1)}</span><span title="${esc(x[other] || none)}">${mark(x[other] || '')}</span><span>${esc(dayOn(x.day))}</span></span>`,
   });
-  const high = list.filter(highImpact).length, moved = list.find(x => x.moved)?.moved;
+  const high = list.filter(highImpact).length;
   const sum = `<div class="dr-summary"><h3 class="sec-l">Completed to-dos <span class="soft">${num(list.length)}</span></h3>${high ? `<span>${num(high)} high impact</span>` : ''}</div>`; // in words: the star itself stands only on the to-do it belongs to
   // an area's to-dos stand under the project each belongs to (its heading opens the project), what has none last
   const sets = new Map(); if (by === 'area') for (const x of list) { const k = x.project || ''; if (!sets.has(k)) sets.set(k, []); sets.get(k).push(x); }
@@ -1600,7 +1600,7 @@ function drawerHTML(P) {
     meta: `<span class="todo-m" data-star><span class="dr-high"${highImpact(x) ? ` role="img" aria-label="High impact" title="High impact">${drawn('star')}` : '>'}</span><span class="dr-face">${facesOf(x.people || [], 1)}</span><span title="${esc(x[other] || none)}">${mark(x[other] || '')}</span><span>${esc(dayOn(x.day))}</span></span>`,
   });
   const groupsHTML = [...sets].sort((p, q) => !p[0] - !q[0] || q[1].length - p[1].length).map(([name, rows]) => {
-    const important = rows.filter(highImpact).length, kind = rows[0].projectKind, shut = !!S.pr.shut?.[name];
+    const important = rows.filter(highImpact).length, kind = P.projects.find((r) => r.name === name)?.kind || '', shut = S.pr.shut?.[name] === true;
     const cut = tight && rows.length > 4 ? S.more.pn && !name ? rows.length : 3 : rows.length, rest = rows.length - cut;
     const fold = `<button type="button" class="kb" data-do="prfold" data-arg="${esc(name)}" aria-expanded="${!shut}" aria-label="${todoCount(rows.length)}" title="${shut ? 'Show' : 'Hide'} the to-dos">${num(rows.length)}${icon('chevron-down')}</button>`;
     // said on the heading only while some of its to-dos are out of sight: a to-do in view wears its own star
@@ -1610,7 +1610,7 @@ function drawerHTML(P) {
   }).join('');
   const head = by === 'type' ? typeMark(key) : by === 'project' ? sticker(a.area) : sticker(key);
   const back = by === 'project' && S.pr.from ? `<p class="dr-back">${ghost(`← ${S.pr.from.key || 'No area'}`, 'prback')}</p>` : '';
-  return `<aside class="drawer" id="pr-folder" data-kind="${by === 'type' ? 'type' : 'folder'}" data-pane="drawer:${esc(by)}:${esc(key)}" role="region" aria-label="${esc(name)}, opened" style="${by === 'type' ? '' : inkOf(by === 'project' ? a.area : key)}"><div class="op-h">${head}<b>${esc(name)}</b>${by === 'project' && a.kind ? `<span class="k-chip">${esc(a.kind)}</span>` : ''}${iconBtn('Close', 'prshut', '', icon('xmark'))}</div>${back}<section class="sec dr-todos">${sum}${pills}${grouped ? groupsHTML : `${shown.length ? `<ul class="todo-ls" role="list">${shown.map((x) => `<li>${row(x)}</li>`).join('')}</ul>` : '<p class="soft">No completions</p>'}${left > 0 ? `<p class="op-more">${ghost(`Show ${num(left)} more`, 'more', { arg: 'pf' })}</p>` : ''}`}</section>${pointsHTML(a.done)}${moved ? `<p class="dr-moved">${esc(moved.headline)}</p>` : ''}${pick == null && open && key && by !== 'project' ? `<p class="op-more">${ghost(`See ${num(open)} open in Work`, 'go', { arg: `${by}:${key}` })}</p>` : ''}</aside>`;
+  return `<aside class="drawer" id="pr-folder" data-kind="${by === 'type' ? 'type' : 'folder'}" data-pane="drawer:${esc(by)}:${esc(key)}" role="region" aria-label="${esc(name)}, opened" style="${by === 'type' ? '' : inkOf(by === 'project' ? a.area : key)}"><div class="op-h">${head}<b>${esc(name)}</b>${by === 'project' && a.kind ? `<span class="k-chip">${esc(a.kind)}</span>` : ''}${iconBtn('Close', 'prshut', '', icon('xmark'))}</div>${back}<section class="sec dr-todos">${sum}${pills}${grouped ? groupsHTML : `${shown.length ? `<ul class="todo-ls" role="list">${shown.map((x) => `<li>${row(x)}</li>`).join('')}</ul>` : '<p class="soft">No completions</p>'}${left > 0 ? `<p class="op-more">${ghost(`Show ${num(left)} more`, 'more', { arg: 'pf' })}</p>` : ''}`}</section>${pointsHTML(list)}${pick == null && open && key && by !== 'project' ? `<p class="op-more">${ghost(`See ${num(open)} open in Work`, 'go', { arg: `${by}:${key}` })}</p>` : ''}</aside>`;
 }
 /** The message behind the spotlight: who said it, where and when, their words, the to-do it was about and the way to
  * the message itself. All of it is the record's (shape.mjs, `moved`). */
@@ -1656,7 +1656,7 @@ const tally = (pairs, kind, words, lead = '') => {
 let shelfUnit = 1;
 function shelfHTML(P, cols = P.shelf.cols) {
   const { tiers } = P.shelf, pane = Math.min(innerWidth - (S.phone ? 0 : 144), 1104), colW = Math.max(0, (pane - (pane < 720 ? 56 : 152)) / Math.min(7, cols.length));
-  const { u, k, cell } = shelfFit(Math.max(1, ...cols.map((c) => c.items.length)), colW); shelfUnit = u; // a day is one stack: the fullest day sets the fit
+  const { u, k, cell } = shelfFit(Math.max(1, ...P.shelf.cols.map((c) => c.items.length)), colW); shelfUnit = u; // a day is one stack: the fullest day of the whole range sets the fit, so two shelves of a week share one unit
   let first = true, tilt = 0;
   const one = (c, t, list, j) => {
     const x = list[0], f = first, said = list.length === 1 ? `${x.title}, done ${dayOn(x.day)}, ${byArea(x)}, ${t.label}` : `${plural(list.length, 'to-do')} done ${c.name}, ${t.label}`; first = false;
@@ -1806,7 +1806,7 @@ function cardHTML(key) {
   if (!P) return '';
   if (kind === 'folder') {
     const a = P.areas.find((x) => x.area === arg); if (!a) return '';
-    return `${cardHead(breakable(a.area || 'No area'))}${a.people.length ? line(`${facesOf(a.people)}${esc(peopleWords(a.people))}`) : ''}${strip(a.done)}${meter([a.done.length, 'Done', GREEN], [a.open, 'Open', GREY])}${line(btn('Open folder', 'prfolder', '', { variant: 'secondary', size: 's', arg: a.area }))}`;
+    return `${cardHead(breakable(a.area || 'No area'))}${a.people.length ? line(`${facesOf(a.people)}${esc(peopleWords(a.people))}`) : ''}${strip(a.done)}${meter([a.done.length, 'Done', GREEN], [a.open, 'Open', GREY])}${line(btn('Open folder', 'prshow', '', { variant: 'secondary', size: 's', arg: a.area }))}`;
   }
   if (kind === 'k') { const x = P.done.find((y) => y.key === arg); return x ? doneCard(x) : ''; }
   if (kind === 'g') { const [ck, tier, j] = arg.split(':'), c = P.shelf.cols.find((y) => y.key === ck), g = c && chunk(c.by[tier] || [], shelfUnit)[Number(j)]; return g ? `${cardHead(`${plural(g.length, 'to-do')} done ${esc(c.name)}`)}${strip(g)}${links(g)}${andMore(g)}` : ''; }
@@ -1835,7 +1835,7 @@ function cardHTML(key) {
   if (kind === 'area' || kind === 'type') {
     const r = P.mix[kind].find((y) => y.label === arg); if (!r) return '';
     const name = r.label || (kind === 'area' ? 'No area' : 'No type'), clear = r.done.length && !r.open.length && r.label, list = r.done.length ? r.done : r.open;
-    return `${cardHead(`${kind === 'area' ? areaMark(r.label) : typeMark(r.label)}<span>${breakable(name)}</span>`)}${meter([r.done.length, 'Done', GREEN], [r.open.length, 'Open', GREY])}${strip(r.done)}${clear ? line(`${drawn('broom')}Nothing left open`) : chips(STATES.filter((k) => r.parts[k]).map((k) => stateChip(k, r.parts[k])))}${links(list, 1, (x) => (x.key ? {} : { lead: pic(stateOf(x)) }))}${r.done.length ? line(btn(`See the ${num(r.done.length)} done`, kind === 'type' ? 'prtype' : 'prfolder', '', { variant: 'secondary', size: 's', arg: r.label })) : ''}${r.open.length && r.label ? line(ghost('See it in Work', 'go', { arg: `${kind}:${r.label}` })) : ''}`;
+    return `${cardHead(`${kind === 'area' ? areaMark(r.label) : typeMark(r.label)}<span>${breakable(name)}</span>`)}${meter([r.done.length, 'Done', GREEN], [r.open.length, 'Open', GREY])}${strip(r.done)}${clear ? line(`${drawn('broom')}Nothing left open`) : chips(STATES.filter((k) => r.parts[k]).map((k) => stateChip(k, r.parts[k])))}${links(list, 1, (x) => (x.key ? {} : { lead: pic(stateOf(x)) }))}${r.done.length ? line(btn(`See the ${num(r.done.length)} done`, kind === 'type' ? 'prshowtype' : 'prshow', '', { variant: 'secondary', size: 's', arg: r.label })) : ''}${r.open.length && r.label ? line(ghost('See it in Work', 'go', { arg: `${kind}:${r.label}` })) : ''}`;
   }
   if (kind === 'src') { const list = (P.came.tools.find(([t]) => (t ?? '') === arg) || [])[1] || [], asked = list.filter((x) => x.origin === 'asked').length, own = list.filter((x) => x.origin === 'self-started').length; return `${cardHead(`${esc(toolWord(arg || null))} · ${num(list.length)} came in`)}${meter([asked, 'Asked of you', 'var(--ls-neutral-9)'], [own, 'You started', GREY])}${links(list, 2, (x) => ({ lead: x.key ? tile(x) : pic(stateOf(x)) }))}${andMore(list)}`; }
   if (kind === 'origin') { const list = P.came.origins[arg] || [], words = { asked: 'Asked of you', own: 'You started', unknown: 'Unknown who started it' }[arg]; return `${cardHead(`${words} · ${num(list.length)}`)}${line(toolRow(byEntry(list)))}${links(list, 2, (x) => ({ lead: x.key ? tile(x) : pic(stateOf(x)) }))}${andMore(list)}`; }
@@ -1986,7 +1986,7 @@ function drawer(by, key) {
   const source = same && S.pr.from ? S.pr.from : { by, key };
   const id = CSS.escape(source.key), selector = source.by === 'type' ? `[data-card="type:${id}"]` : `.pk-name[data-arg="${id}"]`;
   const top = document.querySelector(selector)?.getBoundingClientRect().top;
-  Object.assign(S.pr, { folder: same ? null : key, by, pick: null, tool: null, from: null }); delete S.more.pf; delete S.more.pl; delete S.more.pn; hideCard(); render();
+  Object.assign(S.pr, { folder: same ? null : key, by, pick: null, tool: null, from: null, shut: null }); delete S.more.pf; delete S.more.pl; delete S.more.pn; hideCard(); render();
   const el = $('pr-folder'), anchor = document.querySelector(selector), sheet = anchor?.closest('.prog');
   if (sheet && top != null) {
     const box = sheet.getBoundingClientRect(), r = anchor.getBoundingClientRect();
@@ -2012,7 +2012,7 @@ function unfold(id) {
 /** Before the record has a single day: one place for the whole page, no pictures of nothing and no counts from before. */
 const firstDay = () => `<div class="pr-first">${empty('peek', 'Fetch starts counting today', 'Finish a to-do and it lands here as a sticker.', { cls: 'win-empty', small: true, actions: walkToday() })}</div>`;
 function renderProgress() {
-  prBack = !document.querySelector('.prog'); // drawn after another view (read before anything is written)
+  prBack = !document.querySelector('.report>.prog,.sheet.prog'); // drawn after another view (read before anything is written)
   const P = PG = progress(), n = P.done.length;
   if (S.pr.folder != null && !(S.pr.by === 'type' ? P.mix.type.some((r) => r.label === S.pr.folder && r.done.length) : S.pr.by === 'project' ? P.projects.some((r) => r.name === S.pr.folder) : P.areas.some((a) => (a.area || '') === S.pr.folder))) S.pr.folder = null;
   if (!P.spot) S.pr.proof = false;
@@ -2044,7 +2044,7 @@ function keptWin() { if (winSeen) return; const k = SRC.pref('winSeen'); winSeen
 function lateWin() { const k = SRC.pref('winSeen'); if (!winSeen || !k) return; for (const key of k.keys || []) winSeen.add(key); winLevel = { ...(k.levels || {}), ...winLevel }; }
 const LAND = 22, LAND_MAX = 240, OVERLAP = 80; // between two stickers landing, the most the landing waits for the last, and how far the medal's tip starts before the last settles
 function afterProgress() {
-  if (prBack) { prBack = false; const sheet = document.querySelector('.prog'); if (sheet && prTop) sheet.scrollTop = prTop; }
+  if (prBack) { prBack = false; const sheet = document.querySelector('.report>.prog,.sheet.prog'); if (sheet && prTop) sheet.scrollTop = prTop; }
   // a card that was up when the page was drawn again finds its object again, or goes
   if (cardFor) { const again = document.querySelector(`.prog [data-card="${CSS.escape(cardFor.dataset.card)}"]`); if (again) showCard(again, cardPinned); else hideCard(); }
   keptWin();
@@ -2340,7 +2340,7 @@ function renderParts() {
 <section class="list"><h2>A row</h2>${spec.filter(([label]) => label).map(([label, t]) => one(label, t)).join('')}${part('Done', rows(`<li class="row" data-done>${mark('done')}<span class="row-t">Ship the profile cards</span><span class="row-a">Shipped to everyone</span><span class="row-w">Today</span></li>`))}</section>
 <section class="list"><h2>Headings in the list</h2>${part('By focus: the late flag, the today sun, then each state’s box', `<div class="bands-x">${head('Late or due today', 3, signOf({ by: 'focus', id: 'due' }))}${head('Ready or planned today', 7, signOf({ by: 'focus', id: 'ready' }))}${head('In flight', 3, signOf({ by: 'focus', id: 'flight' }))}</div>`)}${part('By priority: the bars at their level', `<div class="bands-x">${['high', 'medium', 'low'].map((k, i) => head(PRI[k], [2, 9, 4][i], signOf({ by: 'priority', id: k }))).join('')}</div>`)}${part('By status: the heading wears its state’s box', `<div class="bands-x">${head('Not started', 14, pic('todo'))}${head('In flight', 7, pic('flight'))}${head('Waiting', 8, pic('waiting'))}${head('Maybe', 5, pic('maybe'))}</div>`)}${part('By area', head('Design system', 6, `<span class="bh-s">${areaMark('Design system')}</span>`))}${part('By type', head('Review', 4, `<span class="bh-s">${typeMark('Review')}</span>`))}${part('By person', head('Mo', 3, `<span class="bh-s">${face('Mo')}</span>`))}${part('Folded', head('Snoozed', 2, pic('snz'), true))}${part('Done', head('Done in the last 7 days', 16, pic('done'), true))}</section>
 <section><h2>Stickers and chips</h2>${part('What is ready, on a row', `<div class="wrap">${Object.keys(RS).map((k) => `<span class="row-k">${readyArt(k)}</span>`).join('')}</div>`)}${part('Due', `<div class="wrap">${chip('', 'Due today', { tilt: false })}${chip('', 'Due Tue 1 Dec', { tint: 'danger', tilt: false })}</div>`)}${part('Areas, each its folder', `<div class="wrap">${['Planning', 'Design system', 'Dashboard', 'Website', 'Hiring', 'Help centre'].map(areaMark).join('')}</div>`)}</section>
-<section><h2>Track progress</h2>${(() => { const P = partProgress(); return `${part('The shelf: a sticker for each to-do done, a column a day, a band for each impact, a star on what mattered', `<div class="prog part-prog"><div class="pg-pic">${shelfHTML(P)}</div></div>`)}${part('The level, and what was earned', `<div class="prog part-prog">${awardsHTML(P)}</div>`)}${part('Open by state: a folder a to-do, its days open written on it', `<div class="prog part-prog">${boardHTML(P)}</div>`)}${part('Open over a week: a calendar page a to-do', `<div class="prog part-prog">${oldHTML(P)}</div>`)}`; })()}</section>
+<section><h2>Track progress</h2>${(() => { const P = partProgress(); return `${part('The shelf: a sticker for each to-do done, a stack a day from the line up by impact, a star on what mattered', `<div class="prog part-prog"><div class="pg-pic">${shelfHTML(P)}</div></div>`)}${part('The level, and what was earned', `<div class="prog part-prog">${awardsHTML(P)}</div>`)}${part('Open by state: a folder a to-do, its days open written on it', `<div class="prog part-prog">${boardHTML(P)}</div>`)}${part('Open over a week: a calendar page a to-do', `<div class="prog part-prog">${oldHTML(P)}</div>`)}`; })()}</section>
 <section class="choice-states"><h2>List controls</h2>
 ${part('Show as pills', `<div class="choice-tree">${choice('checkbox','data-mixed',false,'Groupings')}<div>${choice('checkbox','',true,'Focus')}${choice('checkbox','',false,'Area')}${choice('checkbox','disabled',true,'Person')}</div></div>`)}
 ${part('Order', `<div class="wrap">${choice('radio','name="sample"',true,'Smart')}${choice('radio','name="sample"',false,'Priority')}${choice('radio','name="sample" disabled',false,'Unavailable')}</div>`)}</section>
@@ -3003,14 +3003,18 @@ const RUN = {
   walkold: () => walk('Open more than a week', (PG || progress()).old.map((x) => x.t).filter(inWalk)),
   // Track progress: an area's folder, or a kind of work, opens in the drawer (pressed again, it closes), the spotlight's message
   // under the claim, the areas past the first few in the rack. A press from the keyboard takes focus into what opened.
-  prfolder: (a) => drawer('area', a),
+  // an area's name opens its folder, and closes it when it (or a project opened from it) is the one standing open
+  prfolder: (a) => (S.pr.by === 'project' && S.pr.from?.by === 'area' && S.pr.from.key === a ? drawer('project', S.pr.folder) : drawer('area', a)),
+  // from a card: open it, never close what is already open
+  prshow: (a) => { if (S.pr.by === 'area' && S.pr.folder === a) hideCard(); else drawer('area', a); },
+  prshowtype: (a) => { if (S.pr.by === 'type' && S.pr.folder === a) hideCard(); else drawer('type', a); },
   prtype: (a) => drawer('type', a),
-  prproject: (a) => { const from = { by: S.pr.by, key: S.pr.folder }; Object.assign(S.pr, { folder: a, by: 'project', pick: null, from }); delete S.more.pf; delete S.more.pl; delete S.more.pn; render(); if (keyed()) focusSoon('#pr-folder .dr-back .k-button'); },
-  prback: () => { const f = S.pr.from; if (!f) return; Object.assign(S.pr, { folder: f.key, by: f.by, pick: null, tool: null, from: null }); delete S.more.pf; delete S.more.pl; delete S.more.pn; render(); if (keyed()) focusSoon('#pr-folder .proj-o'); },
+  prproject: (a) => { const from = { by: S.pr.by, key: S.pr.folder }; Object.assign(S.pr, { folder: a, by: 'project', pick: null, tool: null, from }); delete S.more.pf; delete S.more.pl; delete S.more.pn; render(); if (keyed()) focusSoon('#pr-folder .dr-back .k-button'); },
+  prback: () => { const f = S.pr.from; if (!f) return; const left = `#pr-folder .proj-o[data-arg="${CSS.escape(S.pr.folder ?? '')}"]`; Object.assign(S.pr, { folder: f.key, by: f.by, pick: null, tool: null, from: null }); delete S.more.pf; delete S.more.pl; delete S.more.pn; render(); if (keyed()) focusSoon(document.querySelector(left) ? left : '#pr-folder .proj-o'); },
   prshut: () => drawer(S.pr.by, S.pr.folder),
   prtool: (a) => { S.pr.tool = a === '*' ? null : a; delete S.more.pl; render(); if (keyed()) focusSoon('#pr-folder .dr-points .pills [aria-pressed="true"]'); },
   prfold: (a) => { S.pr.shut = { ...(S.pr.shut || {}), [a]: !S.pr.shut?.[a] }; render(); if (keyed()) focusSoon(`#pr-folder .kb[data-arg="${CSS.escape(a)}"]`); },
-  prpick: (a) => { S.pr.pick = a === '*' ? null : a; delete S.more.pf; delete S.more.pl; delete S.more.pn; delete PANE[`drawer:${S.pr.by}:${S.pr.folder}`]; render(); if (keyed()) focusSoon('#pr-folder .dr-todos .pills [aria-pressed="true"]'); },
+  prpick: (a) => { S.pr.pick = a === '*' ? null : a; delete S.more.pf; delete S.more.pl; delete S.more.pn; render(); if (keyed()) focusSoon('#pr-folder .dr-todos .pills [aria-pressed="true"]'); },
   prproof: () => { S.pr.proof = !S.pr.proof; render(); unfold('pr-proof'); if (keyed()) focusSoon(S.pr.proof ? '#pr-proof .k-button' : '[data-do="prproof"][aria-controls]'); },
   prmore: () => { S.pr.more = !S.pr.more; if (!S.pr.more) S.pr.folder = null; render(); if (keyed()) focusSoon('[data-do="prmore"]'); },
   area: (a) => { Object.assign(S, { view: 'work', area: a, chunk: null, sel: null, cur: null, fetched: false, group: lists.work.first }); render(); scrollTo(0, 0); $('view').scrollTop = 0; },
@@ -3045,7 +3049,8 @@ const RUN = {
   },
   close: () => closeCard(),
   unsearch: () => { $('cmdk').open = false; },
-  more: (a) => { S.more[a] = shown(a) + PAGE; render(); },
+  // the panel's own lists (pf, pl, pn) open whole; the others a page more
+  more: (a) => { const mine = { pf: '.dr-todos .todo-ls>li', pl: '.dr-points .rels>li', pn: '.dr-group:last-child .todo-ls>li' }[a], had = mine ? document.querySelectorAll(`#pr-folder ${mine}`).length : 0; S.more[a] = mine ? Infinity : shown(a) + PAGE; render(); if (mine && keyed()) focusSoon(`#pr-folder ${mine}:nth-child(${had}) :is(a,button)`); },
   kids: (a, id) => { S.kids[id] = !S.kids[id]; render(); },
   onToday: (a, id) => { const t = item(id); if (!t || !canPick(t)) return; const card = !!document.activeElement?.closest?.('#card'); HAND = [...todayIds().filter((x) => x !== id), id]; PICK.add(id); keepToday(); toast('On today, last in your order'); render(); todayFocus(id, card ? '#card [data-do="offToday"]' : `[data-menu="order:${CSS.escape(id)}"]`); },
   offToday: (a, id) => { const card = !!document.activeElement?.closest?.('#card'); PICK.delete(id); HAND = HAND.filter((x) => x !== id); keepToday(); render(); todayFocus(id, card ? '#card [data-do="onToday"]' : `.row-t[data-id="${CSS.escape(id)}"]`); },
