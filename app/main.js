@@ -1557,6 +1557,7 @@ function separator(name) {
   return `<div class="split-h" role="separator" aria-orientation="vertical" aria-label="Width of the ${name}" aria-valuemin="30" aria-valuemax="64" aria-valuenow="55" tabindex="0" title="Drag to resize. Double-click to reset."></div>`;
 }
 const highImpact = (x) => x.impact === 'high';
+const doneMark = () => mark('done'); // the state mark, by a name the panel's own `mark` (an area's or a type's) does not hide
 const todoCount = (n) => `${num(n)} to-do${n === 1 ? '' : 's'}`;
 
 /** What the to-dos in the panel point at, drawn as Work draws a to-do's Related work & links: one row each, its
@@ -1593,13 +1594,20 @@ function drawerHTML(P) {
   // an area's to-dos stand under the project each belongs to (its heading opens the project), what has none last
   const sets = new Map(); if (by === 'area') for (const x of list) { const k = x.project || ''; if (!sets.has(k)) sets.set(k, []); sets.get(k).push(x); }
   const grouped = [...sets.keys()].some(Boolean), tight = list.length > FOLD;
+  // drawn as Work draws a to-do's related work: a heading with its count (which folds it), each to-do on a branch
+  const branch = (x) => todoLink(x, {
+    lead: `<span class="dr-st">${doneMark()}</span>`,
+    meta: `${highImpact(x) ? `<span class="dr-high" role="img" aria-label="High impact" title="High impact">${drawn('star')}</span>` : ''}<span class="todo-m"><span class="dr-face">${facesOf(x.people || [], 1)}</span><span title="${esc(x[other] || none)}">${mark(x[other] || '')}</span><span>${esc(dayOn(x.day))}</span></span>`,
+  });
   const under = (rows, name) => {
     const cut = tight && rows.length > 4 ? S.more.pn && !name ? rows.length : 3 : rows.length, rest = rows.length - cut;
-    return `<ul class="todo-ls" role="list">${rows.slice(0, cut).map((x) => `<li>${row(x)}</li>`).join('')}</ul>${rest > 0 ? `<p class="op-more">${name ? ghost(`${num(rest)} more`, 'prproject', { arg: name }) : ghost(`Show ${num(rest)} more`, 'more', { arg: 'pn' })}</p>` : ''}`;
+    return `<ul class="todo-ls" role="list">${rows.slice(0, cut).map((x) => `<li>${branch(x)}</li>`).join('')}${rest > 0 ? `<li class="dr-rest">${name ? ghost(`${num(rest)} more`, 'prproject', { arg: name }) : ghost(`Show ${num(rest)} more`, 'more', { arg: 'pn' })}</li>` : ''}</ul>`;
   };
   const groupsHTML = [...sets].sort((p, q) => !p[0] - !q[0] || q[1].length - p[1].length).map(([name, rows]) => {
-    const important = rows.filter(highImpact).length, kind = rows[0].projectKind, tail = `${important ? `<span class="dr-high" title="High impact">${drawn('star')}${num(important)}</span>` : ''}<span class="soft">${num(rows.length)}</span>`;
-    return `<div class="dr-group">${name ? `<button type="button" class="proj-l" data-do="prproject" data-arg="${esc(name)}"><span class="proj-n"><b>${esc(name)}</b>${kind ? `<span class="k-chip">${esc(kind)}</span>` : ''}</span>${tail}${icon('chevron-right')}</button>` : `<p class="proj-l" data-none><span class="proj-n"><b>No project</b></span>${tail}</p>`}${under(rows, name)}</div>`;
+    const important = rows.filter(highImpact).length, kind = rows[0].projectKind, shut = !!S.pr.shut?.[name];
+    const fold = `<button type="button" class="kb" data-do="prfold" data-arg="${esc(name)}" aria-expanded="${!shut}" aria-label="${todoCount(rows.length)}" title="${shut ? 'Show' : 'Hide'} the to-dos">${num(rows.length)}${icon('chevron-down')}</button>`;
+    const high = important ? `<span class="dr-high" title="High impact">${drawn('star')}${num(important)}</span>` : '';
+    return `<div class="dr-group">${name ? `<div class="proj-h"><button type="button" class="proj-o" data-do="prproject" data-arg="${esc(name)}"><b>${esc(name)}</b>${kind ? `<span class="k-chip">${esc(kind)}</span>` : ''}</button>${fold}<span class="grow"></span>${high}${iconBtn(`Open ${name}`, 'prproject', '', icon('chevron-right'), { arg: name })}</div>` : `<div class="proj-h"><span class="proj-o"><b>No project</b></span>${fold}<span class="grow"></span>${high}</div>`}${shut ? '' : under(rows, name)}</div>`;
   }).join('');
   const head = by === 'type' ? typeMark(key) : by === 'project' ? sticker(a.area) : sticker(key);
   const back = by === 'project' && S.pr.from ? `<p class="dr-back">${ghost(`← ${S.pr.from.key || 'No area'}`, 'prback')}</p>` : '';
@@ -2999,9 +3007,10 @@ const RUN = {
   prfolder: (a) => drawer('area', a),
   prtype: (a) => drawer('type', a),
   prproject: (a) => { const from = { by: S.pr.by, key: S.pr.folder }; Object.assign(S.pr, { folder: a, by: 'project', pick: null, from }); delete S.more.pf; delete S.more.pl; delete S.more.pn; render(); if (keyed()) focusSoon('#pr-folder .dr-back .k-button'); },
-  prback: () => { const f = S.pr.from; if (!f) return; Object.assign(S.pr, { folder: f.key, by: f.by, pick: null, tool: null, from: null }); delete S.more.pf; delete S.more.pl; delete S.more.pn; render(); if (keyed()) focusSoon('#pr-folder button.proj-l'); },
+  prback: () => { const f = S.pr.from; if (!f) return; Object.assign(S.pr, { folder: f.key, by: f.by, pick: null, tool: null, from: null }); delete S.more.pf; delete S.more.pl; delete S.more.pn; render(); if (keyed()) focusSoon('#pr-folder .proj-o'); },
   prshut: () => drawer(S.pr.by, S.pr.folder),
   prtool: (a) => { S.pr.tool = a === '*' ? null : a; delete S.more.pl; render(); if (keyed()) focusSoon('#pr-folder .dr-points .pills [aria-pressed="true"]'); },
+  prfold: (a) => { S.pr.shut = { ...(S.pr.shut || {}), [a]: !S.pr.shut?.[a] }; render(); if (keyed()) focusSoon(`#pr-folder .kb[data-arg="${CSS.escape(a)}"]`); },
   prpick: (a) => { S.pr.pick = a === '*' ? null : a; delete S.more.pf; delete S.more.pl; delete S.more.pn; delete PANE[`drawer:${S.pr.by}:${S.pr.folder}`]; render(); if (keyed()) focusSoon('#pr-folder .dr-todos .pills [aria-pressed="true"]'); },
   prproof: () => { S.pr.proof = !S.pr.proof; render(); unfold('pr-proof'); if (keyed()) focusSoon(S.pr.proof ? '#pr-proof .k-button' : '[data-do="prproof"][aria-controls]'); },
   prmore: () => { S.pr.more = !S.pr.more; if (!S.pr.more) S.pr.folder = null; render(); if (keyed()) focusSoon('[data-do="prmore"]'); },

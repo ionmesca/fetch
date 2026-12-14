@@ -901,12 +901,26 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .proj-n{flex:1;min-inline-size:0;display:flex;align-items:center;gap:var(--ls-space-xs);flex-wrap:wrap}
 .proj-n b{font-weight:var(--ls-weight-medium);overflow-wrap:anywhere}
 .proj-l>.ico{color:var(--ls-neutral-8)}
-.proj-l[data-none]{margin-block:0;cursor:default;background:none}
-.proj-l[data-none]>.soft{margin-inline-end:calc(var(--ls-space-l) + var(--ls-space-xs))}
+.proj-h{display:flex;align-items:center;gap:var(--ls-space-xs);min-block-size:var(--ls-space-xl)}
+.proj-h>.grow{flex:1}
+.proj-o{display:inline-flex;align-items:center;gap:var(--ls-space-xs);flex-wrap:wrap;min-inline-size:0;margin-inline-start:calc(-1 * var(--ls-space-xs));padding:var(--ls-space-xxs) var(--ls-space-xs);border:0;border-radius:var(--ls-radius-m);background:none;color:var(--ls-neutral-10);font:inherit;text-align:start}
+button.proj-o{cursor:pointer}
+button.proj-o:is(:hover,:focus-visible){background:var(--ls-quiet)}
+.proj-o b{font-weight:var(--ls-weight-medium);overflow-wrap:anywhere}
+.proj-h .kb{flex:none}
+.proj-h>[data-icon]{flex:none;color:var(--ls-neutral-8);margin-inline-end:calc(-1 * var(--ls-space-xs))}
 .dr-group{display:grid;grid-template-columns:minmax(0,1fr)}
-.dr-group+.dr-group{margin-block-start:var(--ls-space-m)}
-.dr-group .todo-ls{padding-inline-start:var(--ls-space-m);border-inline-start:var(--ls-border-s) solid var(--ls-neutral-4);margin-inline-start:var(--ls-space-xxs)}
-.dr-group .op-more{padding-inline-start:calc(var(--ls-space-m) + var(--ls-space-xxs))}
+.dr-group+.dr-group{margin-block-start:var(--ls-space-s)}
+/* each to-do on a branch from its project, as a to-do's related work hangs from it in Work (.row-kids) */
+.drawer .dr-group .todo-ls{--x:calc(var(--ls-space-m) + var(--ls-space-xs));padding-inline-start:calc(var(--ls-space-s) + var(--x))}
+.dr-group .todo-ls>li{position:relative}
+.dr-group .todo-ls>li::before,.dr-group .todo-ls>li::after{content:"";position:absolute;inset-inline-start:calc(-1 * var(--x));pointer-events:none}
+.dr-group .todo-ls>li::before{inset-block:0 50%;inline-size:var(--ls-space-m);border-inline-start:var(--ls-border-s) solid var(--ls-neutral-7);border-block-end:var(--ls-border-s) solid var(--ls-neutral-7);border-end-start-radius:var(--ls-radius-m)}
+.dr-group .todo-ls>li:not(:last-child)::after{inset-block:0;border-inline-start:var(--ls-border-s) solid var(--ls-neutral-7)}
+.dr-st{flex:none;display:inline-grid;place-items:center;inline-size:var(--ls-leading-s)}
+.dr-st .st{--b:var(--ls-leading-xs);--k-font:var(--ls-text-xxs)}
+.dr-rest .k-button{margin-inline-start:calc(-1 * var(--ls-space-xs))}
+.dr-rest{display:flex;align-items:center;min-block-size:var(--ls-space-xl)}
 .drawer .pills{flex-wrap:wrap;overflow:visible}
 .drawer .pills .k-button{gap:var(--ls-space-xxs)}
 .drawer .todo-ls{grid-template-columns:minmax(0,1fr);gap:0;list-style:none;margin:0;padding:0}
@@ -965,16 +979,6 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .shelf[data-stack] .sh-tier[data-imp="medium"]{align-self:center;box-sizing:border-box;inline-size:min(calc(100% - var(--ls-space-s)),calc(var(--k) * (var(--cell) + var(--ls-space-m))));padding-inline:0;padding-block:var(--ls-space-xxs);border-radius:var(--ls-radius-m);background:var(--ls-neutral-4)}
 .shelf[data-stack] .sh-tier[data-imp="high"]+.sh-tier[data-imp="medium"]{border-radius:var(--ls-radius-m)}
 .shelf[data-stack] .sh-tier[data-imp="low"] .tile{opacity:.5}
-/* PROTOTYPE, the other look (html[data-shelf="impact"]): no plates; a sticker's colour is its impact, its picture still its area */
-:root[data-shelf="impact"] .shelf[data-stack] .sh-tier:is([data-imp="high"],[data-imp="medium"]){background:none;box-shadow:none;padding-block:0}
-:root[data-shelf="impact"] .shelf[data-stack] .sh-tier .tile{opacity:1;filter:none}
-:root[data-shelf="impact"] .shelf[data-stack] .sh-tier[data-imp="high"] .folder{fill:color-mix(in srgb,var(--ls-success) 38%,var(--ls-neutral-1));stroke:var(--ls-success)}
-:root[data-shelf="impact"] .shelf[data-stack] .sh-tier[data-imp="medium"] .folder{fill:color-mix(in srgb,var(--ls-success) 12%,var(--ls-neutral-1));stroke:color-mix(in srgb,var(--ls-success) 55%,var(--ls-neutral-7))}
-:root[data-shelf="impact"] .shelf[data-stack] .sh-tier[data-imp="low"] .folder{fill:var(--ls-neutral-3);stroke:var(--ls-neutral-7)}
-:root[data-shelf="impact"] .shelf[data-stack] .sh-tier[data-imp="none"] .folder{fill:none;stroke:var(--ls-neutral-6);stroke-dasharray:3 3}
-:root[data-shelf="impact"] .imp-key i{border-radius:var(--ls-radius-xs);box-shadow:inset 0 0 0 var(--ls-border-m) var(--ls-neutral-7);background:var(--ls-neutral-3);opacity:1}
-:root[data-shelf="impact"] .imp-key [data-imp="high"] i{background:color-mix(in srgb,var(--ls-success) 38%,var(--ls-neutral-1));box-shadow:inset 0 0 0 var(--ls-border-m) var(--ls-success)}
-:root[data-shelf="impact"] .imp-key [data-imp="medium"] i{background:color-mix(in srgb,var(--ls-success) 12%,var(--ls-neutral-1));box-shadow:inset 0 0 0 var(--ls-border-m) color-mix(in srgb,var(--ls-success) 55%,var(--ls-neutral-7))}
 .shelf[data-stack] .sh-tier[data-imp="none"] .tile{opacity:.55;filter:grayscale(.6)}
 .imp-key{display:inline-flex;align-items:center;gap:var(--ls-space-s)}
 .imp-key span{display:inline-flex;align-items:center;gap:var(--ls-space-xxs)}
