@@ -240,8 +240,8 @@ if (wide) {
   say('the next week opens from the keyboard and returns focus to the picker', await page.locator('[data-menu=dates]:focus').count() === 1 && await page.locator('.week-list [data-arg="1"][aria-pressed=true]').count() === 1);
   await page.locator('[data-do=page][data-arg="0"]').click(); await w();
   const onRight = () => page.evaluate(() => document.querySelector('.calwrap .panel').getBoundingClientRect().left >= document.querySelector('.plan-column').getBoundingClientRect().right - 1);
-  await page.locator('.prep-open').first().click(); await w();
-  say('meeting prep opens on the right', await page.locator('.cal-prep').isVisible() && await onRight());
+  await page.locator('.entry-open:has(.art)').first().click(); await w();
+  say('meeting prep opens on the right', await page.locator('#entry .prep').isVisible() && await onRight());
   await page.keyboard.press('Escape'); await w();
   await keep.click(); await w();
   say(`keeping ${n} suggestions makes them solid and hides Keep`, (await page.locator('.blk[data-suggested]').count()) === 0 && !await keep.count());
@@ -1086,30 +1086,146 @@ if (!file) for (const [data, what, test] of [
   // on its to-do, in Work
   await brief.locator('.row-t', { hasText: 'Prep the roadmap check-in' }).click(); await brief.waitForTimeout(400);
   if (await brief.locator('#card [data-do=fold][data-arg^="p:"][aria-expanded=false]').count()) { await brief.locator('#card [data-do=fold][data-arg^="p:"]').click(); await brief.waitForTimeout(300); }
+  // the pointer leaves the opened prep: a link it rests on shows its title as a tooltip, which takes the title while it shows
+  await brief.mouse.move(1, 1); await brief.waitForTimeout(300);
   say('a prep on its to-do reads as a brief: headings, one group of links with their tools\' marks, a list, no raw address', asBrief(await read('#card .prep[data-ready="prep"]')));
   await brief.screenshot({ path: here(`../shots/polish/prep-todo-${tag}.png`) });
   if (phone) { await brief.locator('#card [data-do=close], .back').first().click(); await brief.waitForTimeout(300); await brief.locator('.views .nav-i[data-arg="calendar"]').click(); } else await brief.locator('.nav-i', { hasText: 'Plan ahead' }).click();
   await brief.waitForTimeout(600);
   // on its meeting, in Plan ahead: the same brief, and under it the to-do the prep was made for
-  await brief.locator('.prep-open[aria-label*="Roadmap check-in"]').click(); await brief.waitForTimeout(400);
-  say('a meeting\'s prep reads as the same brief in Plan ahead', asBrief(await read('.cal-prep')));
+  await brief.locator('.entry-open[aria-label*="Roadmap check-in"]').click(); await brief.waitForTimeout(400);
+  say('a meeting\'s prep reads as the same brief in Plan ahead', asBrief(await read('#entry')));
   await brief.screenshot({ path: here(`../shots/polish/prep-meeting-${tag}.png`) });
-  const row = brief.locator('.cal-prep .prep-for .todo-l');
+  const row = brief.locator('#entry .prep-for .todo-l');
   say('its connection is the to-do it was made for, a row that opens it', await row.count() === 1 && (await row.locator('.todo-t').textContent()) === 'Prep the roadmap check-in' && await row.locator('.st').count() === 1);
   await row.click(); await brief.waitForTimeout(400);
-  say('… and the row opens that to-do in Plan ahead', (await brief.locator('#card-title').textContent()) === 'Prep the roadmap check-in' && !await brief.locator('.cal-prep').count() && (await brief.locator('.vh h1').first().textContent()) === 'Plan ahead');
+  say('… and the row opens that to-do in Plan ahead', (await brief.locator('#card-title').textContent()) === 'Prep the roadmap check-in' && !await brief.locator('#entry').count() && (await brief.locator('.vh h1').first().textContent()) === 'Plan ahead');
   await brief.locator('#card [data-do=close]').first().click(); await brief.waitForTimeout(300);
   // a meeting with a prep of its own and a to-do linked to it (no draft): that to-do, with what is ready for it; a
   // prep with nothing linked shows no row
-  await brief.locator('.prep-open[aria-label*="Design review"]').first().click(); await brief.waitForTimeout(400);
-  say('a to-do linked to a meeting shows under the meeting\'s own prep, with what is ready for it', await brief.evaluate(() => { const rows = [...document.querySelectorAll('.cal-prep .prep-for .todo-l')]; return rows.length === 1 && rows[0].querySelector('.todo-t').textContent === 'Answer Juno about the chart colours' && !!rows[0].querySelector('.todo-m .art[data-art="ready-reply"]') && document.querySelectorAll('.cal-prep .draft .rels a.rel').length === 1; }));
+  await brief.locator('.entry-open[aria-label*="Design review"]').first().click(); await brief.waitForTimeout(400);
+  say('a to-do linked to a meeting shows under the meeting\'s own prep, with what is ready for it', await brief.evaluate(() => { const rows = [...document.querySelectorAll('#entry .prep-for .todo-l')]; return rows.length === 1 && rows[0].querySelector('.todo-t').textContent === 'Answer Juno about the chart colours' && !!rows[0].querySelector('.todo-m .art[data-art="ready-reply"]') && document.querySelectorAll('#entry .draft .rels a.rel').length === 1; }));
   // on a phone a prep is a sheet over the day: it is closed before the next meeting can be pressed
-  const shutPrep = async () => { const x = brief.locator('.cal-prep [data-do="meeting"][aria-label="Close"]'); if (await x.count() && await brief.locator('.cal-prep[role="dialog"]').count()) { await x.first().click(); await brief.waitForTimeout(450); } };
+  const shutPrep = async () => { const x = brief.locator('#entry [data-do="close"]'); if (await x.count() && await brief.locator('#entry[role="dialog"]').count()) { await x.first().click(); await brief.waitForTimeout(450); } };
   await shutPrep();
-  await brief.locator('.prep-open[aria-label*="Customer call"]').first().click(); await brief.waitForTimeout(400);
-  say('a prep with nothing linked shows no row, and plain text prints as written', await brief.evaluate(() => !document.querySelector('.cal-prep .prep-for') && !!document.querySelector('.cal-prep .draft')) &&
-    await (async () => { await shutPrep(); await brief.locator('.prep-open[aria-label*="1:1 Mo"]').first().click(); await brief.waitForTimeout(400); return (await brief.locator('.cal-prep .draft').innerHTML()) === '<p>Mo is waiting for your review of the keyboard fixes in the toggle switch.</p>'; })());
+  await brief.locator('.entry-open[aria-label*="Customer call"]').first().click(); await brief.waitForTimeout(400);
+  say('a prep with nothing linked shows no row, and plain text prints as written', await brief.evaluate(() => !document.querySelector('#entry .prep-for') && !!document.querySelector('#entry .draft')) &&
+    await (async () => { await shutPrep(); await brief.locator('.entry-open[aria-label*="1:1 Mo"]').first().click(); await brief.waitForTimeout(400); return (await brief.locator('#entry .draft').innerHTML()) === '<p>Mo is waiting for your review of the keyboard fixes in the toggle switch.</p>'; })());
   await brief.close();
+}
+/* Every calendar entry opens in the side panel a to-do opens in (sidePanel): a meeting with or without a prep, a focus
+   block and an all-day entry, from a pointer or the keyboard; Escape or Close puts it away and focus goes back to the
+   entry pressed. The frame is the to-do's, to the pixel. */
+{
+  const ev = await ctx.newPage(); ev.on('pageerror', (e) => errs.push(`entry: ${e.message}`)); ev.on('console', (m) => { if (m.type() === 'error') errs.push(`entry: ${m.text()}`); });
+  await ev.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
+  await ev.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
+  await ev.waitForSelector('#today-data', { state: 'attached', timeout: 15e3 }); await ev.waitForTimeout(900);
+  if (phone) await ev.locator('.views .nav-i[data-arg="calendar"]').click(); else await ev.locator('.nav-i', { hasText: 'Plan ahead' }).click();
+  await ev.waitForTimeout(600);
+  const col = ev.locator('.col').first(), pause = (ms = 450) => ev.waitForTimeout(ms);
+  // the grid's pane scrolls under its pinned days: bring a block to its middle before pressing it
+  const press = async (el) => { await el.evaluate((x) => x.scrollIntoView({ block: 'center', inline: 'nearest' })); await pause(150); await el.click(); };
+  const frame = () => ev.evaluate(() => { const a = document.querySelector('#view article.panel'), top = a?.querySelector(':scope>.f-top'), body = a?.querySelector(':scope>.f-body'); if (!a) return null; const r = a.getBoundingClientRect(), cs = (el) => { const c = getComputedStyle(el); return [c.paddingTop, c.paddingInlineStart, c.paddingInlineEnd, c.backgroundColor].join(' '); }; return { box: [Math.round(r.left), Math.round(r.width), Math.round(r.bottom)].join(' '), top: cs(top), body: cs(body), dialog: a.getAttribute('role'), grab: !!a.querySelector(':scope>.grab'), scrim: !!a.previousElementSibling?.matches('.scrim'), pane: body.dataset.pane, close: !!top.querySelector('[data-do="close"]'), steps: top.querySelectorAll('[data-do="step"]').length }; });
+  const closed = async () => !await ev.locator('#view article.panel').count();
+  // the to-do panel first, opened from the grid, for its frame
+  await press(col.locator('.blk[data-kind="todo"]').first()); await pause();
+  const todo = await frame();
+  if (phone) {
+    await ev.keyboard.press('Tab');
+    say('Tab stays in the to-do sheet and the grid is inert', await ev.evaluate(() => !!document.activeElement.closest('#card') && !!document.querySelector('.col').closest('[inert]')));
+  }
+  await ev.locator('#card [data-do=close]').first().click(); await pause();
+  const cases = [['a meeting with no prep', '.blk[data-kind="meeting"]:not(:has(.art))'], ['a meeting with a prep', '.blk[data-kind="meeting"]:has(.art)'], ['a focus block', '.blk[data-kind="focus"]']];
+  for (const [name, sel] of cases) {
+    const open = col.locator(`${sel} .entry-open`).first(), id = await open.getAttribute('data-arg'), label = await open.getAttribute('aria-label');
+    await press(open); await pause();
+    const f = await frame(), heading = await ev.locator('#entry-title').textContent();
+    await ev.mouse.move(310, 1); await ev.screenshot({ path: here(`../shots/polish/entry-${cases.findIndex((c) => c[0] === name) + 1}-${tag}.png`) });
+    say(`${name} opens in the side panel, in the to-do's frame${phone ? ' (a sheet over a scrim)' : ''}`, !!f && f.box === todo.box && f.top === todo.top && f.body === todo.body && f.dialog === todo.dialog && f.grab === todo.grab && f.scrim === todo.scrim && f.close && f.steps === 0 && f.pane === `entry:${id}` && label.includes(heading));
+    if (phone) {
+      await ev.keyboard.press('Tab');
+      say('toast actions remain available', await ev.evaluate(() => !document.querySelector('ui-toast-region').closest('[inert]')));
+      say('Tab stays in the sheet and the grid is inert', await ev.evaluate(() => !!document.activeElement.closest('#entry') && !!document.querySelector('.col').closest('[inert]')));
+    }
+    const facts = await ev.locator('#entry .f-body').innerText();
+    if (sel.includes('focus')) say('… a focus block says so and its time, and shows no answer, people or link', /Focus block/.test(facts) && /\d+:\d\d–\d+:\d\d/.test(facts) && !/Accepted|Organised/.test(facts) && !await ev.locator('#entry .meta-who, #entry .f-foot').count());
+    else say(`… ${name} shows its day and time, its answer, its people with their faces, its organiser and Open meeting`, /Today · \d+:\d\d–\d+:\d\d/.test(facts) && /Accepted/.test(facts) && /Organised by/.test(facts) && await ev.locator('#entry .meta-who .faces .k-avatar').count() > 0 && await ev.locator('#entry .f-foot a', { hasText: 'Open meeting' }).count() === 1);
+    if (sel.endsWith(':has(.art)')) say('… and its prep with Mark read', await ev.locator('#entry .prep .draft').count() === 1 && await ev.locator('#entry [data-do="readprep"]').count() === 1);
+    if (sel.includes(':not(')) say('… and no prep', !await ev.locator('#entry .prep').count());
+    await ev.locator('#entry [data-do="close"]').click(); await pause(700);
+    say(`… Close puts it away and gives focus back to ${name}`, await closed() && await ev.evaluate((id) => document.activeElement?.matches(`[data-do="meeting"][data-arg="${CSS.escape(id)}"]`), id));
+    // from the keyboard: Enter opens it with focus on its heading, Escape closes it and focus goes back
+    await ev.mouse.move(310, 1); await open.focus(); await ev.keyboard.press('Enter'); await pause();
+    const titled = await ev.evaluate(() => document.activeElement?.id === 'entry-title');
+    await ev.keyboard.press('j'); await pause(200);
+    const still = await ev.locator('#entry').count() === 1 && !await ev.locator('#card').count();
+    await ev.keyboard.press('Escape'); await pause(700);
+    say(`… from the keyboard: Enter opens it on its heading, J leaves it alone, Escape closes it back on ${name}`, titled && still && await closed() && await ev.evaluate((id) => document.activeElement?.matches(`[data-do="meeting"][data-arg="${CSS.escape(id)}"]`), id));
+  }
+  // a to-do opened from the entry's panel takes its place, and closes as a to-do does
+  await press(col.locator('.blk[data-kind="meeting"]:has(.art) .entry-open').first()); await pause();
+  const row = ev.locator('#entry .prep-for .todo-l').first();
+  if (await row.count()) {
+    const t = await row.locator('.todo-t').textContent(); await row.click();
+    // The card replaces the row under the pointer. A hovered tooltip would take Escape first.
+    await ev.mouse.move(1, 1); await pause();
+    say('a to-do opened from an entry\'s panel opens in its place, with its steps', (await ev.locator('#card-title').textContent()) === t && !await ev.locator('#entry').count() && (await frame()).steps === 2);
+    await ev.keyboard.press('Escape'); await pause(700);
+    say('… and Escape closes it', await closed());
+  } else say('the meeting with a prep has a to-do linked to it', false);
+  if (phone) {
+    await press(col.locator('.entry-open').first()); await pause();
+    await ev.locator('.cal-days').evaluate(el => { el.scrollLeft = el.clientWidth; });
+    await pause();
+    say('a pending day change releases the grid when it dismisses a sheet', await closed() && !await ev.locator('[data-entry-inert]').count());
+  }
+  // an all-day entry's badge opens it too, said as all day
+  if (!phone) {
+    const next = ev.locator('[data-do="page"][data-arg="1"]'); let badge = ev.locator('.calh .entry-day').first();
+    for (let i = 0; i < 2 && !await badge.count(); i++) { await next.click(); await pause(); badge = ev.locator('.calh .entry-day').first(); }
+    if (await badge.count()) { await badge.click(); await pause(); say('an all-day entry opens from its badge, said as all day', /All day/.test(await ev.locator('#entry .meta').first().textContent()) && (await frame()).box === todo.box); await ev.keyboard.press('Escape'); await pause(); }
+    else say('an all-day entry is on a week ahead', false);
+    await ev.evaluate(() => {
+      const events = Object.values(window.__notionRows)[4];
+      events.find(x => x.Title === 'Company offsite')['date:End:start'] = '2026-12-10';
+      const f = events.find(x => x.Title === 'Focus time' && x['date:Start:start'].startsWith('2026-12-04'));
+      f['date:Start:start'] = '2026-12-04T09:00:00Z';
+      f['date:End:start'] = '2026-12-04T09:05:00Z';
+      f['Meeting URL'] = 'https://calendar.google.com/calendar/event?eid=abc';
+    });
+    await ev.clock.fastForward(25000); await ev.locator('[data-do=refresh]').click();
+    const later = ev.locator('.calh .entry-day').nth(1);
+    await later.click(); await pause(); await ev.keyboard.press('Escape'); await pause();
+    say('Escape returns to the second day of the same all-day entry', await later.evaluate(x => document.activeElement === x));
+    await press(col.locator('.blk[data-kind="focus"] .entry-open').first()); await pause();
+    say('focus beside a meeting opens at its true five-minute length with its Calendar link', /10:00–10:05/.test(await ev.locator('#entry').innerText()) && await ev.locator('#entry a', { hasText: 'Open in Google Calendar' }).count() === 1);
+
+  }
+  await ev.close();
+}
+if (phone) {
+  const blockPage = await ctx.newPage();
+  await blockPage.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
+  await blockPage.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
+  const row = blockPage.locator('.row-t', { hasText: 'Decide the empty state wording' }).first();
+  await row.click(); await blockPage.waitForTimeout(600);
+  const action = blockPage.locator('#card [data-do=block]');
+  await action.click();
+  say('phone: five seconds to undo and the privacy line fits the sheet', /Blocking in 5s/.test(await action.textContent()) && await blockPage.locator('#card').evaluate(el => el.innerText.includes('Private · Busy · Google Calendar') && el.scrollWidth <= el.clientWidth));
+  await blockPage.locator('#card .f-top [data-do=close]').click();
+  await blockPage.clock.fastForward(6000); await blockPage.waitForTimeout(600);
+  say('closing the sheet cancels before Google', await blockPage.evaluate(() => !window.__notionCalls.some(c => c.tool === 'create_event')));
+  await row.click(); await blockPage.waitForTimeout(600);
+  await blockPage.evaluate(() => { window.__notionFail = { tool: 'notion-update-page' }; });
+  await action.click(); await blockPage.clock.fastForward(5100);
+  const retryLink = blockPage.locator('#card [data-do=retrylink]');
+  await retryLink.waitFor({ timeout: 5000 });
+  say('phone: a failed link has a retry and the event is still reachable', (await blockPage.locator('#card').innerText()).includes('Blocked in Google Calendar · Link not saved in Notion') && await blockPage.locator('#card a[href*="calendar.google.com"]').count() === 1);
+  say('phone: only the inline link retry is offered', !(await blockPage.locator('ui-toast', { hasText: 'Not finished in Notion' }).count()));
+  await retryLink.click(); await blockPage.waitForTimeout(1500);
+  say('phone: retrying the link never creates another event', await blockPage.evaluate(() => window.__notionCalls.filter(c => c.tool === 'create_event').length === 1) && !(await retryLink.count()) && (await blockPage.locator('#card').innerText()).includes('In Google Calendar'));
+  await blockPage.close();
 }
 /* A day off: Plan ahead shows working days only, so what is prepared for today is planned into the first of them, from
    its start. Work still lists it as today's, each row saying the day; Keep counts the suggestions and keeps them. */

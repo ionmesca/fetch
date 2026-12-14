@@ -438,6 +438,11 @@ An unanswered invite of four hours or more, or a solo calendar entry of eight ho
 no time.
 _Avoid_: all-day meeting, block, out of office
 
+**Block this time**:
+On the owner's press, after five seconds to undo, the page creates a private busy event on their primary Google Calendar.
+It uses the to-do title and the description `From Fetch`. It invites, notifies and declines no one.
+The automation stores it as a **focus block**.
+
 **Focus block**:
 A focus-time event, or one the owner made with no other attendees that is not a **day marker**: time kept for their own
 work, stored with the **meetings** as `Kind = Focus`. It takes no meeting time, moves no slot and gets no prep.
@@ -479,6 +484,12 @@ _Avoid_: queue, flow, focus mode
 One **to-do** opened beside **Work** or **Plan ahead**, or in a **walk**: its state, title and properties, its
 **latest activity**, what is ready, related work and links, and a bar of its actions at its foot.
 _Avoid_: card (in prose), panel, drawer, details
+
+**Side panel**:
+The one frame something opened stands in beside **Work** or **Plan ahead**, and on a phone the sheet from the foot: a
+**detail**, or a **meeting**, **focus block** or **day marker** opened from **Plan ahead**. Close, Escape and the scrim
+put it away, and focus goes back to what opened it.
+_Avoid_: drawer, sidebar, modal
 
 **Latest activity**:
 In the **detail**, who said what, where and when: the ask that started a **to-do** and the latest word, with Earlier

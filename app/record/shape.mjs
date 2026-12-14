@@ -40,6 +40,7 @@
 // Rows arrive as the Notion connector's SQL mode returns them: one object per page, `url` for the page, a property's
 // value under its name, a date under "date:<name>:start", a multi-select or relation as a JSON array in a string (or
 // an array), a checkbox as "__YES__" / "__NO__". Times are read in the reader's own time zone (the browser's).
+import { calendarLink } from './calendar.mjs';
 import { DAY_END, DAY_START, addDays, at, dIdx, dayLabel, hasTime, isWorkday, keyOf, longestFree, minOfDay, now, stamp, tm, todayKey, weekday, workdays } from '../days.mjs';
 import { ago, whereShort } from '../text.mjs';
 import { movedOf } from '../progress.mjs';
@@ -208,7 +209,7 @@ function todoOf(r) {
   return {
     id: pageId(r.url), url: https(r.url) || r.url || null, title: txt(r.Title) || 'Untitled', status, state: STATE_OF[String(status || '').toLowerCase()] || 'todo',
     priority: txt(r.Priority), urgent: yes(r.Urgent), urgentReason: txt(r['Urgent reason']), due: keyOf(date(r, 'Due')), doOn: keyOf(date(r, 'Do on')),
-    planStart: date(r, 'Plan start'), planEnd: date(r, 'Plan end'), planBy: txt(r['Plan set by']), estimate: num(r.Estimate),
+    planStart: date(r, 'Plan start'), planEnd: date(r, 'Plan end'), planBy: txt(r['Plan set by']), blockId: txt(r['Calendar block ID']), blockUrl: calendarLink(r['Calendar block URL']) ? r['Calendar block URL'] : null, estimate: num(r.Estimate),
     area: txt(r.Area), sticker: oneMark(txt(r['Area sticker'])), type: txt(r.Type), project: txt(r.Project), projectKind: txt(r['Project kind']), impact: impactOf(r.Impact), side: txt(r.Side), origin: txt(r.Origin), source: txt(r.Source),
     people: list(r.People), waitingOn: txt(r['Waiting on']), waitingSince: date(r, 'Waiting since'),
     snoozeUntil: date(r, 'Snooze until'), stateBefore: txt(r['State before snooze']), wake: txt(r['Wake reason']),
@@ -222,7 +223,7 @@ function todoOf(r) {
 const preparedOf = (r) => ({ id: pageId(r.url), url: r.url, headline: txt(r.Headline), todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), text: r.Text == null ? '' : String(r.Text), to: txt(r.To), where: txt(r.Where), target: https(r['Target URL']), sendTo: txt(r['Send to']), state: txt(r.State), made: date(r, 'Made at'), expires: date(r, 'Expires at') });
 const sessionOf = (r) => ({ id: pageId(r.url), url: r.url, label: txt(r.Label) || 'Agent session', todo: list(r['To-do']).map(pageId)[0] || null, tool: txt(r.Tool), link: https(r.Link), state: txt(r.State), by: txt(r['Started by']), updated: date(r, 'Updated at'), result: txt(r.Result) });
 const eventOf = (r) => ({ id: pageId(r.url), what: txt(r.What) || '', todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), who: txt(r.Who), where: txt(r.Where), tool: txt(r.Tool), url: https(r['userDefined:URL'] ?? r.URL), when: date(r, 'When'), wrote: valid(r.createdTime) || date(r, 'When') });
-const meetingOf = (r) => ({ id: pageId(r.url), title: txt(r.Title) || 'Busy', focus: /^focus$/i.test(txt(r.Kind) || ''), start: date(r, 'Start'), end: date(r, 'End'), allDay: yes(r['All day']), rsvp: txt(r.RSVP), attendees: list(r.Attendees), prep: txt(r.Prep), link: https(r['Meeting URL']) });
+const meetingOf = (r) => ({ id: pageId(r.url), eventId: txt(r['Event ID']), title: txt(r.Title) || 'Busy', focus: /^focus$/i.test(txt(r.Kind) || ''), start: date(r, 'Start'), end: date(r, 'End'), allDay: yes(r['All day']), rsvp: txt(r.RSVP), attendees: list(r.Attendees), organizer: txt(r.Organizer), recurring: yes(r.Recurring), prep: txt(r.Prep), link: https(r['Meeting URL']), notes: https(r['Notes URL']) });
 
 /* ---------- the page's data from the record ---------- */
 /** The automation's newest run, from its heartbeat row (automation-work-template.md, Step 7): when it ran, when the
@@ -435,7 +436,7 @@ export function toPage(raw, opts = {}) {
       runs: runs.filter(kept).map((s) => ({ label: s.label, logo: logoOf(s.tool) || 'claude-code', tool: s.tool || 'Claude Code', state: String(s.state || 'started').toLowerCase(), by: /^person$/i.test(s.by || '') ? 'you' : 'runner', when: stamp(s.updated), result: s.result, url: s.link })),
       ...(meet ? { meet: { title: meet.title, day: keyOf(meet.start), s: hasTime(meet.start) ? minOfDay(meet.start) : null, e: meet.end && hasTime(meet.end) && keyOf(meet.end) === keyOf(meet.start) ? minOfDay(meet.end) : null, url: meet.link } } : {}),
       ...(t.outcome ? { outcome: t.outcome } : {}), ...(CLOSED.has(t.status ? STATE_OF[t.status.toLowerCase()] : '') && t.doneAt ? { closedAt: stamp(t.doneAt) } : {}),
-      links: linksOf(t.links), slot, ...(snoozed ? { snz: { day: keyOf(t.snoozeUntil), min: minOfDay(t.snoozeUntil) } } : {}),
+      links: linksOf(t.links), slot, ...(t.blockId || t.blockUrl ? { block: { id: t.blockId || null, url: t.blockUrl || null } } : {}), ...(snoozed ? { snz: { day: keyOf(t.snoozeUntil), min: minOfDay(t.snoozeUntil) } } : {}),
       ...(t.state === 'flight' && mineRun ? { flightBy: 'you' } : {}),
       n: { url: t.url, status: t.status, locked: t.locked, wake: t.wake, side: t.side },
       // what the pup brings (main.js, fetched): when the record got it and from which tool, its latest activity and that
@@ -481,14 +482,30 @@ export function toPage(raw, opts = {}) {
 
   // The calendar: fifteen working days; meetings by the minute (not declined, not all day), all-day ones by title, and
   // the person's focus blocks (Kind = Focus) on their own: they are time kept for work, never a meeting.
-  const cal = calendar.filter((m) => !/^declined$/i.test(m.rsvp || ''));
+  // A time the person blocked from the page (Block this time) comes back from their calendar as a focus block: it is
+  // the to-do's own time, drawn as the to-do, so the event that is one open to-do's block is not drawn again.
+  const blocked = new Map(items.filter(t => t.block?.id && !t.done && !t.gone).map(t => [t.block.id, t]));
+  const cal = calendar.filter(m => {
+    if (/^declined$/i.test(m.rsvp || '')) return false;
+    const owner = blocked.get(m.eventId);
+    if (!owner || !m.focus || m.allDay || !m.end) return true;
+    const time = owner.blockTime = { day: keyOf(m.start), s: minOfDay(m.start), e: minOfDay(m.end) };
+    const plan = owner.slot;
+    return !plan?.set || time.day !== keyOf(m.end) || plan.day !== time.day || plan.s !== time.s || plan.e !== time.e;
+  });
   const meetings = cal.filter((m) => !m.focus || m.allDay || !hasTime(m.start)), focus = cal.filter((m) => m.focus && !m.allDay && hasTime(m.start));
   const allDayMeetings = [], timedMeetingsByDay = new Map(), focusByDay = new Map();
-  for (const m of meetings) {
-    if (m.allDay || !hasTime(m.start)) allDayMeetings.push({ title: m.title, a: keyOf(m.start), b: m.end ? keyOf(m.end) : keyOf(m.start) });
-    else { const k = keyOf(m.start); let arr = timedMeetingsByDay.get(k); if (!arr) { arr = []; timedMeetingsByDay.set(k, arr); } arr.push(m); }
+  const visibleDays = workdays(15);
+  for (const m of [...meetings, ...focus]) {
+    const a = keyOf(m.start), b = m.end ? keyOf(m.end) : a;
+    if (m.allDay || !hasTime(m.start)) { allDayMeetings.push({ m, title: m.title, a, b }); continue; }
+    const index = m.focus ? focusByDay : timedMeetingsByDay;
+    for (let k = a < addDays(t0, -13) ? addDays(t0, -13) : a; k <= b && k <= visibleDays.at(-1); k = addDays(k, 1)) {
+      if (k !== a && k === b && !minOfDay(m.end)) break;
+      if (!index.has(k)) index.set(k, []);
+      index.get(k).push(m);
+    }
   }
-  for (const m of focus) { const k = keyOf(m.start); let arr = focusByDay.get(k); if (!arr) { arr = []; focusByDay.set(k, arr); } arr.push(m); }
   // Read a meeting's own prep or the live draft on its linked to-do. A review of an unrelated
   // document can also have Kind = Prep, so only use drafts addressed to the meeting. A to-do linked to several
   // meetings gives its draft to the one the draft is for (meetingFor), never to them all.
@@ -502,19 +519,32 @@ export function toPage(raw, opts = {}) {
   // A prep's connections: the open to-dos linked to its meeting (`todos`), the one its draft is on first.
   const todosByMeeting = new Map();
   for (const t of todos) if (!CLOSED.has(t.state)) for (const id of t.meeting) { let arr = todosByMeeting.get(id); if (!arr) { arr = []; todosByMeeting.set(id, arr); } arr.push(t.id); }
+  /** A calendar entry as its panel shows it, on day `k`: what the record holds for it, each part only when it is there. `todos`:
+   * the open to-dos linked to it, the one its prep draft is on first. `organizer`: true when it is the person's own. */
+  const calEntryOf = (m, k) => {
+    const draft = meetingDrafts.get(m.id);
+    const fromDay = keyOf(m.start), all = m.allDay || !hasTime(m.start);
+    const end = m.end && keyOf(m.end), toDay = all && end > fromDay ? addDays(end, -1) : end || fromDay;
+    const url = !m.focus || calendarLink(m.link) ? m.link : null;
+    return { id: m.id, day: k, fromDay, toDay, from: all ? null : tm(m.start), until: !all && m.end ? tm(m.end) : null, title: m.title, kind: m.focus ? 'focus' : 'meeting', rsvp: m.rsvp || null, recurring: m.recurring, url, notes: m.notes,
+      people: m.attendees.filter(notMe).map(who), organizer: m.organizer ? (notMe(m.organizer) ? who(m.organizer) : true) : null,
+      todos: [...new Set([draft?.todo, ...(todosByMeeting.get(m.id) || EMPTY)].filter(Boolean))] };
+  };
   const block = (k) => (m) => {
-    const s = minOfDay(m.start), e = m.end && keyOf(m.end) === k ? minOfDay(m.end) : m.end ? 24 * 60 : s + 30;
-    const b = { s, e: Math.max(e, s + 15), at: tm(m.start), title: m.title };
+    const s = keyOf(m.start) === k ? minOfDay(m.start) : 0, e = m.end && keyOf(m.end) === k ? minOfDay(m.end) : m.end ? 24 * 60 : s + 30;
+    const b = { s, e, at: keyOf(m.start) === k ? tm(m.start) : '00:00', title: m.title, cal: m.id ? calEntryOf(m, k) : null };
     const draft = meetingDrafts.get(m.id), text = draft?.text || m.prep;
     if (text && m.id && !m.focus && m.end && new Date(m.end) > nowAt) {
-      b.prep = { id: m.id, day: k, text, url: m.link, people: m.attendees.filter(notMe).map(who), draft: draft?.id, todo: draft?.todo, todos: [...new Set([draft?.todo, ...(todosByMeeting.get(m.id) || EMPTY)].filter(Boolean))] };
+      b.prep = { id: m.id, day: k, text, url: m.link, people: b.cal.people, draft: draft?.id, todo: draft?.todo, todos: b.cal.todos };
     }
     return b;
   };
-  const everyDay = workdays(15).map((k) => ({
+  const everyDay = visibleDays.map((k) => ({
     key: k, label: dayName(k, t0), short: dayLabel(k),
     // an all-day meeting covers its first day up to, not including, its end day (as calendars write it)
     allDay: allDayMeetings.filter(({ a, b }) => k === a || (a < k && k < b)).map((m) => m.title),
+    // the same, each with its panel's details (calEntryOf), at the same place in the list
+    allDayEntries: allDayMeetings.filter(({ a, b }) => k === a || (a < k && k < b)).map(({ m }) => (m.id ? { ...calEntryOf(m, k), allDay: true } : null)),
     meetings: (timedMeetingsByDay.get(k) || EMPTY).map(block(k)).sort((a, b) => a.s - b.s),
     focus: (focusByDay.get(k) || EMPTY).map(block(k)).sort((a, b) => a.s - b.s),
   }));
@@ -628,6 +658,11 @@ export function toWrites(before, after, ctx) {
       if (a.slot?.set) { setDate(props, 'Plan start', isoAt(a.slot.day, a.slot.s)); setDate(props, 'Plan end', isoAt(a.slot.day, a.slot.e)); props['Plan set by'] = 'Person'; locks.push('Plan'); what.push(`Planned ${a.slot.day}`); }
       else { setDate(props, 'Plan start', null); setDate(props, 'Plan end', null); props['Plan set by'] = null; what.push('Unplanned'); }
     }
+    // A snapshot or a plan edit can never remove a Calendar association.
+    if (a.block?.id && calendarLink(a.block.url) && (a.block.id !== b.block?.id || a.block.url !== b.block?.url)) {
+      props['Calendar block ID'] = a.block.id; props['Calendar block URL'] = a.block.url;
+      what.push(`Blocked ${a.slot ? `${a.slot.day} ${hhmm(a.slot.s)}–${hhmm(a.slot.e)}` : 'its time'} in Google Calendar from the page`);
+    }
     if ((a.day || null) !== (b.day || null)) { setDate(props, 'Do on', a.day || null, { time: false }); locks.push('Do on'); if (!what.some((w) => w.startsWith('Planned'))) what.push(a.day ? `Moved to ${a.day}` : 'No day'); }
     // 6. edits to priority, area, type, due day, estimate
     const edit = (field, va, vb, value) => { if ((va ?? null) !== (vb ?? null)) { props[field] = value; locks.push(field); what.push(`Changed ${field.toLowerCase()}`); } };
@@ -649,6 +684,7 @@ export function toWrites(before, after, ctx) {
   }
   return ops;
 }
+const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 function dates(map) { const p = {}; for (const [k, v] of Object.entries(map)) setDate(p, k, v); return p; }
 /** A write to another row that only means something while that row is as the page left it (`need`: property → value,
  * null for empty). The source reads the row first, and leaves it alone when it has moved on. */

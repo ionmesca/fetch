@@ -18,6 +18,53 @@ A `record` change gives the property, option or view to add in place of the two 
 
 A `page` change to the app itself gives `**Files:**` in place of the two texts: the app's files to publish again from this plugin's own copy (`setup`'s `assets/fetch-page/`, refreshed with `SHA256SUMS` by `pnpm build` in a local clone), checked against their hashes, under the same names. The three app files (`app.css`, `app.js`, `kit-assets.js`) always travel together as one bundle; `today-people.js` is published only when a taken entry names it, and the person's own `index.html`, which holds their settings, stays as it is. A `**Then:**` line after the files is one more step, done right after the files are published.
 
+## Version 10 (draft, alpha)
+
+### 10-1 · page · In Plan ahead, press any meeting, focus block or all-day entry to open it beside the week (on a phone, as a sheet), in the same panel a to-do opens in: its time, how you answered, who is in it and who organised it, its prep with Mark read, the to-dos linked to it, and Open meeting and Open notes when the record has them
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+
+### 10-2 · record · Adds Calendar block ID and Calendar block URL to your To-dos, so the page can remember a time you put in your Google Calendar
+Add two properties to the To-dos database: `Calendar block ID`, Text (`RICH_TEXT`), and `Calendar block URL`, URL. Existing to-dos keep them empty.
+
+### 10-3 · automation · Reads a time you blocked from the page as that to-do's own: its private busy event makes no meeting, prep or to-do and leaves the to-do's plan alone, and once you delete the event the page can offer the time again
+**Needs:** 8-2, 8-24, 10-2
+**Before:**
+````
+- **A focus block is the person's own time.** A focus-time event, and an event the person made with no other attendees that is not a day marker, is a focus block: time they keep for their own work. Store it in `Meetings` with `Kind = Focus` so the page draws it in its own colour, and every other event with `Kind = Meeting`; read a row with no `Kind` as `Meeting`. A focus block is no meeting: it adds nothing to `Meeting minutes`, never moves a suggested slot, and gets no prep.
+````
+**After:**
+````
+- **A focus block is the person's own time.** A focus-time event, and an event the person made with no other attendees that is not a day marker, is a focus block: time they keep for their own work. Store it in `Meetings` with `Kind = Focus` so the page draws it in its own colour, and every other event with `Kind = Meeting`; read a row with no `Kind` as `Meeting`. A focus block is no meeting: it adds nothing to `Meeting minutes`, never moves a suggested slot, and gets no prep. Treat a private solo busy event described as `From Fetch` or an event matching a to-do's `Calendar block ID` as a focus block, even without a link. Never turn it into a meeting, a to-do or prep. A focus block whose `Event ID` is an open to-do's `Calendar block ID` is that to-do's own time, which the person put in their calendar from the Fetch page: store it like any focus block, make no to-do from it, and leave that to-do's `Plan start`, `Plan end`, `Plan set by`, `Calendar block ID` and `Calendar block URL` as they are. Only when Google confirms cancellation or deletion by event ID (absence from a read is insufficient), clear `Calendar block ID` and `Calendar block URL` so the page can offer the time again.
+````
+**Before:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**After:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Calendar block ID`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+
+### 10-4 · page · Block this time reserves a private busy event on your primary Google Calendar after five seconds to undo. It invites, notifies and declines no one.
+**Needs:** 10-2, 10-3
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+**Then:** Read the page's declaration (`read_declaration`). Keep existing tools. If the owner wants to block time, verify the session's Google Calendar connector supports ordinary private busy events with no guests, conference or notifications. Add that account's `create_event` and, for Retry link, read-only `get_event` when available by the server and tool names this session lists. If the account is ambiguous or these settings are unavailable, leave Calendar undeclared. Tell the owner Claude may ask for access on first use.
+
+### 10-5 · page · Search becomes Quick action (⌘K), and adds a to-do too: type it as you would say it, like "Send the deck by Friday", and the first row offers "Add to-do: Send the deck", with the day it read beside it. "by", "due" or "before" a day sets its due day, a day alone at the start or end ("tomorrow", "Mon", "on 3 Jan") the day to do it. Enter adds it: it shows at once and says "Saved" once Notion holds it. N, or the + on the phone's bar, opens Quick action ready to add
+**Files:** `app.css`, `app.js`
+
+### 10-6 · automation · Treats a to-do you added on the page as your own: keeps its title, days and key, fills what it lacks (priority, estimate, area and the rest) and never creates a second to-do for the same work
+**Needs:** 10-5
+**Before:**
+````
+- **Write idempotently.** Match existing to-dos by `External key` (or unambiguous thread/ticket link), meetings by `Event ID`, and daily roll-ups by `Day`. Give every `Events` row a deterministic `Action ID` (`run-<YYYY-MM-DDTHH:MM>-<todo-id-or-run>-<kind>`, with the run's start time in `person.timezone`) so a retried run never creates duplicates.
+````
+**After:**
+````
+- **Write idempotently.** Match existing to-dos by `External key` (or unambiguous thread/ticket link), meetings by `Event ID`, and daily roll-ups by `Day`. Give every `Events` row a deterministic `Action ID` (`run-<YYYY-MM-DDTHH:MM>-<todo-id-or-run>-<kind>`, with the run's start time in `person.timezone`) so a retried run never creates duplicates.
+- **A to-do added on the page is the person's own.** A row whose `External key` starts `fetch:` is one the person typed on the page (`Origin = Self-started`, `Source = Manual`), with no source behind it. Keep its `Title`, `Due`, `Do on`, `Origin`, `Source` and `External key` as written, fill what it lacks by Step 4 rule 9, and never create a second to-do for the same work: a signal about it extends this row (Step 5, point 1).
+````
+
 ## Version 9 (draft, alpha)
 
 ### 9-1 · record · Adds Send to to your drafts, so the page knows where a Slack or Gmail message goes
@@ -44,21 +91,6 @@ Save draft and the top line from the route read `Send to`, which only drafts mad
 
 ### 9-4 · page · A failed read's message offers Retry and Dismiss, and goes away by itself once Notion answers again. Every other error message offers Dismiss too
 **Files:** `app.js`
-
-### 9-5 · page · Search becomes Quick action (⌘K), and adds a to-do too: type it as you would say it, like "Send the deck by Friday", and the first row offers "Add to-do: Send the deck", with the day it read beside it. "by", "due" or "before" a day sets its due day, a day alone at the start or end ("tomorrow", "Mon", "on 3 Jan") the day to do it. Enter adds it: it shows at once and says "Saved" once Notion holds it. N, or the + on the phone's bar, opens Quick action ready to add
-**Files:** `app.css`, `app.js`
-
-### 9-6 · automation · Treats a to-do you added on the page as your own: keeps its title, days and key, fills what it lacks (priority, estimate, area and the rest) and never creates a second to-do for the same work
-**Needs:** 9-5
-**Before:**
-````
-- **Write idempotently.** Match existing to-dos by `External key` (or unambiguous thread/ticket link), meetings by `Event ID`, and daily roll-ups by `Day`. Give every `Events` row a deterministic `Action ID` (`run-<YYYY-MM-DDTHH:MM>-<todo-id-or-run>-<kind>`, with the run's start time in `person.timezone`) so a retried run never creates duplicates.
-````
-**After:**
-````
-- **Write idempotently.** Match existing to-dos by `External key` (or unambiguous thread/ticket link), meetings by `Event ID`, and daily roll-ups by `Day`. Give every `Events` row a deterministic `Action ID` (`run-<YYYY-MM-DDTHH:MM>-<todo-id-or-run>-<kind>`, with the run's start time in `person.timezone`) so a retried run never creates duplicates.
-- **A to-do added on the page is the person's own.** A row whose `External key` starts `fetch:` is one the person typed on the page (`Origin = Self-started`, `Source = Manual`), with no source behind it. Keep its `Title`, `Due`, `Do on`, `Origin`, `Source` and `External key` as written, fill what it lacks by Step 4 rule 9, and never create a second to-do for the same work: a signal about it extends this row (Step 5, point 1).
-````
 
 ## Version 8 (draft, alpha)
 
