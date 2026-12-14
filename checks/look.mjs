@@ -316,7 +316,7 @@ await expand();
 say('Focus puts deadlines before prepared work', (await page.locator('.bands > .band .bh-n').allTextContents()).join('|') === 'Late or due today|Ready or planned today|In flight|Up next|Waiting on others|Maybe');
 say('the open count is the sum of the headings\' counts', Number((await page.locator('.set-count').first().textContent()).match(/\d+/)[0]) === (await page.evaluate(() => [...document.querySelectorAll('.bands .bh-fold')].filter((b) => !['done', 'snz'].includes(b.dataset.arg)).reduce((a, b) => a + Number(b.querySelector('.soft').textContent), 0))));
 say('rows say little until asked', (await page.locator('.row-w').count()) === 0);
-say('inside each band, the day\'s order: Late, then Due today, then Today, then the rest', await page.evaluate(() => [...document.querySelectorAll('.band')].every((b) => { const r = [...b.querySelectorAll('.row:not([data-done]) .row-due')].map((d) => ({ Late: 0, 'Due today': 1, Today: 2 })[d.textContent.trim()] ?? 3); return r.every((x, i) => !i || r[i - 1] <= x); })));
+say('inside each band, the day\'s order: Late, then Due today, then Today, then the rest', await page.evaluate(() => [...document.querySelectorAll('.band')].every((b) => { const r = [...b.querySelectorAll('.row:not([data-done]) .row-due')].map((d) => ({ Late: 0, 'Due today': 1, Today: 2 })[d.textContent.trim()] ?? (/^\d{1,2}:\d{2}$/.test(d.textContent.trim()) ? 2 : 3)); return r.every((x, i) => !i || r[i - 1] <= x); })));
 say('a row says what is ready in one drawn sticker after its title, named for its kind', await page.evaluate(() => { const rows = [...document.querySelectorAll('.bands .row')].filter((r) => r.querySelector('.row-k')), kinds = new Set(rows.map((r) => r.querySelector('.row-k .art').dataset.art)); return rows.length >= 4 && kinds.size >= 4 && rows.every((r) => r.querySelectorAll('.row-k').length === 1 && r.querySelector('.row-t').nextElementSibling?.matches('.k-sr,.unread,.row-k') && /^ready-/.test(r.querySelector('.row-k .art').dataset.art) && r.querySelector('.row-k .art').getAttribute('aria-label') && getComputedStyle(r.querySelector('.row-k .art')).backgroundImage.startsWith('url(')); }));
 say('Maybe\'s box holds a question mark', await page.evaluate(() => { const m = document.querySelectorAll('.row .st[data-state="maybe"]'); return m.length > 0 && [...m].every((x) => x.querySelector('.maybe-q')); }));
 if (wide) {
@@ -411,7 +411,7 @@ await page.evaluate(() => document.querySelector('.shelf').scrollIntoView({ bloc
 const anims = await page.evaluate(() => document.getAnimations().filter((a) => a.constructor.name === 'Animation').length); // the script's own, not the kit's CSS
 await w(2600);
 say(`nothing moves as the page opens; the done stickers land once as the shelf first comes into view (${anims} animations), and it ends`, still === 0 && anims > 5 && (await moving()) === 0);
-await page.evaluate(() => { document.querySelector('.sheet.prog').scrollTop = 0; }); await w();
+await page.evaluate(() => { document.querySelector('.report>.prog').scrollTop = 0; }); await w();
 // what the record holds, counted here the plain way, for the page's numbers to match
 const rec = (r = '7') => page.evaluate((r) => {
   const d = JSON.parse(document.getElementById('today-data').textContent), day = (n) => { const x = new Date(`${d.today}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }, mon = -((new Date(`${d.today}T12:00:00Z`).getUTCDay() + 6) % 7);
@@ -432,14 +432,12 @@ await page.locator('[data-do="prproof"]').click(); await w(500);
 say('the spotlight\'s message opens in place: who said it, their words, the to-do as a link, and the way to the message itself', (await page.locator('#pr-proof').isVisible()) && (await text('#pr-proof blockquote')).includes(R.spot.moved.quote) && (await text('#pr-proof .op-who b')) === R.spot.moved.person && (await text('#pr-proof .todo-l .todo-t')) === R.spot.title && (await page.locator('#pr-proof a[target=_blank]').getAttribute('href')) === R.spot.moved.url && (await page.locator('[data-do="prproof"][aria-controls]').getAttribute('aria-expanded')) === 'true');
 await shot('progress-proof');
 {
-  // the spotlight's own folder, opened beside its open message: both are blocks of the page, so neither covers the other or the rack
-  const rackTop = () => page.evaluate(() => document.querySelector('.rack:not([data-solo])').getBoundingClientRect().top + document.querySelector('.sheet.prog').scrollTop);
-  const before = await rackTop();
+  // the spotlight's own folder, opened while its message is open: the breakdown stands beside the report in the same card
   await page.locator('.rack[data-solo] .pk-name').click(); await w(600);
-  const f = await page.evaluate(() => { const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, p = document.getElementById('pr-folder'), r = p.getBoundingClientRect(); return { flow: getComputedStyle(p).position !== 'absolute', proof: hit(r, document.getElementById('pr-proof').getBoundingClientRect()), say: hit(r, document.querySelector('.spot').getBoundingClientRect()), rack: [...document.querySelectorAll('.rack:not([data-solo]) .pocket')].some((x) => hit(r, x.getBoundingClientRect())), order: !!(document.querySelector('.spot').compareDocumentPosition(p) & 4) && !!(p.compareDocumentPosition(document.getElementById('pr-proof')) & 4) }; });
-  say('the spotlight\'s folder opens in the page\'s flow, after the spotlight and before its message: it covers neither the message nor the other folders, and they move down for it', f.flow && !f.proof && !f.say && !f.rack && f.order && (await rackTop()) > before + 100);
+  const f = await page.evaluate(() => { const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, p = document.getElementById('pr-folder'), r = p.getBoundingClientRect(), report = document.querySelector('.report>.prog'); return { card: p.parentElement === report.parentElement && p.parentElement.matches('.k-card.sheet'), beside: r.left >= report.getBoundingClientRect().right - 1, proof: hit(r, document.getElementById('pr-proof').getBoundingClientRect()), say: hit(r, document.querySelector('.spot').getBoundingClientRect()), rack: [...document.querySelectorAll('.rack:not([data-solo]) .pocket')].some((x) => hit(r, x.getBoundingClientRect())), split: !!document.querySelector('.report>.split-h[role="separator"]') }; });
+  say('the spotlight\'s folder opens beside the report in the same card, a separator between them: it covers neither the message nor the other folders', f.card && f.beside && f.split && !f.proof && !f.say && !f.rack);
   await shot('progress-featured-folder');
-  await page.locator('#pr-folder [data-do="prfolder"]').click(); await w();
+  await page.locator('#pr-folder [data-do="prshut"]').click(); await w();
 }
 await page.locator('[data-do="prproof"][aria-controls]').click(); await w();
 say('pressed again, the message is put away', (await page.locator('#pr-proof').count()) === 0);
@@ -452,11 +450,11 @@ say('the period and dates sit at the right of the title', await page.evaluate(()
 say('the level and what was earned are drawings from the sticker set, an area its folder', /^(Warm-up|Bronze|Silver|Gold|Trophy|Diamond) week$/.test((await text('.pg-awards .claim')).trim()) && (await page.locator('.medal .art[data-art]').count()) === 1 && (await page.locator('.bdg').count()) > 0 && (await page.locator('.bdg > .art[data-art]').count()) === (await page.locator('.bdg').count()) && (await page.locator('.shelf .stk .art-f .folder').count()) > 0 && await page.evaluate(() => getComputedStyle(document.querySelector('.medal .art')).backgroundImage.startsWith('url(')));
 say(`every badge is earned, none empty (${await page.locator('.bdg').count()})`, await page.evaluate(() => [...document.querySelectorAll('.bdg b')].every((c) => /[1-9]/.test(c.textContent))));
 {
-  const before = await page.evaluate(() => { const v = document.querySelector('.sheet.prog'); v.scrollTop = 1600; return { header: document.querySelector('.vh').getBoundingClientRect().top, top: v.scrollTop, scrolls: v.scrollHeight > v.clientHeight + 400 }; }); await w();
-  say('the Progress card scrolls inside the frame and the header stays put', await fades('.vh') && before.scrolls && before.top > 0 && await page.evaluate((top) => { const h = document.querySelector('.vh').getBoundingClientRect(), v = document.getElementById('view'), s = document.querySelector('.sheet.prog'); return h.top === top && h.bottom >= s.getBoundingClientRect().top && h.bottom - s.getBoundingClientRect().top <= 12 && !v.scrollTop && s.scrollTop > 0 && getComputedStyle(s).overflowY === 'auto'; }, before.header));
-  await page.evaluate(() => { document.querySelector('.sheet.prog').scrollTop = 0; }); await w();
+  const before = await page.evaluate(() => { const v = document.querySelector('.report>.prog'); v.scrollTop = 1600; return { header: document.querySelector('.vh').getBoundingClientRect().top, top: v.scrollTop, scrolls: v.scrollHeight > v.clientHeight + 400 }; }); await w();
+  say('the Progress card scrolls inside the frame and the header stays put', await fades('.vh') && before.scrolls && before.top > 0 && await page.evaluate((top) => { const h = document.querySelector('.vh').getBoundingClientRect(), v = document.getElementById('view'), s = document.querySelector('.report>.prog'); return h.top === top && h.bottom >= s.getBoundingClientRect().top && h.bottom - s.getBoundingClientRect().top <= 12 && !v.scrollTop && s.scrollTop > 0 && getComputedStyle(s).overflowY === 'auto'; }, before.header));
+  await page.evaluate(() => { document.querySelector('.report>.prog').scrollTop = 0; }); await w();
 }
-say('nothing runs past the sheet\'s sides', await page.evaluate(() => { const s = document.querySelector('.sheet.prog').getBoundingClientRect(); return [...document.querySelectorAll('.prog *')].every((el) => { const r = el.getBoundingClientRect(); return !r.width || (r.left >= s.left - 1 && r.right <= s.right + 1); }); }));
+say('nothing runs past the sheet\'s sides', await page.evaluate(() => { const s = document.querySelector('.report>.prog').getBoundingClientRect(); return [...document.querySelectorAll('.prog *')].every((el) => { const r = el.getBoundingClientRect(); return !r.width || (r.left >= s.left - 1 && r.right <= s.right + 1); }); }));
 { const t = await page.evaluate(() => ({ groups: [...document.querySelectorAll('.prog [data-rove]')].every((g) => [...g.querySelectorAll('[data-mark]')].filter((m) => m.tabIndex === 0).length === 1), stops: [...document.querySelectorAll('#view :is(a[href],button,[tabindex])')].filter((el) => el.tabIndex >= 0 && !el.disabled && !el.closest('[hidden],[inert]') && el.offsetParent).length, reach: [...document.querySelectorAll('.prog [data-card]')].every((el) => el.matches('button') && (el.tabIndex === 0 || el.closest('[data-rove]'))) }));
 say(`a keyboard reaches every object that has a card: each picture is one tab stop with the arrow keys inside it (${t.stops} stops from the header to the footer)`, t.groups && t.reach && t.stops <= 44); }
 await page.locator('.shelf .stk').first().focus(); await page.keyboard.press('ArrowRight'); await w(300);
@@ -488,18 +486,36 @@ await page.mouse.move(1, 1); await page.mouse.down(); await page.mouse.up(); awa
 {
   const name = page.locator('.rack:not([data-solo]) .pk-name').first(), area = (await name.locator('b').textContent()).trim();
   await page.locator('.rack:not([data-solo]) .pk-art').first().hover(); await w(600);
-  say('pointing at a folder shows its card: who it was with, its stickers, done against open, and the way into the folder', (await cardUp()) && (await cardTitle()) === area && (await card.locator('.strip-l').count()) === Math.min(8, R.byArea[area]) && (await card.locator('[data-do="prfolder"]').count()) === 1 && (await card.locator('.stats-track i').count()) === 2);
+  say('pointing at a folder shows its card: who it was with, its stickers, done against open, and the way into the folder', (await cardUp()) && (await cardTitle()) === area && (await card.locator('.strip-l').count()) === Math.min(8, R.byArea[area]) && (await card.locator('[data-do="prshow"]').count()) === 1 && (await card.locator('.stats-track i').count()) === 2);
   await shot('progress-folder-card');
   await page.mouse.move(700, 150); await w(500);
   say('and the card goes when the pointer leaves', !(await cardUp()));
   await name.click(); await w(500);
-  say(`a folder opens in place under its row: every to-do done in ${area} a link (${R.byArea[area]})`, (await page.locator('#pr-folder').isVisible()) && (await page.locator('#pr-folder .todo-l').count()) === Math.min(8, R.byArea[area]) && (await name.getAttribute('aria-expanded')) === 'true' && await page.evaluate(() => document.getElementById('pr-folder').getBoundingClientRect().top >= Math.max(...[...document.querySelectorAll('.rack:not([data-solo]) .pocket')].map((p) => p.getBoundingClientRect().bottom)) - 1));
+  say(`a folder opens beside the report: its count of to-dos done in ${area} (${R.byArea[area]}), each one shown a link`, (await page.locator('#pr-folder').isVisible()) && Number(await text('#pr-folder .dr-summary .soft')) === R.byArea[area] && (await page.locator('#pr-folder .todo-l').count()) === await page.evaluate((n) => { const sizes = [...document.querySelectorAll('#pr-folder .dr-group .kb')].map((k) => Number(k.textContent)); return !sizes.length ? (n > 10 ? 8 : n) : sizes.reduce((a, k) => a + (n > 10 && k > 4 ? 3 : k), 0); }, R.byArea[area]) && (await name.getAttribute('aria-expanded')) === 'true');
   await shot('progress-folder');
+  say('the folder\'s to-dos stand under the project each belongs to, the counts adding up and what has none last; what they point at is listed once, as Work lists related work and links', await page.evaluate((n) => { const p = document.getElementById('pr-folder'), groups = [...p.querySelectorAll('.dr-group')], names = groups.map((g) => g.querySelector('.proj-o b').textContent.trim()), links = [...p.querySelectorAll('.dr-points a.rel')], said = Number(p.querySelector('.dr-points .sec-l .soft')?.textContent || 0); return groups.length > 0 && (groups.reduce((a, g) => a + Number(g.querySelector('.kb').textContent), 0) === n && (!names.includes('No project') || names.at(-1) === 'No project') && groups.every((g) => g.querySelector('.todo-ls li .st[data-state="done"]'))) && said > 0 && links.length === Math.min(said, said > 10 ? 8 : said) && [...p.querySelectorAll('.dr-high .art')].length === [...p.querySelectorAll('.todo-l .dr-high[role=img]')].length && new Set(links.map((a) => a.href)).size === links.length; }, R.byArea[area]));
   const first = (await page.locator('#pr-folder .todo-l .todo-t').first().textContent()).trim();
   await page.locator('#pr-folder .todo-l').first().click(); await w(500);
   say('a to-do in the opened folder opens in Work', (await page.locator('.panel #card-title').count()) === 1 && (await title()).trim() === first);
   await page.keyboard.press('Escape'); await w(); await page.keyboard.press('3'); await w(700);
-  await page.locator('#pr-folder [data-do="prfolder"]').click(); await w();
+  say('the folder has a project to open', (await page.locator('#pr-folder .proj-o[data-do="prproject"]').count()) > 0);
+  {
+    const kb = page.locator('#pr-folder .kb[data-do="prfold"]').first(), rows = await page.locator('#pr-folder .todo-l').count(), own = Number(await kb.textContent());
+    await kb.click(); await w(300);
+    say('a project\'s count folds its to-dos away, and brings them back', (await page.locator('#pr-folder .kb[data-do="prfold"]').first().getAttribute('aria-expanded')) === 'false' && (await page.locator('#pr-folder .todo-l').count()) === rows - own);
+    await page.locator('#pr-folder .kb[data-do="prfold"]').first().click(); await w(300);
+    const pill = page.locator('#pr-folder .dr-points .pills [data-do="prtool"]:not([data-arg="*"])').first();
+    if (await pill.count()) { const want = Number(await pill.locator('.soft').textContent()); await pill.click(); await w(300); say('a tool\'s pill keeps only that tool\'s links, as many as it says', (await page.locator('#pr-folder .dr-points a.rel').count()) === Math.min(want, want > 10 ? 8 : want)); await page.locator('#pr-folder .dr-points .pills [data-arg="*"]').click(); await w(300); }
+    const project = (await page.locator('#pr-folder .proj-o[data-do="prproject"] b').first().textContent()).trim();
+    await page.locator('#pr-folder .proj-o[data-do="prproject"]').first().click(); await w(500);
+    say('a project\'s name opens the project: its own to-dos and what they point at, with the way back to the area', (await text('#pr-folder .op-h b')).trim() === project && (await page.locator('#pr-folder .dr-back').count()) === 1 && (await page.locator('#pr-folder .todo-l').count()) > 0 && (await page.locator('#pr-folder .dr-group').count()) === 0);
+    await shot('progress-project');
+    await page.locator('#pr-folder [data-do="prback"]').click(); await w(500);
+    say('and the way back returns to the area', (await text('#pr-folder .op-h b')).trim() === area);
+  }
+  await page.locator('#pr-folder [data-do="prshut"]').click(); await w();
+  await name.click(); await w(400); await page.keyboard.press('Escape'); await w(300);
+  say('Escape closes the folder too', (await page.locator('#pr-folder').count()) === 0);
   say('the folder closes from its own corner', (await page.locator('#pr-folder').count()) === 0);
 }
 if (await page.locator('.bdg[data-card="b:best"]').count()) {
@@ -514,7 +530,7 @@ if (R.withPrs) {
 }
 {
   const pickRange = (k) => choose('ranges', `[data-arg="${k}"]`);
-  const seen = async () => ({ big: Number((await text('.pg-wins .claim')).match(/\d+/)?.[0]), cols: await page.locator('.sh-col').count(), sum: await page.evaluate(() => [...document.querySelectorAll('.sh-day b, .wk b')].reduce((a, b) => a + (Number(b.textContent) || 0), 0)), head: (await text('[data-menu=ranges] strong')).trim(), dates: (await text('.vh .range')).trim(), lv: (await text('.pg-awards .claim')).trim(), stacks: await page.locator('.stacks > li').count(), came: await page.evaluate(() => { const total = Number(document.querySelector('.pg-arrive .claim').textContent.match(/of (\d+)|^(\d+) came/)?.slice(1).find(Boolean)); return { total, groups: [...document.querySelectorAll('.stream b')].reduce((a, b) => a + Number(b.textContent.match(/\d+/)[0]), 0), tools: [...document.querySelectorAll('.pg-arrive .tally-b b')].reduce((a, b) => a + Number(b.textContent), 0) }; }) });
+  const seen = async () => ({ big: Number((await text('.pg-wins .claim')).match(/\d+/)?.[0]), cols: await page.locator('.sh-col').count(), sum: await page.evaluate(() => [...document.querySelectorAll('.sh-day b, .wk b')].reduce((a, b) => a + (Number(b.textContent) || 0), 0)), head: (await text('[data-menu=ranges] strong')).trim(), dates: (await text('.vh .range')).trim(), lv: (await text('.pg-awards .claim')).trim(), stacks: await page.locator('.stacks > li').count(), came: await page.evaluate(() => { const total = Number(document.querySelector('.pg-arrive .claim').textContent.match(/of (\d+)|^(\d+) came/)?.slice(1).find(Boolean)); return { total, groups: [...document.querySelectorAll('.stream>b')].reduce((a, b) => a + Number(b.textContent.match(/\d+/)[0]), 0), tools: [...document.querySelectorAll('.pg-arrive .tally-b b')].reduce((a, b) => a + Number(b.textContent), 0) }; }) });
   const d7 = await seen();
   say(`what came in adds up three ways: the claim, who started it and the tool it came through (${d7.came.total})`, d7.came.total > 0 && d7.came.groups === d7.came.total && d7.came.tools === d7.came.total && (await page.locator('.coins .coin').count()) === d7.came.total);
   await pickRange('week'); const wk = await seen(), want = { week: await rec('week'), 14: await rec('14'), weeks: await rec('weeks') };
@@ -611,12 +627,12 @@ say('what was seen is kept in the page\'s private store with the person\'s other
 {
   // there and back: a work type's card leads to Work grouped by type with that type's group open at the top of the list, and coming back the sheet is where it was left
   const row = page.locator('.wing').nth(1).locator('.wg-row').nth(2), type = (await row.locator('.wg-name').textContent()).trim();
-  await pin(row); const left = await page.evaluate(() => document.querySelector('.sheet.prog').scrollTop);
+  await pin(row); const left = await page.evaluate(() => document.querySelector('.report>.prog').scrollTop);
   await card.locator('[data-do="go"]').click(); await w(600);
   const there = await page.evaluate((type) => { const b = [...document.querySelectorAll('.bands .band')].find((x) => x.querySelector('.bh-n')?.textContent.trim() === type), list = document.querySelector('.bands').getBoundingClientRect(); return { open: b?.querySelector('.bh-fold')?.getAttribute('aria-expanded') === 'true', rows: b?.querySelectorAll('.row').length || 0, top: b ? Math.round(b.getBoundingClientRect().top - list.top) : -1 }; }, type);
   say(`"See it in Work" from a work type lands on that type's group, open and at the top of the list (${type})`, there.open && there.rows > 0 && there.top >= 0 && there.top < 80);
   await page.keyboard.press('3'); await w(700);
-  const back = await page.evaluate(() => ({ top: document.querySelector('.sheet.prog').scrollTop, card: document.getElementById('pcard').hasAttribute('data-pinned') && document.getElementById('pcard').matches(':popover-open') }));
+  const back = await page.evaluate(() => ({ top: document.querySelector('.report>.prog').scrollTop, card: document.getElementById('pcard').hasAttribute('data-pinned') && document.getElementById('pcard').matches(':popover-open') }));
   say(`back from Work, Track progress is where it was left (${Math.round(left)} px down), with no card pinned`, left > 500 && Math.abs(back.top - left) < 2 && !back.card);
   await page.mouse.move(700, 70); await w(300);
 }
@@ -628,7 +644,7 @@ say('what was seen is kept in the page\'s private store with the person\'s other
   say(`a sticker held down gives a little (${held}), unlike one under the pointer (${over}) or pinned (${pinned}), and a pinned one has the quiet fill`, held < 1 && over > 1 && pinned > 1 && under !== bare && under !== 'rgba(0, 0, 0, 0)');
   await away();
   say('the Start stack, which has no card, does not answer the pointer like a button', await page.evaluate(() => { const li = document.querySelector('.stacks li.pt:not([data-before])'); return !!li && getComputedStyle(li).cursor === 'default'; }));
-  say('the sheet has no rim layer that scrolls through its content, and its closing tools say what their number is', await page.evaluate(() => { const s = document.querySelector('.sheet.prog'), t = document.querySelector('.pg-wins .tally'); return getComputedStyle(s, '::before').content === 'none' && getComputedStyle(s, '::after').content === 'none' && (!t || t.querySelectorAll('.tally-b').length > 1 || /^[\d,]+ closed in$/.test(t.querySelector('.tally-w')?.textContent.trim() || '')); }));
+  say('the sheet has no rim layer that scrolls through its content, and its closing tools say what their number is', await page.evaluate(() => { const s = document.querySelector('.report>.prog'), card = s.parentElement, t = document.querySelector('.pg-wins .tally'); return getComputedStyle(s, '::before').content === 'none' && getComputedStyle(s, '::after').content === 'none' && card.scrollHeight <= card.clientHeight + 1 && s.scrollHeight > s.clientHeight && (!t || t.querySelectorAll('.tally-b').length > 1 || /^[\d,]+ closed in$/.test(t.querySelector('.tally-w')?.textContent.trim() || '')); }));
 }
 const rescue = page.locator('.pg-old [data-do="walkold"]');
 if (await rescue.count()) { const n = Number((await rescue.getAttribute('aria-label')).match(/\d+/)[0]); await rescue.click(); await w(); say(`the oldest ${n} become a walk to go through`, (await page.locator('.hello.chunk').count()) === 1 && (await page.locator('.index .ix').count()) === n); await shot('walk-oldest'); }
@@ -728,7 +744,7 @@ await activity();
   }
   /* round nine: one place for time on a row, priority for every level, a quiet snooze, tooltips, the details */
   await page.keyboard.press('1'); await w();
-  say('a row says one thing about time, in one place: late, due today or today', await page.evaluate(() => [...document.querySelectorAll('.bands .row:not([data-done])')].every((r) => r.querySelectorAll('.row-due').length === 1 && r.querySelectorAll('.row-due .ico').length <= 1) && [...document.querySelectorAll('.bands .row-due')].some((d) => /^(Late|Due today|Today)$/.test(d.textContent.trim()))));
+  say('a row says one thing about time, in one place: late, due today or today', await page.evaluate(() => [...document.querySelectorAll('.bands .row:not([data-done])')].every((r) => r.querySelectorAll('.row-due').length === 1 && r.querySelectorAll('.row-due .ico').length <= 1) && [...document.querySelectorAll('.bands .row-due')].some((d) => /^(Late|Due today|Today|\d{1,2}:\d{2})$/.test(d.textContent.trim()))));
   say('only high priority shows on a row: three inked bars, in one column at the row\'s end', await page.evaluate(() => { const m = [...document.querySelectorAll('.bands .row .pri')]; return m.length > 0 && m.every((el) => el.dataset.pri === 'high') && new Set(m.map((el) => Math.round(el.getBoundingClientRect().right))).size === 1; }));
   say('a heading\'s grey bar is exactly as wide as a row under the pointer, and its action is a small one, centred on the heading', await page.evaluate(() => { const h = document.querySelector('.bands .bh').getBoundingClientRect(), r = document.querySelector('.bands .row').getBoundingClientRect(), b = document.querySelector('.bands .bh .k-button')?.getBoundingClientRect(); return Math.abs(h.left - r.left) < 1 && Math.abs(h.right - r.right) < 1 && (!b || (b.height < h.height && b.right <= h.right && Math.abs((b.top - h.top) - (h.bottom - b.bottom)) < 1)); }));
   if (wide) { await page.locator('.bands .row').first().hover(); await w(); say('a row\'s fill stays 4 px or more from the band heading\'s fill and from the open row\'s', await page.evaluate(() => { const fill = (r) => { const b = r.getBoundingClientRect(), cs = getComputedStyle(r, '::before'); return cs.backgroundColor === 'rgba(0, 0, 0, 0)' ? null : { top: b.top + parseFloat(cs.top), bottom: b.bottom - parseFloat(cs.bottom) }; }; const rows = [...document.querySelectorAll('.bands .row')], h = document.querySelector('.bands .bh').getBoundingClientRect(), f = fill(rows[0]); return !!f && f.top - h.bottom >= 3.5 && rows.every((r, k) => { const a = fill(r), b = rows[k + 1] && fill(rows[k + 1]); return !a || !b || b.top - a.bottom >= 3.5; }); })); }
@@ -819,7 +835,7 @@ await activity();
   await page.locator('.views .nav-i[data-arg="progress"]').click(); await w(1500);
   say('on a phone: the Track progress tab opens it, and is the current tab', (await text('.vh h1')) === 'Track progress' && (await page.locator('.views .nav-i[aria-current="page"]').getAttribute('data-arg')) === 'progress');
   say('the range fits the phone bar', await page.evaluate(() => { const h=document.querySelector('.vh'); return h.scrollWidth <= h.clientWidth && h.querySelector('.range').offsetWidth > 0; }));
-  { const P = await page.evaluate(() => { const v = document.querySelector('.sheet.prog'); v.scrollTop = 900; const at = v.scrollTop; v.scrollTop = 0; return { at, screens: v.scrollHeight / v.clientHeight, page: document.documentElement.scrollHeight <= innerHeight + 1 }; });
+  { const P = await page.evaluate(() => { const v = document.querySelector('.report>.prog'); v.scrollTop = 900; const at = v.scrollTop; v.scrollTop = 0; return { at, screens: v.scrollHeight / v.clientHeight, page: document.documentElement.scrollHeight <= innerHeight + 1 }; });
     say(`on a phone: Track progress scrolls inside its card, ${P.screens.toFixed(1)} screens, and the page itself still does not`, P.at === 900 && P.screens < 9 && P.page); }
   say('on a phone: all nine parts show whole, nothing folded, the folders three to a row', (await page.locator('.prog > .pg').count()) === 9 && (await page.locator('.prog [aria-expanded="false"].pr-fold, .prog ui-collapsible').count()) === 0 && await page.evaluate(() => { const p = [...document.querySelectorAll('.rack:not([data-solo]) .pocket')].map((x) => Math.round(x.getBoundingClientRect().top)); return p.length < 4 || (p[0] === p[2] && p[3] > p[0]); }));
   await shot('progress');
@@ -834,13 +850,13 @@ await activity();
     say('on a phone: a calendar page\'s card is clear of its own part\'s claim', c.up && c.inside && c.links === 1 && await page.evaluate(() => { const k = document.getElementById('pcard').getBoundingClientRect(), h = document.querySelector('.pg-old .claim').getBoundingClientRect(); return k.right <= h.left || k.left >= h.right || k.bottom <= h.top || k.top >= h.bottom; }));
     await page.locator('.pg-old .claim').click(); await w();
     say('on a phone: a tap elsewhere puts the card away', !(await page.locator('#pcard').evaluate((el) => el.matches(':popover-open'))));
-    await page.evaluate(() => { document.querySelector('.sheet.prog').scrollTop = 0; }); await w();
+    await page.evaluate(() => { document.querySelector('.report>.prog').scrollTop = 0; }); await w();
     await page.locator('.rack:not([data-solo]) .pk-name').first().click(); await w(500);
-    say('on a phone: a folder\'s name opens it in place under its own row, each to-do a link a finger can press', (await page.locator('#pr-folder').isVisible()) && await page.evaluate(() => { const f = document.getElementById('pr-folder').getBoundingClientRect(), p = [...document.querySelectorAll('.rack:not([data-solo]) .pocket')].map((x) => x.getBoundingClientRect()); return f.top >= p[0].bottom - 1 && (p.length < 4 || f.bottom <= p[3].top + 1) && [...document.querySelectorAll('#pr-folder .todo-l')].every((l) => l.offsetHeight >= 44); }));
+    say('on a phone: a folder\'s name opens it as a sheet from the foot, each to-do a link a finger can press', (await page.locator('#pr-folder').isVisible()) && await page.evaluate(() => { const el = document.getElementById('pr-folder'), f = el.getBoundingClientRect(); return getComputedStyle(el).position === 'fixed' && Math.abs(f.bottom - innerHeight) <= 1 && f.left <= 1 && f.right >= innerWidth - 1 && !!document.querySelector('.report>.scrim') && [...el.querySelectorAll('.todo-l')].every((l) => l.offsetHeight >= 44); }));
     await shot('progress-folder');
     const whole = () => page.evaluate(() => [...document.querySelectorAll('#pr-folder .todo-l, #pr-proof .todo-l')].map((l) => { const t = l.querySelector('.todo-t'), m = l.querySelector('.todo-m'), c = l.querySelector('.todo-m .coin'); return { all: t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1, tall: l.offsetHeight >= 44, under: !m || m.getBoundingClientRect().top >= t.getBoundingClientRect().bottom - 1, coin: !!c && c.getClientRects().length > 0 }; }));
     const rows = await whole();
-    await page.locator('#pr-folder [data-do="prfolder"]').click(); await w();
+    await page.locator('#pr-folder [data-do="prshut"]').click(); await w();
     await page.locator('.k-chip[data-do="prproof"]').click(); await w(500); const proof = await whole(); await page.locator('.k-chip[data-do="prproof"]').click(); await w();
     say(`on a phone: a to-do's title is whole in an opened folder and in the message (two lines to say it), its day under it, the tool's coin left out, each row a finger's height (${rows.length + proof.length})`, rows.length > 0 && proof.length === 1 && [...rows, ...proof].every((r) => r.all && r.tall && r.under && !r.coin));
     {
@@ -854,7 +870,7 @@ await activity();
         await page.locator('#pcard [data-do="prcard"]').click(); await w(150);
       }
       say(`on a phone: none of the ${keys.length} kinds of card covers the object it was tapped on or its part's claim, the spotlight's folder included${bad.length ? ` (${bad.join('; ')})` : ''}`, keys.length >= 16 && !bad.length);
-      await page.evaluate(() => { document.querySelector('.sheet.prog').scrollTop = 0; }); await w();
+      await page.evaluate(() => { document.querySelector('.report>.prog').scrollTop = 0; }); await w();
     }
   }
   say('on a phone: nothing runs past the screen\'s edge', await page.evaluate(() => [...document.querySelectorAll('#view *')].every((el) => { const r = el.getBoundingClientRect(); return !r.width || (r.left >= -1 && r.right <= innerWidth + 1); })));
@@ -1025,7 +1041,7 @@ await activity();
 }
 /* Track progress over the stand-in's other records: no evidence, nothing at all, one to-do, the first day, 1,300 to-dos. */
 if (!file) for (const [data, what, test] of [
-  ['worst', 'without evidence the page opens on the count and the folders, and the longest names stay inside the sheet', () => { const c = document.querySelector('.pg-hero .claim')?.textContent.trim() || '', s = document.querySelector('.sheet.prog').getBoundingClientRect(); return /^\d+ done in \d+ areas?$/.test(c) && !document.querySelector('.pocket[data-big], [data-do="prproof"]') && document.querySelectorAll('.rack .pocket').length >= 3 && [...document.querySelectorAll('.prog *')].every((el) => { const r = el.getBoundingClientRect(); return !r.width || (r.left >= s.left - 1 && r.right <= s.right + 1); }); }],
+  ['worst', 'without evidence the page opens on the count and the folders, and the longest names stay inside the sheet', () => { const c = document.querySelector('.pg-hero .claim')?.textContent.trim() || '', s = document.querySelector('.report>.prog').getBoundingClientRect(); return /^\d+ done in \d+ areas?$/.test(c) && !document.querySelector('.pocket[data-big], [data-do="prproof"]') && document.querySelectorAll('.rack .pocket').length >= 3 && [...document.querySelectorAll('.prog *')].every((el) => { const r = el.getBoundingClientRect(); return !r.width || (r.left >= s.left - 1 && r.right <= s.right + 1); }); }],
   ['empty', 'an empty record says Fetch starts counting today, with no picture of nothing', () => /Fetch starts counting today/.test(document.querySelector('.pr-first')?.textContent || '') && !document.querySelector('.prog .pg')],
   ['first', 'the record\'s first day is a starting pile: no comparison yet', () => !document.querySelector('.pg-pile, .pg-arrive, .pg-old')],
   ['one', 'one open to-do and nothing done: the page says so, and shows the one', () => /Nothing done/.test(document.querySelector('.pg-hero')?.textContent || '') && document.querySelectorAll('.tickets .tk').length === 1 && !document.querySelector('.pg-wins, .pg-awards, .pg-speed')],
@@ -1038,7 +1054,7 @@ if (!file) for (const [data, what, test] of [
     const wings = [...document.querySelectorAll('.wing')].every((w) => { const u = unit(w.querySelector('.unit-key')); return u > 1 && [...w.querySelectorAll('.wg-run')].every((r) => { const n = Number(r.dataset.n); return r.querySelectorAll('.art-f:not([data-share])').length === Math.floor(n / u) && r.querySelectorAll('.art-f[data-share]').length === (n % u ? 1 : 0) && (n ? num(r.querySelector('.wg-n').textContent) === n : !r.querySelector('.wg-n')); }); });
     const differ = (() => { const f = [...document.querySelectorAll('.wing .wg-run[data-side="done"] .art-f[data-share]')].map((a) => [Number(a.closest('.wg-run').dataset.n), a.closest('.wg-run').querySelector('.wg-n').textContent]); return f.length > 1 && f.every(([n, said]) => String(n) === said); })();
     return cu > 1 && coins && streams && wings && differ; }],
-  ['many', 'the pile with a count of four figures: the number on one line, and on a narrow sheet four stacks to a row, each 48 px wide or more', () => { const b = [...document.querySelectorAll('.stack b')], narrow = document.querySelector('.sheet.prog').clientWidth < 480, st = [...document.querySelectorAll('.stacks .pt:not([data-before]) .stack')]; return document.querySelector('.stacks').hasAttribute('data-wide') && b.every((x) => x.scrollWidth <= x.clientWidth + 1 && x.offsetHeight < 40) && (!narrow || (st.every((x) => x.offsetWidth >= 48) && new Set(st.map((x) => Math.round(x.getBoundingClientRect().left))).size <= 4)) && st.every((x) => x.offsetHeight >= 80 || getComputedStyle(x.querySelector('.stack-d') || x).display === 'none' || !x.querySelector('.stack-d')); }],
+  ['many', 'the pile with a count of four figures: the number on one line, and on a narrow sheet four stacks to a row, each 48 px wide or more', () => { const b = [...document.querySelectorAll('.stack b')], narrow = document.querySelector('.report>.prog').clientWidth < 480, st = [...document.querySelectorAll('.stacks .pt:not([data-before]) .stack')]; return document.querySelector('.stacks').hasAttribute('data-wide') && b.every((x) => x.scrollWidth <= x.clientWidth + 1 && x.offsetHeight < 40) && (!narrow || (st.every((x) => x.offsetWidth >= 48) && new Set(st.map((x) => Math.round(x.getBoundingClientRect().left))).size <= 4)) && st.every((x) => x.offsetHeight >= 80 || getComputedStyle(x.querySelector('.stack-d') || x).display === 'none' || !x.querySelector('.stack-d')); }],
   ['many', 'about 1,300 open to-dos: a folder stands for many, the key says how many, and the sheet stays small', () => { const n = Number((document.querySelector('.pg-board .claim')?.textContent || '').replace(/\D/g, '')); return n > 1200 && document.querySelectorAll('.tickets .tk').length <= 4 * 48 && /1 folder = up to [\d,]+ to-dos/.test(document.querySelector('.pg-board .unit-key')?.textContent || '') && document.querySelectorAll('.prog *').length < 4000; }],
 ]) {
   const other = await ctx.newPage(); other.on('pageerror', (e) => errs.push(`${data}: ${e.message}`)); other.on('console', (m) => { if (m.type() === 'error') errs.push(`${data}: ${m.text()}`); });
@@ -1118,6 +1134,58 @@ for (const [name, time] of [['Saturday', '2026-12-05T10:40:00+01:00'], ['Sunday'
   const own = await col.locator('.blk[data-kind="todo"]:not([data-suggested]) .blk-t').allTextContents();
   say(`on a ${name}: kept, they are the person's own times on Monday`, suggested.every((title) => own.includes(title)));
   await off.close();
+}
+/* Today in the person's own order: the rows of Ready or planned today carry a grip (drag, the arrow keys, a menu),
+   any other to-do is put on today from its row, and the suggested times follow the order. In a context of its own:
+   the order is kept with the page's preferences. */
+{
+  const own = await browser.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, colorScheme: dark ? 'dark' : 'light', timezoneId: 'Europe/Berlin', locale: 'en-GB', hasTouch: phone });
+  const t = await own.newPage(); t.on('pageerror', (e) => errs.push(`today: ${e.message}`)); t.on('console', (m) => { if (m.type() === 'error') errs.push(`today: ${m.text()}`); });
+  await t.clock.install({ time: new Date('2026-12-08T09:40:00+01:00') });
+  const open = async () => { await t.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`); await t.waitForSelector('.bands .row', { timeout: 15e3 }); await t.waitForTimeout(700); };
+  await open();
+  const READY = '.band:has([data-arg="work:focus:ready"])', titles = () => t.locator(`${READY} .row .row-t`).allTextContents();
+  const before = await titles();
+  say('today: each of today\'s rows carries a grip, and no other row does', before.length > 2 && await t.evaluate((sel) => { const mine = document.querySelector(sel); return [...mine.querySelectorAll('.row')].every((r) => r.querySelectorAll('.row-grip').length === 1) && [...document.querySelectorAll('.bands .row-grip')].every((g) => mine.contains(g)); }, READY));
+  // the keyboard: Home takes the last row to the top, and the keyboard stays on its grip, which says its place
+  await t.locator(`${READY} .row .row-grip`).last().focus(); await t.keyboard.press('Home'); await t.waitForTimeout(350);
+  const home = await titles();
+  say('today: Home on a grip takes its row to the top, the keyboard stays on it and it says its place', home[0] === before.at(-1) && home.slice(1).join('|') === before.slice(0, -1).join('|') &&
+    await t.evaluate((sel) => { const g = document.activeElement; return g?.matches('.row-grip') && g.closest('.row') === document.querySelector(`${sel} .row`) && / 1 of \d+$/.test(g.getAttribute('aria-label')); }, READY));
+  await t.keyboard.press('ArrowDown'); await t.waitForTimeout(350);
+  say('today: the down arrow moves it one place', (await titles())[1] === before.at(-1) && (await titles())[0] === before[0]);
+  // the suggested times follow the order: down the group they never go back
+  say('today: the suggested times follow the order', await t.evaluate((sel) => { const at = [...document.querySelectorAll(`${sel} .row-due[data-suggested]`)].map((d) => d.textContent.trim().split(':').reduce((h, m) => h * 60 + Number(m), 0)); return at.length > 1 && at.every((x, i) => !i || at[i - 1] <= x); }, READY));
+  // pressed, the grip offers the same moves
+  await t.locator(`${READY} .row .row-grip`).nth(1)[phone ? 'tap' : 'click'](); await t.waitForTimeout(400);
+  const offered = await t.locator('ui-menu-item:visible').allTextContents();
+  await t.locator('ui-menu-item:visible', { hasText: 'Move to top' }).click(); await t.waitForTimeout(400);
+  say('today: pressed, a grip offers Move to top, Move up and Move down, and the move is made', offered.join('|') === 'Move to top|Move up|Move down' && (await titles())[0] === before.at(-1));
+  if (!phone) {
+    // a drag: the first row dropped below the second changes places with it, and no menu opens
+    const was = await titles(), g = await t.locator(`${READY} .row .row-grip`).first(), first = t.locator(`${READY} .row`).first();
+    await first.hover(); const from = await g.boundingBox(), onto = await t.locator(`${READY} .row`).nth(1).boundingBox();
+    await t.mouse.move(from.x + from.width / 2, from.y + from.height / 2); await t.mouse.down(); await t.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 10, { steps: 3 }); await t.mouse.move(from.x + from.width / 2, onto.y + onto.height - 4, { steps: 6 });
+    const lifted = await t.locator(`${READY} .row[data-moving]`).count(); await t.mouse.up(); await t.waitForTimeout(450);
+    const now = await titles();
+    say('today: a row dragged by its grip below the next changes places with it, and its menu stays shut', lifted === 1 && now[0] === was[1] && now[1] === was[0] && (await t.locator('ui-menu[data-open]').count()) === 0 && (await t.locator('.rows[data-sorting], .row[data-moving]').count()) === 0);
+    // any other to-do is put on today from its row: it comes last, and can be taken off again
+    const fold = t.locator('.bh-fold[data-arg="work:focus:todo"]'); if ((await fold.getAttribute('aria-expanded')) === 'false') { await fold.click(); await t.waitForTimeout(350); }
+    const next = t.locator('.band:has([data-arg="work:focus:todo"]) .row').first(), title = await next.locator('.row-t').textContent();
+    await next.hover(); await next.locator('[data-do=onToday]').click(); await t.waitForTimeout(450);
+    const put = await titles();
+    say('today: Today on another row puts it on today, last in the order', put.at(-1) === title && put.length === now.length + 1 && (await t.locator(`${READY} .row [data-do=onToday]`).count()) === 0);
+    await open();
+    say('today: the order and what was put on today are kept by the page', (await titles()).join('|') === put.join('|'));
+    await t.locator(`${READY} .row`).last().hover(); await t.locator(`${READY} .row .row-grip`).last().click(); await t.waitForTimeout(400);
+    const withOff = await t.locator('ui-menu-item:visible').allTextContents();
+    await t.locator('ui-menu-item:visible', { hasText: 'Take off today' }).click(); await t.waitForTimeout(450);
+    say('today: one put there by hand can be taken off again, and goes back to its group', withOff.at(-1) === 'Take off today' && (await titles()).join('|') === now.join('|') && (await t.locator('.band:has([data-arg="work:focus:todo"]) .row .row-t').first().textContent()) === title);
+  } else {
+    const box = await t.locator(`${READY} .row .row-grip`).first().boundingBox();
+    say('today: on a phone the grip is a thumb\'s size', box.width >= 44 && box.height >= 44);
+  }
+  await own.close();
 }
 console.log(errs.length ? `ERRORS\n${[...new Set(errs)].join('\n')}` : 'no errors logged');
 await browser.close();

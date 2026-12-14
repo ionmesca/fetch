@@ -8,14 +8,14 @@
 import { duration, easing, focusSoon, icon, logo, logoLabel } from '../vendor/kit/lib/page.mjs';
 import { toast } from '../vendor/kit/components/toast/behaviour.js';
 import { DAY_END, DAY_START, addDays, busyMinutes, dayLong, dayShort, daysApart, earlierPages, fit, hm, isWorkday, keyOf as dayKey, nextWorkday, parseSnooze, span, whenText, workdayFrom } from './days.mjs';
-import { IMPACT, LEVELS, shelfFit, waited } from './signals.mjs';
+import { FOCUS, IMPACT, LEVELS, shelfFit, waited } from './signals.mjs';
 import { RANGES, STATES, bundled, closedIn, marksOf, progressOf, rangeOf, startOf, unitFor } from './progress.mjs';
 import { palette, DOODLES, MOTIF_NAMES, OWN, OWN_PICTURES, PLAIN, THEMES, doodle, doodleAt, doodlePaper, folder, folderOf, hash, jacket, pairOf } from './sets.mjs';
 import { playPup } from './play.mjs';
 import { fetchedOf, isOpeningDay, lookOf, nothingFetched, toolsOf } from './fetched.mjs';
 import * as edit from './changes.mjs';
 import { bareUrl, briefOf, shortUrl, webUrl } from './text.mjs';
-import { GROUPS, LISTS, NAME, PRI, RS, byDay as dayOrder, dayOf as dayOfTodo, groupsOf, inWalk, listControls, live, oldFolds, onToday as isOnToday, overdue, partOf, readyOf, scopeOf, stateOf } from './groups.mjs';
+import { GROUPS, LISTS, NAME, PRI, RS, byDay as dayOrder, dayOf as dayOfTodo, focusKey, groupsOf, inWalk, listControls, live, oldFolds, onToday as isOnToday, overdue, partOf, readyOf, scopeOf, stateOf } from './groups.mjs';
 import { PUP_ICON, MARK_DEFS, SCENE_DEFS } from '../pup/scene-defs.gen.mjs';
 import { VIA } from './record/send.mjs';
 
@@ -122,7 +122,14 @@ document.body.insertAdjacentHTML('afterbegin', MARK_DEFS + SCENE_DEFS);
 const empty = (state, title, text, { variant = '', actions = '', cls = '', small = false, ball = false, body = '' } = {}) => `<div class="k-empty${(SCENE[state] || POSE[state]) && !small ? ' k-empty-big' : ''}${cls ? ` ${cls}` : ''}"${variant ? ` data-variant="${variant}"` : ''} role="status">${(SCENE[state] || POSE[state]) && !small ? bigPup(state, { ball }) : `<span class="k-empty-mark k-empty-pup" aria-hidden="true">${pup(PUP[state] ? state : 'puzzled')}</span>`}${body || `<div class="k-empty-body">${title ? `<p class="k-empty-title">${title}</p>` : ''}${text ? `<p class="k-empty-text">${text}</p>` : ''}${actions ? `<div class="k-actions">${actions}</div>` : ''}</div>`}</div>`;
 
 /* ---------- a to-do's standing (groups.mjs: live, inWalk, stateOf, NAME, overdue, partOf, readyOf) ---------- */
-const onToday = (t) => isOnToday(t, D.today);
+/** Today by hand: what the person put on today themselves (PICK) and their own order of today's to-dos (HAND, ids).
+ * The page keeps both (the `today` preference); the record is not told. A to-do put on today counts as on today
+ * wherever that is asked: in Work, in Plan ahead and for a suggested time. */
+let PICK = new Set(), HAND = [];
+const asPicked = (t) => (PICK.has(t.id) && !t.ready ? { ...t, ready: true } : t);
+/** Whether Today is offered on a to-do: it is not in today's group, and the person has not planned it for a later day. */
+const canPick = (t) => live(t) && focusKey(t, D.today, PICK) !== 'ready' && !(t.slot?.set && t.slot.day > D.today);
+const onToday = (t) => isOnToday(asPicked(t), D.today);
 /** An agent can start it: it has a brief to start from. A prep or a decision sheet is the owner's to read. */
 const startable = (t) => t.start.sheet === 'brief' && !!t.start.copy && t.start.kind !== 'message' && (t.state === 'todo' || t.acted);
 const quick = (t) => ['message', 'decision'].includes(t.start.kind) || (t.est && t.est <= 20);
@@ -143,10 +150,11 @@ const withPerson = (p) => DB.items.filter((t) => live(t) && t.people.includes(p)
 
 /** The day a to-do is on, where Plan ahead shows it (groups.mjs, dayOf): on a day off, what is prepared for today is
  * on the first working day shown. */
-const dayOf = (t) => dayOfTodo(t, D.today);
+const dayOf = (t) => dayOfTodo(asPicked(t), D.today);
 /** Suggested slots, id → { day, s, e }: on each day, what is on it and has no time of the person's own goes into the gaps,
  * messages first; today from now on, any other day from its start. */
 let SUG = {}, planDB = null, planNow = null, planDays = null;
+const handAt = (t) => { const i = HAND.indexOf(t.id); return i < 0 ? HAND.length : i; };
 function plan() {
   if (planDB === DB && planNow === S.now && planDays === DAYS) return;
   planDB = DB; planNow = S.now; planDays = DAYS;
@@ -169,7 +177,8 @@ function plan() {
   }
   for (const d of DAYS) {
     const set = setByDay.get(d.key) || [];
-    const todo = (todoByDay.get(d.key) || []).sort((x, y) => (x.start.kind === 'message' ? 0 : 1) - (y.start.kind === 'message' ? 0 : 1));
+    // the person's own order of today first (HAND): the suggested times follow it; then what a message asks for
+    const todo = (todoByDay.get(d.key) || []).sort((x, y) => handAt(x) - handAt(y) || (x.start.kind === 'message' ? 0 : 1) - (y.start.kind === 'message' ? 0 : 1));
     if (!todo.length) continue;
     const got = fit(todo.map((t) => ({ id: t.id, len: lenOf(t) })), [...d.meetings, ...set], d.key === D.today ? Math.max(S.now + 5, DAY_START) : DAY_START);
     for (const [id, sl] of Object.entries(got)) SUG[id] = { day: d.key, ...sl };
@@ -179,7 +188,7 @@ const slotOf = (t) => (t.slot?.set ? t.slot : SUG[t.id] || null);
 /** Everything done: what was done in this sitting, then what the record already had, each keyed by its to-do's id, so
  * the key stays put across sittings (Progress lights them by it, and remembers which it has shown). doneList is the part of it in Progress's range (WEEK, set by
  * setRange). */
-const closedAll = () => [...DB.items.filter((t) => t.done && !t.ended).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).map((t) => ({ key: t.id, title: t.title, area: t.area, type: t.type, outcome: '', when: 'Today', day: D.today, seen: t.seen, origin: t.origin, source: t.source, impact: t.impact || null, prs: t.kids.filter((k) => k.kind === 'pr' && k.state === 'done' && k.url).map(({ label, url }) => ({ label, url })), people: t.people, entry: t.fx?.entry || null, closedIn: null, moved: null })), ...D.closed.map((x, i) => ({ key: x.id || `c${i}`, ...x })).filter((x) => { const t = item(x.key); return !t || t.ended; })];
+const closedAll = () => [...DB.items.filter((t) => t.done && !t.ended).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).map((t) => ({ key: t.id, title: t.title, area: t.area, type: t.type, outcome: '', when: 'Today', day: D.today, seen: t.seen, origin: t.origin, source: t.source, impact: t.impact || null, project: t.project || '', projectKind: t.projectKind || '', links: [...t.kids.filter((k) => k.url && k.kind !== 'agent').map((k) => ({ label: k.label, url: k.url, logo: k.logo || null, work: true })), ...(t.links || [])], prs: t.kids.filter((k) => k.kind === 'pr' && k.state === 'done' && k.url).map(({ label, url }) => ({ label, url })), people: t.people, entry: t.fx?.entry || null, closedIn: null, moved: null })), ...D.closed.map((x, i) => ({ key: x.id || `c${i}`, ...x })).filter((x) => { const t = item(x.key); return !t || t.ended; })];
 const doneList = () => closedAll().filter((x) => x.day >= WEEK[0]);
 
 /* ---------- small pieces ---------- */
@@ -470,7 +479,7 @@ function meta(t) {
   const bits = [t.area ? `<span>${areaMark(t.area)}${esc(t.area)}</span>` : '', t.type ? `<span>${typeIcon(t.type)}${esc(t.type)}</span>` : '', t.people.length ? `<span class="meta-who">${avatars(t)}${esc(t.people.map((p) => D.people[p]?.name || p).join(', '))}</span>` : '', t.pri === 'high' ? `<span>${priMark('high')}High</span>` : ''].filter(Boolean);
   const due = t.due ? `<span class="due"${overdue(t) && live(t) ? ' data-over' : ''}>${icon('flag')}${esc(t.due.text.replace(/^Was due/, 'Due'))}</span>` : '';
   const estimate = t.est ? `<span>${icon('clock')}${span(t.est)}</span>` : '';
-  const time = live(t) ? `<div class="meta plan">${estimate}${planned(t)}${due}</div>` : '';
+  const time = live(t) ? `<div class="meta plan">${estimate}${planned(t)}${todayToggle(t)}${due}</div>` : '';
   if (!live(t) && estimate) bits.push(estimate);
   return `${bits.length ? `<p class="meta">${bits.join('')}</p>` : ''}${time || (due && !t.done && !t.gone ? `<p class="meta">${due}</p>` : '')}`;
 }
@@ -714,6 +723,9 @@ const hours = () => `<div class="hours" aria-hidden="true">${Array.from({ length
 
 /* ---------- Work shortcuts and the walk ---------- */
 const todayLeft = () => D ? DB.items.filter(t => inWalk(t) && onToday(t)) : [];
+/** Today's walk, in order: what is late or due and not placed by hand, then today's group in the person's own
+ * order (HAND), then the rest; inside each, the day's order. */
+const todayOrder = (a, b) => { const k = (t) => (focusKey(t, D.today, PICK) === 'ready' ? 1 : t.due?.late ? 0 : 2); return k(a) - k(b) || (k(a) === 1 ? handAt(a) - handAt(b) : 0) || byDay(a, b); };
 const shortWalks = {
   quick: { label: 'Quick wins', matches: quick },
   agents: { label: 'For agents', matches: t => !quick(t) && startable(t) }
@@ -948,7 +960,7 @@ ${t ? card(t, { panel: true }) : meeting ? meetingPanel(meeting) : ''}</div>`;
 
 /* ---------- Work ---------- */
 /** The order of a day (groups.mjs, byDay), on today and with the page's slots: the owner's, else the suggested. */
-const byDay = (a, b) => dayOrder(D.today, slotOf)(a, b);
+const byDay = (a, b) => dayOrder(D.today, slotOf, PICK)(a, b);
 /** The list controls of Work and of No time yet (`pool`), as stored and made whole (groups.mjs, listControls). A
  * grouping the person chose in this sitting stays while it is still a pill shown. */
 const lists = {};
@@ -961,6 +973,7 @@ function readLists() {
   S.detail = lists.work.activity;
 }
 readLists();
+readToday();
 function pills(keys, active, verb) {
   return `<div class="pills" data-rove role="group" aria-label="Group by">${keys.map(k => `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="${verb}" data-arg="${k}"${markAttrs(active === k)} aria-pressed="${active === k}">${GROUPS[k]}</button>`).join('')}</div>`;
 }
@@ -1094,6 +1107,67 @@ document.addEventListener('keydown', e => {
   movePill(row, { ArrowUp:i-1, ArrowDown:i+1, Home:0, End:rows.length-1 }[e.key]);
 }, true);
 
+/* Today's order by hand. A row's grip drags it among today's rows, and the rows between yield their place; the arrow
+   keys, Home and End move it a step or to an end; pressed, the grip offers the same moves (orderGrip). One move, one
+   save (moveToday, keepToday). */
+let rowMove = null, rowMoved = 0;
+function endRowMove(commit) {
+  if (!rowMove) return;
+  const { list, rows, from, to, id } = rowMove; rowMove = null;
+  for (const el of rows) el.style.removeProperty('transform');
+  rows[from].removeAttribute('data-moving'); list.removeAttribute('data-sorting');
+  if (!commit || to === from) return;
+  // among all of today's, not only the rows shown: it takes the place of the row it was dropped on
+  const ids = todayIds(), onto = rows[to].querySelector('.row-t')?.dataset.id;
+  if (!ids.includes(id) || !ids.includes(onto)) { render(); return; } // a read took one of them off today meanwhile
+  ids.splice(ids.indexOf(id), 1); ids.splice(ids.indexOf(onto) + (to > from ? 1 : 0), 0, id);
+  HAND = ids; keepToday(); render();
+  document.querySelector(`[data-menu="order:${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+}
+document.addEventListener('pointerdown', (e) => {
+  const g = e.target.closest?.('.row-grip');
+  if (!g || rowMove || !e.isPrimary || e.button !== 0) return;
+  const row = g.closest('.row'), list = row.parentElement, rows = [...list.children].filter((el) => el.matches('.row')), from = rows.indexOf(row);
+  rowMove = { list, rows, from, to: from, y: e.clientY, pid: e.pointerId, id: row.querySelector('.row-t').dataset.id, rects: [], lifted: false, slack: e.pointerType === 'mouse' ? 5 : 10 };
+  g.setPointerCapture(e.pointerId);
+});
+document.addEventListener('pointermove', (e) => {
+  if (rowMove?.pid !== e.pointerId) return;
+  const m = rowMove, { rows, from } = m;
+  if (!m.lifted) {
+    if (Math.abs(e.clientY - m.y) < m.slack) return;
+    // related items under a row fold away while one is carried (page.css): the rows are measured after that, and the
+    // carried row stays under the pointer
+    const top = rows[from].getBoundingClientRect().top;
+    m.lifted = true; m.list.setAttribute('data-sorting', ''); rows[from].setAttribute('data-moving', ''); hideTip();
+    m.rects = rows.map((r) => r.getBoundingClientRect()); m.y += m.rects[from].top - top;
+  }
+  const rects = m.rects, me = rects[from];
+  const menu = rows[from].querySelector('ui-menu.row-order'); if (menu?.open) menu.open = false; // a drag is no press
+  const dy = Math.min(rects.at(-1).bottom - me.bottom, Math.max(rects[0].top - me.top, e.clientY - m.y)), mid = me.top + me.height / 2 + dy;
+  const to = m.to = rects.reduce((n, r, i) => n + (i !== from && r.top + r.height / 2 < mid ? 1 : 0), 0);
+  const step = me.height + (rects.length > 1 ? rects[1].top - rects[0].bottom : 0);
+  rows.forEach((el, i) => { el.style.transform = `translateY(${i === from ? dy : i > from && i <= to ? -step : i < from && i >= to ? step : 0}px)`; });
+});
+document.addEventListener('pointerup', (e) => {
+  if (rowMove?.pid !== e.pointerId) return;
+  const lifted = rowMove.lifted;
+  if (lifted) rowMoved = Date.now();
+  endRowMove(lifted);
+});
+document.addEventListener('lostpointercapture', (e) => { if (rowMove?.pid === e.pointerId) endRowMove(false); });
+// a drag is no press: the grip's menu stays shut after one
+document.addEventListener('click', (e) => { if (Date.now() - rowMoved < 400 && e.target.closest?.('.row-grip')) { e.stopPropagation(); e.preventDefault(); } }, true);
+document.addEventListener('keydown', (e) => {
+  if (rowMove && e.key === 'Escape') { e.stopImmediatePropagation(); endRowMove(false); return; }
+  const g = e.target.closest?.('.row-grip');
+  if (!g || rowMove || g.closest('ui-menu')?.hasAttribute('data-open')) return;
+  const to = { ArrowUp: 'up', ArrowDown: 'down', Home: 0, End: Infinity }[e.key];
+  if (to == null) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  moveToday(g.dataset.menu.slice(6), to);
+}, true);
+
 function readRevealPill() {
   const moves = [];
   for (const strip of document.querySelectorAll('.pills')) {
@@ -1107,7 +1181,38 @@ function readRevealPill() {
 function applyRevealPill(moves) { for (const [strip, dx] of moves) strip.scrollLeft += dx; }
 function revealPill() { applyRevealPill(readRevealPill()); }
 /** A list as groups (groups.mjs, groupsOf), by the grouping chosen for it, in its list controls' order. */
-const bandsOf = (list, which = 'work') => groupsOf(list, { which, by: which === 'work' ? S.group : S.poolBy, order: lists[which].order, today: D.today, slotOf, people: Object.keys(D.people) });
+const bandsOf = (list, which = 'work') => groupsOf(list, { which, by: which === 'work' ? S.group : S.poolBy, order: lists[which].order, today: D.today, slotOf, people: Object.keys(D.people), picked: PICK, hand: HAND });
+/** Today's to-dos in the order Focus shows them, whatever is filtered or grouped now: the list a move rewrites. */
+const todayIds = () => groupsOf(DB.items, { by: 'focus', order: lists.work.order, today: D.today, slotOf, picked: PICK, hand: HAND }).find((b) => b.id === 'ready')?.items.map((t) => t.id) || [];
+function readToday() { const k = SRC.pref('today') || {}; PICK = new Set(k.picked || []); HAND = [...(k.hand || [])]; planDB = null; }
+/** Keep today's picks and order, with when they were set (the later copy stays across devices, record/index.mjs).
+ * Only what is closed for good is let go: a to-do that is not mine, or one done before today. A snoozed one, one
+ * done today (Undo may bring it back) and one this read does not hold keep their place. */
+function keepToday() {
+  const stays = (id) => { const t = item(id); return !t || !(t.gone || (t.done && t.doneAt && dayKey(t.doneAt) < D.today)); };
+  PICK = new Set([...PICK].filter(stays)); HAND = HAND.filter(stays).slice(-400);
+  SRC.setPref('today', { picked: [...PICK], hand: HAND, at: new Date().toISOString() }); planDB = null;
+}
+/** Move one of today's to-dos in today's order and keep the keyboard on its grip. `to` is 'up' or 'down' (one place
+ * among the rows shown: with the list filtered, past the hidden ones between), or a place in the whole order (0, or
+ * past its end). */
+function moveToday(id, to) {
+  const ids = todayIds(), was = ids.join(' '), from = ids.indexOf(id); if (from < 0) return;
+  const shown = bandsOf(scope()).find((b) => b.id === 'ready')?.items.map((t) => t.id) || ids, at = shown.indexOf(id);
+  const beside = to === 'up' ? shown[at - 1] : to === 'down' ? shown[at + 1] : null;
+  if (beside || typeof to === 'number') {
+    ids.splice(from, 1);
+    ids.splice(beside ? ids.indexOf(beside) + (to === 'down' ? 1 : 0) : Math.max(0, Math.min(ids.length, to)), 0, id);
+    if (ids.join(' ') !== was) { HAND = ids; keepToday(); render(); }
+  }
+  document.querySelector(`[data-menu="order:${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+}
+/** After a to-do is put on today or taken off, the keyboard stays with it: on the control that now stands for it. */
+const todayFocus = (id, sel) => { if (keyed()) document.querySelector(sel)?.focus({ preventScroll: true }); };
+/** A row's grip in today's group: drag it, or the arrow keys, Home and End; pressed, it offers the same moves. */
+const orderGrip = (t, place = '') => `<ui-menu data-for="${esc(t.id)}" class="row-order"><ui-menu-trigger><button type="button" class="row-grip" data-menu="order:${esc(t.id)}" aria-label="Move ${esc(t.title)}${place ? `, ${place}` : ''}" aria-keyshortcuts="ArrowUp ArrowDown Home End" title="Drag to reorder">${icon('grip')}</button></ui-menu-trigger><ui-menu-content class="k-menu" hidden><ui-menu-item value="orderTop">${mi(icon('arrow-up'))}Move to top</ui-menu-item><ui-menu-item value="orderUp">${mi(icon('chevron-up'))}Move up</ui-menu-item><ui-menu-item value="orderDown">${mi(icon('chevron-down'))}Move down</ui-menu-item>${PICK.has(t.id) ? `<ui-menu-item value="offToday">${mi(icon('xmark'))}Take off today</ui-menu-item>` : ''}</ui-menu-content></ui-menu>`;
+/** Put a to-do on today, or take off one put there by hand. Nothing for one planned at a time or prepared for today. */
+const todayToggle = (t) => (PICK.has(t.id) && focusKey(t, D.today, PICK) === 'ready' ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="offToday" data-id="${esc(t.id)}" aria-pressed="true">${icon('sun-bright')}On today</button>` : canPick(t) ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="onToday" data-id="${esc(t.id)}" aria-pressed="false">${icon('sun-bright')}Today</button>` : '');
 /** A to-do's priority as Linear draws it: three bars, as many filled as the level (the agent sets it; not every
  * to-do has one). `said`: the words beside it already say the level, so it is a picture only. */
 const priMark = (level, said = false) => (PRI[level] ? `<span class="pri" data-pri="${level}" ${said ? 'aria-hidden="true"' : `role="img" aria-label="${PRI[level]} priority" title="${PRI[level]} priority"`}><i></i><i></i><i></i></span>` : '');
@@ -1130,17 +1235,22 @@ function whenMark(t) {
   // on a day off, what is prepared says the day Plan ahead has it on
   const day = onToday(t) && dayOf(t);
   if (day && day !== D.today) return `<span class="row-due" title="Prepared: on ${dayShort(day)}, the next working day">${icon('calendar')}${dayShort(day).split(' ')[0]}</span>`;
-  if (day) return `<span class="row-due" title="On today: prepared for today, or planned into it">${icon('sun-bright')}Today</span>`;
+  if (day) {
+    // on today with a time: the time, the person's own or (softer) the one suggested for it in today's order
+    const sl = slotOf(t), at = sl && sl.day === D.today ? hm(sl.s) : '';
+    return `<span class="row-due"${at && !t.slot?.set ? ' data-suggested' : ''} title="${at ? (t.slot?.set ? `Planned today at ${at}` : `On today · ${at} suggested`) : 'On today: prepared for today, planned into it or put there by you'}">${icon('sun-bright')}${at || 'Today'}</span>`;
+  }
   return '<span class="row-due"></span>';
 }
 /** A row of Work: its state's box, the title, what is ready (its sticker), the time mark, high priority; "On <name>"
  * while it waits, "Back <when>" while it sleeps. No type, area, person or tool: grouping by one shows it as the
  * group's heading, and the opened to-do shows them all. With the latest activity on (S.detail), a line under the title
  * says who spoke (their face) and where (the tool's mark). */
-function row(t) {
-  const st = stateOf(t), k = readyOf(t);
+function row(t, mine = false, place = '') {
+  // the grip is one of the row's hover actions; where nothing hovers (a phone, a tablet) it is the row's last thing
+  const st = stateOf(t), k = readyOf(t), order = mine && live(t) ? orderGrip(t, place) : '', inRow = S.phone || !matchMedia('(hover:hover) and (pointer:fine)').matches;
   const act = S.detail && !t.snz && t.act;
-  return `<li class="row"${act ? ' data-act' : ''}${t.unread && live(t) ? ' data-unread' : ''}${S.sel === t.id ? ' aria-current="true"' : ''}>${markOf(t, { press: true })}<button type="button" class="row-t" data-do="show" data-id="${esc(t.id)}">${esc(t.title)}</button>${S.group === 'focus' ? '' : `<span class="k-sr">${NAME[st]}</span>`}${t.unread && live(t) ? '<i class="unread" role="img" aria-label="New activity" title="New activity"></i>' : ''}${k ? `<span class="row-k">${readyArt(k)}</span>` : ''}${t.kids.length ? `<button type="button" class="kb" data-do="kids" data-id="${esc(t.id)}" aria-expanded="${!!S.kids[t.id]}" aria-label="${plural(t.kids.length, 'related item')}" title="Related work">${num(t.kids.length)}${icon('chevron-down')}</button>` : ''}<span class="row-a">${t.snz ? `Back ${esc(whenText(t.snz, D.today))}` : st === 'waiting' && t.waitingOn ? `On ${esc(t.waitingOn)}` : ''}</span>${whenMark(t)}<span class="row-m">${live(t) && t.pri === 'high' ? priMark('high') : ''}</span>${live(t) ? `<span class="row-acts"><button type="button" class="row-snz" data-do="snooze" data-id="${esc(t.id)}" data-arg="${nextWorkday(D.today)}|${DAY_START}" title="Snooze until ${dayShort(nextWorkday(D.today))}">${icon('moon')}<span>Snooze</span></button></span>` : ''}${act ? `<span class="row-act"><span class="row-who" title="${esc(t.act.who || t.act.where || '')}">${speakerFace(t.act)}</span>${t.act.logo ? `<span class="row-src">${tool(t.act.logo)}</span>` : ''}${mid(t.act.text)}<span class="row-w">${esc(t.act.ago || '')}</span></span>` : ''}</li>${t.kids.length && S.kids[t.id] ? `<li class="row-kids">${kidsHTML(t)}</li>` : ''}`;
+  return `<li class="row"${act ? ' data-act' : ''}${t.unread && live(t) ? ' data-unread' : ''}${S.sel === t.id ? ' aria-current="true"' : ''}>${markOf(t, { press: true })}<button type="button" class="row-t" data-do="show" data-id="${esc(t.id)}">${esc(t.title)}</button>${S.group === 'focus' ? '' : `<span class="k-sr">${NAME[st]}</span>`}${t.unread && live(t) ? '<i class="unread" role="img" aria-label="New activity" title="New activity"></i>' : ''}${k ? `<span class="row-k">${readyArt(k)}</span>` : ''}${t.kids.length ? `<button type="button" class="kb" data-do="kids" data-id="${esc(t.id)}" aria-expanded="${!!S.kids[t.id]}" aria-label="${plural(t.kids.length, 'related item')}" title="Related work">${num(t.kids.length)}${icon('chevron-down')}</button>` : ''}<span class="row-a">${t.snz ? `Back ${esc(whenText(t.snz, D.today))}` : st === 'waiting' && t.waitingOn ? `On ${esc(t.waitingOn)}` : ''}</span>${whenMark(t)}<span class="row-m">${live(t) && t.pri === 'high' ? priMark('high') : ''}</span>${inRow ? order : ''}${live(t) ? `<span class="row-acts">${inRow ? '' : order}${!mine && canPick(t) ? `<button type="button" class="row-snz" data-do="onToday" data-id="${esc(t.id)}" title="Put on today">${icon('sun-bright')}<span>Today</span></button>` : ''}<button type="button" class="row-snz" data-do="snooze" data-id="${esc(t.id)}" data-arg="${nextWorkday(D.today)}|${DAY_START}" title="Snooze until ${dayShort(nextWorkday(D.today))}">${icon('moon')}<span>Snooze</span></button></span>` : ''}${act ? `<span class="row-act"><span class="row-who" title="${esc(t.act.who || t.act.where || '')}">${speakerFace(t.act)}</span>${t.act.logo ? `<span class="row-src">${tool(t.act.logo)}</span>` : ''}${mid(t.act.text)}<span class="row-w">${esc(t.act.ago || '')}</span></span>` : ''}</li>${t.kids.length && S.kids[t.id] ? `<li class="row-kids">${kidsHTML(t)}</li>` : ''}`;
 }
 const PAGE = 50;
 const shown = (key) => S.more[key] || PAGE;
@@ -1280,7 +1390,7 @@ function workBand({ key, label, sign = '', items, closed = false }, folded) {
   const open = !(S.shut[key] ?? (folded && !selected));
   const walk = !closed && items.some(inWalk) ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="walkband" data-arg="${esc(key)}" aria-label="Go through ${esc(label)}">Go through</button>` : '';
   const toggle = foldBtn(`<button type="button" class="bh-fold" data-arg="${esc(key)}" aria-expanded="${open}">${caret}${sign}<span class="bh-n">${esc(label)}</span><span class="soft">${num(items.length)}</span></button>`);
-  const body = foldPanel(open, () => `<ul class="rows" role="list">${items.slice(0, shown(key)).map(closed ? doneRow : row).join('')}</ul>${more(key, items.length)}`);
+  const body = foldPanel(open, () => `<ul class="rows" role="list">${items.slice(0, shown(key)).map(closed ? doneRow : (t, i) => row(t, key === 'work:focus:ready', `${num(i + 1)} of ${num(items.length)}`)).join('')}</ul>${more(key, items.length)}`);
   return `<section class="band">${foldOf('shut', key, open, `<div class="bh">${toggle}${walk}</div>${body}`)}</section>`;
 }
 function workRows(f, bands = bandsOf(scope(f))) {
@@ -1343,7 +1453,7 @@ function renderWork(side) {
     S.phone ? '' : `<div class="nothing">${sideMoment(f, bands)}</div>`;
   return `<div class="k-card sheet listwrap"${t || past ? ' data-open' : ''}${S.listW ? ` style="--list:${S.listW}px"` : ''}>
     <div class="work-column">${list}</div>
-    <div class="split-h" role="separator" aria-orientation="vertical" aria-label="Width of the list" aria-valuemin="30" aria-valuemax="64" aria-valuenow="55" tabindex="0" title="Drag to resize. Double-click to reset."></div>${detail}</div>`;
+    ${separator('list')}${detail}</div>`;
 }
 
 /* ---------- Track progress: one long sheet under the range switch, nine parts one under the other. Each part
@@ -1384,7 +1494,7 @@ function progress() {
 const ROVE = 'data-rove';
 const markAttrs = (first) => ` data-mark tabindex="${first ? 0 : -1}"`;
 /* What is open on the page besides a card: one area's folder, the spotlight's message, the areas past the first few. */
-S.pr = { folder: null, proof: false, more: false };
+S.pr = { folder: null, by: 'area', pick: null, tool: null, from: null, proof: false, more: false };
 
 /* ----- the page's small pieces ----- */
 /** A reward's picture (a level's, a badge's): the set's drawing for it (pup/stickers/, drawn into the page's styles by
@@ -1411,6 +1521,8 @@ const coin = (t, f = 0) => `<span class="coin"${f ? ` data-share style="--f:${sh
 const toolTitle = (t) => { const l = logoLabel(t); return l && l !== t ? l : String(t).split('-').map(capFirst).join(' '); };
 const toolWord = (t) => (t ? toolTitle(t) : 'Elsewhere');
 /** Whether a working day was focused: a green dot, or an amber ring for a scattered one. */
+/** An impact tier as the shelf draws it, small: a plain folder on green with a star (high), on grey (medium), faint with no plate (low), greyed (not rated). The key, the help and the cards all use it. */
+const impSw = (k) => `<span class="imp-sw" data-imp="${k}" aria-hidden="true">${blank('')}${k === 'high' ? drawn('star') : ''}</span>`;
 const fdot = (f) => `<i class="fdot" data-focus="${f.focused ? 'focused' : 'scattered'}"></i>`;
 const focusFacts = (f) => [plural(f.meetings, 'meeting'), `${span(f.free)} free at most`, f.switches === 1 ? '1 switch' : `${num(f.switches)} switches`];
 const focusWords = (f) => { const [met, free, sw] = focusFacts(f); return `${f.focused ? 'Focused' : 'Scattered'}: ${met}, ${free}, ${sw} between areas`; };
@@ -1451,26 +1563,76 @@ const walkToday = () => { const n = todayLeft().length; return n ? btn(`Walk thr
 
 /* ----- 1. the spotlight, or the count; then the areas as folders, with the people on their to-dos ----- */
 /** An area on the rack: its folder, as big as its share of what was done, the faces of who it was with, and under it
- * its name and count, which open the folder in place. The spotlight's area is the folder standing open, the message
- * in it. `at` is the folder's place in the rack, by which its opened panel finds the end of its row. */
+ * its name and count, which open the folder in the drawer (drawerHTML). The spotlight's area is the folder standing open, the
+ * message in it. `at` is the folder's place in the rack. */
 function pocket(a, { first = false, at = 0, top = 1, lead = null } = {}) {
-  const name = a.area || 'No area', n = a.done.length, open = S.pr.folder === a.area;
+  const name = a.area || 'No area', n = a.done.length, open = (S.pr.by === 'area' && S.pr.folder === (a.area || '')) || (S.pr.by === 'project' && S.pr.from?.by === 'area' && S.pr.from.key === (a.area || ''));
   const said = `${name}, ${num(n)} done, ${num(a.open)} open${a.people.length ? `, with ${peopleWords(a.people)}` : ''}`;
   let art = `<span class="pk-f" style="--s:${(0.5 + (0.5 * n) / top).toFixed(2)}">${sticker(a.area)}</span>`;
   if (lead) {
     const j = hasArea(a.area) ? jacket(folderNo(a.area)) : null;
     art = `<span class="jacket" aria-hidden="true">${j ? j.back : ''}<span class="slip">${lead.moved.logo && tool(lead.moved.logo) ? `<span class="tm">${tool(lead.moved.logo)}</span>` : ''}<i></i></span>${j ? j.front : sticker('')}${drawn('star')}</span>`;
   }
-  return `<li class="pocket"${lead ? ' data-big' : ''}${open ? ' data-open' : ''} style="--o6:${Math.floor(at / 6)};--o3:${Math.floor(at / 3)};${inkOf(a.area)}"><button type="button" class="pk-art"${cardAttrs(`folder:${a.area}`, said, first)}>${art}${facesOf(a.people)}</button><button type="button" class="pk-name" data-do="prfolder" data-arg="${esc(a.area)}" aria-expanded="${open}" aria-controls="pr-folder" aria-label="${esc(name)}, ${num(n)} done. ${open ? 'Close' : 'Open'} the folder"><b>${esc(name)}</b><span class="pk-n"><span class="soft">${num(n)}</span>${caret}</span></button></li>`;
+  return `<li class="pocket"${lead ? ' data-big' : ''}${open ? ' data-open' : ''} style="${inkOf(a.area)}"><button type="button" class="pk-art"${cardAttrs(`folder:${a.area}`, said, first)}>${art}${facesOf(a.people)}</button><button type="button" class="pk-name" data-do="prfolder" data-arg="${esc(a.area)}" aria-expanded="${open}" aria-controls="pr-folder" aria-label="${esc(name)}, ${num(n)} done. ${open ? 'Close' : 'Open'} the folder"><b>${esc(name)}</b><span class="pk-n"><span class="soft">${num(n)}</span>${caret}</span></button></li>`;
 }
-/** An area's folder, opened in place: its done to-dos as stickers, done against open, then each to-do a link with who
- * it was with, the day and where it was closed. It is part of the page's flow, so what is under it moves down: a row
- * of the rack for a folder on the rack, a block after the spotlight for the spotlight's own folder (`tag`). */
-function folderPanel(P, at = 0, tag = 'li') {
-  const a = P.areas.find((x) => x.area === S.pr.folder); if (!a) return '';
-  const name = a.area || 'No area', shown = a.done.slice(0, S.more.pf || 8), left = a.done.length - shown.length;
-  const row = (x) => todoLink(x, { lead: x.people?.length ? facesOf(x.people, 2) : tile(x), meta: `<span class="todo-m">${x.impact === 'high' ? drawn('star') : ''}${esc(dayOn(x.day))}${closedIn(x) ? coin(closedIn(x)) : ''}</span>` });
-  return `<${tag} class="opened" id="pr-folder" data-kind="folder" role="region" aria-label="${esc(name)}, opened" style="--o6:${Math.floor(at / 6)};--o3:${Math.floor(at / 3)};${inkOf(a.area)}"><div class="op-h">${sticker(a.area)}<b>${esc(name)}</b>${iconBtn('Close', 'prfolder', '', icon('xmark'), { arg: a.area })}</div><div class="op-sum">${strip(a.done, 12)}<div class="op-meter">${meter([a.done.length, 'Done', GREEN], [a.open, 'Open', GREY])}</div></div><ul class="todo-ls" role="list">${shown.map((x) => `<li>${row(x)}</li>`).join('')}</ul>${left > 0 ? `<p class="op-more">${ghost(`Show ${num(left)} more`, 'more', { arg: 'pf' })}</p>` : ''}${a.open && hasArea(a.area) ? `<p class="op-more">${ghost(`See ${num(a.open)} open in Work`, 'go', { arg: `area:${a.area}` })}</p>` : ''}</${tag}>`;
+function separator(name) {
+  return `<div class="split-h" role="separator" aria-orientation="vertical" aria-label="Width of the ${name}" aria-valuemin="30" aria-valuemax="64" aria-valuenow="55" tabindex="0" title="Drag to resize. Double-click to reset."></div>`;
+}
+const highImpact = (x) => x.impact === 'high';
+const doneMark = () => mark('done'); // the state mark, by a name the panel's own `mark` (an area's or a type's) does not hide
+const todoCount = (n) => `${num(n)} to-do${n === 1 ? '' : 's'}`;
+
+/** What the to-dos in the panel point at, drawn as Work draws a to-do's Related work & links: one row each, its
+ * tool's mark first. Past five, a pill for each tool (they count the pull requests, the documents) and the first eight. */
+const CAP = 8, FOLD = CAP + 2, PILLS_FROM = 6; // a list folds to its first eight only when it holds more than ten
+const folded = (rows, key) => rows.slice(0, S.more[key] || (rows.length > FOLD ? CAP : rows.length));
+function pointsHTML(list) {
+  const seen = new Set(), met = list.flatMap((x) => x.links || []).filter((l) => !seen.has(l.url) && seen.add(l.url)), all = [...met.filter((l) => l.work), ...met.filter((l) => !l.work)];
+  if (!all.length) return '';
+  const by = new Map(); for (const l of all) { const k = l.logo || ''; if (!by.has(k)) by.set(k, []); by.get(k).push(l); }
+  const tools = [...by].sort((p, q) => !p[0] - !q[0] || q[1].length - p[1].length), pick = S.pr.tool != null && by.has(S.pr.tool) ? S.pr.tool : null;
+  const pill = (k, label, n, on, first) => `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="prtool" data-arg="${esc(k)}"${markAttrs(first)} aria-pressed="${on}">${label}<span class="soft">${num(n)}</span></button>`;
+  const pills = all.length >= PILLS_FROM && tools.length > 1 ? `<div class="pills" data-rove role="group" aria-label="Tool">${pill('*', 'All', all.length, pick == null, true)}${tools.map(([k, l]) => pill(k, `${toolOr(k)}${esc(k ? toolTitle(k) : 'Other')}`, l.length, pick === k, false)).join('')}</div>` : '';
+  const rows = pick == null ? all : by.get(pick), shown = folded(rows, 'pl'), left = rows.length - shown.length;
+  return `<section class="sec dr-points"><h3 class="sec-l">Related work &amp; links <span class="soft">${num(all.length)}</span></h3>${pills}<ul class="rels" role="list">${shown.map((l) => relRow(toolOr(l.logo), l.label, null, l.url)).join('')}</ul>${left > 0 ? `<p class="op-more">${ghost(`Show ${num(left)} more`, 'more', { arg: 'pl' })}</p>` : ''}</section>`;
+}
+function drawerHTML(P) {
+  const by = S.pr.by, key = S.pr.folder; if (key == null) return '';
+  const a = by === 'type' ? P.mix.type.find((r) => r.label === key) : by === 'project' ? P.projects.find((r) => r.name === key) : P.areas.find((x) => (x.area || '') === key); if (!a) return '';
+  const other = by === 'type' ? 'area' : 'type', mark = other === 'type' ? typeMark : areaMark, none = other === 'type' ? 'No type' : 'No area';
+  const name = key || (by === 'type' ? 'No type' : 'No area'), open = by === 'type' ? a.open.length : a.open;
+  // the other way of splitting it: the largest first, what has none last
+  const parts = new Map(); for (const x of a.done) { const k = x[other] || ''; if (!parts.has(k)) parts.set(k, []); parts.get(k).push(x); }
+  const groups = [...parts].sort((p, q) => !p[0] - !q[0] || q[1].length - p[1].length), pick = S.pr.pick != null && parts.has(S.pr.pick) ? S.pr.pick : null;
+  const list = pick == null ? a.done.slice() : parts.get(pick), shown = folded(list.sort((a, b) => highImpact(b) - highImpact(a)), 'pf'), left = list.length - shown.length;
+  const pill = (k, label, n, on, first) => `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="prpick" data-arg="${esc(k)}"${markAttrs(first)} aria-pressed="${on}">${label}<span class="soft">${num(n)}</span></button>`;
+  const pills = groups.length > 1 && a.done.length > FOLD ? `<div class="pills" data-rove role="group" aria-label="${other === 'type' ? 'Kind of work' : 'Area'}">${pill('*', 'All', a.done.length, pick == null, true)}${groups.map(([k, l]) => pill(k, `${mark(k)}${esc(k || none)}`, l.length, pick === k, false)).join('')}</div>` : '';
+  const row = (x) => todoLink(x, {
+    lead: `<span class="imp-g" title="${esc(x.impact ? x.impact + ' impact' : 'Not rated')}"${highImpact(x) ? ' data-imp="high" aria-label="High impact"' : ''}>${tile(x)}</span>`,
+    meta: `<span class="todo-m"><span class="dr-face">${facesOf(x.people || [], 1)}</span><span title="${esc(x[other] || none)}">${mark(x[other] || '')}</span><span>${esc(dayOn(x.day))}</span></span>`,
+  });
+  const high = list.filter(highImpact).length;
+  const sum = `<div class="dr-summary"><h3 class="sec-l">Completed to-dos <span class="soft">${num(list.length)}</span></h3>${high ? `<span>${num(high)} high impact</span>` : ''}</div>`; // in words: the star itself stands only on the to-do it belongs to
+  // an area's to-dos stand under the project each belongs to (its heading opens the project), what has none last
+  const sets = new Map(); if (by === 'area') for (const x of list) { const k = x.project || ''; if (!sets.has(k)) sets.set(k, []); sets.get(k).push(x); }
+  const grouped = [...sets.keys()].some(Boolean), tight = list.length > FOLD;
+  // drawn as Work draws a to-do's related work: a heading with its count (which folds it), each to-do on a branch
+  const branch = (x) => todoLink(x, {
+    lead: `<span class="dr-st">${doneMark()}</span>`,
+    meta: `<span class="todo-m" data-star><span class="dr-high"${highImpact(x) ? ` role="img" aria-label="High impact" title="High impact">${drawn('star')}` : '>'}</span><span class="dr-face">${facesOf(x.people || [], 1)}</span><span title="${esc(x[other] || none)}">${mark(x[other] || '')}</span><span>${esc(dayOn(x.day))}</span></span>`,
+  });
+  const groupsHTML = [...sets].sort((p, q) => !p[0] - !q[0] || q[1].length - p[1].length).map(([name, rows]) => {
+    const important = rows.filter(highImpact).length, kind = P.projects.find((r) => r.name === name)?.kind || '', shut = S.pr.shut?.[name] === true;
+    const cut = tight && rows.length > 4 ? S.more.pn && !name ? rows.length : 3 : rows.length, rest = rows.length - cut;
+    const fold = `<button type="button" class="kb" data-do="prfold" data-arg="${esc(name)}" aria-expanded="${!shut}" aria-label="${todoCount(rows.length)}" title="${shut ? 'Show' : 'Hide'} the to-dos">${num(rows.length)}${icon('chevron-down')}</button>`;
+    // said on the heading only while some of its to-dos are out of sight: a to-do in view wears its own star
+    const high = important && (shut || rest > 0) ? `<span class="dr-high">${num(important)} high impact</span>` : '';
+    const under = shut ? '' : `<ul class="todo-ls" role="list">${rows.slice(0, cut).map((x) => `<li>${branch(x)}</li>`).join('')}${rest > 0 ? `<li class="dr-rest">${name ? ghost(`${num(rest)} more`, 'prproject', { arg: name }) : ghost(`Show ${num(rest)} more`, 'more', { arg: 'pn' })}</li>` : ''}</ul>`;
+    return `<div class="dr-group">${name ? `<div class="proj-h"><button type="button" class="proj-o" data-do="prproject" data-arg="${esc(name)}"><b>${esc(name)}</b>${kind ? `<span class="k-chip">${esc(kind)}</span>` : ''}</button>${fold}<span class="grow"></span>${high}${iconBtn(`Open ${name}`, 'prproject', '', icon('chevron-right'), { arg: name })}</div>` : `<div class="proj-h"><span class="proj-o"><b>No project</b></span>${fold}<span class="grow"></span>${high}</div>`}${under}</div>`;
+  }).join('');
+  const head = by === 'type' ? typeMark(key) : by === 'project' ? sticker(a.area) : sticker(key);
+  const back = by === 'project' && S.pr.from ? `<p class="dr-back">${ghost(`← ${S.pr.from.key || 'No area'}`, 'prback')}</p>` : '';
+  return `<aside class="drawer" id="pr-folder" data-kind="${by === 'type' ? 'type' : 'folder'}" data-pane="drawer:${esc(by)}:${esc(key)}" role="region" aria-label="${esc(name)}, opened" style="${by === 'type' ? '' : inkOf(by === 'project' ? a.area : key)}"><div class="op-h">${head}<b>${esc(name)}</b>${by === 'project' && a.kind ? `<span class="k-chip">${esc(a.kind)}</span>` : ''}${iconBtn('Close', 'prshut', '', icon('xmark'))}</div>${back}<section class="sec dr-todos">${sum}${pills}${grouped ? groupsHTML : `${shown.length ? `<ul class="todo-ls" role="list">${shown.map((x) => `<li>${row(x)}</li>`).join('')}</ul>` : '<p class="soft">No completions</p>'}${left > 0 ? `<p class="op-more">${ghost(`Show ${num(left)} more`, 'more', { arg: 'pf' })}</p>` : ''}`}</section>${pointsHTML(list)}${pick == null && open && key && by !== 'project' ? `<p class="op-more">${ghost(`See ${num(open)} open in Work`, 'go', { arg: `${by}:${key}` })}</p>` : ''}</aside>`;
 }
 /** The message behind the spotlight: who said it, where and when, their words, the to-do it was about and the way to
  * the message itself. All of it is the record's (shape.mjs, `moved`). */
@@ -1483,12 +1645,11 @@ function heroHTML(P) {
   if (!n) return pagePart('hero', `<span class="pg-pup" aria-hidden="true"><svg class="pup" viewBox="0 0 32 32" focusable="false"><use href="#m-doze-ball"/></svg></span>${claim('hero', `Nothing done ${R.in} yet`)}${P.open.length ? `<p class="sub">Finish a to-do and it lands here.</p>${walkToday()}` : ''}`); // a still mark: nothing on this page moves unprompted
   const lead = P.spot, mine = lead && P.areas.find((a) => a.area === (lead.area || '')), rest = P.areas.filter((a) => a !== mine);
   const limit = S.pr.more || rest.length <= 6 ? rest.length : 3, shown = rest.slice(0, limit), top = Math.max(1, ...P.areas.map((a) => a.done.length)), named = P.areas.filter((a) => a.area).length;
-  const at = shown.findIndex((a) => a.area === S.pr.folder);
-  const rack = shown.length ? `<ul class="rack" role="list" ${ROVE} aria-label="Done by area. Arrow keys move between the folders.">${shown.map((a, i) => pocket(a, { first: !i, at: i, top })).join('')}${at >= 0 ? folderPanel(P, at) : ''}</ul>` : '';
+  const rack = shown.length ? `<ul class="rack" role="list" ${ROVE} aria-label="Done by area. Arrow keys move between the folders.">${shown.map((a, i) => pocket(a, { first: !i, at: i, top })).join('')}</ul>` : '';
   const more = rest.length > 6 ? `<p class="rack-more"><button type="button" class="k-chip" data-do="prmore" aria-expanded="${!!S.pr.more}">${S.pr.more ? 'Fewer areas' : `${num(rest.length - 3)} more areas`}${caret}</button></p>` : '';
   if (!lead) return pagePart('hero', `${claim('hero', `${num(n)} done${named ? ` in ${plural(named, 'area')}` : ''}`)}${rack}${more}`);
   const m = lead.moved, words = `${m.person.split(' ')[0]}’s message${m.logo ? ` on ${toolTitle(m.logo)}` : ''}`;
-  return pagePart('hero', `<div class="spot"><ul class="rack" role="list" data-solo>${pocket(mine, { first: true, lead })}</ul><div class="spot-say">${claim('hero', esc(m.headline))}<p><button type="button" class="k-chip" data-do="prproof" aria-expanded="${!!S.pr.proof}" aria-controls="pr-proof">${m.logo ? toolMark(m.logo) : ''}${esc(words)}${caret}</button></p></div></div>${S.pr.folder === mine.area ? folderPanel(P, 0, 'div') : ''}${S.pr.proof ? proofPanel(lead) : ''}${rack}${more}`);
+  return pagePart('hero', `<div class="spot"><ul class="rack" role="list" data-solo>${pocket(mine, { first: true, lead })}</ul><div class="spot-say">${claim('hero', esc(m.headline))}<p><button type="button" class="k-chip" data-do="prproof" aria-expanded="${!!S.pr.proof}" aria-controls="pr-proof">${m.logo ? toolMark(m.logo) : ''}${esc(words)}${caret}</button></p></div></div>${S.pr.proof ? proofPanel(lead) : ''}${rack}${more}`);
 }
 
 /* ----- 2. every done to-do, a sticker on a shelf: a column a day, a band for each impact ----- */
@@ -1498,9 +1659,8 @@ function impactHelp() {
     medium: 'It helped a few people or hasn’t landed yet.',
     low: 'Nobody else’s work changed.',
   };
-  const rows = IMPACT.filter(([k]) => meaning[k]).map(([k, label, weight]) => {
-    const dots = [1,2,3].map(i => `<i${i <= weight ? ` data-imp="${k}"` : ''}></i>`).join('');
-    return `<div class="impact-row"><span aria-label="${weight} of 3" role="img">${dots}</span><b>${label}</b><span>${meaning[k]}</span></div>`;
+  const rows = IMPACT.filter(([k]) => meaning[k]).map(([k, label]) => {
+    return `<div class="impact-row">${impSw(k)}<b>${label}</b><span>${meaning[k]}</span></div>`;
   }).join('');
   return picker('impact', 'How impact is estimated', '<span aria-hidden="true">?</span>', `${rows}<hr><p>Fetch estimates impact from what changed for others. Hours don’t count.</p>`, 'impact-help');
 }
@@ -1517,8 +1677,7 @@ const tally = (pairs, kind, words, lead = '') => {
 let shelfUnit = 1;
 function shelfHTML(P, cols = P.shelf.cols) {
   const { tiers } = P.shelf, pane = Math.min(innerWidth - (S.phone ? 0 : 144), 1104), colW = Math.max(0, (pane - (pane < 720 ? 56 : 152)) / Math.min(7, cols.length));
-  const { u, k, cell } = shelfFit(Math.max(1, ...tiers.map((t) => t.max)), colW); shelfUnit = u;
-  const rowsOf = (t) => Math.max(1, Math.ceil(t.max / u / k));
+  const { u, k, cell } = shelfFit(Math.max(1, ...P.shelf.cols.map((c) => c.items.length)), colW); shelfUnit = u; // a day is one stack: the fullest day of the whole range sets the fit, so two shelves of a week share one unit
   let first = true, tilt = 0;
   const one = (c, t, list, j) => {
     const x = list[0], f = first, said = list.length === 1 ? `${x.title}, done ${dayOn(x.day)}, ${byArea(x)}, ${t.label}` : `${plural(list.length, 'to-do')} done ${c.name}, ${t.label}`; first = false;
@@ -1527,9 +1686,9 @@ function shelfHTML(P, cols = P.shelf.cols) {
   const col = (c) => {
     const n = c.items.length, f = c.focus[0], said = c.before ? `${c.title}: before Fetch kept a record` : `${c.title}, ${num(n)} done${!c.week && f ? `. ${focusWords(f)}` : ''}`;
     const foot = c.before ? `<span class="sh-day" title="${esc(said)}"><span>${esc(c.label)}</span><b>–</b></span>` : `<button type="button" class="sh-day"${cardAttrs(`d:${c.key}`, said, false)}><span>${esc(c.label)}</span><b>${num(n)}</b>${f ? fdot(f) : '<i class="fdot"></i>'}</button>`;
-    return `<li class="sh-col"${c.now ? ' data-today' : ''}${c.before ? ' data-before' : ''}>${tiers.map((t) => `<div class="sh-tier" style="--rows:${rowsOf(t)}">${chunk(c.by[t.key], u).map((g, j) => one(c, t, g, j)).join('')}</div>`).join('')}${foot}</li>`;
+    return `<li class="sh-col"${c.now ? ' data-today' : ''}${c.before ? ' data-before' : ''}><div class="sh-stack">${tiers.map((t) => (c.by[t.key].length ? `<div class="sh-tier" data-imp="${t.key}">${chunk(c.by[t.key], u).map((g, j) => one(c, t, g, j)).join('')}</div>` : '')).join('')}</div>${foot}</li>`;
   };
-  return `<div class="shelf" style="--cell:${cell.toFixed(1)}px;--k:${k}"><div class="sh-names" aria-hidden="true">${tiers.map((t) => `<span style="--rows:${rowsOf(t)}">${t.label}</span>`).join('')}</div><ul class="sh-cols" role="list" ${ROVE} aria-label="Done each day by impact, a sticker for ${u > 1 ? `every ${num(u)}` : 'each'}. Arrow keys move between them.">${cols.map(col).join('')}</ul></div>`;
+  return `<div class="shelf" data-stack${k > 1 ? ' data-abreast' : ''} style="--cell:${cell.toFixed(1)}px;--k:${k}"><ul class="sh-cols" role="list" ${ROVE} aria-label="Done each day by impact, a sticker for ${u > 1 ? `every ${num(u)}` : 'each'}. Arrow keys move between them.">${cols.map(col).join('')}</ul></div>`;
 }
 /** Over five weeks a week is a row: a bar in the areas' colours as long as its count (an area's folder on its stretch
  * where the stretch has room for it), the count, and how many mattered. */
@@ -1545,8 +1704,11 @@ function winsHTML(P) {
   const n = P.done.length, { tiers, focus, cols } = P.shelf, top = tiers[0], many = top.key === 'none' ? 'not rated' : `${num(cols.reduce((a, c) => a + c.by[top.key].length, 0))} with ${top.label.toLowerCase()} impact`;
   const words = n === 1 ? (top.key === 'none' ? '1 done, not rated' : `1 done, ${top.label.toLowerCase()} impact`) : P.spot || top.key === 'none' ? `${num(n)} done, ${many}` : capFirst(many);
   const shelf = cols[0]?.week ? weeksHTML(P) : cols.length > 7 ? shelfHTML(P, cols.slice(0, 7)) + shelfHTML(P, cols.slice(7)) : shelfHTML(P);
-  const f = focus.known.length, key = `${f ? `<button type="button" class="fkey"${cardAttrs('focus:focused', `${num(focus.focused)} of ${plural(f, 'working day')} focused`, true)}>${fdot({ focused: true })}${num(focus.focused)} of ${plural(f, 'day')} focused</button>${f > focus.focused ? `<button type="button" class="fkey"${cardAttrs('focus:scattered', `${plural(f - focus.focused, 'working day')} scattered`, false)}>${fdot({ focused: false })}${num(f - focus.focused)} scattered</button>` : ''}` : ''}${shelfUnit > 1 && !cols[0]?.week ? `<span class="unit-key">${blank('')}1 sticker = up to ${num(shelfUnit)} done</span>` : ''}${cols.some((c) => c.before) ? '<span class="unit-key"><i class="hatch"></i>Before Fetch kept a record</span>' : ''}`;
-  return pagePart('wins', `<div class="pg-top"><div class="pg-say">${claim('wins', words, impactHelp())}</div>${tally(P.shelf.tools, 'tool', 'Where it was closed', 'closed in')}</div><div class="pg-pic">${shelf}</div>${key ? `<div class="fkeys" ${ROVE} role="group" aria-label="Focused and scattered days">${key}</div>` : ''}`, { wash: 'grey' });
+  const f = focus.known.length;
+  const impKey = !cols[0]?.week && tiers.some((t) => t.key !== 'none') ? `<span class="key-g" role="group" aria-label="Impact"><span class="key-n">Impact</span>${tiers.map((t) => `<span class="key-i">${impSw(t.key)}${t.label}</span>`).join('')}</span>` : '';
+  const dayKey = f ? `<span class="key-g" role="group" aria-label="Working days"><span class="key-n">Days</span><button type="button" class="fkey"${cardAttrs('focus:focused', `${num(focus.focused)} of ${plural(f, 'working day')} focused`, true)}>${fdot({ focused: true })}${num(focus.focused)} of ${num(f)} focused</button>${f > focus.focused ? `<button type="button" class="fkey"${cardAttrs('focus:scattered', `${plural(f - focus.focused, 'working day')} scattered`, false)}>${fdot({ focused: false })}${num(f - focus.focused)} scattered</button>` : ''}</span>` : '';
+  const key = `${impKey}${dayKey}${shelfUnit > 1 && !cols[0]?.week ? `<span class="unit-key">${blank('')}1 sticker = up to ${num(shelfUnit)} done</span>` : ''}${cols.some((c) => c.before) ? '<span class="unit-key"><i class="hatch"></i>Before Fetch kept a record</span>' : ''}`;
+  return pagePart('wins', `<div class="pg-top"><div class="pg-say">${claim('wins', words, impactHelp())}</div>${tally(P.shelf.tools, 'tool', 'Where it was closed', 'closed in')}</div><div class="pg-pic">${shelf}</div>${key ? `<div class="fkeys" ${ROVE} role="group" aria-label="Key">${key}</div>` : ''}`, { wash: 'grey' });
 }
 
 /* ----- 3. the level and what was earned ----- */
@@ -1654,7 +1816,7 @@ const andMore = (items, n = 2) => (items.length > n ? line(`<span class="soft">a
 /** One done to-do: when, the to-do itself, what it weighed and how long it took, where its work shipped, who it was with. */
 function doneCard(x) {
   const prs = x.prs || [], t = closedIn(x), imp = IMPACT.find(([k]) => k === (x.impact || 'none'))[1];
-  return `${cardHead(`Done ${esc(dayOn(x.day))}`)}${todoLink(x, { lead: tile(x) })}${chips([chip('', `${imp}${x.impact ? ' impact' : ''}`, { tilt: false }), tookWords(x) ? chip('', tookWords(x), { tilt: false }) : '', ...prs.slice(0, 3).map((p) => `<a class="k-chip" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" title="${esc(p.label || '')}">${esc(prName(p))}</a>`), prs.length > 3 ? `<span class="soft">+${num(prs.length - 3)}</span>` : ''].filter(Boolean))}${line(`${hasArea(x.area) ? `${areaMark(x.area)}${esc(x.area)}` : 'No area'}${x.people?.length ? ` · ${facesOf(x.people, 3)}${esc(peopleWords(x.people))}` : ''}`)}${t ? line(`${coin(t)}Closed in ${esc(toolTitle(t))}`) : x.entry ? line(`${coin(x.entry)}Came in from ${esc(toolTitle(x.entry))}`) : ''}`;
+  return `${cardHead(`Done ${esc(dayOn(x.day))}`)}${todoLink(x, { lead: tile(x) })}<p class="pc-l pc-fact">${impSw(x.impact || 'none')}<span>${imp}${x.impact ? ' impact' : ''}${tookWords(x) ? ` · ${tookWords(x) === 'Same day' ? 'done the same day' : `took ${tookWords(x)}`}` : ''}</span></p>${line(`${hasArea(x.area) ? `<span class="pc-lead">${areaMark(x.area)}</span>${esc(x.area)}` : 'No area'}`)}${x.people?.length ? line(`${facesOf(x.people, 3)}${esc(peopleWords(x.people))}`) : ''}${t ? line(`${coin(t)}Closed in ${esc(toolTitle(t))}`) : x.entry ? line(`${coin(x.entry)}Came in from ${esc(toolTitle(x.entry))}`) : ''}${chips([...prs.slice(0, 3).map((p) => `<a class="k-chip" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer" title="${esc(p.label || '')}">${esc(prName(p))}</a>`), prs.length > 3 ? `<span class="soft">+${num(prs.length - 3)}</span>` : ''].filter(Boolean))}`;
 }
 /** One open to-do: how long it has been open, its area, the to-do, and where it stands, in its state's own mark and
  * name, or who it waits on. */
@@ -1668,19 +1830,19 @@ function cardHTML(key) {
   if (!P) return '';
   if (kind === 'folder') {
     const a = P.areas.find((x) => x.area === arg); if (!a) return '';
-    return `${cardHead(breakable(a.area || 'No area'))}${a.people.length ? line(`${facesOf(a.people)}${esc(peopleWords(a.people))}`) : ''}${strip(a.done)}${meter([a.done.length, 'Done', GREEN], [a.open, 'Open', GREY])}${line(btn('Open folder', 'prfolder', '', { variant: 'secondary', size: 's', arg: a.area }))}`;
+    return `${cardHead(breakable(a.area || 'No area'))}${a.people.length ? line(`${facesOf(a.people)}${esc(peopleWords(a.people))}`) : ''}${strip(a.done)}${meter([a.done.length, 'Done', GREEN], [a.open, 'Open', GREY])}${line(btn('Open folder', 'prshow', '', { variant: 'secondary', size: 's', arg: a.area }))}`;
   }
   if (kind === 'k') { const x = P.done.find((y) => y.key === arg); return x ? doneCard(x) : ''; }
   if (kind === 'g') { const [ck, tier, j] = arg.split(':'), c = P.shelf.cols.find((y) => y.key === ck), g = c && chunk(c.by[tier] || [], shelfUnit)[Number(j)]; return g ? `${cardHead(`${plural(g.length, 'to-do')} done ${esc(c.name)}`)}${strip(g)}${links(g)}${andMore(g)}` : ''; }
   if (kind === 'd') {
     const c = P.shelf.cols.find((y) => y.key === arg); if (!c) return '';
-    const parts = IMPACT.map(([k, label]) => [label, c.by[k].length]).filter(([, n]) => n), f = c.focus, list = IMPACT.flatMap(([k]) => c.by[k]);
-    return `${cardHead(`${esc(c.title)} · ${num(c.items.length)} done`)}${list.length ? `${c.week ? strip(list) : strip(list, 5, true)}${chips(parts.map(([label, n]) => chip('', `${num(n)} ${label}`, { tilt: false })))}` : line('<span class="soft">Nothing done</span>')}${c.week ? (f.length ? line(`${fdot({ focused: true })}${num(f.filter((x) => x.focused).length)} of ${plural(f.length, 'day')} focused`) : '') : f[0] ? `<div class="chips pc-facts"><span class="pc-f">${fdot(f[0])}${f[0].focused ? 'Focused' : 'Scattered'}</span>${focusFacts(f[0]).map((w) => chip('', w, { tilt: false })).join('')}</div>` : ''}${links(list)}${andMore(list)}`;
+    const parts = IMPACT.map(([k, label]) => [k, label, c.by[k].length]).filter(([, , n]) => n), f = c.focus, list = IMPACT.flatMap(([k]) => c.by[k]);
+    return `${cardHead(`${esc(c.title)} · ${num(c.items.length)} done`)}${list.length ? `${c.week ? strip(list) : strip(list, 5, true)}<div class="pc-imp">${parts.map(([k, label, n]) => `<span class="key-i">${impSw(k)}${num(n)} ${label}</span>`).join('')}</div>` : line('<span class="soft">Nothing done</span>')}${c.week ? (f.length ? line(`${fdot({ focused: true })}${num(f.filter((x) => x.focused).length)} of ${plural(f.length, 'day')} focused`) : '') : f[0] ? `<p class="pc-l pc-fact"><span class="pc-lead">${fdot(f[0])}</span><span><b>${f[0].focused ? 'Focused' : 'Scattered'}</b> · ${focusFacts(f[0]).join(', ')}</span></p>` : ''}${links(list)}${andMore(list)}`;
   }
   if (kind === 'tool') { const list = (P.shelf.tools.find(([t]) => t === arg) || [])[1] || [], who = [...new Set(list.flatMap((x) => x.people || []))]; return `${cardHead(`Closed in ${esc(toolTitle(arg))} · ${num(list.length)}`)}${strip(list)}${who.length ? line(`${facesOf(who, 6)}`) : ''}${links(list)}${andMore(list)}`; }
   if (kind === 'focus') {
     const want = arg === 'focused', days = P.shelf.focus.known.filter((f) => f.focused === want), on = new Set(days.map((f) => f.day)), list = P.done.filter((x) => on.has(x.day));
-    return `${cardHead(`${plural(days.length, want ? 'focused day' : 'scattered day')}`)}<div class="pc-days">${days.slice(0, 10).map((f) => `<span title="${esc(focusWords(f))}">${fdot(f)}${esc(dayShort(f.day).split(' ').slice(0, 2).join(' '))}</span>`).join('')}</div>${strip(list)}${links(list, 1)}`;
+    return `${cardHead(`${plural(days.length, want ? 'focused day' : 'scattered day')}`)}<div class="pc-days">${days.slice(0, 10).map((f) => `<span title="${esc(focusWords(f))}">${fdot(f)}${esc(dayShort(f.day).split(' ').slice(0, 2).join(' '))}</span>`).join('')}</div>${line(`A day is focused with ${span(FOCUS.free)} or more free of meetings and at most ${num(FOCUS.switches)} switches between areas. Any other working day is scattered.`)}${strip(list)}${links(list, 1)}`;
   }
   if (kind === 'medal') {
     const { lv, pace } = P.win, n = pace ?? P.done.length;
@@ -1697,7 +1859,7 @@ function cardHTML(key) {
   if (kind === 'area' || kind === 'type') {
     const r = P.mix[kind].find((y) => y.label === arg); if (!r) return '';
     const name = r.label || (kind === 'area' ? 'No area' : 'No type'), clear = r.done.length && !r.open.length && r.label, list = r.done.length ? r.done : r.open;
-    return `${cardHead(`${kind === 'area' ? areaMark(r.label) : typeMark(r.label)}<span>${breakable(name)}</span>`)}${meter([r.done.length, 'Done', GREEN], [r.open.length, 'Open', GREY])}${strip(r.done)}${clear ? line(`${drawn('broom')}Nothing left open`) : chips(STATES.filter((k) => r.parts[k]).map((k) => stateChip(k, r.parts[k])))}${links(list, 1, (x) => (x.key ? {} : { lead: pic(stateOf(x)) }))}${r.open.length && r.label ? line(ghost('See it in Work', 'go', { arg: `${kind}:${r.label}` })) : ''}`;
+    return `${cardHead(`${kind === 'area' ? areaMark(r.label) : typeMark(r.label)}<span>${breakable(name)}</span>`)}${meter([r.done.length, 'Done', GREEN], [r.open.length, 'Open', GREY])}${strip(r.done)}${clear ? line(`${drawn('broom')}Nothing left open`) : chips(STATES.filter((k) => r.parts[k]).map((k) => stateChip(k, r.parts[k])))}${links(list, 1, (x) => (x.key ? {} : { lead: pic(stateOf(x)) }))}${r.done.length ? line(btn(`See the ${num(r.done.length)} done`, kind === 'type' ? 'prshowtype' : 'prshow', '', { variant: 'secondary', size: 's', arg: r.label })) : ''}${r.open.length && r.label ? line(ghost('See it in Work', 'go', { arg: `${kind}:${r.label}` })) : ''}`;
   }
   if (kind === 'src') { const list = (P.came.tools.find(([t]) => (t ?? '') === arg) || [])[1] || [], asked = list.filter((x) => x.origin === 'asked').length, own = list.filter((x) => x.origin === 'self-started').length; return `${cardHead(`${esc(toolWord(arg || null))} · ${num(list.length)} came in`)}${meter([asked, 'Asked of you', 'var(--ls-neutral-9)'], [own, 'You started', GREY])}${links(list, 2, (x) => ({ lead: x.key ? tile(x) : pic(stateOf(x)) }))}${andMore(list)}`; }
   if (kind === 'origin') { const list = P.came.origins[arg] || [], words = { asked: 'Asked of you', own: 'You started', unknown: 'Unknown who started it' }[arg]; return `${cardHead(`${words} · ${num(list.length)}`)}${line(toolRow(byEntry(list)))}${links(list, 2, (x) => ({ lead: x.key ? tile(x) : pic(stateOf(x)) }))}${andMore(list)}`; }
@@ -1831,8 +1993,8 @@ document.addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || S.view !== 'progress') return;
   if (cardFor) { hideCard(true); e.stopImmediatePropagation(); return; }
-  const panel = e.target.closest?.('.opened');
-  if (panel) { const proof = panel.dataset.kind === 'proof', area = S.pr.folder; e.stopImmediatePropagation(); if (proof) RUN.prproof(); else RUN.prfolder(area); focusSoon(proof ? '[data-do="prproof"][aria-controls]' : `.pk-name[data-arg="${CSS.escape(area)}"]`); }
+  if (e.target.closest?.('.opened[data-kind="proof"]')) { e.stopImmediatePropagation(); RUN.prproof(); focusSoon('[data-do="prproof"][aria-controls]'); return; }
+  if (S.pr.folder != null && !e.target.closest?.('ui-popover-content,ui-dialog-content,ui-menu-content')) { e.stopImmediatePropagation(); RUN.prshut(); }
 }, true);
 document.addEventListener('scroll', (e) => {
   if (e.target.classList?.contains('prog')) prTop = e.target.scrollTop; // where the sheet is, for coming back to it (afterProgress)
@@ -1842,6 +2004,27 @@ addEventListener('resize', () => { if (cardFor) seatCard(); });
 
 /** What opened in place comes in once, on the press that opened it (never on a redraw), and is brought into view when
  * it would end below the sheet's foot. */
+/** Hold the source at its screen position as the progress column reflows. */
+function drawer(by, key) {
+  const was = S.pr.folder != null, same = was && S.pr.by === by && S.pr.folder === key;
+  const source = same && S.pr.from ? S.pr.from : { by, key };
+  const id = CSS.escape(source.key), selector = source.by === 'type' ? `[data-card="type:${id}"]` : `.pk-name[data-arg="${id}"]`;
+  const top = document.querySelector(selector)?.getBoundingClientRect().top;
+  Object.assign(S.pr, { folder: same ? null : key, by, pick: null, tool: null, from: null, shut: null }); delete S.more.pf; delete S.more.pl; delete S.more.pn; hideCard(); render();
+  const el = $('pr-folder'), anchor = document.querySelector(selector), sheet = anchor?.closest('.prog');
+  if (sheet && top != null) {
+    const box = sheet.getBoundingClientRect(), r = anchor.getBoundingClientRect();
+    const bottom = S.phone ? (el || document.querySelector('.tray'))?.getBoundingClientRect().top ?? box.bottom : box.bottom;
+    const art = anchor.closest('.pocket')?.querySelector('.pk-art');
+    const start = art?.getBoundingClientRect().top ?? r.top;
+    sheet.scrollTop += r.top - Math.max(box.top + 8, Math.min(Math.max(top, box.top + r.top - start + 8), bottom - r.height - 12));
+  }
+  if (el && !was && S.phone && !keyed()) {
+    const ms = duration('large');
+    if (ms) el.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: ms, easing: easing('large') });
+  }
+  if (keyed()) focusSoon(el ? '#pr-folder .k-button' : selector);
+}
 function unfold(id) {
   const el = $(id), sheet = document.querySelector('.prog'); if (!el || !sheet) return;
   // every read first (the timings, then the places), then the writes
@@ -1853,9 +2036,9 @@ function unfold(id) {
 /** Before the record has a single day: one place for the whole page, no pictures of nothing and no counts from before. */
 const firstDay = () => `<div class="pr-first">${empty('peek', 'Fetch starts counting today', 'Finish a to-do and it lands here as a sticker.', { cls: 'win-empty', small: true, actions: walkToday() })}</div>`;
 function renderProgress() {
-  prBack = !document.querySelector('.sheet.prog'); // drawn after another view (read before anything is written)
+  prBack = !document.querySelector('.report>.prog,.sheet.prog'); // drawn after another view (read before anything is written)
   const P = PG = progress(), n = P.done.length;
-  if (S.pr.folder != null && !P.areas.some((a) => a.area === S.pr.folder)) S.pr.folder = null;
+  if (S.pr.folder != null && !(S.pr.by === 'type' ? P.mix.type.some((r) => r.label === S.pr.folder && r.done.length) : S.pr.by === 'project' ? P.projects.some((r) => r.name === S.pr.folder) : P.areas.some((a) => (a.area || '') === S.pr.folder))) S.pr.folder = null;
   if (!P.spot) S.pr.proof = false;
   const ranges = `<div class="range-list" data-rove role="group" aria-label="Range">${rangeChoices()}</div>`;
   const dates = period(WEEK);
@@ -1865,8 +2048,9 @@ function renderProgress() {
   // comparison until there is an earlier day to compare with.
   if (!P.start || (P.opening && !n)) return `${head}<div class="k-card sheet prog" data-pane="progress">${firstDay()}</div>`;
   const wins = n ? winsHTML(P) + awardsHTML(P) + speedHTML(P) : '';
-  return `${head}
-<div class="k-card sheet prog" data-pane="progress">${heroHTML(P)}${wins}${P.opening ? '' : compareHTML(P) + arriveHTML(P) + (P.pile.from < P.pile.points.length - 1 ? pileHTML(P) : '') + boardHTML(P) + oldHTML(P)}</div>`;
+  const panel = drawerHTML(P);
+  return `${head}<div class="k-card sheet listwrap report"${panel ? ' data-open' : ''}${S.listW ? ` style="--list:${S.listW}px"` : ''}>
+<div class="prog" data-pane="progress">${heroHTML(P)}${wins}${P.opening ? '' : compareHTML(P) + arriveHTML(P) + (P.pile.from < P.pile.points.length - 1 ? pileHTML(P) : '') + boardHTML(P) + oldHTML(P)}</div>${panel ? separator('report') + (S.phone ? '<div class="scrim" data-do="prshut" aria-hidden="true"></div>' : '') + panel : ''}</div>`;
 }
 /* The view's one moment, after it is drawn: a sticker lands only the first time it is seen, ever (the stickers seen
    and each range's level are kept with the person's settings, `winSeen`), so opening the page again moves nothing.
@@ -1884,7 +2068,7 @@ function keptWin() { if (winSeen) return; const k = SRC.pref('winSeen'); winSeen
 function lateWin() { const k = SRC.pref('winSeen'); if (!winSeen || !k) return; for (const key of k.keys || []) winSeen.add(key); winLevel = { ...(k.levels || {}), ...winLevel }; }
 const LAND = 22, LAND_MAX = 240, OVERLAP = 80; // between two stickers landing, the most the landing waits for the last, and how far the medal's tip starts before the last settles
 function afterProgress() {
-  if (prBack) { prBack = false; const sheet = document.querySelector('.sheet.prog'); if (sheet && prTop) sheet.scrollTop = prTop; }
+  if (prBack) { prBack = false; const sheet = document.querySelector('.report>.prog,.sheet.prog'); if (sheet && prTop) sheet.scrollTop = prTop; }
   // a card that was up when the page was drawn again finds its object again, or goes
   if (cardFor) { const again = document.querySelector(`.prog [data-card="${CSS.escape(cardFor.dataset.card)}"]`); if (again) showCard(again, cardPinned); else hideCard(); }
   keptWin();
@@ -2180,7 +2364,7 @@ function renderParts() {
 <section class="list"><h2>A row</h2>${spec.filter(([label]) => label).map(([label, t]) => one(label, t)).join('')}${part('Done', rows(`<li class="row" data-done>${mark('done')}<span class="row-t">Ship the profile cards</span><span class="row-a">Shipped to everyone</span><span class="row-w">Today</span></li>`))}</section>
 <section class="list"><h2>Headings in the list</h2>${part('By focus: the late flag, the today sun, then each state’s box', `<div class="bands-x">${head('Late or due today', 3, signOf({ by: 'focus', id: 'due' }))}${head('Ready or planned today', 7, signOf({ by: 'focus', id: 'ready' }))}${head('In flight', 3, signOf({ by: 'focus', id: 'flight' }))}</div>`)}${part('By priority: the bars at their level', `<div class="bands-x">${['high', 'medium', 'low'].map((k, i) => head(PRI[k], [2, 9, 4][i], signOf({ by: 'priority', id: k }))).join('')}</div>`)}${part('By status: the heading wears its state’s box', `<div class="bands-x">${head('Not started', 14, pic('todo'))}${head('In flight', 7, pic('flight'))}${head('Waiting', 8, pic('waiting'))}${head('Maybe', 5, pic('maybe'))}</div>`)}${part('By area', head('Design system', 6, `<span class="bh-s">${areaMark('Design system')}</span>`))}${part('By type', head('Review', 4, `<span class="bh-s">${typeMark('Review')}</span>`))}${part('By person', head('Mo', 3, `<span class="bh-s">${face('Mo')}</span>`))}${part('Folded', head('Snoozed', 2, pic('snz'), true))}${part('Done', head('Done in the last 7 days', 16, pic('done'), true))}</section>
 <section><h2>Stickers and chips</h2>${part('What is ready, on a row', `<div class="wrap">${Object.keys(RS).map((k) => `<span class="row-k">${readyArt(k)}</span>`).join('')}</div>`)}${part('Due', `<div class="wrap">${chip('', 'Due today', { tilt: false })}${chip('', 'Due Tue 1 Dec', { tint: 'danger', tilt: false })}</div>`)}${part('Areas, each its folder', `<div class="wrap">${['Planning', 'Design system', 'Dashboard', 'Website', 'Hiring', 'Help centre'].map(areaMark).join('')}</div>`)}</section>
-<section><h2>Track progress</h2>${(() => { const P = partProgress(); return `${part('The shelf: a sticker for each to-do done, a column a day, a band for each impact, a star on what mattered', `<div class="prog part-prog"><div class="pg-pic">${shelfHTML(P)}</div></div>`)}${part('The level, and what was earned', `<div class="prog part-prog">${awardsHTML(P)}</div>`)}${part('Open by state: a folder a to-do, its days open written on it', `<div class="prog part-prog">${boardHTML(P)}</div>`)}${part('Open over a week: a calendar page a to-do', `<div class="prog part-prog">${oldHTML(P)}</div>`)}`; })()}</section>
+<section><h2>Track progress</h2>${(() => { const P = partProgress(); return `${part('The shelf: a sticker for each to-do done, a stack a day from the line up by impact, a star on what mattered', `<div class="prog part-prog"><div class="pg-pic">${shelfHTML(P)}</div></div>`)}${part('The level, and what was earned', `<div class="prog part-prog">${awardsHTML(P)}</div>`)}${part('Open by state: a folder a to-do, its days open written on it', `<div class="prog part-prog">${boardHTML(P)}</div>`)}${part('Open over a week: a calendar page a to-do', `<div class="prog part-prog">${oldHTML(P)}</div>`)}`; })()}</section>
 <section class="choice-states"><h2>List controls</h2>
 ${part('Show as pills', `<div class="choice-tree">${choice('checkbox','data-mixed',false,'Groupings')}<div>${choice('checkbox','',true,'Focus')}${choice('checkbox','',false,'Area')}${choice('checkbox','disabled',true,'Person')}</div></div>`)}
 ${part('Order', `<div class="wrap">${choice('radio','name="sample"',true,'Smart')}${choice('radio','name="sample"',false,'Priority')}${choice('radio','name="sample" disabled',false,'Unavailable')}</div>`)}</section>
@@ -2211,7 +2395,7 @@ ${sec('Tools', `<div class="set-g">${SET_TOOLS.filter((t) => tool(t)).map((t) =>
 /* The kit owns filtering, keyboard selection and the dialog. Only build the full index after typing. */
 function commandItems(typed) {
   const group = (label, items) => ({ type: 'group', label, items });
-  const today = todayLeft().sort(byDay), open = DB.items.filter(live);
+  const today = todayLeft().sort(todayOrder), open = DB.items.filter(live);
   const hints = D ? [num(open.length) + ' open', TODAY.key > D.readTo ? 'Not read yet' :
     span(DAY_END - DAY_START - busyMinutes(occupied(TODAY), DAY_START, DAY_END)) + ' free ' + (TODAY.key === D.today ? 'today' : TODAY.short),
     num(doneList().length) + ' ' + rangeNow().done] : [];
@@ -2860,7 +3044,7 @@ const RUN = {
   togroup: (a) => { glance(false); S.fetched = false; S.shut[a] = false; render(); document.querySelector(`ui-collapsible[data-fold="shut"][data-key="${CSS.escape(a)}"]`)?.closest('.band')?.scrollIntoView({ block: 'start' }); if (keyed()) focusSoon(`.bh-fold[data-arg="${CSS.escape(a)}"]`); },
   poolgroup: a => { S.poolByChosen = true; S.poolBy = a; render(); },
   range: (a) => {
-    if (RANGES[a] && a !== S.range) { S.range = a; S.pr = { folder: null, proof: false, more: false }; delete S.more.pf; prTop = 0; SRC.setPref('range', a); setRange(); }
+    if (RANGES[a] && a !== S.range) { S.range = a; S.pr = { folder: null, by: 'area', pick: null, tool: null, from: null, proof: false, more: false }; delete S.more.pf; delete S.more.pl; delete S.more.pn; prTop = 0; SRC.setPref('range', a); setRange(); }
     render(); if (keyed()) focusSoon('[data-menu="ranges"]');
   },
   week: (a) => {
@@ -2887,9 +3071,20 @@ const RUN = {
     RUN.view('work'); Object.assign(S, { sel: key, cur: null }); render(); focusSoon('#card-title');
   },
   walkold: () => walk('Open more than a week', (PG || progress()).old.map((x) => x.t).filter(inWalk)),
-  // Track progress: an area's folder opens in place under its row (pressed again, it closes), the spotlight's message
+  // Track progress: an area's folder, or a kind of work, opens in the drawer (pressed again, it closes), the spotlight's message
   // under the claim, the areas past the first few in the rack. A press from the keyboard takes focus into what opened.
-  prfolder: (a) => { S.pr.folder = S.pr.folder === a ? null : a; delete S.more.pf; hideCard(); render(); unfold('pr-folder'); if (keyed()) focusSoon(S.pr.folder === a ? '#pr-folder .k-button' : `.pk-name[data-arg="${CSS.escape(a)}"]`); },
+  // an area's name opens its folder, and closes it when it (or a project opened from it) is the one standing open
+  prfolder: (a) => (S.pr.by === 'project' && S.pr.from?.by === 'area' && S.pr.from.key === a ? drawer('project', S.pr.folder) : drawer('area', a)),
+  // from a card: open it, never close what is already open
+  prshow: (a) => { if (S.pr.by === 'area' && S.pr.folder === a) hideCard(); else drawer('area', a); },
+  prshowtype: (a) => { if (S.pr.by === 'type' && S.pr.folder === a) hideCard(); else drawer('type', a); },
+  prtype: (a) => drawer('type', a),
+  prproject: (a) => { const from = { by: S.pr.by, key: S.pr.folder }; Object.assign(S.pr, { folder: a, by: 'project', pick: null, tool: null, from }); delete S.more.pf; delete S.more.pl; delete S.more.pn; render(); if (keyed()) focusSoon('#pr-folder .dr-back .k-button'); },
+  prback: () => { const f = S.pr.from; if (!f) return; const left = `#pr-folder .proj-o[data-arg="${CSS.escape(S.pr.folder ?? '')}"]`; Object.assign(S.pr, { folder: f.key, by: f.by, pick: null, tool: null, from: null }); delete S.more.pf; delete S.more.pl; delete S.more.pn; render(); if (keyed()) focusSoon(document.querySelector(left) ? left : '#pr-folder .proj-o'); },
+  prshut: () => drawer(S.pr.by, S.pr.folder),
+  prtool: (a) => { S.pr.tool = a === '*' ? null : a; delete S.more.pl; render(); if (keyed()) focusSoon('#pr-folder .dr-points .pills [aria-pressed="true"]'); },
+  prfold: (a) => { S.pr.shut = { ...(S.pr.shut || {}), [a]: !S.pr.shut?.[a] }; render(); if (keyed()) focusSoon(`#pr-folder .kb[data-arg="${CSS.escape(a)}"]`); },
+  prpick: (a) => { S.pr.pick = a === '*' ? null : a; delete S.more.pf; delete S.more.pl; delete S.more.pn; render(); if (keyed()) focusSoon('#pr-folder .dr-todos .pills [aria-pressed="true"]'); },
   prproof: () => { S.pr.proof = !S.pr.proof; render(); unfold('pr-proof'); if (keyed()) focusSoon(S.pr.proof ? '#pr-proof .k-button' : '[data-do="prproof"][aria-controls]'); },
   prmore: () => { S.pr.more = !S.pr.more; if (!S.pr.more) S.pr.folder = null; render(); if (keyed()) focusSoon('[data-do="prmore"]'); },
   area: (a) => { Object.assign(S, { view: 'work', area: a, chunk: null, sel: null, cur: null, fetched: false, group: lists.work.first }); render(); scrollTo(0, 0); $('view').scrollTop = 0; },
@@ -2897,9 +3092,9 @@ const RUN = {
   search: openSearch, undo: () => changes.undo(),
   shortwalk: key => {
     const { label, matches } = shortWalks[key];
-    walk(label, todayLeft().filter(matches).sort(byDay));
+    walk(label, todayLeft().filter(matches).sort(todayOrder));
   },
-  today: () => walk('Today', todayLeft().sort(byDay)),
+  today: () => walk('Today', todayLeft().sort(todayOrder)),
   nav: () => { S.navShut = !S.navShut; SRC.setPref('navShut', S.navShut); hideTip(); render(); },
   // Keep the grouping and the position in the unfiltered list. A second press clears the filter.
   deliverykind: a => RUN.fetched(a),
@@ -2924,9 +3119,13 @@ const RUN = {
   },
   close: () => closeCard(),
   unsearch: () => { $('cmdk').open = false; },
-  more: (a) => { S.more[a] = shown(a) + PAGE; render(); },
+  // the panel's own lists (pf, pl, pn) open whole; the others a page more
+  more: (a) => { const mine = { pf: '.dr-todos .todo-ls>li', pl: '.dr-points .rels>li', pn: '.dr-group:last-child .todo-ls>li' }[a], had = mine ? document.querySelectorAll(`#pr-folder ${mine}`).length : 0; S.more[a] = mine ? Infinity : shown(a) + PAGE; render(); if (mine && keyed()) focusSoon(`#pr-folder ${mine}:nth-child(${had}) :is(a,button)`); },
   send: (a, id) => sendNow(id), draft: (a, id) => saveDraft(id),
   kids: (a, id) => { S.kids[id] = !S.kids[id]; render(); },
+  onToday: (a, id) => { const t = item(id); if (!t || !canPick(t)) return; const card = !!document.activeElement?.closest?.('#card'); HAND = [...todayIds().filter((x) => x !== id), id]; PICK.add(id); keepToday(); toast('On today, last in your order'); render(); todayFocus(id, card ? '#card [data-do="offToday"]' : `[data-menu="order:${CSS.escape(id)}"]`); },
+  offToday: (a, id) => { const card = !!document.activeElement?.closest?.('#card'); PICK.delete(id); HAND = HAND.filter((x) => x !== id); keepToday(); render(); todayFocus(id, card ? '#card [data-do="onToday"]' : `.row-t[data-id="${CSS.escape(id)}"]`); },
+  orderTop: (a, id) => moveToday(id, 0), orderUp: (a, id) => moveToday(id, 'up'), orderDown: (a, id) => moveToday(id, 'down'),
   fold: (a) => { S.open[a] = !S.open[a]; render(); },
   main: (a, id) => main(id), agent: (a, id) => agent(id),
   wake: (a, id) => change(id, 'Awake now', edit.wake),
@@ -3185,7 +3384,7 @@ render();
 // Every redraw the page starts on its own (new data, late preferences) goes through renderFree: while the person is
 // typing or choosing (a field in focus, a menu, the planner, a popover or the search open, a drag under way) the data is
 // taken in at once but the redraw waits, so it never empties a field, moves the focus or closes a menu under them.
-const busy = () => !!(document.activeElement?.closest?.('input, textarea, [contenteditable]') || document.querySelector('ui-menu[data-open], ui-popover-content[data-open]:not(#keys), ui-menu-content:not([hidden])') || planner.open || $('cmdk').open || grip || splitDrag || pull);
+const busy = () => !!(document.activeElement?.closest?.('input, textarea, [contenteditable]') || document.querySelector('ui-menu[data-open], ui-popover-content[data-open]:not(#keys), ui-menu-content:not([hidden])') || planner.open || $('cmdk').open || grip || splitDrag || pull || rowMove);
 /** What names a control across a redraw: its id, what it does and to which to-do, the group it folds, the menu it
  * opens, where it links to. Null for one with no name of its own. */
 function nameOf(el) {
@@ -3229,7 +3428,7 @@ SRC.start({
   adopt: (d) => { adopt(d); renderFree(); },
   status: (s) => { if (s?.kind === 'note' || s?.kind === 'ok') { if (D) say(s); return; } S.status = s; if (!D) render(); else if (s?.kind === 'error') say(s); asOf(); },
   // preferences read late: the theme at once; the redraw they need waits while the person types or chooses
-  prefs: () => { readLists(); Object.assign(S.shut, SRC.pref('shut') || {}); if (D) Object.assign(S.shut, oldFolds(S.shut, DB.items)); keptTheme(); keptRange(); lateWin(); if (SRC.pref('navShut') != null) S.navShut = SRC.pref('navShut') !== false; const w = Number(SRC.pref('listW')); if (w > 0) S.listW = w; if (D) renderFree(); },
+  prefs: () => { readLists(); readToday(); Object.assign(S.shut, SRC.pref('shut') || {}); if (D) Object.assign(S.shut, oldFolds(S.shut, DB.items)); keptTheme(); keptRange(); lateWin(); if (SRC.pref('navShut') != null) S.navShut = SRC.pref('navShut') !== false; const w = Number(SRC.pref('listW')); if (w > 0) S.listW = w; if (D) renderFree(); },
   // the data is taken down (the last visit's copy, when Notion's door turns out closed): the page says why, as before a first read
   drop: (s) => { planner.close(); $('cmdk').open = false; D = null; setDB({ items: [] }); S.cur = S.sel = null; S.status = s; render(); asOf(); },
   asOf,

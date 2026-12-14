@@ -349,17 +349,17 @@ async function runSuiteOnce(browser, baseUrl, profile, { throttle, traceDir }) {
 
   // --- 16. Scroll Track progress end to end ---
   await recCont('scroll-progress', async () => {
-    const box = await page.locator('.sheet.prog').boundingBox();
+    const box = await page.locator('.report>.prog').boundingBox();
     if (!box) return;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    const total = await page.evaluate(() => { const el = document.querySelector('.sheet.prog'); return el ? el.scrollHeight - el.clientHeight : 0; });
+    const total = await page.evaluate(() => { const el = document.querySelector('.report>.prog'); return el ? el.scrollHeight - el.clientHeight : 0; });
     const steps = 16;
     const delta = Math.max(80, Math.ceil(total / steps));
     for (let i = 0; i < steps; i++) {
       await page.mouse.wheel(0, delta);
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(r)));
     }
-    await page.evaluate(() => { const el = document.querySelector('.sheet.prog'); if (el) el.scrollTop = 0; });
+    await page.evaluate(() => { const el = document.querySelector('.report>.prog'); if (el) el.scrollTop = 0; });
   }, { saveTracePath: traceFor('scroll-progress') });
 
   // --- 17. Hover along chart marks in Track progress (desktop only) ---

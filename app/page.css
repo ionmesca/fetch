@@ -117,7 +117,7 @@ html,.side,.f-body,.cal,.ago,.bands,.stage,.pool,.index,.sheet,.keys{scrollbar-w
   .blk:hover .grip::after{opacity:1;transition-duration:var(--ls-hover-in)}
   .nav-i:hover:not([aria-current="page"]),.ix:hover:not([aria-current="true"]),.upnext:hover,.snz-pick:hover{background:var(--ls-quiet);transition-duration:var(--ls-hover-in)}
   .row:hover:not([aria-current="true"]){--fill:var(--row-bg)}
-  .row-snz:hover{color:var(--ls-neutral-10);background:var(--ls-quiet-strong)}
+  .row-snz:hover,.row-grip:hover{color:var(--ls-neutral-10);background:var(--ls-quiet-strong)}
   :is(.bands,.bands-x) .bh:hover{background:var(--ls-quiet-strong)}
   :is(.side,.f-body,.bands,.stage,.pool,.index,.cal,.sheet):hover{scrollbar-color:var(--ls-neutral-7) transparent}
   /* What is not needed until the pointer is there: a row's snooze, the tick a mark would become. */
@@ -496,10 +496,8 @@ ui-popover-content.options:is([data-options=dates],[data-options=ranges]){inline
 .pick.impact-help{justify-content:center;inline-size:var(--ls-space-xl);padding:0}
 .impact-help span{display:grid;place-items:center;inline-size:var(--ls-leading-s);block-size:var(--ls-leading-s);border:var(--ls-border-m) solid currentColor;border-radius:var(--ls-radius-full);color:var(--ls-neutral-8);font-size:var(--ls-text-xs);font-weight:var(--ls-weight-heavy)}
 ui-popover-content.options[data-options="impact"]{padding:var(--ls-space-m);gap:var(--ls-space-s);inline-size:min(calc(7 * var(--ls-space-xxl)),100vw - var(--ls-space-m))}
-.impact-row{display:grid;grid-template-columns:auto 8ch 1fr;gap:var(--ls-space-s)}
-.impact-row span:first-child{display:flex;gap:var(--ls-space-xxs);align-items:center;block-size:var(--ls-leading-s)}
-.impact-row i{inline-size:var(--ls-space-s);block-size:var(--ls-space-s);border-radius:var(--ls-radius-full);box-shadow:inset 0 0 0 var(--ls-border-s) var(--ls-neutral-7)}
-.impact-row i[data-imp="high"]{box-shadow:none}
+.impact-row{display:grid;grid-template-columns:auto 8ch minmax(0,1fr);gap:var(--ls-space-s);align-items:start}
+.impact-row :is(b,span:last-child){padding-block-start:calc((var(--ls-space-l) - var(--ls-leading-s)) / 2)}
 .options p{margin:0;color:var(--ls-neutral-9)}
 @media (min-width:641px) and (max-width:900px){
   .vh.merged{gap:var(--ls-space-xs)}
@@ -582,7 +580,7 @@ ui-menu-item[aria-current="true"]>.ico{margin-inline-start:auto}
 /* ---------- Work: bands that fold, a row pressed as a whole, related work nested ---------- */
 /* The list keeps one width, with the opened to-do (or nothing yet) beside it. The line between them drags
    (kit gap: a splitter); main.js keeps the width as --list. */
-.app .sheet.listwrap{display:grid;grid-template-columns:clamp(max(30%,min(100%,calc(7 * var(--ls-space-xxl)))),var(--list,55%),64%) 0 minmax(0,1fr);align-items:start}
+.app .sheet.listwrap{display:grid;--columns:clamp(max(30%,min(100%,calc(7 * var(--ls-space-xxl)))),var(--list,55%),64%) 0 minmax(0,1fr);grid-template-columns:var(--columns);align-items:start}
 .split-h{position:relative;z-index:2;align-self:stretch;inline-size:var(--ls-space-m);margin-inline-start:calc(var(--ls-space-m) / -2);cursor:col-resize;touch-action:none;outline:none}
 .split-h::after{content:"";position:absolute;inset-block:0;inset-inline-start:calc(50% - var(--ls-border-s) / 2);inline-size:var(--ls-border-s);background:var(--hairline);transition:background-color var(--ls-hover-out),inline-size var(--ls-hover-out)}
 .split-h:is([data-drag],:focus-visible)::after{inset-inline-start:calc(50% - var(--ls-border-l) / 2);inline-size:var(--ls-border-l);background:var(--ls-neutral-8)}
@@ -718,6 +716,23 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .row-acts:dir(rtl){background:linear-gradient(to left,transparent,var(--row-bg) var(--ls-space-xl))}
 .row-snz{--k-font:var(--ls-text-xs);display:inline-flex;align-items:center;gap:var(--ls-space-xxs);min-block-size:var(--ls-space-l);padding:0 var(--ls-space-xs);border:0;border-radius:calc(var(--ls-space-l) * var(--ls-pill-share) / 2);background:none;color:var(--ls-neutral-9);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);font-weight:var(--ls-weight-medium);cursor:pointer}
 .row-snz:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
+/* Today's order by hand (main.js, orderGrip): a row's grip sits with its other actions, there with the pointer; on a
+   phone it is the row's last thing. The row being moved rides above the rest, which slide to make its place. */
+/* The actions' fade is not in the way of the title under it: only the buttons take the pointer. */
+.row-acts{pointer-events:none}
+.row-acts>*{pointer-events:auto}
+.row-order{display:contents}
+.row-grip{position:relative;z-index:1;flex:none;display:inline-flex;align-items:center;justify-content:center;min-block-size:var(--tap,var(--ls-space-l));min-inline-size:var(--tap,var(--ls-space-l));padding:0;border:0;border-radius:calc(var(--ls-space-l) * var(--ls-pill-share) / 2);background:none;color:var(--ls-neutral-8);cursor:grab;touch-action:none}
+.row-grip .ico{--k-icon:var(--ls-leading-s)}
+.row-grip:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
+.rows[data-sorting]{cursor:grabbing;user-select:none}
+.rows[data-sorting] .row-kids{display:none}
+.rows[data-sorting] .row{transition:transform 160ms cubic-bezier(.23,1,.32,1)}
+.rows[data-sorting] .row[data-moving]{z-index:2;transition:none;--fill:var(--ls-neutral-1);box-shadow:var(--ls-shadow-s)}
+.rows[data-sorting] .row[data-moving] .row-acts{display:flex;opacity:1}
+.rows[data-sorting] .row-grip{cursor:grabbing}
+@media (prefers-reduced-motion:reduce){.rows[data-sorting] .row{transition:none}}
+.row-due[data-suggested]{color:var(--ls-neutral-8)}
 /* A narrow list keeps the title, the state, what is ready and the signs; faces, activity and the hover action step aside. */
 @container list (max-width:720px){
   .row :is(.row-m:empty,.row-due:empty){display:none}
@@ -735,7 +750,7 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
    app's: its text sizes, spacing, corners, fills on hover and press, its float surface for the card, its timings.
    An object's hover is a lift (transform only, the kit's duration and ease), so a fast pointer retargets it. */
 .prog{container:prog/inline-size;--paper:var(--ls-neutral-3);--edge:var(--ls-neutral-7)}
-.app .sheet.prog{display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;font-variant-numeric:tabular-nums}
+.app :is(.report>.prog,.sheet.prog){min-inline-size:0;min-block-size:0;block-size:100%;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;font-variant-numeric:tabular-nums}
 /* The sheet itself scrolls, and a card's two rim layers (::before, ::after, a sheet tall) would scroll with what is
    in it, a faint line through the page: this one sheet goes without them. Its head, shadow and corners are as ever. */
 .app .sheet.prog::before,.app .sheet.prog::after{content:none}
@@ -777,7 +792,8 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .art{--lift:drop-shadow(0 1px 1px color-mix(in srgb,#000 18%,transparent))}
 :is(.medal,.k-chip-sticker,.bdg,.tile,.pk-f,.jacket,.op-h,.pc-l)>.art{filter:var(--lift)}
 .tm{display:inline-grid;place-items:center;flex:none;inline-size:1em;block-size:1em;line-height:0;vertical-align:-.125em}
-.tm>svg{inline-size:100%;block-size:100%}
+/* the kit's logo carries the margin that seats it on a line of text; in its own box it has none, or it sits low */
+.tm>svg{inline-size:100%;block-size:100%;margin:0}
 /* A done to-do's sticker (kit gap): its area's folder, with a star over its corner when it mattered. */
 .tile{position:relative;display:inline-grid;place-items:center;flex:none;inline-size:1em;block-size:1em;line-height:0}
 .tile>:first-child{font-size:1em}
@@ -794,15 +810,14 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .art-f[data-share]>.folder:first-child{fill:none;opacity:.4}
 .art-f[data-share]>.folder:last-child{position:absolute;inset:0;clip-path:inset(0 calc((1 - var(--f)) * 100%) 0 0)}
 /* Whether a working day was focused: a green dot; scattered, an amber ring. */
-.pc-f .fdot{margin-inline-end:var(--ls-space-xs)}
 .fdot{display:inline-block;flex:none;inline-size:var(--ls-space-s);block-size:var(--ls-space-s);border-radius:var(--ls-radius-full)}
 .fdot[data-focus="focused"]{background:var(--ls-success)}
 .fdot[data-focus="scattered"]{box-shadow:inset 0 0 0 var(--ls-border-l) var(--ls-warning)}
 
 /* 1. The rack: an area a folder, as big as its share of what was done, the faces of who it was with over its foot. Six
-   to a row (three when narrow); an opened folder's panel takes the whole row under its own (--o6, --o3: its row). */
+   to a row (three when narrow); an opened folder is the panel beside the report (.drawer). */
 .rack{display:flex;flex-wrap:wrap;justify-content:center;row-gap:var(--ls-space-l);inline-size:100%}
-.pocket{order:var(--o6);display:flex;flex-direction:column;align-items:center;gap:var(--ls-space-xs);inline-size:calc(100% / 6);min-inline-size:0}
+.pocket{display:flex;flex-direction:column;align-items:center;gap:var(--ls-space-xs);inline-size:calc(100% / 6);min-inline-size:0}
 .pk-art{position:relative;display:flex;flex-direction:column;align-items:center;border-radius:var(--ls-radius-l)}
 .pk-f{--box:calc(var(--ls-space-xxl) * 2);display:grid;place-items:end center;inline-size:var(--box);block-size:var(--box);font-size:calc(var(--box) * var(--s));line-height:0;rotate:-5deg}
 .pocket:nth-child(even) .pk-f{rotate:4deg}
@@ -840,9 +855,7 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 
 /* What opens in place (kit gap: a disclosure panel): an area's folder under its row, the message under the claim. The
    sheet's own surface with a hairline, the folder's in a wash of its paper under a strip of it. */
-.opened{order:var(--o6);position:relative;display:flex;flex-direction:column;gap:var(--ls-space-m);inline-size:min(100%,calc(var(--ls-space-xxl) * 16));margin-inline:auto;padding:var(--ls-space-l);border-radius:var(--ls-radius-xl);background:var(--ls-neutral-1);box-shadow:inset 0 0 0 var(--ls-border-s) var(--ls-border-color);text-align:start;font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
-.rack>.opened{flex:none;margin-block-start:var(--ls-space-xs)}
-.opened[data-kind="folder"]{background:color-mix(in srgb,var(--paper) 9%,var(--ls-neutral-1));box-shadow:inset 0 0 0 var(--ls-border-s) color-mix(in srgb,var(--edge) 28%,transparent),inset 0 var(--ls-space-xxs) 0 var(--paper)}
+.opened{position:relative;display:flex;flex-direction:column;gap:var(--ls-space-m);inline-size:min(100%,calc(var(--ls-space-xxl) * 16));margin-inline:auto;padding:var(--ls-space-l);border-radius:var(--ls-radius-xl);background:var(--ls-neutral-1);box-shadow:inset 0 0 0 var(--ls-border-s) var(--ls-border-color);text-align:start;font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
 .opened[data-kind="proof"]{inline-size:min(100%,calc(var(--ls-space-xxl) * 12))}
 .op-h{display:flex;align-items:center;gap:var(--ls-space-xs);min-block-size:var(--ls-space-xl);font-size:var(--ls-text-m);line-height:var(--ls-leading-m)}
 .op-h>:is(.art-f,.art){font-size:var(--ls-space-xl)}
@@ -853,16 +866,74 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .op-who .tm{margin-inline-end:var(--ls-space-xxs)}
 .op-h .k-avatar{--k-size:var(--ls-space-xl);inline-size:var(--k-size);block-size:var(--k-size)}
 .opened blockquote{margin:0;font-size:var(--ls-text-l);line-height:var(--ls-leading-l);letter-spacing:var(--ls-tracking-tight);text-wrap:pretty}
-.op-sum{display:flex;align-items:center;justify-content:space-between;gap:var(--ls-space-m) var(--ls-space-xl);flex-wrap:wrap}
-.op-sum .strip{font-size:var(--ls-space-xl)}
-.op-meter{flex:1 1 calc(var(--ls-space-xxl) * 4);max-inline-size:calc(var(--ls-space-xxl) * 7)}
-.op-meter .stats-track{margin-block:0 var(--ls-space-xs)}
+/* Keep the report beside its breakdown even at the narrow desktop breakpoint. */
+.app .sheet.listwrap.report:not([data-open]){grid-template-columns:minmax(0,1fr)}
+@media (min-width:961px) and (max-width:1100px){
+  .app .sheet.listwrap.report[data-open]{grid-template-columns:var(--columns)}
+  .report .split-h{display:block}
+}
+@media (min-width:641px) and (max-width:960px){
+  .report[data-open]>.prog{display:none}
+}
+.drawer{--pad:var(--ls-space-l);min-inline-size:0;display:flex;flex-direction:column;gap:var(--ls-space-xl);padding:0 var(--pad) var(--pad);overflow-y:auto;overscroll-behavior:contain;font-variant-numeric:tabular-nums}
+.drawer>*{flex:none}
+.drawer>.op-h{padding-block-start:var(--pad);font-size:var(--ls-text-l);line-height:var(--ls-leading-l)}
+.drawer .op-h .k-chip{font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
+.drawer .sec{gap:var(--ls-space-xs)}
+.drawer .sec>.pills{margin-block-end:var(--ls-space-xxs)}
+.dr-summary,.dr-summary>span,.dr-high{display:flex;align-items:center;gap:var(--ls-space-xxs)}
+.dr-summary{justify-content:space-between;flex-wrap:wrap}
+.dr-summary>span,.dr-high{margin:0;font-size:var(--ls-text-s);color:var(--ls-neutral-9)}
+.dr-back{margin:calc(-1 * var(--ls-space-l)) 0 0 calc(-1 * var(--ls-space-m))}
+.imp-g{display:inline-flex;font-size:var(--ls-text-m);padding:var(--ls-space-xxs)}
+.imp-g[data-imp="high"]{border-radius:var(--ls-radius-m);background:color-mix(in srgb,var(--ls-success) 22%,var(--ls-neutral-1));box-shadow:inset 0 calc(-1 * var(--ls-space-xxs)) 0 var(--ls-success)}
+.drawer .todo-l{display:flex;align-items:center;gap:var(--ls-space-xs);inline-size:calc(100% + 2 * var(--ls-space-xs));margin-inline:calc(-1 * var(--ls-space-xs));min-block-size:calc(var(--ls-space-xl) + var(--ls-space-s));padding:var(--ls-space-xs);border:0;border-radius:var(--ls-radius-m);background:none;color:var(--ls-neutral-10);font:inherit;text-align:start;cursor:pointer}
+.drawer .todo-l:focus-visible,button.proj-o:focus-visible{background:var(--ls-quiet)}
+@media (hover:hover) and (pointer:fine){.drawer .todo-l:hover,button.proj-o:hover{background:var(--ls-quiet)}}
+.drawer .todo-l .faces-n{display:none}
+.proj-h{display:flex;align-items:center;gap:var(--ls-space-xs);min-block-size:var(--ls-space-xl)}
+.proj-h>.grow{flex:1}
+.proj-o{display:inline-flex;align-items:center;gap:var(--ls-space-xs);flex-wrap:wrap;min-inline-size:0;margin-inline-start:calc(-1 * var(--ls-space-xs));padding:var(--ls-space-xxs) var(--ls-space-xs);border:0;border-radius:var(--ls-radius-m);background:none;color:var(--ls-neutral-10);font:inherit;text-align:start}
+button.proj-o{cursor:pointer}
+.proj-o b{font-weight:var(--ls-weight-medium);overflow-wrap:anywhere}
+.proj-h .kb{flex:none}
+.proj-h>[data-icon]{flex:none;color:var(--ls-neutral-8);margin-inline-end:calc(-1 * var(--ls-space-xs))}
+.dr-group{display:grid;grid-template-columns:minmax(0,1fr)}
+.dr-group+.dr-group{margin-block-start:var(--ls-space-s)}
+/* each to-do on a branch from its project, as a to-do's related work hangs from it in Work (.row-kids) */
+.drawer .dr-group .todo-ls{--x:calc(var(--ls-space-m) + var(--ls-space-xs));padding-inline-start:calc(var(--ls-space-s) + var(--x))}
+.dr-group .todo-ls>li{position:relative}
+.dr-group .todo-ls>li::before,.dr-group .todo-ls>li::after{content:"";position:absolute;inset-inline-start:calc(-1 * var(--x));pointer-events:none}
+.dr-group .todo-ls>li::before{inset-block:0 50%;inline-size:var(--ls-space-m);border-inline-start:var(--ls-border-s) solid var(--ls-neutral-7);border-block-end:var(--ls-border-s) solid var(--ls-neutral-7);border-end-start-radius:var(--ls-radius-m)}
+.dr-group .todo-ls>li:not(:last-child)::after{inset-block:0;border-inline-start:var(--ls-border-s) solid var(--ls-neutral-7)}
+.dr-st{flex:none;display:inline-grid;place-items:center;inline-size:var(--ls-leading-s)}
+.dr-st .st{--b:var(--ls-leading-xs);--k-font:var(--ls-text-xxs)}
+.dr-rest .k-button{margin-inline-start:calc(-1 * var(--ls-space-xs))}
+.dr-rest{display:flex;align-items:center;min-block-size:var(--ls-space-xl)}
+.drawer .pills{flex-wrap:wrap;overflow:visible}
+.drawer .pills .k-button{gap:var(--ls-space-xxs)}
+.drawer .todo-ls{grid-template-columns:minmax(0,1fr);gap:0;list-style:none;margin:0;padding:0}
+.drawer .todo-t{display:block;white-space:nowrap;text-overflow:ellipsis}
+.drawer .todo-m{display:grid;grid-template-columns:1.5em 1.2em 5.5em;text-align:end;white-space:nowrap}
+.drawer .todo-m .type-m,.drawer .todo-m .area-m{display:inline-flex}
+.drawer .todo-m[data-star]{grid-template-columns:1.2em 1.5em 1.2em 5.5em}
+.dr-face{display:grid;place-items:center;inline-size:var(--ls-space-l);font-size:var(--ls-space-l)}
+@media (--phone){
+  .drawer{--pad:var(--ls-space-m);position:fixed;z-index:41;inset-inline:0;inset-block:auto 0;block-size:78dvh;padding-block-end:calc(var(--pad) + env(safe-area-inset-bottom,0px));border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0;background:var(--ls-neutral-1);box-shadow:var(--ls-shadow-xl)}
+  .drawer .todo-ls .todo-t{white-space:normal;display:-webkit-box}
+  .drawer .pills{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior:contain}
+  /* the panel stands outside the report's own container, so it says for itself what a phone does to a row: its day under its title */
+  .drawer .todo-w{flex-direction:column;align-items:flex-start;gap:0}
+  .drawer .todo-t{flex:none;inline-size:100%}
+  .drawer .todo-m,.drawer .todo-m[data-star]{display:inline-flex;gap:var(--ls-space-xs);text-align:start}
+  .drawer .todo-m .dr-high:empty{display:none}
+  .proj-h .kb{display:inline-flex}
+}
 .op-more{margin:0}
 .op-more .k-button{margin-inline-start:calc(-1 * var(--ls-space-m))}
 /* A to-do named on the page (kit gap: a row that is a link): what leads it, its title, what follows, the way in. */
 .todo-ls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ls-space-xs)}
 .todo-l{display:flex;align-items:center;gap:var(--ls-space-xs);inline-size:100%;min-block-size:calc(var(--ls-space-xl) + var(--ls-space-s));padding:var(--ls-space-xs) var(--ls-space-s);border:0;border-radius:var(--ls-radius-l);background:var(--ls-quiet);color:var(--ls-neutral-10);font:inherit;font-weight:var(--ls-weight-medium);text-align:start;cursor:pointer;transition:background-color var(--ls-hover-out)}
-.opened[data-kind="folder"] .todo-l{background:var(--ls-neutral-1)}
 /* The title has two lines to say which to-do it is; what follows it (a day, a star, a tool) stands beside it on a wide
    sheet and under it on a narrow one, where the tool's coin, already on the folder, is left out. */
 .todo-w{flex:1 1 0;min-inline-size:0;display:flex;align-items:center;gap:var(--ls-space-xs)}
@@ -879,9 +950,9 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .strip-l{display:grid;place-items:center;padding:var(--ls-space-xxs);border:0;border-radius:var(--ls-radius-m);background:none;font:inherit;line-height:0;cursor:pointer;transition:background-color var(--ls-hover-out)}
 .strip[data-big]{font-size:calc(var(--ls-space-xl) + var(--ls-space-xxs));flex-wrap:nowrap}
 .strip[data-big] .strip-l{position:relative}
-.strip[data-big] .coin{--coin:calc(var(--ls-text-s) + var(--ls-space-xxs));position:absolute;inset-inline-start:calc(-1 * var(--ls-space-xxs));inset-block-end:calc(-1 * var(--ls-space-xxs));font-size:var(--ls-text-s);box-shadow:0 0 0 var(--ls-border-s) var(--ls-neutral-4)}
-.pc-facts{align-items:center}
-.pc-facts .pc-f{display:inline-flex;align-items:center;font-weight:var(--ls-weight-medium)}
+.strip[data-big] .strip-l{position:relative}
+/* the tool's coin sits on the sticker's top corner: its foot corner is the star's */
+.strip[data-big] .coin{--coin:calc(var(--ls-text-s) + var(--ls-space-xxs));position:absolute;inset-inline-end:calc(-1 * var(--ls-space-xxs));inset-block-start:calc(-1 * var(--ls-space-xxs));font-size:var(--ls-text-s);box-shadow:0 0 0 var(--ls-border-s) var(--ls-neutral-4)}
 .strip>.soft{margin-inline-start:var(--ls-space-xxs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
 
 /* 2. The shelf: a column a day, a band for each impact, a sticker a to-do stacked up from the band's foot. Its rule is
@@ -895,21 +966,40 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .tally-b[data-said]{padding:var(--ls-space-xxs) var(--ls-space-xxs) var(--ls-space-xxs) var(--ls-space-s)}
 .shelf{display:flex;inline-size:100%}
 .shelf+.shelf{margin-block-start:var(--ls-space-xl)}
-.sh-names{flex:none;display:flex;flex-direction:column;inline-size:calc(var(--ls-space-xxl) * 2);text-align:start;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8)}
-.sh-names span,.sh-tier{box-sizing:content-box;block-size:calc(var(--rows) * (var(--cell) + var(--ls-space-xs)));padding-block:var(--ls-space-xs)}
-.sh-names span{display:flex;align-items:center}
-.sh-names span+span,.sh-tier+.sh-tier{border-block-start:var(--ls-border-s) dashed var(--ls-neutral-5)}
+/* a day is one stack of its stickers, from the line up: the high ones first, standing on a green base, then the
+   medium, then the low ones faint, then what is not rated. The height of a stack is the day's count. */
+.shelf[data-stack] .sh-stack{flex:1 1 auto;display:flex;flex-direction:column-reverse;gap:var(--ls-space-xxs);min-block-size:calc(3 * (var(--cell) + var(--ls-space-xs)));padding-block-start:var(--ls-space-m)}
+.shelf[data-stack] .sh-tier,.prog .shelf[data-stack] .sh-tier{block-size:auto;padding-block:0;border:0;gap:var(--ls-space-xxs) 0}
+.shelf[data-stack] .sh-tier[data-imp="high"]{align-self:center;box-sizing:border-box;inline-size:min(calc(100% - var(--ls-space-s)),calc(var(--k) * (var(--cell) + var(--ls-space-m))));padding-inline:0;padding-block:var(--ls-space-xxs) var(--ls-space-xs);border-radius:var(--ls-radius-m) var(--ls-radius-m) 0 0;background:color-mix(in srgb,var(--ls-success) 20%,var(--ls-neutral-1));box-shadow:inset 0 calc(-1 * var(--ls-space-xxs)) 0 var(--ls-success)}
+.shelf[data-stack] .sh-tier[data-imp="medium"]{align-self:center;box-sizing:border-box;inline-size:min(calc(100% - var(--ls-space-s)),calc(var(--k) * (var(--cell) + var(--ls-space-m))));padding-inline:0;padding-block:var(--ls-space-xxs);border-radius:var(--ls-radius-m);background:var(--ls-neutral-4)}
+.shelf[data-stack] .sh-tier[data-imp="high"]+.sh-tier[data-imp="medium"]{border-radius:var(--ls-radius-m)}
+.shelf[data-stack] .sh-tier[data-imp="low"] .tile{opacity:.5}
+.shelf[data-stack] .sh-tier[data-imp="none"] .tile{opacity:.55;filter:grayscale(.6)}
 .sh-cols{flex:1 1 0;display:flex;min-inline-size:0}
 .sh-col{flex:1 1 0;display:flex;flex-direction:column;min-inline-size:0;border-radius:var(--ls-radius-l)}
 .sh-tier{display:flex;flex-flow:row wrap-reverse;align-content:flex-start;justify-content:center;gap:var(--ls-space-xs) 0}
+/* Two abreast, a day's stickers stay together in the middle of its column: the gap between days is wider than the
+   gap inside one, so each day reads as one stack. */
+.shelf[data-abreast] .sh-tier{padding-inline:max(0px,calc((100% - var(--k) * (var(--cell) + var(--ls-space-xxs))) / 2))}
 .stk{position:relative;display:grid;place-items:center;inline-size:calc(100% / var(--k));block-size:var(--cell);border-radius:var(--ls-radius-full);font-size:calc(var(--cell) * .92);line-height:0}
 .stk .tile{rotate:var(--r);transition:scale var(--ls-duration) var(--ls-ease),rotate var(--ls-duration) var(--ls-ease)}
 .sh-day{display:grid;justify-items:center;gap:var(--ls-space-xxs);inline-size:100%;margin-block-start:auto;padding-block:var(--ls-space-xs);border-block-start:var(--ls-border-l) solid var(--ls-neutral-5);border-radius:0 0 var(--ls-radius-l) var(--ls-radius-l);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8)}
 .sh-day b{color:var(--ls-neutral-10);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
 .sh-day[aria-expanded="true"]{background:var(--ls-neutral-1);border-block-start-color:var(--ls-neutral-10)}
-.fkeys{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--ls-space-xs) var(--ls-space-m);margin-block-start:calc(-1 * var(--ls-space-l))}
-.fkey{display:inline-flex;align-items:center;gap:var(--ls-space-xs);border-radius:var(--ls-radius-full);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9);transition:background-color var(--ls-hover-out)}
-.fkey{padding:var(--ls-space-xxs) var(--ls-space-s)}
+.fkeys{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--ls-space-s) var(--ls-space-xl);margin-block-start:calc(-1 * var(--ls-space-l));font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-9)}
+/* the key: a group for impact and one for the days, each led by its name; every item its picture then its word, on one size */
+.key-g{display:inline-flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-xxs) var(--ls-space-m)}
+.key-n{font-weight:var(--ls-weight-heavy);color:var(--ls-neutral-10)}
+.key-i{display:inline-flex;align-items:center;gap:var(--ls-space-xs);white-space:nowrap}
+.imp-sw{position:relative;flex:none;display:inline-grid;place-items:center;inline-size:var(--ls-space-l);block-size:var(--ls-space-l);border-radius:var(--ls-radius-s);font-size:var(--ls-text-m);line-height:0}
+.imp-sw[data-imp="high"]{background:color-mix(in srgb,var(--ls-success) 20%,var(--ls-neutral-1));box-shadow:inset 0 calc(-1 * var(--ls-border-l)) 0 var(--ls-success)}
+.imp-sw[data-imp="medium"]{background:var(--ls-neutral-4)}
+.imp-sw[data-imp="low"] .art-f{opacity:.5}
+.imp-sw[data-imp="none"] .art-f{opacity:.55;filter:grayscale(.6)}
+.imp-sw>.art[data-art="star"]{position:absolute;inset-inline-end:-14%;inset-block-end:-8%;font-size:.6em;filter:var(--lift)}
+.fkey{display:inline-flex;align-items:center;gap:var(--ls-space-xs);border-radius:var(--ls-radius-full);color:var(--ls-neutral-9);white-space:nowrap;transition:background-color var(--ls-hover-out)}
+/* its padding is hung outside it, so its dot keeps the key's rhythm */
+.fkey{padding:var(--ls-space-xxs) var(--ls-space-xs);margin:calc(-1 * var(--ls-space-xxs)) calc(-1 * var(--ls-space-xs))}
 .pg-wins .picker{flex:none}
 /* Five weeks: a week a row, a bar in the areas' colours as long as its count. */
 .weeks{display:grid;gap:var(--ls-space-xxs);inline-size:100%}
@@ -1052,6 +1142,13 @@ li.wk{padding-inline:var(--ls-space-s)}
 .pc-l .coin{--coin:var(--ls-space-l);box-shadow:none;background:var(--ls-quiet)}
 .pc-l .k-button[data-variant="ghost"]{margin-inline-start:calc(-1 * var(--ls-space-m));margin-block:calc(-1 * var(--ls-space-xxs))}
 .chips{display:flex;flex-wrap:wrap;gap:var(--ls-space-xxs)}
+/* a card's facts: each a line led by a picture in a slot one size wide, so the words share an edge; they are words, not chips */
+.pc-lead{flex:none;display:inline-grid;place-items:center;inline-size:var(--ls-space-l);min-block-size:var(--ls-leading-s)}
+.pc-fact{flex-wrap:nowrap;align-items:flex-start}
+.pc-fact>span:last-child{min-inline-size:0;padding-block-start:calc((var(--ls-space-l) - var(--ls-leading-s)) / 2)}
+.pc-fact>.pc-lead{min-block-size:var(--ls-space-l)}
+.pc-fact b{font-weight:var(--ls-weight-medium);color:var(--ls-neutral-10)}
+.pc-imp{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-xxs) var(--ls-space-m);color:var(--ls-neutral-9)}
 .pr-card a.k-chip{text-decoration:none;color:inherit}
 .pr-card .stats-track{margin-block:0 var(--ls-space-xs)}
 .pr-card .stats-key{gap:var(--ls-space-xxs) var(--ls-space-m)}
@@ -1069,7 +1166,6 @@ li.wk{padding-inline:var(--ls-space-s)}
 @media (hover:hover) and (pointer:fine){
   :is(.pk-name,.tally-b,.fkey,.wk,.time,.wg-row,.stream,button.pt,.sh-day,.strip-l):hover{background:var(--ls-quiet);transition-duration:var(--ls-hover-in)}
   .todo-l:hover{background:var(--ls-quiet-strong);transition-duration:var(--ls-hover-in)}
-  .opened[data-kind="folder"] .todo-l:hover{background:color-mix(in srgb,var(--paper) 22%,var(--ls-neutral-1))}
   .sh-col:hover:not([data-before]){background:var(--ls-quiet)}
   .stk:hover .tile,.tk:hover .art-f{scale:var(--grow);rotate:0deg}
   .bdg:hover>.art,.medal:hover>.art{scale:1.05;rotate:calc(var(--r,-6deg) * .5)}
@@ -1123,7 +1219,6 @@ li.pt{cursor:default}
   .rack[data-solo] .pocket{inline-size:calc(var(--ls-space-xxl) * 3)}
   .jacket>.art{font-size:var(--ls-space-xl)}
   .slip{border-width:var(--ls-border-m);font-size:var(--ls-space-m)}
-  .pocket,.opened{order:var(--o3)}
   .pocket{inline-size:calc(100% / 3)}
   .pk-f{--box:calc(var(--ls-space-xxl) * 1.5)}
   .pk-name{flex-wrap:wrap;padding-inline:var(--ls-space-xxs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
@@ -1134,7 +1229,6 @@ li.pt{cursor:default}
   .todo-t{flex:none;inline-size:100%}
   .todo-m .coin{display:none}
   .opened blockquote{font-size:var(--ls-text-m);line-height:var(--ls-leading-m)}
-  .sh-names{inline-size:var(--ls-space-xxl)}
   .medal{font-size:calc(var(--ls-space-xxl) * 1.75)}
   .badges{inline-size:100%;justify-content:space-around;gap:var(--ls-space-m)}
   .bdg{min-inline-size:0}
@@ -1506,7 +1600,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .app .main>.sheet.prog{overflow-y:auto;overscroll-behavior:contain}
 
   /* Leave room only at the end, including when a focused row scrolls into view. */
-  .app :is(.bands,.pool-body,.cal-y,.agos,.sheet.prog,.sheet.parts,.track .f-body,.walk>.stage:not(:has(.track))),#cmdk ui-command-list{
+  .app :is(.bands,.pool-body,.cal-y,.agos,.report>.prog,.sheet.prog,.sheet.parts,.track .f-body,.walk>.stage:not(:has(.track))),#cmdk ui-command-list{
     padding-block-end:calc(var(--tray-clear) + var(--walk-actions,0px));
     scroll-padding-block-end:calc(var(--tray-clear) + var(--walk-actions,0px));
   }
@@ -1714,10 +1808,10 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 /* Kit gap: the last 8px of each bar overlap the scrollport. Only this narrow strip
    and the space below it soften. The tint works even without backdrop-filter. */
 .main{--under:var(--ls-space-xs);--fade:var(--ls-space-l);--surface:var(--ls-material-frost-fill)}
-:is(.work-head,.pool-h,.panel>.f-top,.main>.merged:has(+ .prog,+ .history),.cal-line,.walk-head){
+:is(.work-head,.pool-h,.panel>.f-top,.main>.merged:has(+ .prog,+ .report,+ .history),.cal-line,.walk-head){
   position:relative;z-index:4
 }
-:is(.work-head,.pool-h,.panel>.f-top,.main>.merged:has(+ .prog,+ .history),.cal-line,.walk-head,
+:is(.work-head,.pool-h,.panel>.f-top,.main>.merged:has(+ .prog,+ .report,+ .history),.cal-line,.walk-head,
     .plan-column>.cal>:is(.calh,span:first-child))::after{
   content:"";position:absolute;inset-inline:0;inset-block-start:calc(100% - var(--under));block-size:var(--fade);
   background:linear-gradient(var(--surface),transparent);pointer-events:none;
@@ -1727,14 +1821,14 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .main :is(.work-column>.bands,.pool-body,.panel>.f-body){
   margin-block-start:calc(-1 * var(--under));padding-block-start:var(--fade);scroll-padding-block-start:var(--fade)
 }
-.main>.merged:has(+ .prog,+ .history){border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0;background:var(--surface)}
-.app .main>.sheet:is(.prog,.history){margin-block-start:calc(-1 * var(--under));border-start-start-radius:0;border-start-end-radius:0}
+.main>.merged:has(+ .prog,+ .report,+ .history){border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0;background:var(--surface)}
+.app .main>.sheet:is(.prog,.report,.history){margin-block-start:calc(-1 * var(--under));border-start-start-radius:0;border-start-end-radius:0}
 .main .prog,.history .agos{scroll-padding-block-start:var(--fade)}
 .main .plan-column>.cal>:is(.calh,span:first-child)::after{inset-block-start:100%;block-size:var(--ls-space-m)}
 @media (max-height:600px){.main .plan-column>.cal>:is(.calh,span:first-child)::after{content:none}}
 @media (--phone){
   .main{--surface:var(--ls-neutral-1);--fade:var(--ls-space-m)}
-  .main>.merged:has(+ .prog,+ .history){border-radius:0}
+  .main>.merged:has(+ .prog,+ .report,+ .history){border-radius:0}
   .main[data-view=calendar]>.merged,.cal-line,.main .sheet.prog{background:var(--surface)}
   .app .main>.cal-line + .sheet.calwrap{margin-block-start:calc(-1 * var(--under))}
   .main .history .agos,.main .cal-y{padding-block-start:var(--fade);scroll-padding-block-start:var(--fade)}
@@ -1924,9 +2018,9 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
   .snz .k-field{margin-block-start:var(--ls-space-xs)}
   .main .sheet .panel>.f-top,.walk-head{min-block-size:var(--tap);padding-block:0 var(--ls-space-xs)}
   .panel>.f-top .k-button,.walk-head .k-button,.pool-h .pick,.cal-strip .k-button,.pick.impact-help,.pr-card .strip-l,
-  .prog .tk,.prog [data-do],.pr-card .k-button,.k-command-field .cmdk-x{min-inline-size:var(--tap);min-block-size:var(--tap)}
+  .prog .tk,.prog [data-do],.drawer :is(.kb,.k-button,.proj-o),.pr-card .k-button,.k-command-field .cmdk-x{min-inline-size:var(--tap);min-block-size:var(--tap)}
   .glance-trigger,.stats-key>button,.list-foot .k-button,.band-more .k-button,.snz-pick,.k-menu ui-menu-item,.k-empty-big .k-button,.acted .k-button,
-  .focus .k-button,.focus a.rel,.cal-line .k-button,.prog :is(.fkey,.pk-name,.tally-b,.time,button.k-chip),
+  .focus .k-button,.focus a.rel,.drawer a.rel,.cal-line .k-button,.prog :is(.fkey,.pk-name,.tally-b,.time,button.k-chip),
   .sheet-body :is(.k-chip,.urgent-l),#cmdk-input,ui-toast .k-toast-action{min-block-size:var(--tap)}
   .glance-trigger{align-items:center;margin-inline:0;padding-inline:0}
   .stats-key{row-gap:0}
@@ -1941,11 +2035,8 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
      label over its tier, keeping all seven days in the same picture. */
   @media (max-width:387px){
     .prog .shelf{inline-size:auto;margin-inline:calc(-1 * var(--ls-space-s))}
-    .prog .sh-names{inline-size:0;pointer-events:none}
-    .prog .sh-names span{align-items:flex-start;white-space:nowrap;padding-inline-start:var(--ls-space-s);padding-block-end:var(--ls-space-l)}
     .prog .sh-tier{padding-block-start:var(--ls-space-l)}
   }
-  .prog :is(.sh-tier,.sh-names span){block-size:calc(var(--rows) * (max(var(--cell),var(--tap)) + var(--ls-space-xs)))}
   .prog .stacks{grid-template-columns:repeat(min(var(--n),4),minmax(0,1fr))}
   .pr-card>*{flex:none}
   .pr-card .pc-h{align-items:center}
@@ -1963,5 +2054,5 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
   .main{--under:0px;--fade:var(--ls-space-xs)}
   .main .panel>.f-body{padding-block-start:var(--ls-space-s)}
   .main .vh.merged,.pool-h,.listwrap .panel>.f-top,.calwrap .panel>.f-top,.walk-head{border-block-end:var(--ls-border-s) solid var(--hairline)}
-  :is(.work-head,.pool-h,.panel>.f-top,.main>.merged:has(+ .prog,+ .history),.cal-line,.walk-head,.plan-column>.cal>:is(.calh,span:first-child))::after{content:none}
+  :is(.work-head,.pool-h,.panel>.f-top,.main>.merged:has(+ .prog,+ .report,+ .history),.cal-line,.walk-head,.plan-column>.cal>:is(.calh,span:first-child))::after{content:none}
 }

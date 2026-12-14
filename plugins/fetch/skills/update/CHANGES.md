@@ -228,6 +228,9 @@ Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to
 ### 8-14 · page · Faster on a full record: search answers as you type and shows 50 results at a time (scroll or arrow down for more), Plan ahead's No time yet list shows 50 per group with Show more, and the page opens a little sooner
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
+### 8-19 · page · Order today yourself: in Focus, drag a row of Ready or planned today by its grip (or use the arrow keys), and put any other to-do on today with Today on its row. Times follow your order: a planned time shows on its row, and the rest take the suggested times in the order you set. In Track progress, an opened area lists what you finished by kind of work, each with what came of it and its pull requests, and a busy day's stickers stay together
+**Files:** `app.css`, `app.js`
+
 ### 8-15 · automation · Files to-dos by what each area covers instead of creating areas on its own, keeps open rows' area stickers matching Settings, and notes recurring subjects in Other in the run report
 **Needs:** 8-2
 Do not rewrite the person's `areas:` block in `Settings` by pair; Step 8's area review adds `covers` and fixes any sticker outside `area-pictures.md` once the update is proved.
@@ -322,24 +325,167 @@ Do not rewrite the person's `types:` block in `Settings` by pair; Step 8's revie
    - Set `Title` (the action first, 40 characters or fewer), `Area` from **Settings** (the area whose `covers` fits — or name if `covers` is absent — and `Other` only when none does; never create an area or an option) and that area's `Area sticker` from **Settings**, `Type` from **Settings** (the type whose `covers` fits — its name when it has none; never a type or option not in **Settings**), `Origin` (`Asked` when someone asked or it came from a meeting; `Self-started` when the person took it up unasked), `Source`, `Sources`, `People`, `People IDs`, `Related work` (one line per ticket or pull request it depends on, with its live state), `Links` (everything else), `Created at = now`, `Last updated = now`, `External key`, and `Field reasons`.
 ````
 
-### 8-19 · record · Adds Send to to your drafts, so the page knows where a Slack or Gmail message goes
-Add the property `Send to` to the Prepared database: Text. Existing drafts keep it empty.
-
-### 8-20 · automation · Writes where each Slack or Gmail message goes (Send to), so you can send it or save it as a draft from the page, with an email's subject (for a reply, its thread's)
-Needs `8-19` (`Prepared.Send to`).
+### 8-20 · automation · Rates every unrated Done to-do from the last 14 days (up to 20 per run, newest first, skipping locked Impact) instead of only those closed since the last run, and reports the count in the run summary
+**Needs:** 8-11, 8-15
 **Before:**
 ````
-4. **Set required fields and log:** for each new `Prepared` row, set `Headline` (why it matters now), `To-do`, `Kind`, `Text`, `Made at = now`, `Expires at`, `State = Ready`, `To` (canonical recipient name, `person.name` for self-directed prep, or agent target such as `Claude Code`), `Where` (exact destination: `#channel-name`, `DM Maya Chen`, `Thread in #channel-name`, `Comment on PROJ-42`, `Meeting "<title>"`, `PR #42`, `Doc "<title>"`, `Personal Gmail`, or the agent name for a `Brief`; never only the tool, such as `Slack`, `GitHub`, or `Jira`), `Target URL` (bare `https://` permalink of the message, thread, meeting, PR, ticket, or doc it answers or prepares for), and `Source version`. Append a `Draft ready` row in `Events` with `Target URL` as its `URL`.
+- **Rate impact by what changed for others.** A quick estimate: make your best call and move on. `High`: someone else moved because of it on something that matters (unblocked, decided, shipped, reused, for a goal, customer or deadline), it removed recurring work, or it lands an effort that ran across several to-dos (whose slices take its rating). `Medium`: it helped a few people, or is a real step toward something not landed yet. `Low`: nobody else's work changed. Size and hours do not count; a 20-minute reply can be `High`. Write `Impact: <what changed>` in `Field reasons`; for 14 days after `Done at`, change it when new evidence shows, unless `Impact` is locked.
 ````
 **After:**
 ````
-4. **Set required fields and log:** for each new `Prepared` row, set `Headline` (why it matters now), `To-do`, `Kind`, `Text`, `Made at = now`, `Expires at`, `State = Ready`, `To` (canonical recipient name, `person.name` for self-directed prep, or agent target such as `Claude Code`), `Where` (exact destination: `#channel-name`, `DM Maya Chen`, `Thread in #channel-name`, `Comment on PROJ-42`, `Meeting "<title>"`, `PR #42`, `Doc "<title>"`, `Personal Gmail`, or the agent name for a `Brief`; never only the tool, such as `Slack`, `GitHub`, or `Jira`), `Target URL` (bare `https://` permalink of the message, thread, meeting, PR, ticket, or doc it answers or prepares for), `Send to` for a `Reply`, `Nudge` or `Email` going to Slack or by email (`slack | <channel or DM id> | <thread ts>`, with the thread ts only for an answer in a thread and the recipient's user id for a DM; or `<email client> | <address>, <address> | <subject> | <message id>` for every email, with `gmail` as the client when it goes through Gmail and the client's own name otherwise (`outlook`, or `email` when unknown), the id of the message it answers only for a reply, and for a reply the thread's own subject as it reads in the source; only ids, addresses and subjects read from the source, never guessed; else empty), and `Source version`. `Send to` is for the person's own Send now or Save draft on the Fetch page: you never send. Append a `Draft ready` row in `Events` with `Target URL` as its `URL`.
+- **Rate impact by what changed for others.** A quick estimate from what the row and this run's reads already hold (no extra pass over sources): make your best call and move on. `High`: someone else moved because of it on something that matters (unblocked, decided, shipped, reused, for a goal, customer or deadline), it removed recurring work, or it lands an effort that ran across several to-dos (whose slices take its rating). `Medium`: it helped a few people, or is a real step toward something not landed yet. `Low`: nobody else's work changed. Size and hours do not count; a 20-minute reply can be `High`. Write `Impact: <what changed>` in `Field reasons` (keeping the rest as is); for 14 days after `Done at`, rate it when empty and re-rate it when new evidence shows, unless `Impact` is locked.
+````
+**Before:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Meeting`, `Related work`, and `Links`, plus `Outcome` and `Done at` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**After:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Meeting`, `Related work`, and `Links`, plus `Outcome`, `Done at`, `Impact`, and `Field reasons` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**Before:**
+````
+**Done when:** you hold `since`, every open and 14-day-closed to-do with its `Person-locked fields` (plus `Outcome` and `Done at` on closed rows), the ticket list and the thread list with their lengths, every `Ready`/`Used`/`Dismissed` prepared item, open sessions, the 42-day meeting window, and recent roll-up status.
+````
+**After:**
+````
+**Done when:** you hold `since`, every open and 14-day-closed to-do with its `Person-locked fields` (plus `Outcome`, `Done at`, `Impact`, and `Field reasons` on closed rows), the ticket list and the thread list with their lengths, every `Ready`/`Used`/`Dismissed` prepared item, open sessions, the 42-day meeting window, and recent roll-up status.
+````
+**Before:**
+````
+11. **Rate and re-rate Impact:** apply **Rate impact by what changed for others** to unrated to-dos closed after `since` and, on new evidence, to 14-day closed to-dos.
+````
+**After:**
+````
+11. **Rate and re-rate Impact:** apply **Rate impact by what changed for others** to every `Status = Done` to-do with `Done at` in the last 14 days whose `Impact` is empty (skipping locked `Impact`), whoever closed it and whenever — at most 20 unrated rows per run, newest `Done at` first, so later runs pick up the rest — and, on new evidence from this run's reads, to any 14-day closed `Done` to-do. Rating or re-rating gets no `Events` row.
+````
+**Before:**
+````
+   - How many pieces of the person's own work were logged.
+````
+**After:**
+````
+   - How many pieces of the person's own work were logged.
+   - How many closed to-dos had `Impact` rated or re-rated (and how many unrated remain in the 14-day window, if any).
 ````
 
-### 8-21 · page · Edit a message draft where you read it (a click puts the cursor in, nothing else changes, and a pause in typing keeps your words in Notion), then Send now or Save draft on a Slack or Gmail message: Send now sends it through your own connector after you confirm, and marks it sent; Save draft puts it in your Slack or Gmail drafts to finish there. An email shows its subject above its words, in whichever client it goes, and a reply shows the reply mark and its thread's subject. An email is never sent to Slack
-Needs `8-19`; drafts made before `8-20` get the buttons only when they answer a Slack message. Editing works on every message draft.
-**Files:** `app.css`, `app.js`, `kit-assets.js`
-Then read the page's declaration (`read_declaration`) and add the person's Slack and Gmail connectors beside Notion, by the names this session lists for them, keeping the rest as it is: Slack with `slack_send_message` and `slack_send_message_draft`, Gmail with `send_message`, `reply` and `create_draft`. Tell the person that Claude asks once, on the first Send now or Save draft, before the page may use each. Add only the connectors the person has and wants to send from; without one, its drafts keep Copy only.
+### 8-21 · automation · Sets the heartbeat's When from a real clock or known run timestamp instead of guessing, and bases the next run's window on Notion's createdTime so a late timestamp never misses activity
+**Before:**
+````
+- **Write times with the time.** Every date-with-time property (`Created at`, `Last updated`, `Done at`, `Waiting since`, `Snooze until`, `Plan start`, `Plan end`, `Made at`, `Expires at`, `When`, and a meeting's `Start` and `End` unless `All day`) is written as a full ISO 8601 datetime with its offset and `date:X:is_datetime = 1`, never a bare date. When you read a row whose `Done at`, `Last updated` or `When` holds only a day, rewrite it as noon of that day in `person.timezone` (`2026-12-04T12:00:00+01:00`); this repair is not a material change and gets no `Events` row. Set `Last updated = now` on every to-do you change. A time that records your own write (`Last updated`, `Made at`, an `Events` row's `When`) is the clock time at the moment you write it.
+````
+**After:**
+````
+- **Write times with the time.** Every date-with-time property (`Created at`, `Last updated`, `Done at`, `Waiting since`, `Snooze until`, `Plan start`, `Plan end`, `Made at`, `Expires at`, `When`, and a meeting's `Start` and `End` unless `All day`) is written as a full ISO 8601 datetime with its offset and `date:X:is_datetime = 1`, never a bare date. When you read a row whose `Done at`, `Last updated` or `When` holds only a day, rewrite it as noon of that day in `person.timezone` (`2026-12-04T12:00:00+01:00`); this repair is not a material change and gets no `Events` row. Set `Last updated = now` on every to-do you change. A time that records your own write (`Last updated`, `Made at`, an `Events` row's `When`) comes from a real clock when this session has one (such as a shell `date` call); without one, use the newest timestamp the session or a tool gave in this run (never a future event and never a guessed later time).
+````
+**Before:**
+````
+1. From `Events`, read the newest row with `Kind = Automation run` to set `since` (its `When` timestamp minus 15 minutes). If none exists, set `since` to `now - first_run_lookback_hours`.
+````
+**After:**
+````
+1. From `Events`, read the newest row with `Kind = Automation run` (by Notion's `createdTime`, else `When`) and set `since` to the earlier of its `createdTime` and `When`, minus 15 minutes (or whichever is present). If none exists, set `since` to `now - first_run_lookback_hours`.
+````
+**Before:**
+````
+1. Append one heartbeat row to `Events`: `Kind = Automation run`, `Who = Automation`, `Tool = Notion`, `When` = the clock time at the moment you write this row, `Action ID = run-<YYYY-MM-DDTHH:MM>-heartbeat`, and `What` = the counts, then ` · `, then the coverage line, on one line:
+````
+**After:**
+````
+1. Append one heartbeat row to `Events`: `Kind = Automation run`, `Who = Automation`, `Tool = Notion`, `When` = the current time from a real clock if this session has one (such as a shell `date` call), else the newest timestamp the session or a tool gave in this run (never a future event and never a guessed time), `Action ID = run-<YYYY-MM-DDTHH:MM>-heartbeat`, and `What` = the counts, then ` · `, then the coverage line, on one line:
+````
+
+### 8-22 · page · In Track progress, pressing an area opens it beside the report: its finished to-dos under the project each belongs to, then the tickets, pull requests and documents they link to. Each day on the shelf stacks its stickers by impact, the high ones on green, and the cards for focused and scattered days say what makes a day focused
+**Files:** `app.css`, `app.js`
+
+### 8-23 · record · Adds Project and Project kind to your To-dos, and Project to Person-locked fields, so to-dos can belong to named projects and your edits stay yours
+Add two Text (`RICH_TEXT`) properties to the To-dos database: `Project` and `Project kind`. Add the option `Project` (default colour) to the `Person-locked fields` multi-select on the To-dos database (list every existing option too in `ALTER COLUMN … SET MULTI_SELECT(…)`, because options left out are deleted). Existing to-dos keep both text fields empty.
+
+### 8-24 · automation · Files to-dos to the named project from Settings they most likely belong to (with the reason in Field reasons unless named in Title), revises its own filings on new evidence, backfills open and 14-day done rows up to 20 per run, and reports how many were filed
+**Needs:** 8-18, 8-20, 8-23
+Adds `projects: []` to both the task's and the hub's `Settings` (skip pair 1 if `projects:` is already present). Once taken, ask once, briefly, whether the person works towards named projects that end (epics, goals, roadmap items, launches) and wants Track progress to group under them (default: none — keep `projects: []`). If they name any, put each `{ name, kind, covers }` line (with `covers` saying what work belongs, plus any names, ticket project, and a repository, team or channel only when it is the project's own) under `projects:` in both the task's and the hub's `Settings`; on no or `skip`, keep `projects: []` and move on (the automation skips project filing at no cost when `projects:` is empty).
+**Before:**
+````
+options:
+  first_run_lookback_hours: 48
+````
+**After:**
+````
+projects: []                            # Optional: named projects with an end (kind is free text: Epic, Goal, Roadmap item, Project); covers says what belongs, plus names, ticket project, or a repo, team or channel only when it is the project's own
+#   - { name: "Table component", kind: "Epic", covers: "redesigning the data table, sorting, filtering and migration off the old grid; Linear project Table, #proj-table" }
+#   - { name: "Site relaunch", kind: "Roadmap item", covers: "new marketing site, homepage copy, pricing page and launch cutover; org/site-relaunch" }
+
+options:
+  first_run_lookback_hours: 48
+````
+**Before:**
+````
+- **Size every open to-do.** Every created or updated open to-do carries `Priority`, `Estimate` (minutes), `Effort` (`Light` or `Deep`), `Who can do it` (`Me`, `Delegate`, or `Agent`), `Area`, `Area sticker`, `Type`, `Origin`, `Source`, and `Field reasons` explaining non-obvious agent choices (priority, estimate, urgent, status).
+````
+**After:**
+````
+- **Size every open to-do.** Every created or updated open to-do carries `Priority`, `Estimate` (minutes), `Effort` (`Light` or `Deep`), `Who can do it` (`Me`, `Delegate`, or `Agent`), `Area`, `Area sticker`, `Type`, `Origin`, `Source`, and `Field reasons` explaining non-obvious agent choices (priority, estimate, urgent, status).
+- **File to the project it most likely belongs to.** When `projects:` in **Settings** is empty or absent, skip project filing and touch neither `Project` nor `Project kind`. Never change a `Project` set or locked by the person, or one that has left `projects:`; change or clear an unlocked `Project` carrying its own `Project:` line only when new evidence read in this run plainly points to another project or to none (updating or clearing `Project kind`, and replacing or removing the `Project:` line, or writing `Project: none, <reason>` when cleared so later runs skip it without new evidence).
+  Decide from what the row (`Title`, `Next step`, `Context`, `Outcome`, `Related work`, `Links`, `Part of`, `Follows`) and this run's reads already hold, with no extra pass over sources (`Source` is only the tool's name). File the to-do under the one project in `projects:` it most likely belongs to, on the balance of what you can read — the way a colleague who knows the projects would sort a pile (a project may span areas; there is no `Other`). Weigh every sign together, stronger over weaker: the project's `name` (or an alias in `covers`) as what the work is for; a ticket project, ticket id, or dedicated repository or channel named in `covers`; `Part of` or `Follows` linking to a to-do in the project whenever this work plainly continues it, however that to-do was filed; and what the work is about against `covers`. Two signs never decide on their own, though they count with a second sign: a repository, ticket team key or channel shared with other work, and a mere mention (a marketing piece about a feature, a link to the meeting a to-do came out of, a doc used as a sample).
+  Leave `Project` empty only when nothing in `projects:` really fits, or two fit about equally and nothing breaks the tie. Never create a project or write a name outside `projects:`. When you set `Project`, set `Project kind` to its `kind` from **Settings** (empty if absent; it follows `Project` and needs no lock of its own), and write `Project: <name>, <reason in a few words>` in `Field reasons` (keeping other lines, replacing any earlier `Project:` line) whenever the project's `name` (or an alias in `covers`) is not in `Title`, so the person can check and correct it.
+````
+**Before:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Meeting`, `Related work`, and `Links`, plus `Outcome`, `Done at`, `Impact`, and `Field reasons` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**After:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**Before:**
+````
+Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to 9, then every to-do closed in the last 14 days against rules 10 and 11 and (for any merged pull request the person wrote) rule 6, honoring `Person-locked fields` on every write:
+````
+**After:**
+````
+Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to 9, then every to-do closed in the last 14 days against rules 10 and 11, (for any merged pull request the person wrote) rule 6, and (when `projects:` is non-empty and `Status = Done`) rule 9's project filing, honoring `Person-locked fields` on every write:
+````
+**Before:**
+````
+9. **Fill missing sizing:** if an existing open to-do lacks `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Type` or `Origin`, fill the missing unlocked fields (choosing `Area` and `Type` by `covers` in **Settings** — or name when absent, `Other` for `Area` only when none fits; never creating an area, type or option) and record the reasoning in `Field reasons`. When an open to-do's unlocked `Area sticker` differs from its `Area`'s sticker in **Settings**, rewrite `Area sticker` to match **Settings**. Give an open to-do with a `Due` whose unlocked `Do on` is empty, or whose `Due` changed, a `Do on` by Step 5's dating rule. Sizing fills, sticker matches and priority changes are recorded in `Field reasons` only; they are not material changes and get no `Events` row.
+````
+**After:**
+````
+9. **Fill missing sizing:** if an existing open to-do lacks `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Type` or `Origin`, fill the missing unlocked fields (choosing `Area` and `Type` by `covers` in **Settings** — or name when absent, `Other` for `Area` only when none fits; never creating an area, type or option) and record the reasoning in `Field reasons` (keeping existing lines). When an open to-do's unlocked `Area sticker` differs from its `Area`'s sticker in **Settings**, rewrite `Area sticker` to match **Settings**. When `projects:` in **Settings** is non-empty, apply **File to the project it most likely belongs to** to every open to-do and every `Status = Done` to-do from the last 14 days whose unlocked `Project` is empty (at most 20 existing rows filed to a project per run, newest `Done at` or `Last updated` first, so later runs pick up the rest), and on new evidence from this run's reads to any open or 14-day `Done` row whose unlocked `Project` carries its own `Project:` line in `Field reasons`; when a row's `Project` is in `projects:` and its `Project kind` differs from **Settings**, rewrite `Project kind` to match. Give an open to-do with a `Due` whose unlocked `Do on` is empty, or whose `Due` changed, a `Do on` by Step 5's dating rule. Sizing fills, project updates, sticker matches and priority changes are recorded in `Field reasons` only; they are not material changes and get no `Events` row.
+````
+**Before:**
+````
+**Done when:** every open to-do has been checked against rules 1 to 9 and every to-do closed in the last 14 days against rules 10 and 11, every open to-do with `Related work` lines that are all `done` is closed or has a `Next step` that names what remains, every reopened to-do is `In flight` with an empty `Done at` and a `Reopened:` `Status change` row, no woken to-do keeps `Snooze until` or `State before snooze`, every ticket and pull request an open to-do depends on, and every merged pull request the person wrote that belongs to an open or `Done` to-do, is a `Related work` line with today's state and none is left in `Links`, no field listed in `Person-locked fields` changed (the three exceptions in the operating rules aside), no `Maybe` to-do is `High` for a deadline alone, every open to-do with a `Due` has a `Do on` unless the person locked it empty, every to-do the run closed has a `Done at` taken from its source and an `Impact` with its reason in `Field reasons`, no `Done at` or `Last updated` in the window is a bare date, and each material change has one `Events` row.
+````
+**After:**
+````
+**Done when:** every open to-do has been checked against rules 1 to 9 and every to-do closed in the last 14 days against rules 10 and 11 (plus rule 9's project filing on `Done` rows when `projects:` is non-empty), every open to-do with `Related work` lines that are all `done` is closed or has a `Next step` that names what remains, every reopened to-do is `In flight` with an empty `Done at` and a `Reopened:` `Status change` row, no woken to-do keeps `Snooze until` or `State before snooze`, every ticket and pull request an open to-do depends on, and every merged pull request the person wrote that belongs to an open or `Done` to-do, is a `Related work` line with today's state and none is left in `Links`, no field listed in `Person-locked fields` changed (the three exceptions in the operating rules aside), no `Maybe` to-do is `High` for a deadline alone, every open to-do with a `Due` has a `Do on` unless the person locked it empty, every to-do the run closed has a `Done at` taken from its source and an `Impact` with its reason in `Field reasons`, no `Done at` or `Last updated` in the window is a bare date, and each material change has one `Events` row.
+````
+**Before:**
+````
+   - Set `Title` (the action first, 40 characters or fewer), `Area` from **Settings** (the area whose `covers` fits — or name if `covers` is absent — and `Other` only when none does; never create an area or an option) and that area's `Area sticker` from **Settings**, `Type` from **Settings** (the type whose `covers` fits — its name when it has none; never a type or option not in **Settings**), `Origin` (`Asked` when someone asked or it came from a meeting; `Self-started` when the person took it up unasked), `Source`, `Sources`, `People`, `People IDs`, `Related work` (one line per ticket or pull request it depends on, with its live state), `Links` (everything else), `Created at = now`, `Last updated = now`, `External key`, and `Field reasons`.
+````
+**After:**
+````
+   - Set `Title` (the action first, 40 characters or fewer), `Context` (one sentence of what the work is for, naming the project when the source names it), `Area` from **Settings** (the area whose `covers` fits — or name if `covers` is absent — and `Other` only when none does; never create an area or an option) and that area's `Area sticker` from **Settings**, `Type` from **Settings** (the type whose `covers` fits — its name when it has none; never a type or option not in **Settings**), `Project` and `Project kind` by **File to the project it most likely belongs to** (skipped when `projects:` is empty), `Origin` (`Asked` when someone asked or it came from a meeting; `Self-started` when the person took it up unasked), `Source`, `Sources`, `People`, `People IDs`, `Related work` (one line per ticket or pull request it depends on, with its live state), `Links` (everything else), `Created at = now`, `Last updated = now`, `External key`, and `Field reasons`.
+````
+**Before:**
+````
+6. **Log what the person finished:** take each piece of work Step 2 shows the person finished since `since`: their own message that they shipped, published, fixed, sent, reviewed, approved or decided something (work an agent did at their request in a channel included), a ticket they own or created that reached done, a pull request they wrote or approved that merged. Work that belongs to an open or `Done` to-do is handled there by Step 4 rules 5 and 6 (including a merged pull request the person wrote, without creating a second to-do). Only when finished work belongs to no to-do and `options.log_own_work` is `true`, create one to-do with `Status = Done`, `Done at` and `Created at` the time the source shows, `Origin = Self-started` (`Asked` when it answered a request), `Outcome`, `Context`, `Type`, `Area`, `Area sticker`, `Impact` by **Rate impact by what changed for others**, `Source`, `External key`, any ticket or pull request in `Related work` and other permalinks in `Links`, and a `Source activity` row with `Who = person.name`. Everything done on one deliverable goes into one to-do. A direct ask the person settled with their reply counts, however short the reply: the test is that the asker needs nothing more from them. A decision that settles something counts too; skip chatter, acknowledgements and opinions that settle nothing.
+````
+**After:**
+````
+6. **Log what the person finished:** take each piece of work Step 2 shows the person finished since `since`: their own message that they shipped, published, fixed, sent, reviewed, approved or decided something (work an agent did at their request in a channel included), a ticket they own or created that reached done, a pull request they wrote or approved that merged. Work that belongs to an open or `Done` to-do is handled there by Step 4 rules 5 and 6 (including a merged pull request the person wrote, without creating a second to-do). Only when finished work belongs to no to-do and `options.log_own_work` is `true`, create one to-do with `Status = Done`, `Done at` and `Created at` the time the source shows, `Origin = Self-started` (`Asked` when it answered a request), `Outcome`, `Context`, `Type`, `Area`, `Area sticker`, `Project` and `Project kind` by **File to the project it most likely belongs to**, `Impact` by **Rate impact by what changed for others**, `Source`, `External key`, any ticket or pull request in `Related work` and other permalinks in `Links`, and a `Source activity` row with `Who = person.name`. Everything done on one deliverable goes into one to-do. A direct ask the person settled with their reply counts, however short the reply: the test is that the asker needs nothing more from them. A decision that settles something counts too; skip chatter, acknowledgements and opinions that settle nothing.
+````
+**Before:**
+````
+   - How many closed to-dos had `Impact` rated or re-rated (and how many unrated remain in the 14-day window, if any).
+````
+**After:**
+````
+   - How many closed to-dos had `Impact` rated or re-rated (and how many unrated remain in the 14-day window, if any).
+   - How many to-dos were filed to a project this run, when any.
+````
 
 ## Version 7 (draft, alpha)
 

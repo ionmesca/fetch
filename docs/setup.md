@@ -50,6 +50,9 @@ Once the repository is public, `/plugin marketplace add <owner>/<repo>` will wor
    - Areas and types of work: five to eight areas plus `Other` proposed from the last two weeks of whichever sources
      are connected and the area library (or an edition's organisation library when present), each with a drawable
      sticker from `area-pictures.md` and a one-line `covers` note, never named for a kind of work.
+   - Projects (optional, default none): asks once whether you work towards named projects that end (epics, goals,
+     roadmap items, launches) and takes each project's name, kind and `covers` (what work belongs in it, plus its
+     ticket project, or a repository, team or channel only when it is the project's own), or leaves `projects: []`.
    - Schedule and drafts: you choose how often the automation runs (default weekdays twice a day, drafts on; once a day
      is a fine choice and costs less). The minute is spread by the length of your name so that many people's runs start
      at different minutes: `Maya Chen` gets 07:38 and 17:38 (or 07:38 once a day).
@@ -100,10 +103,11 @@ Once a meeting has notes, run `/fetch:setup update` and say *turn on meeting not
 
 ## Later
 
-- **Change your settings or rules:** `/fetch:setup update`, then say what changes (a source, a channel, an area, the
-  schedule, draft tone or a rule). It updates `Settings` on the hub and the task together without overwriting other
-  customisations you made to the automation; area renames, merges, removals and sticker changes rewrite existing open
-  and done to-dos safely with a backup and before/after counts.
+- **Change your settings or rules:** `/fetch:setup update`, then say what changes (a source, a channel, an area, a
+  project, the schedule, draft tone or a rule). It updates `Settings` on the hub and the task together without
+  overwriting other customisations you made to the automation; area renames, merges, removals and sticker changes
+  rewrite existing open and done to-dos safely with a backup and before/after counts, and project renames, merges or
+  kind changes rewrite existing rows in place.
 - **Change your page or rebuild from source:** give Claude your page's link in any chat on your account and say what
   should change, and it republishes to the same link. If you installed from a local clone and edited the page's source
   (`app/`, `pup/`, `brand/`), run `pnpm install && pnpm build` (which rewrites `assets/fetch-page/` and `SHA256SUMS`

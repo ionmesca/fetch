@@ -504,13 +504,18 @@ test('impact: read from the To-dos property onto open and done to-dos, empty whe
 
 test('a done to-do for Track progress: who it was with, the tool it came through, where the automation closed it, and what it moved', () => {
   const shown = D.closed.filter((x) => x.moved);
-  assert.deepEqual(shown.map((x) => [x.title, x.impact, x.moved.logo, x.moved.date === x.day, x.people.includes(x.moved.who), x.moved.person.startsWith(`${x.moved.who} `)]), [['Fix the tooltip delay', 'high', 'slack', true, true, true], ['Reply about the logo', 'high', 'slack', true, true, true]], 'two whole lines of evidence, each naming one of the to-do\'s people; the one with parts missing is none');
+  assert.deepEqual(shown.map((x) => [x.title, x.impact, x.moved.logo, x.moved.date === x.day, x.people.includes(x.moved.who), x.moved.person.startsWith(`${x.moved.who} `)]), [['Fix the tooltip delay', 'high', 'slack', true, true, true], ['Reply about the logo', 'high', 'slack', true, true, true], ['Decide the row heights', 'high', 'slack', true, true, true]], 'three whole lines of evidence, each naming one of the to-do\'s people; the one with parts missing is none');
   assert.match(shown[0].moved.headline, /^\w+ closed 4 support tickets after your fix\.$/); assert.match(shown[0].moved.url, /^https:\/\/example\.slack\.com\//);
   const today = D.closed.filter((x) => x.day === D.today);
   assert.ok(today.length && today.every((x) => x.closedIn === 'github'), 'closed by the automation today: its closing names the tool');
   assert.ok(D.closed.some((x) => !x.closedIn && x.entry), 'closed by the person: no closing tool, only the one it came through');
   assert.ok(D.closed.some((x) => x.people.length === 2) && D.closed.some((x) => !x.people.length) && D.closed.every((x) => !x.people.includes('Robin')));
   assert.equal(todoOf({ url: 'https://www.notion.so/x' }).reasons, null, 'a record without Field reasons reads as none');
+  const table = D.closed.filter((x) => x.project === 'Table component');
+  assert.ok(table.length >= 5 && table.every((x) => x.projectKind === 'Epic'), 'a done to-do names its project and the project\'s kind');
+  assert.deepEqual(table.find((x) => x.title === 'Build the sortable header').links.map((l) => [l.label, l.logo]), [['#104 Sortable header', 'github'], ['#107 Sort arrows', 'github']], 'what it points at: its pull requests and tickets, then its links, once each');
+  assert.deepEqual(table.find((x) => x.title === 'Write the table’s usage notes').links.map((l) => l.logo), ['notion', 'loom']);
+  assert.ok(D.closed.some((x) => !x.project && !x.projectKind && Array.isArray(x.links)), 'a to-do in no project reads as none');
   const row = { url: 'https://www.notion.so/00000000000000000000000000000001', Title: 'Done with the owner on it', Status: 'Done', People: JSON.stringify([PERSON, 'Nora Reed']), 'date:Done at:start': '2026-12-03T10:00:00+01:00', Impact: 'High', 'Field reasons': `Moved: You shipped it. | ${PERSON} | 2026-12-03 | "Mine." | https://example.com/m` };
   const own = toPage({ todos: [row] }, { person: PERSON }).closed[0];
   assert.deepEqual([own.people, own.moved], [['Nora'], null], 'the owner is never among the people, nor the one who was moved');

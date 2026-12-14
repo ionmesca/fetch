@@ -7,7 +7,7 @@ The area model and starter fields for `setup`, `update` and `change-areas.md`.
 1. **Three questions, one field each.** What is it for: `Area`. What kind of work is it: `Type`. Who is it with: `People`. No field repeats another.
 2. **An area names a subject.** Never a kind of work ("Reviews", "Automations", "Design support": "support" is a kind of work, so a to-do that supports a project goes to that project's area). Never who asked. Name the subject, not the people: "Design", not "Design team" (a team's field of work can be an area, under the field's name: see the ladder).
 3. **A type names an activity:** a line for a timesheet (`Review`, `Planning`, `Admin`), never a subject. Six to ten types, each `{ name, covers }` saying what kind of to-do belongs in it (bare strings still read with no `covers`).
-4. **The ladder.** Subjects nest: a team's field of work, a product area inside it, a project inside that. Take each area from the lowest rung holding three or more of the person's to-dos in the window (at first set-up, where there are no to-dos yet, count the threads and meetings of the last two weeks on the subject instead): the field where they do a little across it, the product area where one part is a real share, a project by name where it is a large share of their quarter. Five to eight areas plus `Other` (always last, `📁`, `covers: "one-offs that fit nowhere else"`).
+4. **The ladder.** An area is ongoing and says what the work is for; subjects nest from a team's field of work down to a product area inside it. Take each area from the lowest ongoing rung holding three or more of the person's to-dos in the window (at first set-up, where there are no to-dos yet, count the threads and meetings of the last two weeks on the subject instead): the field where they do a little across it, the product area where one part is a real share. Something with an end is a project and goes in `projects:`, not as its own area. Five to eight areas plus `Other` (always last, `📁`, `covers: "one-offs that fit nowhere else"`).
 5. **Where names come from, in order.** The person's own words for the subject first; then the organisation's list (`area-library-company.md`, when an edition puts one beside this file) or the starter table below, only when the to-dos are plainly about that thing.
 6. **Who changes what.** The scheduled agent files `Area` and `Type` by `covers` and never adds either. Areas change only through `update` Step 8 and [change-areas.md](./change-areas.md), on the person's yes.
 
@@ -17,7 +17,7 @@ Adapt `covers` lines below to the person's actual projects, teams and words. Cho
 
 | Starter area | Sticker | `covers` (adapt to the person) |
 | --- | --- | --- |
-| `<Product or project>` | 🧩 | core product or project features, specs, launches and fixes (use the project's real name; split into separate areas when one project is a large share of their work) |
+| `<Product area>` | 🧩 | core product features, specs, launches and fixes (use the product area's real name; split into separate ongoing areas when one part is a large share of their work) |
 | `Design & brand` | 🎨 | visual identity, design system, UI craft and brand assets |
 | `Engineering & platform` | 💻 | codebase, architecture, reliability, releases and technical debt |
 | `Customers & accounts` | 💼 | customer requests, deals, renewals, onboarding and escalations |

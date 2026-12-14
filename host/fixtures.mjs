@@ -33,7 +33,7 @@ export function fixtures(now, { person = 'Robin Example', missed = false, data }
       url: url(id, 1), createdTime: wrote.replace('T', ' ').replace(/\.\d+Z$/, 'Z'), Title: title, Status: o.status || 'Not started', Priority: o.pri || 'Medium', Urgent: o.urgent ? '__YES__' : '__NO__', 'Urgent reason': typeof o.urgent === 'string' ? o.urgent : null,
       ...date('Due', o.due, false), ...date('Do on', o.doOn, false), ...date('Plan start', o.plan?.[0]), ...date('Plan end', o.plan?.[1]), 'Plan set by': o.plan ? 'Person' : null,
       Estimate: o.est ?? 45, Effort: o.effort || 'Light', 'Who can do it': o.who || 'Me', Area: o.area === undefined ? 'Design system' : o.area, 'Area sticker': o.area ? AREAS[o.area] || null : null,
-      Type: o.type === undefined ? 'Design' : o.type, Impact: o.impact !== undefined ? o.impact : impactOf(o.type === undefined ? 'Design' : o.type), Side: o.side || 'Work', Origin: o.origin || 'Asked', Source: o.source || 'Slack', Sources: J([o.source || 'Slack']),
+      Type: o.type === undefined ? 'Design' : o.type, Project: o.project?.[0] || null, 'Project kind': o.project?.[1] || null, Impact: o.impact !== undefined ? o.impact : impactOf(o.type === undefined ? 'Design' : o.type), Side: o.side || 'Work', Origin: o.origin || 'Asked', Source: o.source || 'Slack', Sources: J([o.source || 'Slack']),
       People: J(o.people || []), 'People IDs': null, 'Waiting on': o.waitingOn || null, ...date('Waiting since', o.waitingOn ? hoursAgo(50) : null),
       ...date('Snooze until', o.snooze), 'State before snooze': o.snooze ? 'Not started' : null, 'Wake reason': o.wake || null,
       'Next step': o.next ?? 'Write the first pass and share it in the channel.', Context: o.ctx ?? 'A short note on why this matters now.', Decided: o.decided || null, 'Still open': o.open || null, Outcome: o.outcome || null,
@@ -113,6 +113,9 @@ export function fixtures(now, { person = 'Robin Example', missed = false, data }
   const OUTCOMES = ['Shipped a higher-contrast focus ring for every button in the library.', 'Reduced the delay from 800 to 300 ms. Moving between controls now shows the next tooltip at once.', 'Shipped to everyone'];
   const DONE = ['Ship the button states', 'Review the date picker', 'Answer the newsletter question', 'Fix the tooltip delay', 'Write the changelog', 'Update the help article', 'Decide the chip sizes', 'Prep the retro', 'Tidy the colour tokens', 'Reply about the logo'];
   const areas = Object.keys(AREAS), types = ['Design', 'Review', 'Decision', 'Admin', 'Meeting prep', 'Automation', 'Brand & Web'];
+  // the efforts an area's work moves forward, with their kind; every third to-do belongs to none
+  const PROJECTS = { 'Design system': [['Table component', 'Epic'], ['Calmer tokens', 'Goal']], Website: [['Site relaunch', 'Epic']], Dashboard: [['Chart colours', 'Epic'], ['Faster dashboard', 'Goal']], Planning: [['Q1 roadmap', 'Roadmap item']], 'Help centre': [['December release notes', 'Project']], Feedback: [['Customer survey', 'Project']], Hiring: [['Design hire', 'Goal']] };
+  const projectFor = (area, n) => { const l = PROJECTS[area] || []; return n % 3 === 2 ? null : l[n % l.length] || null; };
   // What a finished to-do moved, as the automation leaves it in Field reasons (app/progress.mjs, movedOf): two whole
   // lines on high-impact to-dos, the later of which Track progress opens on, and one line with parts missing, which
   // is no evidence. `worst` and `many` carry none, so the page's other opening is seen too.
@@ -122,16 +125,37 @@ export function fixtures(now, { person = 'Robin Example', missed = false, data }
     '3-0': (day, who) => `Moved: ${who.split(' ')[0]} updated 3 sites after your reply. | ${who} | ${day} | "Your reply settled which logo to use. I’ve shipped it on all 3 sites." | https://example.slack.com/archives/C0/p4102`,
     '2-2': () => 'Moved: The palette was picked | Juno Brandt | soon | no words | example.com',
   };
+  // Stand-in only, ?data=lot: a heavy fortnight. Up to fourteen done a day, most of it in one area with six projects
+  // (one with a long name), and tickets, pull requests, documents and design files on most to-dos.
+  const lot = data === 'lot';
+  if (lot) PROJECTS['Design system'] = [['Table component', 'Epic'], ['Calmer tokens', 'Goal'], ['Move every table in the dashboard to the new component and retire the old one', 'Epic'], ['Dark theme', 'Roadmap item'], ['Icon refresh', 'Project'], ['Accessible forms', 'Goal']];
+  const VERBS = ['Ship', 'Review', 'Fix', 'Write up', 'Decide', 'Tidy', 'Test', 'Document', 'Rework', 'Check', 'Draft', 'Close out'];
+  const NOUNS = ['the button states', 'the date picker', 'the tooltip delay', 'the chip sizes', 'the colour tokens', 'the table header', 'the empty states', 'the focus ring', 'the form errors', 'the icon grid', 'the dark surfaces', 'the menu spacing', 'the loading rows'];
+  const lotTitle = (n) => `${VERBS[n % VERBS.length]} ${NOUNS[(n * 5 + Math.floor(n / VERBS.length)) % NOUNS.length]}`;
+  const lotRelated = (n) => [n % 2 ? `pr | #${200 + n} ${lotTitle(n).replace(/^\S+ the /, '')} | done | https://github.com/example/kit/pull/${200 + n}` : '', n % 3 === 0 ? `ticket | PUP-${500 + n} ${lotTitle(n)} | done | https://linear.app/example/issue/PUP-${500 + n}` : ''].filter(Boolean).join('\n') || null;
+  const lotLinks = (n) => [n % 4 === 1 ? `Notes on ${lotTitle(n).replace(/^\S+ /, '')} | https://www.notion.so/example/notes-${n}` : '', n % 7 === 2 ? `Frames for ${lotTitle(n).replace(/^\S+ /, '')} | https://www.figma.com/design/example-${n}` : '', n % 19 === 3 ? `Walkthrough | https://www.loom.com/share/example-${n}` : ''].filter(Boolean).join('\n') || null;
+  let lotN = 0;
   for (let back = 0; back < 10; back++) {
-    const k = wd(-back), many = back === 2 ? 5 : back === 0 ? 2 : 3;
+    const k = wd(-back), many = lot ? [9, 14, 6, 11, 4, 12, 7, 8, 5, 10][back] : back === 2 ? 5 : back === 0 ? 2 : 3;
     for (let i = 0; i < many; i++) {
       const created = back > 6 && i === 0 ? iso(wd(-back - 9), 9) : i === 1 ? iso(k, 8) : iso(wd(-back - 2), 9);
       // who each was with: one or two people on most, nobody on every third (Juno is on open work only: the search
       // checks count the matches for her name)
       const people = i % 3 === 2 ? [] : [WITH[(back * 2 + i) % WITH.length], ...(i === 0 && back % 2 ? [WITH[(back + 3) % WITH.length]] : [])];
-      todo(DONE[(back * 3 + i) % DONE.length], { status: 'Done', doneAt: iso(k, back === 0 ? 8 : 11 + i), created, people, reasons: MOVED[`${back}-${i}`]?.(k, people[0]), closedBy: back === 0 ? iso(k, 7, 55) : null, area: areas[(back + i) % areas.length], type: types[(back * 2 + i) % types.length], outcome: i % 2 ? OUTCOMES[(back + i) % OUTCOMES.length] : back === 0 && i === 0 ? OUTCOMES[0] : null, trail: back === 0 && i === 0 ? [['GitHub', 'Merged the fix and published the library.', 4, 'Mo Varga']] : undefined, origin: i % 3 ? 'Asked' : 'Self-started', source: ['Slack', 'Notion', 'Linear', 'GitHub', 'Calendar'][(back + i) % 5], related: i === 0 && back < 6 ? [`pr | A made-up pull request | done | https://github.com/example/app/pull/${40 + back}`, ...(back === 1 ? ['pr | Its follow-up | done | https://github.com/example/plugins/pull/7'] : []), ...(back === 2 ? ['pr | Still in review | flight | https://github.com/example/app/pull/99'] : [])].join('\n') : null });
+      if (lot) { const n = lotN++, area = i % 3 ? 'Design system' : areas[(back + i) % areas.length]; todo(lotTitle(n), { status: 'Done', doneAt: iso(k, 9 + (i % 9)), created, people, area, project: n % 4 === 3 ? null : (PROJECTS[area] || [])[(n * 5 + 2) % (PROJECTS[area] || [1]).length] || null, type: types[(back * 2 + i) % types.length], outcome: i % 2 ? OUTCOMES[(back + i) % OUTCOMES.length] : null, origin: i % 3 ? 'Asked' : 'Self-started', source: ['Slack', 'Notion', 'Linear', 'GitHub', 'Calendar'][(back + i) % 5], related: lotRelated(n), links: lotLinks(n), reasons: MOVED[`${back}-${i}`]?.(k, people[0] || WITH[0]) }); continue; }
+      todo(DONE[(back * 3 + i) % DONE.length], { status: 'Done', doneAt: iso(k, back === 0 ? 8 : 11 + i), created, people, reasons: MOVED[`${back}-${i}`]?.(k, people[0]), closedBy: back === 0 ? iso(k, 7, 55) : null, area: areas[(back + i) % areas.length], project: projectFor(areas[(back + i) % areas.length], back + i * 2), type: types[(back * 2 + i) % types.length], outcome: i % 2 ? OUTCOMES[(back + i) % OUTCOMES.length] : back === 0 && i === 0 ? OUTCOMES[0] : null, trail: back === 0 && i === 0 ? [['GitHub', 'Merged the fix and published the library.', 4, 'Mo Varga']] : undefined, origin: i % 3 ? 'Asked' : 'Self-started', source: ['Slack', 'Notion', 'Linear', 'GitHub', 'Calendar'][(back + i) % 5], related: i === 0 && back < 6 ? [`pr | A made-up pull request | done | https://github.com/example/app/pull/${40 + back}`, ...(back === 1 ? ['pr | Its follow-up | done | https://github.com/example/plugins/pull/7'] : []), ...(back === 2 ? ['pr | Still in review | flight | https://github.com/example/app/pull/99'] : [])].join('\n') : null });
     }
   }
+  // one fuller project, so an opened project has something to add up: pull requests, documents, a design file, a video
+  const TABLE = [
+    ['Design the table’s empty state', 'Design', 'High', 'Agreed in the design review and handed to the build.', null, 'Empty state | https://www.figma.com/design/example-empty-state'],
+    ['Build the sortable header', 'Automation', 'Medium', 'Merged. Sorting works on every column.', 'pr | #104 Sortable header | done | https://github.com/example/kit/pull/104\npr | #107 Sort arrows | done | https://github.com/example/kit/pull/107', null],
+    ['Review the table’s keyboard path', 'Review', 'Medium', null, 'pr | #109 Keyboard path | done | https://github.com/example/kit/pull/109', null],
+    ['Write the table’s usage notes', 'Admin', 'Low', 'Published in the library’s docs.', null, 'Usage notes | https://www.notion.so/example/table-usage\nWalkthrough | https://www.loom.com/share/example-table'],
+    ['Decide the row heights', 'Decision', 'High', 'Three heights, compact by default.', null, 'Decision note | https://www.notion.so/example/row-heights'],
+  ];
+  for (const [i, [title, type, impact, outcome, related, links]] of TABLE.entries())
+    todo(title, { status: 'Done', doneAt: iso(wd(-(i + 1)), 14), created: iso(wd(-(i + 4)), 9), area: 'Design system', project: ['Table component', 'Epic'], type, impact, outcome, related, links, origin: i % 2 ? 'Asked' : 'Self-started', source: ['Slack', 'GitHub', 'GitHub', 'Notion', 'Slack'][i], people: [WITH[i % WITH.length]], reasons: i === 4 ? `Impact: High, a decision others built on.\nMoved: ${WITH[4 % WITH.length].split(' ')[0]} built all three row heights after your call. | ${WITH[4 % WITH.length]} | ${wd(-5)} | "Went with your three heights, compact by default. It’s in." | https://example.slack.com/archives/C0/p4110` : undefined });
   todo('One from four weeks back', { status: 'Done', doneAt: iso(wd(-18), 10), created: iso(wd(-19), 9), area: 'Other', impact: null }); // from before the record had Impact
   todo('An old one, closed long ago', { status: 'Done', doneAt: iso(wd(-30), 10), area: 'Other' });
   todo('Not mine after all', { status: 'Not mine', doneAt: iso(wd(-1), 10), area: 'Other', outcome: 'Lea took the logo work.' });
