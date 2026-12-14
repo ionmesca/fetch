@@ -1597,7 +1597,7 @@ function drawerHTML(P) {
   // drawn as Work draws a to-do's related work: a heading with its count (which folds it), each to-do on a branch
   const branch = (x) => todoLink(x, {
     lead: `<span class="dr-st">${doneMark()}</span>`,
-    meta: `${highImpact(x) ? `<span class="dr-high" role="img" aria-label="High impact" title="High impact">${drawn('star')}</span>` : ''}<span class="todo-m"><span class="dr-face">${facesOf(x.people || [], 1)}</span><span title="${esc(x[other] || none)}">${mark(x[other] || '')}</span><span>${esc(dayOn(x.day))}</span></span>`,
+    meta: `<span class="todo-m" data-star><span class="dr-high"${highImpact(x) ? ` role="img" aria-label="High impact" title="High impact">${drawn('star')}` : '>'}</span><span class="dr-face">${facesOf(x.people || [], 1)}</span><span title="${esc(x[other] || none)}">${mark(x[other] || '')}</span><span>${esc(dayOn(x.day))}</span></span>`,
   });
   const under = (rows, name) => {
     const cut = tight && rows.length > 4 ? S.more.pn && !name ? rows.length : 3 : rows.length, rest = rows.length - cut;

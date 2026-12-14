@@ -858,7 +858,6 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
    sheet's own surface with a hairline, the folder's in a wash of its paper under a strip of it. */
 .opened{order:var(--o6);position:relative;display:flex;flex-direction:column;gap:var(--ls-space-m);inline-size:min(100%,calc(var(--ls-space-xxl) * 16));margin-inline:auto;padding:var(--ls-space-l);border-radius:var(--ls-radius-xl);background:var(--ls-neutral-1);box-shadow:inset 0 0 0 var(--ls-border-s) var(--ls-border-color);text-align:start;font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
 .rack>.opened{flex:none;margin-block-start:var(--ls-space-xs)}
-.opened[data-kind="folder"]{background:color-mix(in srgb,var(--paper) 9%,var(--ls-neutral-1));box-shadow:inset 0 0 0 var(--ls-border-s) color-mix(in srgb,var(--edge) 28%,transparent),inset 0 var(--ls-space-xxs) 0 var(--paper)}
 .opened[data-kind="proof"]{inline-size:min(100%,calc(var(--ls-space-xxl) * 12))}
 .op-h{display:flex;align-items:center;gap:var(--ls-space-xs);min-block-size:var(--ls-space-xl);font-size:var(--ls-text-m);line-height:var(--ls-leading-m)}
 .op-h>:is(.art-f,.art){font-size:var(--ls-space-xl)}
@@ -869,10 +868,6 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .op-who .tm{margin-inline-end:var(--ls-space-xxs)}
 .op-h .k-avatar{--k-size:var(--ls-space-xl);inline-size:var(--k-size);block-size:var(--k-size)}
 .opened blockquote{margin:0;font-size:var(--ls-text-l);line-height:var(--ls-leading-l);letter-spacing:var(--ls-tracking-tight);text-wrap:pretty}
-.op-sum{display:flex;align-items:center;justify-content:space-between;gap:var(--ls-space-m) var(--ls-space-xl);flex-wrap:wrap}
-.op-sum .strip{font-size:var(--ls-space-xl)}
-.op-meter{flex:1 1 calc(var(--ls-space-xxl) * 4);max-inline-size:calc(var(--ls-space-xxl) * 7)}
-.op-meter .stats-track{margin-block:0 var(--ls-space-xs)}
 /* Keep the report beside its breakdown even at the narrow desktop breakpoint. */
 .app .sheet.listwrap.report:not([data-open]){grid-template-columns:minmax(0,1fr)}
 @media (min-width:961px) and (max-width:1100px){
@@ -895,12 +890,9 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .dr-back{margin:calc(-1 * var(--ls-space-l)) 0 0 calc(-1 * var(--ls-space-m))}
 .imp-g{display:inline-flex;font-size:var(--ls-text-m);padding:var(--ls-space-xxs)}
 .imp-g[data-imp="high"]{border-radius:var(--ls-radius-m);background:color-mix(in srgb,var(--ls-success) 22%,var(--ls-neutral-1));box-shadow:inset 0 calc(-1 * var(--ls-space-xxs)) 0 var(--ls-success)}
-.proj-l,.drawer .todo-l{display:flex;align-items:center;gap:var(--ls-space-xs);inline-size:calc(100% + 2 * var(--ls-space-xs));margin-inline:calc(-1 * var(--ls-space-xs));min-block-size:calc(var(--ls-space-xl) + var(--ls-space-s));padding:var(--ls-space-xs);border:0;border-radius:var(--ls-radius-m);background:none;color:var(--ls-neutral-10);font:inherit;text-align:start;cursor:pointer}
-.proj-l:is(:hover,:focus-visible),.drawer .todo-l:is(:hover,:focus-visible){background:var(--ls-quiet)}
+.drawer .todo-l{display:flex;align-items:center;gap:var(--ls-space-xs);inline-size:calc(100% + 2 * var(--ls-space-xs));margin-inline:calc(-1 * var(--ls-space-xs));min-block-size:calc(var(--ls-space-xl) + var(--ls-space-s));padding:var(--ls-space-xs);border:0;border-radius:var(--ls-radius-m);background:none;color:var(--ls-neutral-10);font:inherit;text-align:start;cursor:pointer}
+.drawer .todo-l:is(:hover,:focus-visible){background:var(--ls-quiet)}
 .drawer .todo-l .faces-n{display:none}
-.proj-n{flex:1;min-inline-size:0;display:flex;align-items:center;gap:var(--ls-space-xs);flex-wrap:wrap}
-.proj-n b{font-weight:var(--ls-weight-medium);overflow-wrap:anywhere}
-.proj-l>.ico{color:var(--ls-neutral-8)}
 .proj-h{display:flex;align-items:center;gap:var(--ls-space-xs);min-block-size:var(--ls-space-xl)}
 .proj-h>.grow{flex:1}
 .proj-o{display:inline-flex;align-items:center;gap:var(--ls-space-xs);flex-wrap:wrap;min-inline-size:0;margin-inline-start:calc(-1 * var(--ls-space-xs));padding:var(--ls-space-xxs) var(--ls-space-xs);border:0;border-radius:var(--ls-radius-m);background:none;color:var(--ls-neutral-10);font:inherit;text-align:start}
@@ -927,18 +919,24 @@ button.proj-o:is(:hover,:focus-visible){background:var(--ls-quiet)}
 .drawer .todo-t{display:block;white-space:nowrap;text-overflow:ellipsis}
 .drawer .todo-m{display:grid;grid-template-columns:1.5em 1.2em 5.5em;text-align:end;white-space:nowrap}
 .drawer .todo-m .type-m,.drawer .todo-m .area-m{display:inline-flex}
+.drawer .todo-m[data-star]{grid-template-columns:1.2em 1.5em 1.2em 5.5em}
 .dr-face{display:grid;place-items:center;inline-size:var(--ls-space-l);font-size:var(--ls-space-l)}
 @media (--phone){
   .drawer{--pad:var(--ls-space-m);position:fixed;z-index:41;inset-inline:0;inset-block:auto 0;block-size:78dvh;padding-block-end:calc(var(--pad) + env(safe-area-inset-bottom,0px));border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0;background:var(--ls-neutral-1);box-shadow:var(--ls-shadow-xl)}
   .drawer .todo-ls .todo-t{white-space:normal;display:-webkit-box}
   .drawer .pills{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior:contain}
+  /* the panel stands outside the report's own container, so it says for itself what a phone does to a row: its day under its title */
+  .drawer .todo-w{flex-direction:column;align-items:flex-start;gap:0}
+  .drawer .todo-t{flex:none;inline-size:100%}
+  .drawer .todo-m,.drawer .todo-m[data-star]{display:inline-flex;gap:var(--ls-space-xs);text-align:start}
+  .drawer .todo-m .dr-high:empty{display:none}
+  .proj-h .kb{display:inline-flex}
 }
 .op-more{margin:0}
 .op-more .k-button{margin-inline-start:calc(-1 * var(--ls-space-m))}
 /* A to-do named on the page (kit gap: a row that is a link): what leads it, its title, what follows, the way in. */
 .todo-ls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ls-space-xs)}
 .todo-l{display:flex;align-items:center;gap:var(--ls-space-xs);inline-size:100%;min-block-size:calc(var(--ls-space-xl) + var(--ls-space-s));padding:var(--ls-space-xs) var(--ls-space-s);border:0;border-radius:var(--ls-radius-l);background:var(--ls-quiet);color:var(--ls-neutral-10);font:inherit;font-weight:var(--ls-weight-medium);text-align:start;cursor:pointer;transition:background-color var(--ls-hover-out)}
-.opened[data-kind="folder"] .todo-l{background:var(--ls-neutral-1)}
 /* The title has two lines to say which to-do it is; what follows it (a day, a star, a tool) stands beside it on a wide
    sheet and under it on a narrow one, where the tool's coin, already on the folder, is left out. */
 .todo-w{flex:1 1 0;min-inline-size:0;display:flex;align-items:center;gap:var(--ls-space-xs)}
@@ -1163,7 +1161,6 @@ li.wk{padding-inline:var(--ls-space-s)}
 @media (hover:hover) and (pointer:fine){
   :is(.pk-name,.tally-b,.fkey,.wk,.time,.wg-row,.stream,button.pt,.sh-day,.strip-l):hover{background:var(--ls-quiet);transition-duration:var(--ls-hover-in)}
   .todo-l:hover{background:var(--ls-quiet-strong);transition-duration:var(--ls-hover-in)}
-  .opened[data-kind="folder"] .todo-l:hover{background:color-mix(in srgb,var(--paper) 22%,var(--ls-neutral-1))}
   .sh-col:hover:not([data-before]){background:var(--ls-quiet)}
   .stk:hover .tile,.tk:hover .art-f{scale:var(--grow);rotate:0deg}
   .bdg:hover>.art,.medal:hover>.art{scale:1.05;rotate:calc(var(--r,-6deg) * .5)}
