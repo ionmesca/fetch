@@ -325,6 +325,76 @@ Do not rewrite the person's `types:` block in `Settings` by pair; Step 8's revie
    - Set `Title` (the action first, 40 characters or fewer), `Area` from **Settings** (the area whose `covers` fits — or name if `covers` is absent — and `Other` only when none does; never create an area or an option) and that area's `Area sticker` from **Settings**, `Type` from **Settings** (the type whose `covers` fits — its name when it has none; never a type or option not in **Settings**), `Origin` (`Asked` when someone asked or it came from a meeting; `Self-started` when the person took it up unasked), `Source`, `Sources`, `People`, `People IDs`, `Related work` (one line per ticket or pull request it depends on, with its live state), `Links` (everything else), `Created at = now`, `Last updated = now`, `External key`, and `Field reasons`.
 ````
 
+### 8-20 · automation · Rates every unrated Done to-do from the last 14 days (up to 20 per run, newest first, skipping locked Impact) instead of only those closed since the last run, and reports the count in the run summary
+**Needs:** 8-11, 8-15
+**Before:**
+````
+- **Rate impact by what changed for others.** A quick estimate: make your best call and move on. `High`: someone else moved because of it on something that matters (unblocked, decided, shipped, reused, for a goal, customer or deadline), it removed recurring work, or it lands an effort that ran across several to-dos (whose slices take its rating). `Medium`: it helped a few people, or is a real step toward something not landed yet. `Low`: nobody else's work changed. Size and hours do not count; a 20-minute reply can be `High`. Write `Impact: <what changed>` in `Field reasons`; for 14 days after `Done at`, change it when new evidence shows, unless `Impact` is locked.
+````
+**After:**
+````
+- **Rate impact by what changed for others.** A quick estimate from what the row and this run's reads already hold (no extra pass over sources): make your best call and move on. `High`: someone else moved because of it on something that matters (unblocked, decided, shipped, reused, for a goal, customer or deadline), it removed recurring work, or it lands an effort that ran across several to-dos (whose slices take its rating). `Medium`: it helped a few people, or is a real step toward something not landed yet. `Low`: nobody else's work changed. Size and hours do not count; a 20-minute reply can be `High`. Write `Impact: <what changed>` in `Field reasons` (keeping the rest as is); for 14 days after `Done at`, rate it when empty and re-rate it when new evidence shows, unless `Impact` is locked.
+````
+**Before:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Meeting`, `Related work`, and `Links`, plus `Outcome` and `Done at` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**After:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Meeting`, `Related work`, and `Links`, plus `Outcome`, `Done at`, `Impact`, and `Field reasons` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**Before:**
+````
+**Done when:** you hold `since`, every open and 14-day-closed to-do with its `Person-locked fields` (plus `Outcome` and `Done at` on closed rows), the ticket list and the thread list with their lengths, every `Ready`/`Used`/`Dismissed` prepared item, open sessions, the 42-day meeting window, and recent roll-up status.
+````
+**After:**
+````
+**Done when:** you hold `since`, every open and 14-day-closed to-do with its `Person-locked fields` (plus `Outcome`, `Done at`, `Impact`, and `Field reasons` on closed rows), the ticket list and the thread list with their lengths, every `Ready`/`Used`/`Dismissed` prepared item, open sessions, the 42-day meeting window, and recent roll-up status.
+````
+**Before:**
+````
+11. **Rate and re-rate Impact:** apply **Rate impact by what changed for others** to unrated to-dos closed after `since` and, on new evidence, to 14-day closed to-dos.
+````
+**After:**
+````
+11. **Rate and re-rate Impact:** apply **Rate impact by what changed for others** to every `Status = Done` to-do with `Done at` in the last 14 days whose `Impact` is empty (skipping locked `Impact`), whoever closed it and whenever — at most 20 unrated rows per run, newest `Done at` first, so later runs pick up the rest — and, on new evidence from this run's reads, to any 14-day closed `Done` to-do. Rating or re-rating gets no `Events` row.
+````
+**Before:**
+````
+   - How many pieces of the person's own work were logged.
+````
+**After:**
+````
+   - How many pieces of the person's own work were logged.
+   - How many closed to-dos had `Impact` rated or re-rated (and how many unrated remain in the 14-day window, if any).
+````
+
+### 8-21 · automation · Sets the heartbeat's When from a real clock or known run timestamp instead of guessing, and bases the next run's window on Notion's createdTime so a late timestamp never misses activity
+**Before:**
+````
+- **Write times with the time.** Every date-with-time property (`Created at`, `Last updated`, `Done at`, `Waiting since`, `Snooze until`, `Plan start`, `Plan end`, `Made at`, `Expires at`, `When`, and a meeting's `Start` and `End` unless `All day`) is written as a full ISO 8601 datetime with its offset and `date:X:is_datetime = 1`, never a bare date. When you read a row whose `Done at`, `Last updated` or `When` holds only a day, rewrite it as noon of that day in `person.timezone` (`2026-12-04T12:00:00+01:00`); this repair is not a material change and gets no `Events` row. Set `Last updated = now` on every to-do you change. A time that records your own write (`Last updated`, `Made at`, an `Events` row's `When`) is the clock time at the moment you write it.
+````
+**After:**
+````
+- **Write times with the time.** Every date-with-time property (`Created at`, `Last updated`, `Done at`, `Waiting since`, `Snooze until`, `Plan start`, `Plan end`, `Made at`, `Expires at`, `When`, and a meeting's `Start` and `End` unless `All day`) is written as a full ISO 8601 datetime with its offset and `date:X:is_datetime = 1`, never a bare date. When you read a row whose `Done at`, `Last updated` or `When` holds only a day, rewrite it as noon of that day in `person.timezone` (`2026-12-04T12:00:00+01:00`); this repair is not a material change and gets no `Events` row. Set `Last updated = now` on every to-do you change. A time that records your own write (`Last updated`, `Made at`, an `Events` row's `When`) comes from a real clock when this session has one (such as a shell `date` call); without one, use the newest timestamp the session or a tool gave in this run (never a future event and never a guessed later time).
+````
+**Before:**
+````
+1. From `Events`, read the newest row with `Kind = Automation run` to set `since` (its `When` timestamp minus 15 minutes). If none exists, set `since` to `now - first_run_lookback_hours`.
+````
+**After:**
+````
+1. From `Events`, read the newest row with `Kind = Automation run` (by Notion's `createdTime`, else `When`) and set `since` to the earlier of its `createdTime` and `When`, minus 15 minutes (or whichever is present). If none exists, set `since` to `now - first_run_lookback_hours`.
+````
+**Before:**
+````
+1. Append one heartbeat row to `Events`: `Kind = Automation run`, `Who = Automation`, `Tool = Notion`, `When` = the clock time at the moment you write this row, `Action ID = run-<YYYY-MM-DDTHH:MM>-heartbeat`, and `What` = the counts, then ` · `, then the coverage line, on one line:
+````
+**After:**
+````
+1. Append one heartbeat row to `Events`: `Kind = Automation run`, `Who = Automation`, `Tool = Notion`, `When` = the current time from a real clock if this session has one (such as a shell `date` call), else the newest timestamp the session or a tool gave in this run (never a future event and never a guessed time), `Action ID = run-<YYYY-MM-DDTHH:MM>-heartbeat`, and `What` = the counts, then ` · `, then the coverage line, on one line:
+````
+
 ## Version 7 (draft, alpha)
 
 ### 7-1 · record · Adds Impact to your to-dos, so Track progress can weigh what you finished by how much it mattered
