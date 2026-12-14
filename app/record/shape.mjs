@@ -41,7 +41,7 @@
 import { DAY_END, DAY_START, addDays, at, dIdx, dayLabel, hasTime, isWorkday, keyOf, longestFree, minOfDay, now, stamp, tm, todayKey, weekday, workdays } from '../days.mjs';
 import { ago, whereShort } from '../text.mjs';
 import { movedOf } from '../progress.mjs';
-import { sendTarget } from './send.mjs';
+import { mailOf, sendTarget } from './send.mjs';
 
 const PAGE = 50;
 /** A data source's collection:// URL, from its id or its URL. */
@@ -285,7 +285,9 @@ function startOf(t, { msg, sheet }, who) {
   if (msg) {
     const nudge = /^nudge$/i.test(msg.kind), email = /^email$/i.test(msg.kind), word = nudge ? 'nudge' : email ? 'email' : 'reply';
     const to = who(msg.to) || msg.to || 'them', where = msg.where || (email ? 'email' : 'Slack');
-    return { kind: 'message', word, label: `${nudge ? 'Nudge' : email ? 'Email' : 'Reply'} to ${to} in ${where}`, text: msg.text, act: `Copy ${word}`, then: 'Mark sent', where, to, nudge, url: msg.target, prep: msg.id, send: sendTarget(msg.sendTo, msg.target) };
+    // an email, whichever its kind and client: its kind, `Send to` naming one, or where it goes saying so
+    const mail = mailOf(msg.sendTo), isMail = email || !!mail || /\b(e-?mail|gmail|outlook|inbox)\b/i.test(msg.where || '');
+    return { kind: 'message', word, label: `${nudge ? 'Nudge' : email ? 'Email' : 'Reply'} to ${to} in ${where}`, text: msg.text, act: `Copy ${word}`, then: 'Mark sent', where, to, nudge, url: msg.target, prep: msg.id, mail, send: sendTarget(msg.sendTo, msg.target, { email: isMail }) };
   }
   const k = sheet ? String(sheet.kind).toLowerCase() : null;
   const s = sheet ? { copy: sheet.text, sheet: k, prep: sheet.id, to: k === 'brief' ? sheet.to || null : who(sheet.to) || sheet.to || null, where: sheet.where || null, url: sheet.target } : {};
