@@ -536,7 +536,9 @@ ui-popover-content.options:is([data-options=dates],[data-options=ranges]){inline
 .pick.impact-help{justify-content:center;inline-size:var(--ls-space-xl);padding:0}
 .impact-help span{display:grid;place-items:center;inline-size:var(--ls-leading-s);block-size:var(--ls-leading-s);border:var(--ls-border-m) solid currentColor;border-radius:var(--ls-radius-full);color:var(--ls-neutral-8);font-size:var(--ls-text-xs);font-weight:var(--ls-weight-heavy)}
 ui-popover-content.options[data-options="impact"]{padding:var(--ls-space-m);gap:var(--ls-space-s);inline-size:min(calc(7 * var(--ls-space-xxl)),100vw - var(--ls-space-m))}
-.impact-row{display:grid;grid-template-columns:auto 8ch minmax(0,1fr);gap:var(--ls-space-s);align-items:start}
+/* Each meaning takes two lines at most, on a 320 px phone too: the name's column is as wide as the longest name
+   (Medium), and the columns stand a mark's gap apart. */
+.impact-row{display:grid;grid-template-columns:auto 6ch minmax(0,1fr);gap:var(--ls-space-xs);align-items:start}
 .impact-row :is(b,span:last-child){padding-block-start:calc((var(--ls-space-l) - var(--ls-leading-s)) / 2)}
 .options p{margin:0;color:var(--ls-neutral-9)}
 @media (min-width:641px) and (max-width:900px){

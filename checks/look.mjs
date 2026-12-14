@@ -1303,6 +1303,22 @@ for (const [name, time] of [['Saturday', '2026-12-05T10:40:00+01:00'], ['Sunday'
   }
   await own.close();
 }
+/* How impact is estimated: the question mark beside the shelf's claim says the rule, each meaning on two lines at
+   most, on the narrowest phone too. */
+{
+  const help = await ctx.newPage(); help.on('pageerror', (e) => errs.push(`impact: ${e.message}`)); help.on('console', (m) => { if (m.type() === 'error') errs.push(`impact: ${m.text()}`); });
+  await help.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
+  await help.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
+  await help.waitForSelector('#today-data', { state: 'attached', timeout: 15e3 }); await help.waitForTimeout(900);
+  if (phone) await help.locator('.views .nav-i[data-arg="progress"]').click(); else await help.keyboard.press('3');
+  await help.waitForTimeout(1200);
+  await help.locator('[data-menu=impact]').first().click(); await help.waitForTimeout(450);
+  const rows = await help.locator('[data-options=impact] .impact-row').evaluateAll((els) => els.map((r) => { const [, name, words] = r.children, line = parseFloat(getComputedStyle(words).lineHeight), pad = parseFloat(getComputedStyle(words).paddingTop); return { name: name.textContent, words: words.textContent, lines: Math.round((words.getBoundingClientRect().height - pad) / line), cut: name.scrollWidth > name.clientWidth, left: Math.round(words.getBoundingClientRect().left), right: words.getBoundingClientRect().right <= innerWidth }; }));
+  say('the impact help names High, Medium and Low, each meaning on two lines at most and inside the screen, and says the rule', rows.map((r) => r.name).join('|') === 'High|Medium|Low' && rows.every((r) => r.words.length > 20 && r.lines >= 1 && r.lines <= 2 && !r.cut && r.right && r.left === rows[0].left) &&
+    await help.locator('[data-options=impact] p').textContent() === 'Fetch estimates how far the result travels. Hours don’t count.');
+  await help.screenshot({ path: here(`../shots/polish/impact-help-${tag}.png`) });
+  await help.close();
+}
 console.log(errs.length ? `ERRORS\n${[...new Set(errs)].join('\n')}` : 'no errors logged');
 await browser.close();
 process.exit(fails || errs.length ? 1 : 0);

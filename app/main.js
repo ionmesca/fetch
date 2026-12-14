@@ -1824,14 +1824,14 @@ function heroHTML(P) {
 /* ----- 2. every done to-do, a sticker on a shelf: a column a day, a band for each impact ----- */
 function impactHelp() {
   const meaning = {
-    high: 'Someone could decide, ship, reuse the work or get unstuck.',
-    medium: 'It helped a few people or hasn’t landed yet.',
-    low: 'Nobody else’s work changed.',
+    high: 'Delivered to customers or the team, or unblocked a decision.',
+    medium: 'Helped one person or a small group, or hasn’t landed yet.',
+    low: 'Nobody else would have noticed.',
   };
   const rows = IMPACT.filter(([k]) => meaning[k]).map(([k, label]) => {
     return `<div class="impact-row">${impSw(k)}<b>${label}</b><span>${meaning[k]}</span></div>`;
   }).join('');
-  return picker('impact', 'How impact is estimated', '<span aria-hidden="true">?</span>', `${rows}<hr><p>Fetch estimates impact from what changed for others. Hours don’t count.</p>`, 'impact-help');
+  return picker('impact', 'How impact is estimated', '<span aria-hidden="true">?</span>', `${rows}<hr><p>Fetch estimates how far the result travels. Hours don’t count.</p>`, 'impact-help');
 }
 /** Tools and their counts, each with its card: where the done to-dos were closed, where what came in came from. */
 const tally = (pairs, kind, words, lead = '') => {
