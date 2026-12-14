@@ -669,6 +669,429 @@ for (const sq of SEQ) {
   const kept = JSON.parse(storage.get(store) || '{}');
   ok('list controls changed before the owner is known: kept on this device once they are, beside the other list’s stored ones', kept.workList?.first === 'area' && kept.poolList?.first === 'type' && h.src.pref('workList')?.first === 'area' && h.src.pref('poolList')?.first === 'type', JSON.stringify(kept));
 }
+/* ---------- a draft's words, edited on the page ---------- */
+// The page says which text an edit started from (base); the source writes only while Notion still holds it.
+const promptOf = async (opts) => { const h = await harness(opts), t = h.current.items.find((x) => x.start.kind === 'message' && x.start.prep && !x.done); return { h, t, prep: t.start.prep, row: () => h.tables().prepared.find((r) => pageId(r.url) === pageId(t.start.prep)) }; };
+const sentMark = (x) => { const s = x.start; x.state = 'waiting'; x.waitingOn = s.to; x.start = { kind: 'do', label: 'Waiting for', text: `${s.to} to answer`, act: 'They replied' }; };
+{ // Edited, then marked sent before Notion's lists show the edit: the draft is used, holding the words the person wrote
+  const { h, t, prep, row } = await promptOf(), base = t.start.text, edited = `${base} Thanks!`;
+  const said = h.src.edit(prep, edited, base); await h.tick(3000); const r1 = await said; h.item(t.id).start.text = edited;
+  ok('edit: a draft edited on the page is written to its Prepared row', r1?.ok === true && row()?.Text === edited, JSON.stringify(r1));
+  h.change(t.id, sentMark); await h.tick(MIN);
+  ok('edit: marked sent seconds later, while the lists still show the old words, the draft is used', row()?.State === 'Used' && row()?.Text === edited, `state ${row()?.State}`);
+}
+{ // Exactly as typed: line breaks, a blank line, spaces at either end
+  const { h, t, prep, row } = await promptOf(), typed = '  Hi Juno,\n\nThanks,\nRobin\n';
+  const said = h.src.edit(prep, typed, t.start.text); await h.tick(3000); const r = await said;
+  ok('edit: the words are written byte for byte as typed (Thanks,\\nRobin stays one line break)', r?.ok === true && row()?.Text === typed, JSON.stringify(row()?.Text));
+}
+{ // A draft that is no longer ready in Notion takes no edit
+  const { h, t, prep, row } = await promptOf(); row().State = 'Expired';
+  const said = h.src.edit(prep, 'New words', t.start.text); await h.tick(3000); const r = await said;
+  ok('edit: a draft expired in Notion is not written over, and the page is told it is gone', r?.ok === false && r.why === 'gone' && row().Text !== 'New words', JSON.stringify(r));
+}
+{ // Changed elsewhere: the agent rewrote the draft since the edit started; nothing is written, the latest is said
+  const { h, t, prep, row } = await promptOf(), base = t.start.text;
+  row().Text = 'The agent’s newer words.'; await h.tick(25e3);
+  const said = h.src.edit(prep, `${base} Mine.`, base); await h.tick(3000); const r = await said;
+  ok('edit: a draft rewritten elsewhere since the edit began is not written over: a conflict, with Notion\'s latest', r?.ok === false && r.why === 'conflict' && r.latest === 'The agent’s newer words.' && row().Text === 'The agent’s newer words.', JSON.stringify(r));
+  const keep = h.src.edit(prep, `${base} Mine.`, r.latest); await h.tick(3000); const r2 = await keep;
+  ok('edit: Keep mine writes against the newly read text', r2?.ok === true && row().Text === `${base} Mine.`, JSON.stringify(r2));
+}
+{ // Emptied on purpose: written empty, and read back empty (never the old words again)
+  const { h, t, prep, row } = await promptOf();
+  const said = h.src.edit(prep, '', t.start.text); await h.tick(3000); const r = await said;
+  await h.refresh(); const back = h.item(t.id)?.start;
+  ok('edit: a draft emptied on purpose is written empty and stays empty after a read', r?.ok === true && row().Text === '' && back?.kind === 'message' && back.text === '', `${JSON.stringify(r)} ${JSON.stringify(back?.text)}`);
+  await h.tick(25e3); await h.refresh();
+  ok('… and once the lists show it too', h.item(t.id)?.start.text === '', JSON.stringify(h.item(t.id)?.start.text));
+}
+{ // The page's own write stands for the lists' lag only: a later change elsewhere is seen, and the draft is not marked used
+  const { h, t, prep, row } = await promptOf(), base = t.start.text, mine = `${base} Thanks!`;
+  const said = h.src.edit(prep, mine, base); await h.tick(3000); await said; h.item(t.id).start.text = mine;
+  await h.tick(25e3); await h.refresh();
+  row().Text = 'The agent rewrote it after the thread moved on.'; await h.tick(25e3);
+  h.change(t.id, sentMark); await h.tick(MIN);
+  ok('edit: the page\'s own earlier write cannot hide a later change elsewhere: marked sent, the rewritten draft stays Ready', row().State === 'Ready' && /moved on/.test(row().Text), `state ${row().State}`);
+}
+{ // Two edits in a row, the second against the first's words while the lists still show the words before both
+  const { h, t, prep, row } = await promptOf(), base = t.start.text;
+  const one = h.src.edit(prep, `${base} One.`, base); await h.tick(3000); await one;
+  const two = h.src.edit(prep, `${base} One. Two.`, `${base} One.`); await h.tick(3000); const r = await two;
+  ok('edit: a second edit seconds after the first is no conflict while the lists lag behind the first', r?.ok === true && row().Text === `${base} One. Two.`, JSON.stringify(r));
+}
+{ // Another writer's newer words, seconds before the person's save: the lists still show the old words, a fetch does not
+  const { h, t, prep, row } = await promptOf(), base = t.start.text;
+  row().Text = 'The agent’s newer words.'; await h.tick(2000);
+  const said = h.src.edit(prep, `${base} Mine.`, base); await h.tick(3000); const r = await said;
+  ok('edit: words rewritten elsewhere two seconds before a save, still unseen by the lists, are not written over: a conflict', r?.ok === false && r.why === 'conflict' && r.latest === 'The agent’s newer words.' && row().Text === 'The agent’s newer words.', `${JSON.stringify(r)} ${row().Text}`);
+}
+{ // Three saves of one draft within a few seconds, each from the words the one before wrote, all inside the lists' lag
+  const { h, t, prep, row } = await promptOf(), base = t.start.text, one = `${base} One.`, two = `${one} Two.`, three = `${two} Three.`;
+  const r1 = h.src.edit(prep, one, base); await h.tick(2000);
+  const r2 = h.src.edit(prep, two, one); await h.tick(2000);
+  const r3 = h.src.edit(prep, three, two); await h.tick(3000);
+  const got = [await r1, await r2, await r3];
+  ok('edit: three quick saves in a row are no conflict, and Notion ends with the third', got.every((r) => r?.ok === true) && row().Text === three, `${JSON.stringify(got)} ${row().Text}`);
+}
+{ // Copied, then rewritten elsewhere seconds before Mark sent: the lists still show the copied words, a fetch does not
+  const { h, t, row } = await promptOf();
+  row().Text = 'The agent rewrote it a moment ago.'; await h.tick(2000);
+  h.change(t.id, sentMark); await h.tick(MIN);
+  ok('mark sent: a draft rewritten elsewhere seconds before, still unseen by the lists, is not marked used', row().State === 'Ready' && /moment ago/.test(row().Text), `state ${row().State}`);
+}
+{ // Words with markdown's characters (Notion's fetch escapes them, and writes a new line as <br />) compare as words
+  const { h, t, prep, row } = await promptOf(), odd = 'Use *option_two* <b>now</b> \\ [see] `x`\n\nThanks,\nRobin';
+  const said = h.src.edit(prep, odd, t.start.text); await h.tick(3000); const r1 = await said;
+  const again = h.src.edit(prep, `${odd}!`, odd); await h.tick(3000); const r2 = await again; h.item(t.id).start.text = `${odd}!`;
+  h.change(t.id, sentMark); await h.tick(MIN);
+  ok('edit: words with * _ < > \\ [ ] ` and line breaks are compared as words: edited twice, then marked used', r1?.ok === true && r2?.ok === true && row().Text === `${odd}!` && row().State === 'Used', `${JSON.stringify([r1, r2])} ${row().State}`);
+}
+{ // Exact words: a space added at the end is an edit, written, and read back with it
+  const { h, t, prep, row } = await promptOf();
+  row().Text = 'Hello'; await h.tick(25e3); await h.refresh();
+  const said = h.src.edit(prep, 'Hello ', 'Hello'); await h.tick(3000); const r = await said;
+  ok('edit: "Hello" to "Hello " is written (a space is part of the words)', r?.ok === true && row().Text === 'Hello ', `${JSON.stringify(r)} ${JSON.stringify(row().Text)}`);
+  await h.tick(25e3); await h.refresh();
+  row().Text = '\n  Hi Juno,\n\nThanks,\nRobin\n\n'; await h.tick(25e3); await h.refresh();
+  ok('… and a read gives the words exactly as Notion holds them: spaces and blank lines at either end too', h.item(t.id)?.start.text === '\n  Hi Juno,\n\nThanks,\nRobin\n\n', JSON.stringify(h.item(t.id)?.start.text));
+}
+
+/* ---------- a write that answers without landing, and markdown that may be rich text ---------- */
+// The connector can answer a write with its error inside a resolved result (isError), or with what looks like success
+// while Notion does not hold the write. Neither is "Saved": the page fetches the row again and believes only that.
+const ERROR = { isError: true, content: [{ type: 'text', text: 'validation_error' }] };
+const onPrep = (answer) => async () => { // a harness whose write to Prepared rows answers `answer` (without writing)
+  let prep = null;
+  const p = await promptOf({ intercept: (call, tool, input) => (tool === 'notion-update-page' && prep && pageId(input.page_id) === prep ? Promise.resolve(structuredClone(answer(input))) : call(tool, input)) });
+  prep = pageId(p.prep);
+  return p;
+};
+for (const [what, answer] of [['answered with the tool\'s error (isError)', () => ERROR], ['answered as a success while Notion did not take it', (i) => ({ payload: { page_id: i.page_id }, content: [{ type: 'text', text: '{}' }] })]]) {
+  {
+    const { h, t, prep, row } = await onPrep(answer)(), base = t.start.text;
+    const said = h.src.edit(prep, `${base} Mine.`, base); await h.tick(3000); const r = await said;
+    ok(`edit: a write ${what} is not saved: the page is told it failed, and Notion keeps the words`, r?.ok === false && r.why === 'failed' && row().Text === base, `${JSON.stringify(r)} ${JSON.stringify(row().Text)}`);
+    await h.refresh();
+    ok('… and a read seconds later shows Notion\'s words, not the edit (nothing held on screen)', h.item(t.id)?.start.text === base, JSON.stringify(h.item(t.id)?.start.text));
+  }
+  {
+    const { h, t, row } = await onPrep(answer)();
+    h.change(t.id, sentMark); await h.tick(MIN);
+    const said = lastSay(h, t.id);
+    ok(`mark sent: the draft's write ${what}: never "Saved", the change is not finished, and the draft stays Ready`, row().State === 'Ready' && said?.kind === 'error' && /^Not finished/.test(said.title), `${row().State} ${JSON.stringify(said)}`);
+  }
+}
+{ // Literal markdown characters, then rich text whose plain words differ: the fetch's bare markdown is not taken as
+  // words; once Notion's lists have caught up with the edit, their plain words are, and they are not the base
+  for (const [what, literal, plain, md] of [
+    ['a link', '[review](https://example.com)', 'review', '[review](https://example.com)'],
+    ['bold', '**bold**', 'bold', '**bold**'],
+  ]) {
+    const { h, t, prep, row } = await promptOf();
+    row().Text = literal; await h.tick(25e3); await h.refresh();
+    ok(`edit: the literal words ${JSON.stringify(literal)} read and shown as they are`, h.item(t.id)?.start.text === literal, JSON.stringify(h.item(t.id)?.start.text));
+    // made rich text elsewhere: SQL gives the plain words, the fetch markdown that looks like the literal ones
+    row().Text = plain; Object.defineProperty(row(), '__md', { value: { Text: md }, enumerable: false, writable: true, configurable: true });
+    await h.tick(2000);
+    const said = h.src.edit(prep, `${literal} thanks`, literal); await h.tick(3000); const r = await said;
+    ok(`edit: over ${what} made elsewhere moments ago (fetch ${JSON.stringify(md)}), nothing is written: Notion is checked again later (checking)`, r?.ok === false && r.why === 'checking' && r.after > 0 && row().Text === plain, `${JSON.stringify(r)} ${JSON.stringify(row().Text)}`);
+    await h.tick((r.after || 0) + 1000);
+    const again = h.src.edit(prep, `${literal} thanks`, literal); await h.tick(3000); const r2 = await again;
+    ok(`edit: … checked again once the lists have caught up: changed elsewhere, with the list's plain words, and nothing is written`, r2?.ok === false && r2.why === 'conflict' && r2.latest === plain && row().Text === plain, `${JSON.stringify(r2)} ${JSON.stringify(row().Text)}`);
+    h.change(t.id, sentMark); await h.tick(MIN);
+    ok(`mark sent: over ${what} made elsewhere, the draft is not marked used`, row().State === 'Ready', row().State);
+  }
+}
+{ // An ordinary message round-trips and saves: quotes, apostrophes, underscores in words, a bare URL, emoji, other
+  // scripts, blank lines, spaces at line ends; no false "unread"
+  const { h, t, prep, row } = await promptOf(), base = t.start.text;
+  const plain = '“Quick one,” said Juno. It’s Lea\'s call, isn\'t it?\n\nNotes: https://example.com/q4_plan?id=7&view=full for the snake_case_name 🎉👍🏽\n日本語のメモ · Ελληνικά · Привет\n\n\nThanks,  \nRobin  ';
+  const one = h.src.edit(prep, plain, base); await h.tick(3000); const r1 = await one;
+  const two = h.src.edit(prep, `${plain}!`, plain); await h.tick(3000); const r2 = await two;
+  await h.tick(25e3); await h.refresh();
+  ok('edit: an ordinary message with quotes, URL, underscores, emoji, other scripts, blank lines and end spaces saves, and saves again from its own words', r1?.ok === true && r2?.ok === true && row().Text === `${plain}!` && h.item(t.id)?.start.text === `${plain}!`, `${JSON.stringify([r1, r2])} ${JSON.stringify(row().Text)}`);
+  h.change(t.id, sentMark); await h.tick(MIN);
+  ok('… and marked sent, it is used', row().State === 'Used', row().State);
+}
+{ // Words that start with "[" or read as JSON stay words in the stand-in's fetch, as in Notion's
+  for (const words of ['[draft] Hi Juno,\n\nThe two options:\n[1] teal\n[2] blue', '["teal","blue"]']) {
+    const { h, t, prep, row } = await promptOf(), base = t.start.text;
+    const one = h.src.edit(prep, words, base); await h.tick(3000); const r1 = await one;
+    const two = h.src.edit(prep, `${words} `, words); await h.tick(3000); const r2 = await two;
+    await h.tick(25e3); await h.refresh();
+    ok(`edit: ${JSON.stringify(words)} round-trips as words: saved, saved again from them, and read back`, r1?.ok === true && r2?.ok === true && row().Text === `${words} ` && h.item(t.id)?.start.text === `${words} `, `${JSON.stringify([r1, r2])} ${JSON.stringify(row().Text)}`);
+  }
+}
+
+/* ---------- Save draft: the press, checked against Notion before the one call ---------- */
+const slackCalls = (h) => h.win.__notionCalls.filter((c) => c.server === 'Slack' || c.server === 'Gmail');
+const routed = async (opts) => {
+  const h = await harness(opts), t = h.current.items.find((x) => x.start.kind === 'message' && x.start.route?.via === 'slack');
+  const row = () => h.tables().prepared.find((r) => pageId(r.url) === pageId(t.start.prep));
+  h.src.draftable('slack'); await h.tick(500);
+  return { h, t, row, route: t.start.route, account: h.src.draftable('slack'), press: () => ({ prep: t.start.prep, text: t.start.text, account: h.src.draftable('slack') }) };
+};
+{
+  const { h, t, row, route, account, press } = await routed();
+  ok('draft: the one declared Slack server with its draft tool is the account', account?.server === 'Slack' && account?.draft === 'slack_send_message_draft', JSON.stringify(account));
+  const said = h.src.deliver(route, press()); await h.tick(3000); const r = await said, got = slackCalls(h);
+  ok('draft: the row as pressed, still Ready with those words and that route: one draft, the words exactly', r?.ok === true && got.length === 1 && got[0].input.message === t.start.text && got[0].input.channel_id === route.conversation, `${JSON.stringify(r)} ${got.length}`);
+  const words = '  Hi Juno,\n\nThe *second* option.\n';
+  const ed = h.src.edit(t.start.prep, words, t.start.text); const queued = h.src.deliver(route, { ...press(), text: words }); await h.tick(5000);
+  const r2 = await queued;
+  ok('draft: pressed while an edit is still being saved, it waits for it, then saves those words', (await ed)?.ok === true && r2?.ok === true && slackCalls(h).at(-1).input.message === words, JSON.stringify(r2));
+}
+for (const [what, change, why] of [
+  ['expired in Notion a moment ago', (row) => { row.State = 'Expired'; }, 'gone'],
+  ['past its Expires at', (row) => { row['date:Expires at:start'] = '2026-12-04T08:00:00.000Z'; }, 'gone'],
+  ['rewritten elsewhere a moment ago', (row) => { row.Text = 'The agent’s newer words.'; }, 'changed'],
+  ['a space added at its end elsewhere', (row) => { row.Text = `${row.Text} `; }, 'changed'],
+  ['routed elsewhere a moment ago (another thread)', (row) => { row['Send to'] = JSON.stringify({ ...JSON.parse(row['Send to']), root: '1700000000.000999' }); }, 'changed'],
+  ['routed elsewhere a moment ago (a post, not the thread)', (row) => { const o = JSON.parse(row['Send to']); delete o.root; row['Send to'] = JSON.stringify({ ...o, mode: 'post' }); }, 'changed'],
+  ['its route taken away', (row) => { row['Send to'] = ''; }, 'changed'],
+  ['with only its permalink moved to another conversation', (row) => { row['Target URL'] = 'https://example.slack.com/archives/COTHER0001/p1700000000000100'; }, 'changed'],
+  ['with only its permalink moved to another thread', (row) => { row['Target URL'] = 'https://example.slack.com/archives/CEXAMPLE01/p1700000000000300'; }, 'changed'],
+]) {
+  const { h, row, route, press } = await routed(), pressed = press();
+  change(row()); await h.tick(2000);
+  const said = h.src.deliver(route, pressed); await h.tick(3000); const r = await said;
+  ok(`draft: a row ${what}, unseen by the lists: nothing is saved (${why})`, r?.ok === false && r.why === why && !slackCalls(h).length, `${JSON.stringify(r)} ${slackCalls(h).length}`);
+}
+{
+  const { h, route, press } = await routed();
+  h.win.__notionFail = { tool: 'fetch', code: 'upstream_error' };
+  const said = h.src.deliver(route, press()); await h.tick(3000); const r = await said;
+  ok('draft: Notion cannot be read just before: nothing is saved (unread)', r?.ok === false && r.why === 'unread' && !slackCalls(h).length, JSON.stringify(r));
+}
+{
+  const { h, route, press } = await routed(), pressed = { ...press(), account: { server: 'Slack (other)', draft: 'slack_send_message_draft' } };
+  const said = h.src.deliver(route, pressed); await h.tick(3000); const r = await said;
+  ok('draft: an account other than the one the button named: nothing is saved', r?.ok === false && !slackCalls(h).length, JSON.stringify(r));
+}
+for (const [what, opts, want] of [
+  ['two Gmail servers that could both be it', { apps: { Slack: ['slack_send_message_draft'], Gmail: ['create_draft'], 'claude.ai Gmail': ['create_draft'] } }, null],
+  ['the page config naming one of the two', { apps: { Gmail: ['create_draft'], 'claude.ai Gmail': ['create_draft'] }, send: { gmail: { server: 'claude.ai Gmail' } } }, 'claude.ai Gmail'],
+  ['the page config naming one that is not listed', { apps: { Gmail: ['create_draft'] }, send: { gmail: { server: 'Gmail (work)' } } }, null],
+  ['one server under another name', { apps: { 'claude.ai Gmail': ['create_draft'] } }, 'claude.ai Gmail'],
+  ['a Gmail that lists only send tools', { apps: { Gmail: ['send_message', 'reply'] } }, null],
+  ['a page config naming a send tool', { apps: { Gmail: ['create_draft', 'send_message'] }, send: { gmail: { server: 'Gmail', draft: 'send_message' } } }, null],
+  ['a runtime with no listTools', { noList: true }, null],
+]) {
+  const h = await harness(opts); h.src.draftable('gmail'); await h.tick(500); const a = h.src.draftable('gmail');
+  ok(`draft account: ${what} → ${want || 'none (Copy only)'}`, want ? a?.server === want && a?.draft === 'create_draft' : a == null, JSON.stringify(a));
+}
+// A listing of every server that does not answer: a lookup of the default server alone cannot say no other could be it
+const scopedOnly = async (server, all) => { if (!server) throw Object.assign(new Error('Claude did not answer in time'), { code: 'timeout' }); const r = await all(); return { servers: r.servers.filter((s) => s.server === server) }; };
+for (const [what, opts, via, want] of [
+  ['the full listing fails, the default Gmail alone answers', { listing: scopedOnly }, 'gmail', null],
+  ['the full listing fails, the default Slack alone answers', { listing: scopedOnly }, 'slack', null],
+  ['the full listing fails, the page config names the server and it alone answers', { listing: scopedOnly, apps: { Gmail: ['create_draft'], 'claude.ai Gmail': ['create_draft'] }, send: { gmail: { server: 'claude.ai Gmail' } } }, 'gmail', 'claude.ai Gmail'],
+]) {
+  const h = await harness(opts); h.src.draftable(via); await h.tick(500); const a = h.src.draftable(via);
+  ok(`draft account: ${what} → ${want || 'none (Copy only)'}`, want ? a?.server === want : a == null, JSON.stringify(a));
+}
+// The declaration, listed again just before the call: one that changed after the press saves nothing
+for (const [what, now] of [
+  ['the Slack server no longer lists its draft tool', (r) => ({ servers: r.servers.map((s) => (s.server === 'Slack' ? { ...s, tools: [{ name: 'slack_send_message' }] } : s)) })],
+  ['a second Slack server with the draft tool appeared', (r) => ({ servers: [...r.servers, { server: 'Slack (work)', tools: [{ name: 'slack_send_message_draft' }] }] })],
+  ['the listing does not answer', () => { throw Object.assign(new Error('Claude did not answer in time'), { code: 'timeout' }); }],
+]) {
+  let moved = false;
+  const { h, route, press } = await routed({ listing: async (server, all) => { const r = await all(); return moved && server !== 'Notion' ? now(r) : r; } }), pressed = press();
+  moved = true;
+  const said = h.src.deliver(route, pressed); await h.tick(3000); const r = await said;
+  ok(`draft: after the press, ${what}: nothing is saved (changed), and Save draft is no longer offered`, r?.ok === false && r.why === 'changed' && !slackCalls(h).length && h.src.draftable('slack') == null, `${JSON.stringify(r)} ${slackCalls(h).length}`);
+}
+{ // The account asked again on every press: unchanged, the draft is saved
+  const { h, route, press } = await routed({ listing: async (server, all) => all() });
+  const said = h.src.deliver(route, press()); await h.tick(3000); const r = await said;
+  ok('draft: the declaration unchanged since the press: one draft', r?.ok === true && slackCalls(h).length === 1, JSON.stringify(r));
+}
+{ // Made rich text by the time of the press: nothing is saved until the lists have caught up, then only for the
+  // plain words pressed
+  for (const [what, plainNow, want] of [['the same words made bold', null, 'ok'], ['words made bold and changed', 'Other words', 'changed']]) {
+    const { h, row, route, press } = await routed(), pressed = press();
+    row().Text = plainNow ?? `${row().Text} `; if (!plainNow) row().Text = pressed.text; // an edit elsewhere, ending on the pressed words
+    Object.defineProperty(row(), '__md', { value: { Text: `**${row().Text}**` }, enumerable: false, writable: true, configurable: true }); await h.tick(1000);
+    const said = h.src.deliver(route, pressed); await h.tick(3000); const r = await said;
+    ok(`draft: ${what} moments ago (fetch gives formatting): nothing is saved yet (checking)`, r?.ok === false && r.why === 'checking' && r.after > 0 && !slackCalls(h).length, JSON.stringify(r));
+    await h.tick((r.after || 0) + 1000);
+    const again = h.src.deliver(route, pressed); await h.tick(3000); const r2 = await again;
+    ok(`draft: … pressed on once the lists have caught up: ${want === 'ok' ? 'saved, the plain words exactly' : 'nothing is saved (changed)'}`, want === 'ok' ? r2?.ok === true && slackCalls(h).length === 1 && slackCalls(h)[0].input.message === pressed.text : r2?.ok === false && r2.why === 'changed' && !slackCalls(h).length, JSON.stringify(r2));
+  }
+}
+
+/* ---------- words whose markdown may be formatting: $ ~ _ * as the characters themselves ---------- */
+// Notion's fetch may give $ ~ _ * bare or escaped when they are only characters (the stand-in plays both:
+// window.__notionMarkdown). Bare, they may be formatting: the page never guesses, waits until Notion's lists have caught
+// up with the row's last edit (LAG), and takes their plain words then. Nothing is ever stuck: successive edits, Save
+// draft and Mark used all end saved, in both conventions. (pageEdit asks again as main.js does: after `after`.)
+const pageEdit = async (h, prep, text, base) => {
+  const seen = [];
+  for (let i = 0; i < 3; i++) {
+    const said = h.src.edit(prep, text, base); await h.tick(3000); const r = await said; seen.push(r?.why || 'ok');
+    if (r?.why !== 'checking') return { r, seen };
+    await h.tick((r.after || 0) + 1000);
+  }
+  return { r: { ok: false, why: 'unread' }, seen };
+};
+const pageDeliver = async (h, route, snap) => {
+  const seen = [];
+  for (let i = 0; i < 3; i++) {
+    const said = h.src.deliver(route, snap); await h.tick(3000); const r = await said; seen.push(r?.why || 'ok');
+    if (r?.why !== 'checking') return { r, seen };
+    await h.tick((r.after || 0) + 1000);
+  }
+  return { r: { ok: false, why: 'unread' }, seen };
+};
+for (const mode of ['bare', 'escaped']) {
+  for (const words of ['$5 or $10', '~5 to ~10', 'snake_case_name', '5 * 3']) {
+    const name = `${JSON.stringify(words)}, the fetch giving them ${mode}`;
+    { // successive edits, then Save draft
+      const { h, t, row, route, press } = await routed(); h.win.__notionMarkdown = mode;
+      const base = t.start.text, prep = t.start.prep;
+      const one = await pageEdit(h, prep, words, base);
+      const two = await pageEdit(h, prep, `${words}!`, words);
+      const three = await pageEdit(h, prep, `${words}!!`, `${words}!`);
+      ok(`edit ${name}: three successive saves all end saved, and Notion holds the last`, [one, two, three].every((x) => x.r?.ok === true) && row().Text === `${words}!!`, `${JSON.stringify([one, two, three])} ${JSON.stringify(row().Text)}`);
+      if (mode === 'bare') ok(`edit ${name}: the first save, its words just written, is checked again (Checking Notion…) and then saved`, one.seen[0] === 'checking' && one.seen.at(-1) === 'ok', JSON.stringify(one.seen));
+      else ok(`edit ${name}: escaped, every save is read back at once, without a check later`, [one, two, three].every((x) => x.seen.length === 1), JSON.stringify([one.seen, two.seen, three.seen]));
+      const d = await pageDeliver(h, route, { ...press(), text: `${words}!!` });
+      ok(`draft ${name}: Save draft saves those words, exactly, once`, d.r?.ok === true && slackCalls(h).length === 1 && slackCalls(h)[0].input.message === `${words}!!`, `${JSON.stringify(d)} ${slackCalls(h).length}`);
+    }
+    { // Mark used, minutes after the words were saved, and seconds after
+      for (const soon of [false, true]) {
+        const { h, t, row } = await promptOf(); h.win.__notionMarkdown = mode;
+        const e = await pageEdit(h, t.start.prep, words, t.start.text); h.item(t.id).start.text = words;
+        if (!soon) await h.tick(2 * MIN); else { row().Headline = 'Touched elsewhere'; await h.tick(1000); } // a row edited a second ago
+        h.change(t.id, sentMark); await h.tick(4 * MIN);
+        ok(`mark sent ${name}${soon ? ', the row edited a second before' : ''}: the draft is used`, e.r?.ok === true && row().State === 'Used' && row().Text === words, `${JSON.stringify(e)} ${row().State}`);
+      }
+    }
+  }
+}
+{ // A formatted value whose plain list words differ from the base is changed elsewhere, never written over, in both
+  for (const mode of ['bare', 'escaped']) {
+    const { h, t, prep, row } = await promptOf(); h.win.__notionMarkdown = mode;
+    const base = '$5 or $10';
+    await pageEdit(h, prep, base, t.start.text); await h.tick(2 * MIN);
+    row().Text = '5 or 10'; Object.defineProperty(row(), '__md', { value: { Text: '$5 or $10' }, enumerable: false, writable: true, configurable: true }); // an equation made elsewhere
+    await h.tick(1000);
+    const e = await pageEdit(h, prep, `${base} each`, base);
+    ok(`edit (${mode}): words made an equation elsewhere (fetch "$5 or $10", plain "5 or 10"): checked, then changed elsewhere, and nothing is written`, e.seen[0] === 'checking' && e.r?.why === 'conflict' && e.r.latest === '5 or 10' && row().Text === '5 or 10', `${JSON.stringify(e)} ${JSON.stringify(row().Text)}`);
+  }
+}
+
+/* ---------- an edit whose landing was not confirmed, then typed back ---------- */
+// After A → B whose read-back did not answer ('unsure'), Notion may hold B. Words typed back to A are saved through the
+// record (main.js never takes A for saved on its own): Notion holding B, A is written against B; holding neither, it is
+// changed elsewhere. Also when A is typed while B's read-back is still under way.
+const hungBack = async () => { // the first fetch of the draft after a write to it never answers
+  let prep = null, step = 0; // 1: the write was sent; 2: its read-back hung
+  const p = await promptOf({ intercept: (call, tool, input) => {
+    if (tool === 'notion-update-page' && prep && pageId(input.page_id) === prep && step === 0) { step = 1; return call(tool, input); }
+    if (tool === 'fetch' && step === 1 && pageId(input.id) === prep) { step = 2; return new Promise(() => {}); }
+    return call(tool, input);
+  } });
+  prep = pageId(p.prep);
+  return p;
+};
+{
+  const { h, t, prep, row } = await hungBack(), A = t.start.text, B = `${A} Changed my mind.`;
+  const one = h.src.edit(prep, B, A); await h.tick(60e3); const r1 = await one;
+  ok('edit: A → B, its read-back never answers: not sure it saved, and Notion holds B', r1?.ok === false && r1.why === 'unsure' && row().Text === B, `${JSON.stringify(r1)} ${JSON.stringify(row().Text)}`);
+  const back = h.src.edit(prep, A, A); await h.tick(3000); const r2 = await back;
+  ok('edit: … typed back to A: written against B, and Notion ends on A (what the screen shows)', r2?.ok === true && row().Text === A, `${JSON.stringify(r2)} ${JSON.stringify(row().Text)}`);
+}
+{
+  const { h, t, prep, row } = await hungBack(), A = t.start.text, B = `${A} Changed my mind.`;
+  const one = h.src.edit(prep, B, A); await h.tick(2000);
+  const back = h.src.edit(prep, A, A); // typed back while B's read-back is still under way
+  await h.tick(60e3); const [r1, r2] = [await one, await back];
+  ok('edit: A → B, typed back to A while B\'s read-back hangs: Notion ends on A, and only the second says saved', r1?.why === 'unsure' && r2?.ok === true && row().Text === A, `${JSON.stringify([r1, r2])} ${JSON.stringify(row().Text)}`);
+}
+{
+  const { h, t, prep, row } = await hungBack(), A = t.start.text, B = `${A} Changed my mind.`;
+  const one = h.src.edit(prep, B, A); await h.tick(60e3); await one;
+  row().Text = 'The agent’s newer words.'; await h.tick(2000);
+  const back = h.src.edit(prep, A, A); await h.tick(3000); const r2 = await back;
+  ok('edit: A → B unsure, then rewritten elsewhere, then typed back to A: changed elsewhere, nothing written', r2?.ok === false && r2.why === 'conflict' && r2.latest === 'The agent’s newer words.' && row().Text === 'The agent’s newer words.', `${JSON.stringify(r2)} ${JSON.stringify(row().Text)}`);
+}
+{ // a write that never lands and never answers: typed back to A, Notion holds A, nothing more is written
+  const { h, t, prep, row } = await promptOf(), A = t.start.text, B = `${A} Changed my mind.`;
+  h.arm((n) => (n === 1 ? 'hang' : undefined));
+  const one = h.src.edit(prep, B, A); await h.tick(60e3); const r1 = await one; h.disarm();
+  const before = h.calls().length;
+  const back = h.src.edit(prep, A, A); await h.tick(3000); const r2 = await back;
+  ok('edit: A → B never landed, typed back to A: saved without a write, Notion holds A', r1?.why === 'unsure' && r2?.ok === true && row().Text === A && h.calls().length === before, `${JSON.stringify([r1, r2])} ${JSON.stringify(row().Text)}`);
+}
+
+/* ---------- the review of b315a28 (PR 9): each check here fails on that build ---------- */
+/** A read the page takes in, seconds from now (a refresh asked moments after a change may wait for the next). */
+const readSoon = async (h) => { const n = h.adopts.length; for (let i = 0; i < 4 && h.adopts.length === n; i++) await h.refresh(2000); return h.adopts.length > n; };
+{ // 3. Use latest, then a read while the lists still give the words before the other writer's: the card keeps the latest
+  const { h, t, prep, row } = await promptOf(), base = t.start.text;
+  row().Text = 'The agent’s newer words.'; await h.tick(2000);
+  const said = h.src.edit(prep, `${base} Mine.`, base); await h.tick(3000); const r = await said;
+  h.item(t.id).start.text = r.latest; // Use latest
+  const read = await readSoon(h);
+  ok('edit: Use latest, then a read within Notion\'s lag: the card keeps the latest words, never the ones before', read && r?.why === 'conflict' && h.item(t.id)?.start.text === 'The agent’s newer words.', JSON.stringify(h.item(t.id)?.start.text));
+}
+{ // 3. Keep mine, then a read within the lag: the person's words stay
+  const { h, t, prep, row } = await promptOf(), base = t.start.text;
+  row().Text = 'The agent’s newer words.'; await h.tick(2000);
+  const said = h.src.edit(prep, `${base} Mine.`, base); await h.tick(3000); const r = await said;
+  const mine = `${r.latest} Mine.`, kept = h.src.edit(prep, mine, r.latest); await h.tick(3000); const r2 = await kept; h.item(t.id).start.text = mine;
+  const read = await readSoon(h);
+  ok('edit: Keep mine, then a read within Notion\'s lag: the card keeps the person\'s words, never the ones before the conflict', read && r2?.ok === true && row().Text === mine && h.item(t.id)?.start.text === mine, JSON.stringify(h.item(t.id)?.start.text));
+}
+{ // 3. A → B unsure, then C over it, then a read whose lists still give A: the card keeps C
+  const { h, t, prep, row } = await hungBack(), A = t.start.text, B = `${A} One.`, C = `${A} Two.`;
+  h.win.__notionPropLag = [120e3, 120e3];
+  const one = h.src.edit(prep, B, A); await h.tick(60e3); const r1 = await one;
+  const two = h.src.edit(prep, C, A); await h.tick(3000); const r2 = await two; h.item(t.id).start.text = C;
+  const read = await readSoon(h);
+  ok('edit: a save over an unsure one, then a read whose lists still give the words before both: the card keeps the last save', read && r1?.why === 'unsure' && r2?.ok === true && row().Text === C && h.item(t.id)?.start.text === C, `${JSON.stringify([r1, r2])} ${JSON.stringify(h.item(t.id)?.start.text)}`);
+}
+for (const mode of ['fail', 'hang']) { // 4. A → B unsure; C's write refused or unanswered; Try again: B is still the page's own
+  const { h, t, prep, row } = await hungBack(), A = t.start.text, B = `${A} One.`, C = `${A} Two.`;
+  const one = h.src.edit(prep, B, A); await h.tick(60e3); const r1 = await one;
+  h.arm((n) => (n === 1 ? mode : undefined));
+  const two = h.src.edit(prep, C, A); await h.tick(30e3); const r2 = await two; h.disarm();
+  const three = h.src.edit(prep, C, A); await h.tick(3000); const r3 = await three;
+  ok(`edit: A → B unsure, then C's write ${mode === 'fail' ? 'refused' : 'unanswered'}: Try again writes C over B, the page's own words (no false Changed elsewhere)`, r1?.why === 'unsure' && r2?.why === (mode === 'fail' ? 'failed' : 'unsure') && r3?.ok === true && row().Text === C, `${JSON.stringify([r1, r2, r3])} ${JSON.stringify(row().Text)}`);
+}
+{ // 6. A listing that does not answer just before a draft: Save draft is offered again once a later listing answers
+  let down = false;
+  const { h, route, press } = await routed({ listing: async (server, all) => { if (down) throw Object.assign(new Error('Claude did not answer in time'), { code: 'timeout' }); return all(); } });
+  down = true;
+  const said = h.src.deliver(route, press()); await h.tick(3000); const r = await said;
+  const off = h.src.draftable('slack');
+  down = false; await h.tick(31e3); h.src.draftable('slack'); await h.tick(500);
+  ok('draft: a listing that timed out just before a draft: nothing saved, then Save draft is back once a listing answers', r?.why === 'changed' && off == null && h.src.draftable('slack')?.server === 'Slack', `${JSON.stringify(r)} ${JSON.stringify(h.src.draftable('slack'))}`);
+}
+for (const [what, apps, via, want] of [ // 9. a draft tool by its other spelling; 13. a server name with underscores
+  ['Slack\'s draft tool listed as send_message_draft', { Slack: ['send_message_draft'] }, 'slack', ['Slack', 'send_message_draft']],
+  ['Gmail\'s draft tool listed as gmail_create_draft', { Gmail: ['gmail_create_draft'] }, 'gmail', ['Gmail', 'gmail_create_draft']],
+  ['a Gmail that lists only gmail_send_message', { Gmail: ['gmail_send_message'] }, 'gmail', null],
+  ['a Slack server named claude_ai_Slack', { claude_ai_Slack: ['slack_send_message_draft'] }, 'slack', ['claude_ai_Slack', 'slack_send_message_draft']],
+  ['a server named Slackbot is not Slack', { Slackbot: ['slack_send_message_draft'] }, 'slack', null],
+]) {
+  const h = await harness({ apps }); h.src.draftable(via); await h.tick(500); const a = h.src.draftable(via);
+  ok(`draft account: ${what} → ${want ? want.join(' / ') : 'none (Copy only)'}`, want ? a?.server === want[0] && a?.draft === want[1] : a == null, JSON.stringify(a));
+}
+{ // 9. the draft is saved by the spelling the listing gives
+  const { h, route, press } = await routed({ apps: { Slack: ['send_message_draft'], Gmail: ['create_draft'] } });
+  const said = h.src.deliver(route, press()); await h.tick(3000); const r = await said, got = slackCalls(h);
+  ok('draft: saved with the draft tool by the spelling the declaration lists', r?.ok === true && got.length === 1 && got[0].tool === 'send_message_draft', `${JSON.stringify(r)} ${JSON.stringify(got.map((c) => c.tool))}`);
+}
+{ // 13. a connector that answers with its JSON as text only: Open draft still has its link
+  const h = await harness(), t = h.current.items.find((x) => x.start.kind === 'message' && x.start.route?.via === 'gmail');
+  h.src.draftable('gmail'); await h.tick(500); h.win.__sendBare = true;
+  const said = h.src.deliver(t.start.route, { prep: t.start.prep, text: t.start.text, account: h.src.draftable('gmail') }); await h.tick(3000); const r = await said;
+  ok('draft: a connector that answers with JSON text and no payload: the draft\'s link is read from the text', r?.ok === true && /^https:\/\/mail\.google\.com\//.test(r.url || ''), JSON.stringify(r));
+}
 
 /* ---------- Adding a to-do (Quick action): a to-do added on the page is one new row ---------- */
 // Shown at once, before Notion answers; "Saved" only once Notion holds the row; refused, hung or late, the screen is

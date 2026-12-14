@@ -186,13 +186,41 @@ reads top to bottom as the story so far (the Briefing, chosen on 12 Dec 2026 fro
   You; the automation's as Fetch with the pup), where (the tool's mark and the way there), and when. It shows the ask
   that started it and the latest word; Earlier activity opens everything between them, in place and in order.
 - **Decided** and **Still open** show the record's own words when supplied.
-- **What is ready** has its own copy button. Replies and nudges begin with a kit sticker sentence
-  (`k-sentence`) naming the recipient and destination. Messages offer Copy reply, Copy nudge or Copy email,
-  then Mark sent. A brief offers Copy brief and Mark started. Prep for a meeting, review or reading offers Copy prep.
-  Meeting prep names the meeting, time and link. A prep reads as a brief wherever it is printed (its to-do, its
+- **What is ready** is one card: where it goes on top, the words, then one main action, a second at most, and the rest
+  behind •••. The top line is one link to the source when there is one (it replaces Open thread and Open email): a
+  Slack message shows Slack's mark, the thread, channel or person and whose thread it is; an email its addresses, Cc
+  included, with the recipient's face and the client's mark, and its subject above the words (a reply, the reply mark
+  and Re: its thread's subject); a brief its agent; a meeting's prep the meeting, its day and time; a decision where it
+  is decided. **Outside** (warning) marks a message whose route leaves the person's organisation. A message's main
+  action is Save draft when its route is valid and the page may make a draft there (Copy behind •••), else Copy reply,
+  Copy nudge or Copy email; after a copy or a saved draft it is Mark sent, for those words only (a saved Gmail draft
+  leads with Open draft, Mark sent beside it). A brief offers Copy brief, then Mark started. A prep offers Copy prep
+  (Mark read beside it for a meeting's), a decision Copy decision. The page never sends.
+- **A message's words are its field.** A click or Tab puts the cursor in them where they are read: same face, size,
+  line height and place; a hover lights a surface behind them, the focus rings them, and a long draft opens whole.
+  While they are edited (the focus in them, or gone on from them to Done or the edit line) the actions give way to Done
+  and how the edit stands (Saving to Fetch…, Saved in Fetch, Changed while you edited while the field keeps the focus, Couldn't save your edit ·
+  Try again · Copy my edit, This draft was replaced or closed, and Checking Notion… while Notion's words may be formatting and were
+  edited moments ago; it checks again by itself and ends saved, changed while you edited or, after a few tries, Couldn't check
+  Notion · Try again). A press on Done or the edit line leaves the focus where it is until the press lands, so nothing
+  moves under the pointer; Done, Escape and an action that takes its own button away hand the focus to the card's
+  main action (Undo clear, to the words). The edit starts from the words the field shows: newer words a read brought
+  while the card waited to be drawn again are changed while you edited, never written over. Mark sent waits for an edit
+  still on its way to Notion. A pause or leaving the field keeps them in Notion exactly as typed, a space at the end too. An edit that did not reach Notion is said before anything else. An emptied draft stays
+  empty and says Add a message · Undo clear (the words before, back); Copy and Save draft wait for words. An edit
+  belongs to its draft: a newer draft that replaces it starts clean, and the card says A new draft replaced the one you were
+  editing · Copy my edit. When Notion's words changed since the
+  edit began (the agent, another device), nothing is written: the card says Changed while you edited and shows Your edit and Now in Notion, with Use
+  new version and Keep my edit. What Save draft came to is one line in the card, never a toast or a code: Saved in Gmail drafts, Allow
+  Gmail when Claude asks, Reconnect Gmail in Claude, Gmail didn't save the draft (with Try again), This page can't save
+  Gmail drafts. Copy it instead, Not sure it saved. Check your drafts before saving again (with Open drafts, and no
+  second try of its own), and Draft changed before saving, This draft was replaced or closed or Couldn't check Notion,
+  each ending Nothing saved. Each status is a sentence, then its action; Copy stays in reach in each, and a copy made before does
+  not hide it.
+- **A sheet's words.** A prep reads as a brief wherever it is printed (its to-do, its
   meeting's panel in Plan ahead, a phone's day): its headings, `Label | https://…` references as one group of link rows
   with each tool's mark, an address alone as a shortened link, `- ` lines as a list, anything else as written. Under a
-  meeting's prep, each open to-do linked to the meeting is a row that opens it. A decision sheet offers Copy decision. Copy always takes the whole text, links and all. A long one folds to its first lines, Read full
+  meeting's prep, each open to-do linked to the meeting is a row that opens it. Copy always takes the whole text, links and all. A long one folds to its first lines, Read full
   draft opening it. An agent's session shows instead or above, as the record has it (running, started by you, needs
   you, finished with its result, failed in red), with Open session. With nothing ready: Is this yours? on a maybe, else
   the next step.

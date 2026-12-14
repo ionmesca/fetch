@@ -18,8 +18,23 @@
 //                        yet; once Notion has made the row, the page is told its id (app.added)
 //   zone()               the person's time zone from the config (the day Quick action counts days from), or null
 //   refresh(), retry()   read Notion again (Fetch again, Try again after a failed first read)
+//   edit(prep, text, base)  keep the person's own words in a message draft (its Prepared row's Text), exactly as typed,
+//                        only while the draft is Ready and Notion still holds `base`, the text the edit started from →
+//                        Promise of { ok: true } or { ok: false, why: 'conflict', latest } | 'gone' | 'failed' | 'unsure'
+//                        | 'unread' (Notion's words could not be read back for sure: nothing written) | 'checking'
+//                        (their markdown may be formatting and the row was edited less than LAG ago: asked again
+//                        `after` ms from now, it can say). Words written whose landing was not confirmed ('unsure',
+//                        'checking') count as Notion's words too until a fetch settles them: the next edit writes over
+//                        them, never over anything else
+//   draftable(via)       the account Save draft uses for 'slack' or 'gmail': { server, draft } when exactly one declared
+//                        server can be it, else null (null until the listing answers; the page is asked to redraw then)
+//   deliver(route, snap) save `snap.text` as a private draft where `route` goes (send.mjs), once, through the account
+//                        `snap.account`, only if the row `snap.prep` still holds those words and that route, Ready; never
+//                        sends, writes nothing to Notion → { ok: true, url } or { ok: false, why: 'changed' | 'gone' |
+//                        'unread' (nothing called) | 'checking' (nothing called: ask again `after` ms from now) |
+//                        'consent' | 'policy' | 'disconnected' | 'refused' | 'unsure' }
 //   readFailed()         the last read failed in whole or in part
-//   start(app)           called once, with the page's hooks: { adopt(data), status(s), prefs(), asOf(), drop(s),
+//   start(app)           called once, with the page's hooks: { adopt(data), status(s), prefs(), asOf(), drop(s), redraw(),
 //                        added(was, { id, url }) };
 //                        until the first adopt the page shows that it is reading; adopt takes the data in at once
 //                        and redraws when the person is not typing or choosing; drop takes it down again and shows
@@ -75,7 +90,8 @@
 // A save cannot be made conditional on what Notion holds, so between the read and the write a narrow window remains,
 // and a write that answers late, after the page has read it as missing, can still land.
 import { todayKey } from '../days.mjs';
-import { STATUS, actionQuery, addTodo, clearWake, dsId, inputOf, iso, keyQuery, list, lostLink, mendLinks, multi, pageId, queries, rowQuery, statusOf, toPage, toWrites } from './shape.mjs';
+import { VIA, draftCall, draftNames, routeOf } from './send.mjs';
+import { STATUS, actionQuery, addTodo, clearWake, editText, dsId, https, inputOf, iso, keyQuery, list, lostLink, mendLinks, multi, pageId, queries, rowQuery, statusOf, textOf, toPage, toWrites } from './shape.mjs';
 
 const SERVER = 'Notion', EVERY = 5 * 60e3, QUIET = 8e3, RETURN_COOLDOWN = 20e3;
 // The connector's call cache, for the window's list reads only (never one row by its id, never a write). A read of
@@ -95,6 +111,10 @@ const LOOK = 90e3;
 const SHOW = 15e3; // how often a cancel waits for a session the page created to show in Notion's reads
 const MADE = { check: 3 * 60e3, drop: 15 * 60e3 }; // a row the page created and no read has returned: read it by id; let it go
 const MIRROR = 'today-private'; // this device's copy of the private state, so the theme is right before the database answers
+// Notion's lists show a property change 15 to 20 s after it (measured on the record): once a row's last edit is older
+// than LAG, its list row holds what a fetch holds. A draft's words whose fetched markdown may be formatting are read
+// from the list then (wordsIn), and checked again up to CHECKS times while the edit is younger.
+const LAG = 30e3, CHECKS = 3;
 
 /** The record over `host`, for the page described by `config`: the page's source (above). Everything it keeps (what
  * it read, what it is saving, the private state) lives in this call. (The body is not indented, so that its history
@@ -156,7 +176,13 @@ async function nameOf(tool) {
 /** One call to a Notion tool. A read that failed in a way that may pass is tried once more, after a short wait. A call
  * refused as not declared is tried once by its other spelling (a refused call did nothing, so a write may be too),
  * and a read by that spelling has the same second try. */
-async function call(tool, input, { write = false, cache = false } = {}) {
+async function call(tool, input, opts = {}) {
+  const res = await ask(tool, input, opts);
+  // a write answered with the tool's error (isError) did not land as asked: it failed, whatever else it holds
+  if (opts.write && res?.isError) throw Object.assign(new Error(String(res.content?.[0]?.text || 'Notion answered with an error').slice(0, 160)), { code: 'tool_error' });
+  return res;
+}
+async function ask(tool, input, { write = false, cache = false } = {}) {
   let name = await nameOf(tool);
   const once = () => bounded(mcp.callTool(SERVER, name, input, { cache }), write ? LIMIT.write : LIMIT.read);
   const again = async (e) => {
@@ -207,7 +233,7 @@ function trouble(e) {
   if (code === 'capability_disabled' || code === 'capability_removed') return { scene: 'door', title: 'Open this page on claude.ai', text: 'It reads your to-dos through your Notion connector, which only works inside Claude.' };
   if (code === 'response_too_large') return { title: 'Notion sent too much at once', text: 'A part of your record is larger than this page can take in one read.', action: 'Try again' };
   if (code === 'timeout') return { title: 'Notion did not answer in time', text: 'It may be a moment. Your changes on the page were not affected.', action: 'Try again' };
-  if (code === 'tool_error') return { title: 'Notion could not answer', text: String(e.message || '').slice(0, 160) || 'Notion answered with an error.', action: 'Try again' };
+  if (code === 'tool_error') { console.warn('Today: Notion answered with an error', e?.message); return { title: 'Notion didn’t take the change', text: 'Try again.', action: 'Try again' }; }
   return { title: 'Could not reach Notion', text: 'It may be a moment. Your changes on the page were not affected.', action: 'Try again' };
 }
 
@@ -483,7 +509,38 @@ function fetched(res) {
   const text = String(p?.text ?? ''), m = /<properties>\s*([\s\S]*?)\s*<\/properties>/.exec(text);
   if (!m) throw Object.assign(new Error('Notion\'s answer held no properties'), { code: 'tool_error' });
   // a page in Notion's trash is still answered, marked <page … deleted>: it is gone from the record
-  return /<page\b[^>]*\sdeleted[\s>]/.test(text) ? null : JSON.parse(m[1]);
+  if (/<page\b[^>]*\sdeleted[\s>]/.test(text)) return null;
+  const row = JSON.parse(m[1]), at = p?.metadata?.last_edited_time ?? p?.last_edited_time ?? /<page\b[^>]*\slast[-_]edited[-_]time="([^"]+)"/.exec(text)?.[1];
+  if (typeof at === 'string') row[EDITED] = at;
+  return row;
+}
+const EDITED = Symbol('last edited'); // on a fetched row: when Notion says the page was last edited, when it says
+/** When a fetched row may have been last edited, at the latest: Notion's time, a whole minute (as its API gives it)
+ * counted to its end; null when the fetch gave none. */
+function editedOf(r) {
+  const v = r?.[EDITED], t = Date.parse(v ?? '');
+  if (!Number.isFinite(t)) return null;
+  return t % 60e3 === 0 ? t + 60e3 : t;
+}
+// a row's markdown the page could not read back, by row and property, and when it first fetched it: for a fetch that
+// gives no last edited time, the edit is taken to be that recent
+const firstSeen = new Map();
+/** The words of text property `key` of row `id` (in data source `ds`), just fetched as `r`: { text }, read back from the
+ * fetch's markdown (shape.mjs, textOf). Markdown that may be formatting ($ ~ _ * [ ] ` left bare) is never guessed at:
+ * once the row's last edit is older than LAG, the list's plain words for it are the truth ({ text }); until then
+ * { wait: ms }; { unread } when the list cannot be read. A list row's own times lag with it, so only the fetch's, or
+ * when the page first fetched this markdown, say how recent the edit is. */
+async function wordsIn(id, r, key, ds) {
+  const t = textOf(r?.[key]);
+  if (t != null) return { text: t };
+  const md = String(r[key]), k = `${id}|${key}`;
+  let at = editedOf(r);
+  if (at == null) { if (firstSeen.get(k)?.md !== md) firstSeen.set(k, { md, at: Date.now() }); at = firstSeen.get(k).at; }
+  const age = Date.now() - at;
+  if (age < LAG) return { wait: LAG - age };
+  let row; try { row = (await readAll(rowQuery(ds, id)))[0]; } catch { return { unread: true }; }
+  if (!row) return { wait: LAG }; // a new row the lists do not return yet
+  return { text: row[key] == null ? '' : String(row[key]) };
 }
 const missing = (e) => e?.code === 'object_not_found' || /object_not_found|could not find page/i.test(String(e?.message || ''));
 async function readRow(id) {
@@ -511,8 +568,8 @@ function build(p, row) {
   if ('Wake reason' in props && props['Wake reason'] == null && String(row['Wake reason'] ?? '') !== String(p.op.wake ?? '')) delete props['Wake reason'];
   return { ...p.op.input, properties: props };
 }
-/** The text of a draft or brief as the person copied it, and as Notion's lists hold it now, compared as the page shows text. */
-const words = (v) => String(v ?? '').replace(/\r\n?/g, '\n').trim();
+/** Two texts of a draft or brief are the same words: exactly, but for how a line ends (\r\n or \n). */
+const same = (a, b) => String(a ?? '').replace(/\r\n?/g, '\n') === String(b ?? '').replace(/\r\n?/g, '\n');
 /** The list a row the change writes is read in. */
 const listOf = (op) => (op.main ? 'todos' : Object.entries(ctx().ds).find(([k, v]) => v === op.ds && k !== 'todos')?.[0]);
 /** A session this change created, read by its id when the change ran into trouble: one deleted, or failed, elsewhere
@@ -569,22 +626,37 @@ async function drive(u) {
       try { await fresh(); } catch (e) { return unknown(u, p, e); }
       if (!r) { if (p.op.cancel && young(p)) return later(u); leave(u, p, null); continue; }
       if (p.op.need && !meets(r, p.op.need)) { leave(u, p, r); continue; }
-      // a draft or brief rewritten since the person copied it is not the one he used: it stays ready, and the page says so. Its
-      // words are read as the lists give them, the form he copied (a fetch gives Notion's markdown: escapes, <br />)
+      // a draft or brief rewritten since the person copied it is not the one they used: it stays ready, and the page says
+      // so. Its words are the fetch's, read back from Notion's markdown (wordsIn): current at once, where a list lags
       if (p.op.copied != null) {
-        let now; try { now = (await readAll(rowQuery(p.op.ds, pageId(p.op.input.page_id))))[0]; } catch (e) { return unknown(u, p, e); }
-        if (now && words(now.Text) !== words(p.op.copied)) { leave(u, p, r, 'changed'); continue; }
+        let w; try { w = await wordsIn(pageId(p.op.input.page_id), r, 'Text', p.op.ds); } catch (e) { return unknown(u, p, e); }
+        if (w.wait != null && (p.checks = (p.checks || 0) + 1) <= CHECKS) return recheck(u, w.wait);
+        if (w.text == null) { leave(u, p, r, 'unread'); continue; }
+        if (!same(w.text, p.op.copied)) { leave(u, p, r, 'changed'); continue; }
       }
       input = build(p, r);
       if (holds(r, input.properties)) { Object.assign(p, { sent: input, before: r }); took(u, p, r, input, r); continue; }
     }
     Object.assign(p, { sent: input, sentAt: Date.now(), before: r });
-    try { took(u, p, await call(p.op.tool, input, { write: true }), input); }
+    let res;
+    try { res = await call(p.op.tool, input, { write: true }); }
     catch (e) {
       console.warn('Today: save failed', p.op.tool, e?.code, e?.message);
       Object.assign(p, { state: 'sent', at: Date.now(), late: !!e?.uncertain });
       return halt(u, e);
     }
+    // a draft or brief marked used: an answer that looks like success proves nothing, so the row is fetched again (current
+    // at once) and must hold the write before it counts; else the change stops and the page checks what Notion holds
+    if (p.op.copied != null) {
+      let back, e = null;
+      try { back = await rowOf(p); } catch (x) { e = x; }
+      if (e || !back || !holds(back, input.properties)) {
+        Object.assign(p, { state: 'sent', at: Date.now(), late: false });
+        return halt(u, e || Object.assign(new Error('Notion did not hold the change after it answered'), { code: 'tool_error' }));
+      }
+      took(u, p, res, input, back); continue;
+    }
+    took(u, p, res, input);
   }
   return saved(u);
 }
@@ -623,13 +695,21 @@ function addedAs(u, id) {
 }
 /** A session the page created that Notion's read does not return yet: its cancel waits for it to show. */
 const young = (p) => { const m = made.get(pageId(p.op.input.page_id)); return !!m && Date.now() - m.at < MADE.check; };
-function later(u) { u.phase = 'waiting'; sleep(SHOW).then(() => enqueue(async () => { if (held.get(u.todo) === u) await drive(u); })); }
+function later(u, ms = SHOW) { u.phase = 'waiting'; sleep(ms).then(() => enqueue(async () => { if (held.get(u.todo) === u) await drive(u); })); }
+/** A draft's words that Notion's fetch may give as formatting, edited less than LAG ago: the change waits, and the page
+ * says so until it is saved. */
+function recheck(u, ms) {
+  u.checked = true;
+  app.status({ kind: 'note', id: say(u), title: 'Checking Notion…' });
+  later(u, ms + 1e3);
+}
 /** A part not sent: its row has moved on (or is gone), or a draft was rewritten since the person copied it. A session left as
  * it is keeps its brief used, and the page says so; so it does of a draft that changed. */
 function leave(u, p, r, why) {
   p.state = 'left';
   learn(listOf(p.op), pageId(p.op.input.page_id), r);
-  if (why === 'changed') { u.note = `The ${p.op.copyOf || 'draft'} changed in Notion since you copied it, so it was not marked used`; return; }
+  if (why === 'changed') { u.note = `The ${p.op.copyOf || 'draft'} changed in Notion since you copied it, so it’s kept`; return; }
+  if (why === 'unread') { u.note = `Couldn’t check the ${p.op.copyOf || 'draft'} in Notion, so it’s kept`; return; }
   if (!p.op.cancel) return;
   for (const q of u.parts) if (q.op.withCancel && q.state === 'new') q.state = 'left';
   u.note = r ? `The agent session had moved on in Notion (${r.State || 'no state'}${r.Result ? ', with a result' : ''}), so it is left as it is` : 'The agent session is no longer in Notion, so it is left as it is';
@@ -726,7 +806,7 @@ async function saved(u) {
   if (held.get(u.todo) === u) held.delete(u.todo);
   u.phase = 'saved'; u.release();
   // a to-do added in Quick action is said saved every time: until now the page only showed it
-  if (u.err || u.note || u.fresh) app.status({ kind: 'ok', id: say(u), title: u.note ? `Saved to Notion. ${u.note}.` : 'Saved to Notion' });
+  if (u.err || u.note || u.checked || u.fresh) app.status({ kind: 'ok', id: say(u), title: u.note ? `Saved to Notion. ${u.note}.` : 'Saved to Notion' });
   if (u.shown || u.note || u.fresh) read(u.fresh ? 'after a to-do was added' : 'after a change was finished');
 }
 
@@ -853,6 +933,156 @@ async function loadPrivate() {
   } catch (e) { console.warn('Today: private state not read; nothing will be kept this time', e?.code || e); priv.since ??= dayBack(); }
 }
 
+/* ---------- a draft's words, edited on the page ---------- */
+// The person's own words in a message draft (Prepared.Text), written exactly as typed, in turn with the saves before
+// them. Compared before they are written: the page says which text the edit started from (`base`), and the words are
+// written only while the draft is Ready and unexpired and Notion still holds that text, or words of the page's own whose
+// landing it could not confirm (`tried`); otherwise nothing is written and the page is told what Notion holds now (a
+// conflict, for the person to settle). The text compared is the one a fetch of the row gives just before the write,
+// which is current at once (a list lags a change by up to 20 s, and would hide another writer's newer words or the
+// page's own last write); its markdown is read back to the words (wordsIn), from the list's plain words when the
+// markdown may be formatting and the row's last edit is older than LAG, and nothing is decided ('checking') while it is
+// younger. The write's answer proves nothing: the words count as saved only once a fetch after it holds them. Held on
+// screen until a list read agrees (pinRow), as any write is.
+/** Whether a fetched row is a draft the person can still use: Ready, and not past its Expires at. */
+const usable = (r) => !!r && /^ready$/i.test(r.State || '') && !(r['date:Expires at:start'] && Date.parse(iso(r['date:Expires at:start'])) < Date.now());
+// tried: Prepared row id → every set of words written there whose landing no fetch has confirmed (the write or its
+// read-back did not answer, or the read-back could not say yet), kept until a fetch settles the row: the words land
+// (saved), or Notion holds someone else's (a conflict), or the draft is gone. Notion may hold any of them: the next edit
+// of that row may write over them as over its base; any other words there are someone else's (a conflict). A later
+// write that fails cleanly takes only its own words out: one that did not answer before may still be what Notion holds.
+const tried = new Map();
+const triedHas = (id, have) => [...(tried.get(id) || [])].some((x) => same(have, x));
+const waitOf = (w) => ({ ok: false, why: 'checking', after: w.wait });
+function edit(prep, text, base) {
+  const id = pageId(prep), ds = ctx().ds.prepared; lastChange = Date.now(); rev++;
+  return enqueue(async () => {
+    let r;
+    try { r = await readRow(id); } catch { return { ok: false, why: 'failed' }; }
+    if (!usable(r)) { tried.delete(id); learn('prepared', id, r); return { ok: false, why: 'gone' }; }
+    const w = await wordsIn(id, r, 'Text', ds);
+    if (w.wait != null) return waitOf(w);
+    if (w.unread) return { ok: false, why: 'unread' };
+    const have = w.text, mine = triedHas(id, have);
+    if (same(have, text)) { const was = tried.has(id); tried.delete(id); if (was) pinText(id, r, base, text); return { ok: true }; }
+    // someone else's words: held on screen as Notion holds them (Use latest shows them), until a list agrees
+    if (!same(have, base) && !mine) { tried.delete(id); pinText(id, r, base, have); return { ok: false, why: 'conflict', latest: have }; }
+    const op = editText(id, text), all = tried.get(id) || new Set(), had = [...all].some((x) => same(x, text));
+    all.add(text); tried.set(id, all);
+    const drop = () => { if (!had) all.delete(text); if (!all.size && tried.get(id) === all) tried.delete(id); };
+    try { await call(op.tool, op.input, { write: true }); }
+    catch (e) { const unsure = e?.uncertain || e?.code === 'timeout'; if (!unsure) drop(); return { ok: false, why: unsure ? 'unsure' : 'failed' }; }
+    // an answer that looks like success proves nothing: the words count as saved only once a fetch holds them
+    let back; try { back = await readRow(id); } catch { return { ok: false, why: 'unsure' }; }
+    if (!back) { tried.delete(id); learn('prepared', id, back); return { ok: false, why: 'gone' }; }
+    const got = await wordsIn(id, back, 'Text', ds);
+    if (got.wait != null) return waitOf(got);
+    if (got.unread) return { ok: false, why: 'unsure' };
+    if (!same(got.text, text)) { drop(); return { ok: false, why: 'failed' }; }
+    tried.delete(id);
+    pinText(id, r, have, text);
+    return { ok: true };
+  });
+}
+/** The page's words now in Notion: held on screen until a list read agrees (pinRow), over every version a lagging list
+ * may still give: the one it lists (when a version the page knew of since, `was`, is not it) and `was`. */
+function pinText(id, r, was, text) {
+  const listedRow = listed.prepared?.get(id), p = pins.get(id), known = (v) => p?.versions.some((x) => x && same(x.Text, v));
+  if (listedRow && !same(listedRow.Text, was) && !known(listedRow.Text)) pinRow('prepared', id, listedRow, { ...listedRow, Text: was }, ['Text']);
+  const before = { ...(listedRow ?? asRow(id, r)), Text: was };
+  pinRow('prepared', id, before, { ...before, Text: text }, ['Text']); rev++;
+}
+
+/* ---------- a private draft in the person's Slack or Gmail ---------- */
+// The page's only call outside Notion: on the person's press of Save draft, once, never repeated on its own (a call that
+// answers late may still land, and a second would be a second draft). It never sends. Its account is one server that
+// the page's declaration lists with the app's draft tool (send.mjs, DRAFT_TOOLS; never another tool), by either of its
+// spellings (draftNames: a connector may name it with the app's name in front, or without, as Notion's connector does
+// its tools), the one the listing gives: the server the page config names (`send`: { slack: { server }, gmail: {
+// server } }), else the only server named for the app that a full listing shows with the draft tool. Only a server the config names may be looked up alone (a listing of one server
+// cannot say no other could be it). Two that could be it, a full listing that does not answer or a runtime that lists
+// nothing: no account, and Save draft is not offered (Copy is). The account found is asked again just before each
+// draft is saved (deliver).
+/** The way to the saved draft, from the answer's payload or, when a connector gives none, the JSON of its text. */
+const urlOf = (res) => {
+  const pick = (p) => { const u = p?.viewUrl || p?.permalink || p?.url; return typeof u === 'string' && /^https:\/\//.test(u) ? u : null; };
+  const text = res?.content?.[0]?.text;
+  let inText = null; if (typeof text === 'string') { try { inText = JSON.parse(text); } catch { /* words, not JSON */ } }
+  return (res?.payload != null ? pick(payloadOf(res)) : null) || pick(inText);
+};
+const accounts = {}; // via → { server, draft } or null, once the listing answered
+const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+/** The account for `via` as the declaration lists it now: { got: { server, draft } | null, again } (`again`: the
+ * listing did not answer or listed nothing, so it is worth asking again). */
+async function lookUp(via) {
+  const want = CFG.send?.[via], names = draftNames(via);
+  const server = typeof want === 'string' ? want : typeof want?.server === 'string' ? want.server : null;
+  if (want?.draft != null && !names.includes(want.draft)) return { got: null, again: false }; // never another tool
+  const draftIn = (s) => (Array.isArray(s?.tools) ? names.find((n) => s.tools.some((t) => t?.name === n)) : undefined), has = (s) => !!draftIn(s);
+  const listed = async (...a) => (await bounded(mcp.listTools(...a), LIMIT.read))?.servers || [];
+  let all;
+  try {
+    try { all = await listed(); } catch (e) { if (!server) throw e; all = await listed(server); }
+  } catch { return { got: null, again: true }; }
+  const named = new RegExp(`(?:^|[^a-z0-9])${VIA[via].name}(?:$|[^a-z0-9])`, 'i'); // "Slack", "claude.ai Slack", "claude_ai_Slack"; never "Slackbot"
+  const could = server ? all.filter((s) => s.server === server && has(s)) : all.filter((s) => typeof s.server === 'string' && named.test(s.server) && has(s));
+  return { got: could.length === 1 ? { server: could[0].server, draft: draftIn(could[0]) } : null, again: !all.length };
+}
+const sameAccount = (a, b) => !!a && !!b && a.server === b.server && a.draft === b.draft;
+/** The account a draft for `via` ('slack' or 'gmail') is saved in: { server, draft }, or null (none, not yet known,
+ * or more than one could be it). The page is asked to redraw when the listing finds one. */
+function draftable(via) {
+  if (!hasOwn(VIA, via) || !mcp?.listTools) return null;
+  if (hasOwn(accounts, via)) return accounts[via];
+  accounts[via] = null; // until the listing answers
+  lookUp(via).then((found) => { take(via, found); if (found.got) app?.redraw?.(); });
+  return null;
+}
+/** What a listing found for `via`, kept; one that did not answer, or listed nothing, is asked again after a while (the
+ * page redraws then, and the next draw asks). */
+function take(via, { got, again }) {
+  accounts[via] = got;
+  if (again) setTimeout(() => { if (accounts[via] === got) { delete accounts[via]; app?.redraw?.(); } }, 30e3);
+}
+/** The press of Save draft, as it was: `snap` = { prep, text, account } (the draft's row, its words, the account its
+ * button named), `route` its route. Saved only when, read just now and after the saves before it, the row is still
+ * Ready and unexpired with those very words and that route (its `Send to`, and its `Target URL` naming the same
+ * conversation), and the declaration, listed again just before the call, still gives that account: else nothing is
+ * called ('changed', 'gone', or 'unread' when Notion could not say). */
+async function deliver(route, snap) {
+  const via = route?.via, acct = draftable(via), id = pageId(snap?.prep);
+  if (!mcp) return { ok: false, why: 'disconnected' };
+  if (!sameAccount(acct, snap?.account) || !id) return { ok: false, why: 'changed' };
+  let after = 0;
+  const why = await enqueue(async () => {
+    let r; try { r = await readRow(id); } catch { return 'unread'; }
+    if (!usable(r)) { learn('prepared', id, r); return 'gone'; }
+    const ds = ctx().ds.prepared, text = await wordsIn(id, r, 'Text', ds), sendTo = await wordsIn(id, r, 'Send to', ds);
+    if (text.wait != null || sendTo.wait != null) { after = Math.max(text.wait ?? 0, sendTo.wait ?? 0); return 'checking'; }
+    if (text.text == null || sendTo.text == null) return 'unread';
+    if (!same(text.text, snap.text)) return 'changed';
+    const now = routeOf(sendTo.text, String(r.Kind ?? ''), https(r['Target URL'])).route;
+    return now && JSON.stringify(now) === JSON.stringify(route) ? 'ok' : 'changed';
+  });
+  if (why === 'checking') return { ok: false, why, after };
+  if (why !== 'ok') return { ok: false, why: why || 'unread' };
+  // the account, asked again: a declaration that no longer gives this one (or cannot say) saves nothing
+  const found = await lookUp(via);
+  if (!sameAccount(found.got, snap.account)) { take(via, found); app?.redraw?.(); return { ok: false, why: 'changed' }; }
+  const { input } = draftCall(route, { text: snap.text });
+  try {
+    const res = await bounded(mcp.callTool(acct.server, acct.draft, input), LIMIT.write);
+    return res?.isError ? { ok: false, why: 'refused' } : { ok: true, url: urlOf(res) };
+  } catch (e) {
+    const code = e?.code || 'upstream_error';
+    if (code === 'timeout') return { ok: false, why: 'unsure' };
+    if (['approval_required', 'consent_required', 'not_granted'].includes(code)) return { ok: false, why: 'consent' };
+    if (['blocked_by_policy', 'not_in_manifest'].includes(code)) return { ok: false, why: 'policy' };
+    if (['server_not_connected', 'server_not_found', 'needs_reauth'].includes(code)) return { ok: false, why: 'disconnected' };
+    return { ok: false, why: 'refused' };
+  }
+}
+
 /* ---------- start ---------- */
 async function boot() {
   if (!host?.use) { app.status({ kind: 'error', scene: 'door', title: 'Open this page on claude.ai', text: 'It reads your to-dos through your Notion connector, which only works inside Claude.' }); return; }
@@ -896,6 +1126,9 @@ return {
   add,
   zone: () => (typeof CFG.timezone === 'string' && CFG.timezone && !CFG.timezone.startsWith('__') ? CFG.timezone : null),
   readFailed: () => readFailed,
+  edit,
+  draftable,
+  deliver,
   refresh: () => read('refresh'),
   retry: () => { app.status({ kind: 'reading', title: 'Fetching your to-dos', text: 'From Notion, through your connector.' }); return read('retry'); },
   start(a) { app = a; boot(); },

@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { now, setNow } from '../app/days.mjs';
 import { fixtures } from '../host/fixtures.mjs';
-import { STATUS, actionQuery, addTodo, clearWake, keyQuery, forTests, inputOf, iso, list, lostLink, mendLinks, pageId, queries, rowQuery, toPage, toWrites } from '../app/record/shape.mjs';
+import { STATUS, actionQuery, addTodo, clearWake, keyQuery, forTests, inputOf, iso, list, lostLink, mendLinks, pageId, queries, rowQuery, textOf, toPage, toWrites } from '../app/record/shape.mjs';
 
 const { linksOf, midnight, oneMark, relatedOf, runOf, shippedOf, todoOf } = forTests;
 
@@ -326,6 +326,16 @@ test('3. marked sent: Waiting on whom since now, the draft used; dismissing a dr
   assert.equal(dis.State, 'Dismissed');
 });
 
+test('3b. a message carries its route when Send to holds a valid one; none, or a refused one, leaves it Copy only', () => {
+  const j = byTitle('Answer Juno about the chart colours');
+  assert.deepEqual(j.start.route, { via: 'slack', conversation: 'CEXAMPLE01', kind: 'public', mode: 'thread', root: '1700000000.000100', outside: false, name: '#charts-squad' });
+  assert.equal(byTitle('Nudge Sam about the hiring brief').start.route, null, 'no Send to: no route, and no Slack link makes one');
+  assert.deepEqual(byTitle('Book the table for the birthday dinner').start.route, { via: 'gmail', mode: 'new', to: ['bookings@example.com'], cc: [], subject: 'Table for six on Saturday', message: null, thread: null, outside: true });
+  const { ops } = change(j.title, (x) => { const s = x.start; x.state = 'waiting'; x.waitingOn = s.to; x.start = { kind: 'do', label: 'Waiting for', text: `${s.to} to answer`, act: 'They replied' }; });
+  assert.equal(props(ops)[1].State, 'Used');
+  assert.match(JSON.stringify(ops.at(-1).input), /Marked sent to Juno/);
+});
+
 test('4. marked started: In flight, and a Sessions row started by the person', () => {
   const { ops, t } = change('Audit the spacing tokens', (x) => { x.state = 'flight'; x.flightBy = 'you'; x.acted = 'Started · in flight'; });
   assert.equal(props(ops)[0].Status, 'In flight');
@@ -556,4 +566,32 @@ test('a to-do added in Quick action: one create in To-dos, the person\'s own, re
   const q = keyQuery('t', 'fetch:abc');
   assert.ok(q.test(row) && !q.test({ ...row, 'External key': 'fetch:abd' }));
   assert.match(inputOf(q).data.query, /"External key" = \?/);
+});
+
+test('a text property as a fetch gives it (Notion\'s markdown) back to the words, or null when it cannot be read back for sure', () => {
+  assert.equal(textOf('Use \\*option\\_two\\* \\<b\\>now\\</b\\> \\\\ \\[see\\] \\`x\\`<br /><br />Thanks,<br>Robin'), 'Use *option_two* <b>now</b> \\ [see] `x`\n\nThanks,\nRobin');
+  assert.equal(textOf('Hello '), 'Hello ', 'a space at the end stays');
+  assert.equal(textOf('\\- a list mark, escaped'), '- a list mark, escaped', 'any punctuation a backslash escapes');
+  assert.equal(textOf(undefined), '', 'an empty property is left out of a fetch');
+  assert.equal(textOf('a lone backslash at the end\\'), null);
+  assert.equal(textOf('a backslash before a letter \\n'), null);
+  assert.equal(textOf('a tag that is not a line break <b>'), null);
+});
+
+test('markdown that may be rich text is not read as words: a link, bold, italics, code, strikethrough, an equation', () => {
+  assert.equal(textOf('\\[review\\](https://example.com)'), '[review](https://example.com)', 'the literal characters, escaped');
+  assert.equal(textOf('\\*\\*bold\\*\\*'), '**bold**');
+  for (const md of ['[review](https://example.com)', '**bold**', '*it*', '_it_', 'snake_case', '`code`', '~~gone~~', '$x^2$', '<https://example.com>', '<mention-user url="user://1">Juno</mention-user>', 'a ] alone']) assert.equal(textOf(md), null, md);
+  // one ~ or $ alone formats nothing; plain punctuation, a URL, emoji and other scripts are words
+  assert.equal(textOf('About ~5 min, $20 at most'), 'About ~5 min, $20 at most');
+  const plain = '“Quick one,” it’s Lea\'s call! https://example.com/q4\\_plan?id=7&view=full 🎉👍🏽 日本語 Ελληνικά (ok) #1 @juno > 3<br /><br />Thanks,  <br />Robin  ';
+  assert.equal(textOf(plain), '“Quick one,” it’s Lea\'s call! https://example.com/q4_plan?id=7&view=full 🎉👍🏽 日本語 Ελληνικά (ok) #1 @juno > 3\n\nThanks,  \nRobin  ');
+});
+
+test('a prepared message keeps its words exactly: spaces and blank lines at either end are not trimmed', () => {
+  setNow('2026-12-04T09:40:00');
+  const raw = fixtures(now()), t = raw.prepared.find((r) => /^(Reply|Nudge|Email)$/.test(r.Kind));
+  t.Text = '\n  Hi,\n\nThanks,\nRobin \n';
+  const item = toPage(raw, { person: 'Robin Example', readAt: now().toISOString(), seen: {}, since: null }).items.find((x) => x.start?.prep === pageId(t.url));
+  assert.equal(item?.start.text, '\n  Hi,\n\nThanks,\nRobin \n');
 });

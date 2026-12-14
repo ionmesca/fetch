@@ -33,6 +33,7 @@ app/                               the page's source
   text.mjs                         a trail line's where and how long ago; a prep's text read as a brief, pure
   record/index.mjs                 THE RECORD: openRecord(host, config, { directory })
   record/shape.mjs                 the schema in code: queries, rows to page data, a change to writes
+  record/send.mjs                  a message draft's route, read strictly from `Send to`, and the Slack or Gmail draft call
 pup/                               the pup: marks.html, scenes.html (the drawings), stickers/ (the medals', badges' and paw's
                                    pictures), pup.mjs, scene-defs.gen.mjs (generated, committed)
 host/                              the stand-in for Claude's artifact runtime: stand-in.mjs, stand-in-entry.mjs, fixtures.mjs (invented)
@@ -118,7 +119,8 @@ record store other than Notion has no second adapter in sight; `shape.mjs` stays
 
 | Module | Interface | What it hides |
 | --- | --- | --- |
-| `app/record/index.mjs` | `openRecord(host, config, { directory })` → the page's source: `now()`, `pref`, `setPref`, `seen`, `save(before, after)`, `add({ title, due, doOn })`, `zone()`, `refresh()`, `retry()`, `readFailed()`, `start(app)` | Reading (paging, the call cache, side-by-side reads, retries), the save queue and its checks, private prefs, Notion's lag |
+| `app/record/index.mjs` | `openRecord(host, config, { directory })` → the page's source: `now()`, `pref`, `setPref`, `seen`, `save(before, after)`, `edit(prep, text, base)`, `draftable(via)`, `deliver(route, snap)`, `add({ title, due, doOn })`, `zone()`, `refresh()`, `retry()`, `readFailed()`, `start(app)` | Reading (paging, the call cache, side-by-side reads, retries), the save queue and its checks, private prefs, Notion's lag |
+| `app/record/send.mjs` | `routeOf(sendTo, kind, target)`, `slackLink(url)`, `draftCall(route, snapshot)`, `subjectOf(route)`, `VIA`, `DRAFT_TOOLS`, `draftNames(via)` | A message draft's route from its `Send to` JSON, refused rather than guessed, and the input of the one draft tool Save draft calls. Pure; `deliver` in index.mjs makes the call, once, and never sends (ADR 0016) |
 | `app/record/shape.mjs` | `queries`, `rowQuery`, `actionQuery`, `keyQuery`, `addTodo`, `inputOf`, `answer`, `toPage`, `toWrites`, `clearWake`, `statusOf`, `STATUS`, `lostLink`, `mendLinks`, and the value writers (`pageId`, `iso`, `list`, `multi`, `dsUrl`, `dsId`) | The schema: which rows the page reads and the SQL for them, rows to page data, a change to the writes that save it. Pure. Its `answer` is what lets the stand-in reply exactly as Notion's SQL would |
 | `app/capture.mjs` | `parseCapture(text, { today })`, `saidOf(parsed, today)`, `todayIn(zone)` | How a to-do typed in Quick action is read: which words are a due day, which a day to do it on, the title left, and that said back. Pure; days are day keys |
 | `app/days.mjs` | day keys, `now()`, `setNow()`, `todayKey()`, and the reckoning (`fit`, `parseSnooze`, `whenText`, `busyMinutes`, `earlierPages`) | Time zones and the clock; every reckoning takes "now" as an argument so it is tested without waiting |
@@ -189,6 +191,39 @@ finished, and offers Retry; Retry reads first and sends only what is missing. "S
 every part. `test/save-checks.mjs` holds the page to this with three questions per change: truthful (the screen
 shows what a fresh read would), honest ("Saved" only over the whole change) and whole (Retry ends with every part in
 Notion exactly once).
+
+A message's words edited on the page (`edit(prep, text, base)`) are written exactly as typed, in turn with the
+changes, and only while the draft is Ready and Notion still holds `base`, the words the edit started from, or words the
+page itself wrote there whose landing no fetch has confirmed yet (`tried`, per Prepared row: every write or read-back
+that did not answer, kept until a fetch shows the words landed, someone else's, or the draft gone; a later write that
+fails cleanly takes out only its own words); otherwise nothing is written and the page shows both versions for the
+person to choose (changed while you edited), and holds Notion's words on screen over the lists' lag, as it holds its own
+saved words over every version a lagging list may still give (`pinText`). So words typed back after an unconfirmed edit (A to B, then back to A) are an ordinary edit written against
+what Notion holds (B, or A when B never landed), never a blind write-back; the page (`main.js`, `saveEdit`) takes words
+equal to `base` for saved without asking only while its last save there was confirmed (`sure`). The words compared are
+a fetch's of the row just before the write, never a list's: a list lags a property change by up to 20 s and would
+hide another writer's newer words, or the page's own last write. A fetch gives Notion's markdown (special characters
+escaped, a new line as `<br />`), read back to the words by `textOf` (shape.mjs). Markdown it cannot read back for sure
+(a tag other than `<br />`, or bare `*`, `_`, `` ` ``, `[`, `]`, or two or more `~` or `$`) may be rich text whose plain
+words differ, or only those characters, as in "$5 or $10" or "snake_case_name": the page never guesses
+(`wordsIn`, index.mjs). Once the row's last edit is older than `LAG` (30 s, above the lists' measured 15 to 20 s), a
+list read of that row gives its plain words, and they are the truth for the comparison; until then nothing is written
+or saved and the answer is `checking`, with how long to wait. How recent the edit is comes from the fetch's last
+edited time (a whole minute, as Notion's API gives it, counted to its end), else from when the page first fetched
+that markdown; never from the list row, whose times lag with it. The page shows "Checking Notion…" and asks again
+when the wait is over, up to `CHECKS` (3) times, then says "Couldn’t check Notion" with Try again. Plain words of a
+formatted value that differ from `base` are changed while you edited; plain words equal to it are written over, so an edit
+on the page keeps the words and drops formatting made elsewhere. The write's answer proves nothing: an answer marked
+as the tool's error fails, and the words count as saved only once a fetch of the row holds them (read back the same
+way, so words just written whose markdown is ambiguous are `checking` until the lists catch up). Marking a draft or
+brief used compares the copied words the same way (the change waits while `checking`, and the page says so), and is
+read back by fetch the same way before it counts. Save draft (`deliver`) compares too, after the edits queued before
+it: the row must still be Ready and unexpired with the very words and route the press froze (its `Send to`, and a
+`Target URL` permalink naming the same conversation and thread), and the declaration, listed again just before the
+call, must still give the account the button named; else nothing is called (`checking` asks the page to press on
+itself once the wait is over). Which characters the real connector's fetch escapes is taken from one record (8 Dec);
+`~` and `$` were not seen there, so the stand-in plays both conventions (`window.__notionMarkdown`: `bare` or
+`escaped`) and the save checks run each.
 
 A save cannot be made conditional on what Notion holds, so a narrow window remains between the read and the write.
 
