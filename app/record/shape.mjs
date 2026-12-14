@@ -254,13 +254,11 @@ const relatedOf = (rows) => rows.map((l) => { const [kind, label, state, url] = 
 // fetch of the row still has it, in Notion's markdown. So a row whose link line lost its URL is read again by its id,
 // and each such line takes its URL back from the fetched text (index.mjs, read).
 const LINKED = ['Links', 'Related work'];
-/** SQL may leave "label | " or only the visible words of a linked label. Treat a Links field made
- * entirely of labels as a reason to check the row, without turning stray prose into links. */
+/** SQL may leave "label | " or just the label, even beside a working link. Check each line.
+ * A label prompts a read of the original row. Only a confirmed URL becomes a link. */
 export function lostLink(row) {
-  const links = lines(row.Links);
-  const missing = line => line.includes('|') && !referenceUrl(line.slice(line.lastIndexOf('|') + 1));
-  return links.some(missing) || lines(row['Related work']).some(missing)
-    || (links.length > 0 && links.every(line => !line.includes('|') && !referenceUrl(line)));
+  const missing = line => !referenceUrl(line.slice(line.lastIndexOf('|') + 1));
+  return lines(row.Links).some(missing) || lines(row['Related work']).some(line => line.includes('|') && missing(line));
 }
 /** A URL property or link column can already contain the complete mention. Only unwrap a link
  * that fills the value. Never turn a URL mentioned in prose or in a link label into a destination. */

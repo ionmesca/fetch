@@ -598,7 +598,10 @@ test('a link Notion turned into a mention: the line SQL gives without its URL is
   assert.equal(lostLink({ Links: 'https://example.com/notes' }), false, 'a bare link already has its target');
   assert.equal(lostLink({ Links: '[Meeting notes](https://example.com/notes)' }), false, 'a complete inline link needs no lookup');
   assert.equal(lostLink({ Links: '' }), false, 'no links on the record');
-  assert.equal(lostLink({ Links: 'Spec | https://www.notion.so/s\nnot a link', 'Related work': 'ticket | PUP-1 | todo | https://linear.app/x/1' }), false, 'a line with no "|" is words, not a lost link');
+  const mixed = { Links: 'Spec | https://www.notion.so/s\nPlanning notes', 'Related work': 'ticket | PUP-1 | todo | https://linear.app/x/1' };
+  assert.equal(lostLink(mixed), true, 'a second line can lose a URL and the separator');
+  const unchanged = mendLinks(mixed, { Links: mixed.Links });
+  assert.deepEqual(linksOf(unchanged.Links.split('\n')).map(l => l.url), ['https://www.notion.so/s'], 'a label is never used as a URL');
   const fetched = { Links: 'Release notes | <mention-page url="https://www.notion.so/example/release\\_notes">December release note</mention-page><br />Design | https://www.figma.com/design/x', 'Related work': 'pr | #12 Table density | waiting | [Table density](https://github.com/example/kit/pull/12)' };
   const m = mendLinks(sql, fetched);
   assert.equal(m.Links, 'Release notes | https://www.notion.so/example/release_notes\nDesign | https://www.figma.com/design/x');

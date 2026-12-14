@@ -75,6 +75,13 @@ const lastSay = (h, id) => [...h.statuses].reverse().find((s) => s.id === `save:
   row.__md.Links = `Minutes | <mention-page url="${target}">Notes</mention-page>`;
   await h.returnToTab();
   ok('mention: after an incomplete fetch the next background read tries again', links().includes(target));
+  const slack = 'https://example.slack.com/archives/CEXAMPLE/p1700000000000100';
+  row.Links = `Minutes\nDiscussion | ${slack}`;
+  row.__md.Links = `Minutes | <mention-page url="${target}">Notes</mention-page><br />Discussion | ${slack}`;
+  await h.tick(21000);
+  await h.refresh();
+  ok('mention: a working Slack link does not hide a missing Notion destination on the same row',
+    links().length === 2 && links()[0] === target && links()[1] === slack);
   ok('mention: recovering links never writes to the record', h.calls().length === 0);
 }
 
