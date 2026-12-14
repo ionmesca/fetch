@@ -1,16 +1,16 @@
 // CAPTURE. A to-do typed in one line ("Send Juno the deck by Friday"), read as its title and its days. Pure: no DOM, no
-// clock but the day it is handed, so it is tested without waiting for one. main.js draws the box and says the days back
-// as they are typed; the record (app/record/index.mjs, add) saves the row.
+// clock but the day it is handed, so it is tested without waiting for one. main.js offers the line as a to-do in
+// Quick action and says the days back on that row as they are typed; the record (app/record/index.mjs, add) saves it.
 //
 // Interface:
 //   parseCapture(text, { today })  → { title, due, doOn, marks }: `due` and `doOn` are day keys or null, `title` the words
 //                                    left once the day phrases are taken out, `marks` each phrase taken ({ field, text,
 //                                    day }) in the order it stands in the text
-//   saidOf(parsed, today)          the days said back, as the box shows them before saving: "Due Fri 18 Dec · Do on today"
+//   saidOf(parsed, today)          the days said back, as Quick action's add row shows them before saving: "Due Fri 18 Dec · Do on today"
 //   todayIn(zone, at)              the day it is at `at` in the IANA time zone `zone` (the page config's `timezone`);
 //                                  the reader's own day when the zone is missing or unknown
 //
-// The rules, so the box never guesses where it cannot tell:
+// The rules, so the page never guesses where it cannot tell:
 //   - "by", "due", "due by" or "before" and a day set Due; "on" and a day sets Do on.
 //   - A day with no word before it sets Do on only at the start or the end of the line ("tomorrow call Sam", "Call Sam
 //     Mon"): in the middle it is part of the title ("Prepare Friday demo").
@@ -112,9 +112,9 @@ function cut(line, marks) {
   text = text.trim(); places = places.slice(lead, lead + text.length);
   return { text, map: (i) => places[i] };
 }
-/** A day as the box says it: today, tomorrow, else "Fri 18 Dec". */
+/** A day as the add row says it: today, tomorrow, else "Fri 18 Dec". */
 const dayWord = (day, today) => (day === today ? 'today' : day === addDays(today, 1) ? 'tomorrow' : dayShort(day));
-/** The parsed days said back, for the box to show before saving; '' when the line names none. */
+/** The parsed days said back, for the add row to show before saving; '' when the line names none. */
 export function saidOf(p, today) {
   return [p.due && `Due ${dayWord(p.due, today)}`, p.doOn && `Do on ${dayWord(p.doOn, today)}`].filter(Boolean).join(' · ');
 }

@@ -487,7 +487,7 @@ Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to
    - How many to-dos were filed to a project this run, when any.
 ````
 
-### 8-29 · page · Add a to-do in one line: press N (or Add a to-do in the sidebar, the + on the phone's bar, or the command bar) and type it as you would say it, like "Send the deck by Friday". "by", "due" or "before" a day sets its due day, a day alone at the start or end ("tomorrow", "Mon", "on 3 Jan") the day to do it, and the page says what it read as you type. It shows at once and says "Saved" once Notion holds it
+### 8-29 · page · Search becomes Quick action (⌘K), and adds a to-do too: type it as you would say it, like "Send the deck by Friday", and the first row offers "Add to-do: Send the deck", with the day it read beside it. "by", "due" or "before" a day sets its due day, a day alone at the start or end ("tomorrow", "Mon", "on 3 Jan") the day to do it. Enter adds it: it shows at once and says "Saved" once Notion holds it. N, or the + on the phone's bar, opens Quick action ready to add
 **Files:** `app.css`, `app.js`
 
 ### 8-30 · automation · Treats a to-do you added on the page as your own: keeps its title, days and key, fills what it lacks (priority, estimate, area and the rest) and never creates a second to-do for the same work

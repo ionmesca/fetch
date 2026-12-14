@@ -2168,9 +2168,9 @@ function drawTray(tabs) {
   rail.innerHTML = `<div class="tray">
     <div class="views k-material-float" role="tablist" aria-label="Views">${tabs}</div>
     <button type="button" class="tray-add k-material-float" data-do="capture" aria-label="Add a to-do" aria-haspopup="dialog">${icon('plus')}</button>
-    <button type="button" class="tray-search k-material-float" data-do="search" aria-label="Search" aria-haspopup="dialog">${icon('magnifying-glass')}</button>
+    <button type="button" class="tray-search k-material-float" data-do="search" aria-label="Quick action" aria-haspopup="dialog">${icon('magnifying-glass')}</button>
   </div>`;
-  // a view's name too long for the room beside Add a to-do and Search is left to its icon (the tab keeps its label)
+  // a view's name too long for the room beside Add a to-do and Quick action is left to its icon (the tab keeps its label)
   const name = rail.querySelector('.views [aria-selected=true] .nav-l');
   if (name && name.scrollWidth > name.clientWidth + 1) name.classList.add('k-sr');
   if (!ms) return;
@@ -2232,7 +2232,7 @@ function renderNav() {
   let brandChanged = false;
   if (!desktopNavMounted || !$('nav').querySelector('.views')) {
     $('nav').innerHTML = `<div class="brand">${brandHtml}</div>
-<div class="nav-g find"><button type="button" class="nav-i search-f" data-do="search" aria-label="Search, Command K" aria-haspopup="dialog">${icon('magnifying-glass')}<span class="nav-l">Search</span><kbd>⌘K</kbd></button><button type="button" class="nav-i add-f" data-do="capture" aria-label="Add a to-do, N" aria-haspopup="dialog">${icon('plus')}<span class="nav-l">Add a to-do</span><kbd>N</kbd></button></div>
+<div class="nav-g find"><button type="button" class="nav-i search-f" data-do="search" aria-label="Quick action, Command K" aria-haspopup="dialog">${icon('magnifying-glass')}<span class="nav-l">Quick action</span><kbd>⌘K</kbd></button></div>
 <div class="nav-g views">${tabs}</div><span class="grow"></span><div class="nav-g foot">${footHtml}</div>`;
     desktopNavMounted = true; lastNavBrand = brandHtml; lastNavTabs = tabs; lastNavFoot = footHtml; brandChanged = true;
   } else {
@@ -2281,7 +2281,7 @@ function switchTheme() {
 const BOX_KEY = [['todo', 'Not started. Tick it to mark it done'], ['flight', 'In flight: you or an agent started it'], ['waiting', 'Waiting on someone else'], ['maybe', 'Maybe yours, not confirmed'], ['snz', 'Snoozed until the day you chose'], ['done', 'Done'], ['gone', 'Not mine']];
 function keyHTML() {
   const line = (sign, words) => `<div class="key-l"><span class="key-s">${sign}</span><span>${words}</span></div>`;
-  const keys = [['J', 'Next to-do'], ['K', 'Previous to-do'], ['↵', 'Open, or do the main thing'], ['S', 'Snooze'], ['esc', 'Close, or leave the walk'], ['1 2 3', VIEWS.map((v) => v[1]).join(', ')], ['[', 'Hide or show the navigation'], ['N', 'Add a to-do'], ['⌘K', 'Search'], ['⌘Z', 'Undo'], ['?', 'This key']];
+  const keys = [['J', 'Next to-do'], ['K', 'Previous to-do'], ['↵', 'Open, or do the main thing'], ['S', 'Snooze'], ['esc', 'Close, or leave the walk'], ['1 2 3', VIEWS.map((v) => v[1]).join(', ')], ['[', 'Hide or show the navigation'], ['N', 'Add a to-do (in Quick action)'], ['⌘K', 'Quick action'], ['⌘Z', 'Undo'], ['?', 'This key']];
   return `<div class="key-h"><h2>Key</h2><ui-popover-close><button type="button" class="k-button" data-variant="ghost" data-size="s" data-icon aria-label="Close the key" title="Close the key">${icon('xmark')}</button></ui-popover-close></div><div class="key-c">
 <section><h3>A to-do’s box</h3>${BOX_KEY.map(([st, words]) => line(mark(st), words)).join('')}</section>
 <section><h3>On a row</h3>${line(`<span class="row-due">${icon('sun-bright')}Today</span>`, 'On today: prepared for today, or planned into it')}${line(`<span class="row-due">${icon('flag')}Due today</span>`, 'Due today')}${line(`<span class="row-due" data-over>${icon('flag')}Late</span>`, 'Past its due day. Red is only ever this')}${line(priMark('high'), 'High priority. Other levels show only in a to-do’s details')}${line('<i class="unread"></i>', 'New activity since you opened it; its title is bold')}${line(`<span class="kb">2${icon('chevron-down')}</span>`, 'Related work. Press to see it under the to-do')}</section>
@@ -2353,7 +2353,7 @@ function renderParts() {
 <section class="choice-states"><h2>List controls</h2>
 ${part('Show as pills', `<div class="choice-tree">${choice('checkbox','data-mixed',false,'Groupings')}<div>${choice('checkbox','',true,'Focus')}${choice('checkbox','',false,'Area')}${choice('checkbox','disabled',true,'Person')}</div></div>`)}
 ${part('Order', `<div class="wrap">${choice('radio','name="sample"',true,'Smart')}${choice('radio','name="sample"',false,'Priority')}${choice('radio','name="sample" disabled',false,'Unavailable')}</div>`)}</section>
-<section><h2>Buttons and controls</h2>${part('The main button, once a view', `<div class="wrap">${btn('Copy brief', 'x', '', { variant: 'accent' })}</div>`)}${part('Second to it', `<div class="wrap">${btn('Not mine', 'x', '', { variant: 'secondary' })}</div>`)}${part('Quiet', `<div class="wrap">${btn('Go through', 'x', '', { variant: 'ghost', size: 's' })}${iconBtn('Mark done', 'x', '', icon('check'))}${iconBtn('Snooze', 'x', '', icon('moon'))}${iconBtn('More', 'x', '', icon('ellipsis'))}${iconBtn('Close', 'x', '', icon('xmark'))}</div>`)}${part('The page’s mark: light, and dark once pressed', `<div class="wrap">${sky(false)}${sky(true)}</div>`)}${part('A key', `<div class="wrap keys-x"><kbd>⌘K</kbd><kbd>J</kbd><kbd>esc</kbd></div>`)}${part('Navigation: the open view’s icon filled', `<div class="nav-x"><div class="find"><span class="nav-i search-f">${icon('magnifying-glass')}<span class="nav-l">Search</span><kbd>⌘K</kbd></span></div><span class="nav-i" aria-current="page">${VIEW_ICON.work[1]}<span class="nav-l">Work</span><span class="soft">34</span></span><span class="nav-i">${VIEW_ICON.calendar[0]}<span class="nav-l">Plan ahead</span></span><span class="nav-i">${VIEW_ICON.progress[0]}<span class="nav-l">Track progress</span></span><span class="nav-i nav-t">${icon('sidebar')}</span></div>`)}</section>
+<section><h2>Buttons and controls</h2>${part('The main button, once a view', `<div class="wrap">${btn('Copy brief', 'x', '', { variant: 'accent' })}</div>`)}${part('Second to it', `<div class="wrap">${btn('Not mine', 'x', '', { variant: 'secondary' })}</div>`)}${part('Quiet', `<div class="wrap">${btn('Go through', 'x', '', { variant: 'ghost', size: 's' })}${iconBtn('Mark done', 'x', '', icon('check'))}${iconBtn('Snooze', 'x', '', icon('moon'))}${iconBtn('More', 'x', '', icon('ellipsis'))}${iconBtn('Close', 'x', '', icon('xmark'))}</div>`)}${part('The page’s mark: light, and dark once pressed', `<div class="wrap">${sky(false)}${sky(true)}</div>`)}${part('A key', `<div class="wrap keys-x"><kbd>⌘K</kbd><kbd>J</kbd><kbd>esc</kbd></div>`)}${part('Navigation: the open view’s icon filled', `<div class="nav-x"><div class="find"><span class="nav-i search-f">${icon('magnifying-glass')}<span class="nav-l">Quick action</span><kbd>⌘K</kbd></span></div><span class="nav-i" aria-current="page">${VIEW_ICON.work[1]}<span class="nav-l">Work</span><span class="soft">34</span></span><span class="nav-i">${VIEW_ICON.calendar[0]}<span class="nav-l">Plan ahead</span></span><span class="nav-i">${VIEW_ICON.progress[0]}<span class="nav-l">Track progress</span></span><span class="nav-i nav-t">${icon('sidebar')}</span></div>`)}</section>
 <section><h2>Plan ahead</h2>${part('A day: meetings, three at once, a focus block, a to-do you placed, one suggested', `<div class="cal-x"><div class="cal" style="--days:1;--hrs:${H1 - H0}">${hours()}${dayCol(day)}</div></div>`)}${part('How full a day is', `<div class="load-x">${dayLoad(day)}</div>`)}${part('With no time yet', `<div class="pool-x"><span class="poolrow">${mark('todo')}<span>Share the interview notes</span></span><span class="poolrow">${mark('waiting')}<span>Test the signup flow on a phone</span></span></div>`)}${part('The calendar’s key', `<p class="legend"><span><i data-kind="suggested"></i>Suggested</span><span><i data-kind="yours"></i>Yours</span><span><i data-kind="meeting"></i>Meeting</span></p>`)}</section>
 <section><h2>A to-do, opened</h2>${part('A message is ready', still(card(by.prep)))}${part('A brief for an agent', still(card(by.brief)))}${part('Waiting', still(card(by.waiting)))}</section>
 </div>`;
@@ -2386,7 +2386,6 @@ function commandItems(typed) {
     num(doneList().length) + ' ' + rangeNow().done] : [];
   const views = VIEWS.map(([v, label], i) => ({ value: 'view:' + v, label, glyph: VIEW_ICON[v][+(v === S.view)], hint: hints[i], key: i + 1 }));
   const actions = [
-    { value: 'capture:', label: 'Add a to-do', glyph: icon('plus'), keywords: ['new', 'capture', 'quick add'], key: 'N' },
     { value: 'today:', label: 'Walk through today', glyph: icon('play'), hint: today.length ? plural(today.length, 'to-do') : 'Nothing left today', disabled: !today.length },
     { value: 'refresh:', label: 'Fetch again', glyph: icon('refresh'), keywords: ['refresh'], hint: D?.run ? 'Fetched ' + D.run.time : D?.asOf },
     { value: 'theme:', label: isDark() ? 'Switch to light' : 'Switch to dark', glyph: isDark() ? icon('sun-bright') : icon('moon'), keywords: ['theme'] },
@@ -2417,12 +2416,29 @@ function commandItems(typed) {
 const CMD_PAGE = 50;
 const command = $('command'), searchInput = $('cmdk-input'), results = command.querySelector('ui-command-list');
 command.setAttribute('filter', 'contains');
-searchInput.placeholder = 'Search work and actions…';
-searchInput.setAttribute('aria-label', 'Find a to-do, person or action');
+searchInput.setAttribute('aria-label', 'Find a to-do, person or action, or type a to-do to add it');
+// the dialog's name and its line say both things it does, on a page set up when it said Search too
+$('cmdk').querySelector('ui-dialog-title').textContent = 'Quick action';
+/** The line's placeholder: shorter where a phone's line has less room. */
+const placeholder = () => { searchInput.placeholder = S.phone ? 'Find or add a to-do…' : 'Find a to-do or a view, or type one to add…'; };
 command.insertAdjacentHTML('beforeend', '<template><ui-command-item><ui-command-item-icon></ui-command-item-icon><ui-command-item-text></ui-command-item-text><span class="cmd-tail"></span></ui-command-item></template><div class="cmd-foot" hidden><span role="status"></span><span aria-hidden="true"><kbd>↑</kbd> <kbd>↓</kbd> move　<kbd>↵</kbd> open</span></div>');
 const resultFoot = command.querySelector('.cmd-foot');
 const filled = new WeakMap();
-let commands, searching, cmdAll = null, cmdMatches = null, cmdTotal = 0, cmdShown = 0, cmdLimit = CMD_PAGE;
+let commands, searching, cmdAll = null, cmdMatches = null, cmdTotal = 0, cmdShown = 0, cmdLimit = CMD_PAGE, cmdAdd = null, addFirst = false;
+/* Adding a to-do in Quick action: whatever is typed is offered as a to-do too ("Send the deck by Friday"), its days read
+   from its words (capture.mjs) in the person's time zone (the config's) and said back on the row before it is saved. It
+   leads the list when nothing else matches well, and otherwise ends it (the up arrow from the first result reaches it).
+   Opened to add (N, the phone's +), it leads whatever is typed, and before anything is, it says how. */
+let toAdd = false;
+/** The day Quick action counts days from: today in the person's time zone (the page config's), else the reader's. */
+const addToday = () => todayIn(SRC.zone?.());
+const ADD_HINT = { value: 'add:', label: 'Type a to-do to add it', glyph: icon('plus'), hint: 'like “Send the deck by Friday”', disabled: true };
+/** The row that adds what is typed: its title, and what was read from its words, said back. */
+function addRow(typed) {
+  const today = addToday(), p = parseCapture(typed, { today }), days = saidOf(p, today).replace(/(^|· )([A-Z])/g, (_, a, b) => a + b.toLowerCase());
+  const hint = !D ? 'your to-dos are still being fetched' : !p.title ? `${days ? `${days} · ` : ''}add what to do, too` : days || 'no day';
+  return { value: 'add:' + typed, label: p.title ? `Add to-do: ${p.title}` : 'Add to-do', glyph: icon('plus'), hint, keywords: [typed], disabled: !D || !p.title };
+}
 // The first cut of a search folds text as the command list does when it matches (UI SDK, foundation/text/match): case
 // and accents apart, and a Latin letter with no plain form (đ, ł, ø) as the letter it sorts with. So "olafur" finds Ólafur.
 const foldText = (() => {
@@ -2447,7 +2463,7 @@ function applyCommandSlice(resetScroll) {
   const prevTop = resetScroll ? 0 : results.scrollTop;
   const prevVal = resetScroll ? null : command.value;
   const sliced = [];
-  let shownCount = 0;
+  let shownCount = 1;
   for (const g of cmdMatches) {
     const left = cmdLimit - shownCount;
     if (left <= 0) break;
@@ -2455,6 +2471,7 @@ function applyCommandSlice(resetScroll) {
     sliced.push({ type: 'group', label: g.label, items: take });
     shownCount += take.length;
   }
+  sliced.splice(addFirst ? 0 : sliced.length, 0, { type: 'group', label: 'Add a to-do', items: [cmdAdd] });
   cmdShown = shownCount;
   commands = new Map(sliced.flatMap(g => g.items.map(row => [row.value, row])));
   command.items = sliced;
@@ -2467,7 +2484,7 @@ function updateSearchResults(rawQuery) {
   const typed = !!rawQuery;
   if (!typed) {
     searching = false; cmdMatches = null; cmdTotal = 0; cmdShown = 0; cmdLimit = CMD_PAGE;
-    const groups = commandItems(false).filter(g => g.items.length);
+    const groups = [...(toAdd ? [{ type: 'group', label: 'Add a to-do', items: [ADD_HINT] }] : []), ...commandItems(false).filter(g => g.items.length)];
     commands = new Map(groups.flatMap(g => g.items.map(row => [row.value, row])));
     command.items = groups;
     fillCommands();
@@ -2485,7 +2502,10 @@ function updateSearchResults(rawQuery) {
     if (items.length) { matched.push({ type: 'group', label: g.label, items }); total += items.length; }
   }
   cmdMatches = matched;
-  cmdTotal = total;
+  cmdTotal = total + 1;
+  // a match "well" is one whose own name holds the words (not only an area or a person it is filed under), and not a done one
+  cmdAdd = addRow(rawQuery);
+  addFirst = toAdd || !matched.some(g => g.label !== 'Done' && g.items.some(row => foldText(row.label).includes(q)));
   applyCommandSlice(true);
 }
 // UI SDK builds only the matching groups. Fill the row's icon and hint slots without changing its searchable label.
@@ -2515,6 +2535,8 @@ results.addEventListener('scroll', () => {
 searchInput.addEventListener('input', () => {
   updateSearchResults(searchInput.value);
 }, true);
+// Escape empties a line with words in it (UI SDK) without an input event: the list (and its add row) follows it
+command.addEventListener('querychange', () => queueMicrotask(() => { if (searching && !searchInput.value) updateSearchResults(''); }), true);
 searchInput.addEventListener('keydown', e => {
   if (e.isComposing || e.altKey || e.shiftKey) return;
   if (searching && cmdShown < cmdTotal && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'End')) {
@@ -2529,67 +2551,33 @@ searchInput.addEventListener('keydown', e => {
       applyCommandSlice(false);
     }
   }
-  if (!searchInput.value && !e.metaKey && !e.ctrlKey && /^[123]$/.test(e.key)) {
+  if (!searchInput.value && !toAdd && !e.metaKey && !e.ctrlKey && /^[123]$/.test(e.key)) {
     e.preventDefault(); runCommand('view:' + VIEWS[e.key - 1][0]);
   } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !searchInput.value && changes.canUndo()) {
     e.preventDefault(); e.stopPropagation(); runCommand('undo:');
   }
 }, true);
-function openSearch() {
+/** Quick action, opened to find (⌘K) or to add a to-do (`add`: N, the phone's +). */
+function openSearch({ add = false } = {}) {
+  toAdd = add; placeholder();
   cmdAll = null;
   updateSearchResults('');
   command.query = '';
-  command.value = 'view:work';
+  command.value = add ? null : 'view:work';
   $('cmdk').open = true;
   focusSoon('#cmdk-input');
 }
 command.addEventListener('action', e => runCommand(e.detail.value), true);
-/* Quick capture: a to-do in one line ("Send the deck by Friday"). Its days are read as it is typed (capture.mjs), in the
-   person's time zone (the config's), and said back before it is saved, so the owner sees what will be saved. Saved as
-   one new row in To-dos behind the screen (SRC.add); it shows at once, says it is being added, and says "Saved" only
-   once Notion holds it. The dialog arrives in the app's files: a page set up before it has no markup for it. */
-if (!$('capture')) document.body.insertAdjacentHTML('beforeend', `<ui-dialog id="capture">
-  <ui-dialog-backdrop class="k-dialog-backdrop" hidden></ui-dialog-backdrop>
-  <ui-dialog-content class="k-dialog capture" hidden>
-    <ui-dialog-title class="k-dialog-title">Add a to-do</ui-dialog-title>
-    <label class="k-field"><span class="k-sr">What to do, and when</span><input id="capture-input" type="text" placeholder="Send the deck by Friday" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" aria-describedby="capture-says"></label>
-    <p class="capture-says" id="capture-says" role="status"></p>
-    <div class="k-actions"><ui-dialog-close><button type="button" class="k-button" data-variant="ghost">Cancel</button></ui-dialog-close><button type="button" class="k-button" id="capture-add" data-do="captureAdd">Add</button></div>
-  </ui-dialog-content>
-</ui-dialog>`);
-const captureInput = $('capture-input'), captureSays = $('capture-says'), captureAdd = $('capture-add');
-/** The day Quick capture counts from: today in the person's time zone (the page config's), else the reader's. */
-const captureToday = () => todayIn(SRC.zone?.());
-const readCapture = () => parseCapture(captureInput.value, { today: captureToday() });
-const CAPTURE_HINT = 'Add “by Friday” for a due day, or a day alone, like “tomorrow” or “Mon”, to do it on.';
-/** What will be saved, said back as it is typed: the title, then each day read from the words. */
-function sayCapture() {
-  const typed = !!captureInput.value.trim(), p = readCapture(), today = captureToday(), days = saidOf(p, today);
-  captureAdd.disabled = !p.title;
-  captureSays.toggleAttribute('data-bad', typed && !p.title);
-  if (!typed) { captureSays.textContent = CAPTURE_HINT; return; }
-  if (!p.title) { captureSays.innerHTML = `${days ? `<b>${esc(days)}</b>. ` : ''}Add what to do, too.`; return; }
-  captureSays.innerHTML = `Adds <span class="capture-t">“${esc(p.title)}”</span>${days ? ` · <b>${esc(days)}</b>` : ' with no day'}`;
-}
-function openCapture(words = '') {
-  if (!D) { toast('Your to-dos are still being fetched. Try again in a moment.'); return; }
-  $('cmdk').open = false;
-  captureInput.value = words; sayCapture();
-  $('capture').open = true;
-  focusSoon('#capture-input');
-}
-function addCaptured() {
-  const p = readCapture();
-  if (!p.title || !D) { sayCapture(); captureInput.focus(); return; }
-  $('capture').open = false;
+/** Adds a to-do typed in Quick action as one new row in To-dos, behind the screen (SRC.add): it shows at once, opened
+ * beside the list (on the phone, as its sheet), says it is being added, and says "Saved" only once Notion holds it. */
+function addTyped(typed) {
+  const p = parseCapture(typed, { today: addToday() });
+  if (!p.title || !D) return;
   const t = SRC.add({ title: p.title, due: p.due, doOn: p.doOn });
   changes.add(t);
-  // opened beside the list (on the phone, as its sheet), so the owner sees what was added wherever its group is
   S.sel = S.cur = t.id; render();
   toast(`Adding “${t.title}” to Notion…`, { id: `save:${t.id}`, duration: Infinity });
 }
-captureInput.addEventListener('input', sayCapture);
-captureInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addCaptured(); } });
 function runCommand(v) {
   const i = v.indexOf(':'), arg = v.slice(i + 1);
   $('cmdk').open = false;
@@ -2943,7 +2931,7 @@ function createItemChanges({ read: get, write, render: redraw, limit = 60, id = 
     canUndo: () => past.length > 0,
     canRedo: () => future.length > 0,
     reset() { past = []; present = get(); future = []; },
-    // a to-do added in Quick capture is in every snapshot (it has no Undo of its own: Undo of an earlier change keeps
+    // a to-do added in Quick action is in every snapshot (it has no Undo of its own: Undo of an earlier change keeps
     // it), and takes the id Notion gave it in every snapshot too
     add(t) { const put = (s) => ({ ...s, items: [...s.items, t] }); past = past.map(put); future = future.map(put); present = put(get()); write(present); },
     swap(was, as) { const sw = (s) => (s.items.some((x) => x.id === was) ? { ...s, items: s.items.map((x) => (x.id === was ? as(x) : x)) } : s); past = past.map(sw); future = future.map(sw); present = sw(get()); setDB(present); },
@@ -3079,7 +3067,7 @@ const RUN = {
   prmore: () => { S.pr.more = !S.pr.more; if (!S.pr.more) S.pr.folder = null; render(); if (keyed()) focusSoon('[data-do="prmore"]'); },
   area: (a) => { Object.assign(S, { view: 'work', area: a, chunk: null, sel: null, cur: null, fetched: false, group: lists.work.first }); render(); scrollTo(0, 0); $('view').scrollTop = 0; },
   keys: () => showKey(!keysPop.open), theme: switchTheme,
-  search: openSearch, undo: () => changes.undo(), capture: () => openCapture(), captureAdd: () => addCaptured(),
+  search: () => openSearch(), undo: () => changes.undo(), capture: () => openSearch({ add: true }), add: addTyped,
   shortwalk: key => {
     const { label, matches } = shortWalks[key];
     walk(label, todayLeft().filter(matches).sort(todayOrder));
@@ -3184,7 +3172,7 @@ const OPENERS = new Set(['show', 'open', 'walkband', 'walkold', 'person']);
 document.addEventListener('click', (e) => {
   if (Date.now() - gripEnded < 300 && e.target.closest?.('[data-drag]')) return; // the press that ended a stretch or a drag is not a press on that block
   const b = e.target.closest?.('[data-do]'); if (!b || b.disabled) return;
-  if (b.closest('.tray') && $('cmdk').open) {
+  if (b.closest('.tray') && $('cmdk').open && b.dataset.do !== 'capture') {
     $('cmdk').open = false;
     if (b.dataset.do === 'search') return;
   }
@@ -3374,7 +3362,7 @@ render();
 // Every redraw the page starts on its own (new data, late preferences) goes through renderFree: while the person is
 // typing or choosing (a field in focus, a menu, the planner, a popover or the search open, a drag under way) the data is
 // taken in at once but the redraw waits, so it never empties a field, moves the focus or closes a menu under them.
-const busy = () => !!(document.activeElement?.closest?.('input, textarea, [contenteditable]') || document.querySelector('ui-menu[data-open], ui-popover-content[data-open]:not(#keys), ui-menu-content:not([hidden])') || planner.open || $('cmdk').open || $('capture')?.open || grip || splitDrag || pull || rowMove);
+const busy = () => !!(document.activeElement?.closest?.('input, textarea, [contenteditable]') || document.querySelector('ui-menu[data-open], ui-popover-content[data-open]:not(#keys), ui-menu-content:not([hidden])') || planner.open || $('cmdk').open || grip || splitDrag || pull || rowMove);
 /** What names a control across a redraw: its id, what it does and to which to-do, the group it folds, the menu it
  * opens, where it links to. Null for one with no name of its own. */
 function nameOf(el) {
@@ -3419,10 +3407,10 @@ SRC.start({
   status: (s) => { if (s?.kind === 'note' || s?.kind === 'ok') { if (D) say(s); return; } S.status = s; if (!D) render(); else if (s?.kind === 'error') say(s); asOf(); },
   // preferences read late: the theme at once; the redraw they need waits while the person types or chooses
   prefs: () => { readLists(); readToday(); Object.assign(S.shut, SRC.pref('shut') || {}); if (D) Object.assign(S.shut, oldFolds(S.shut, DB.items)); keptTheme(); keptRange(); lateWin(); if (SRC.pref('navShut') != null) S.navShut = SRC.pref('navShut') !== false; const w = Number(SRC.pref('listW')); if (w > 0) S.listW = w; if (D) renderFree(); },
-  // the data is taken down (the last visit's copy, when Notion's door turns out closed): the page says why, as before a first read
-  // a to-do added in Quick capture got its Notion page: from now on it is held under that id
+  // a to-do added in Quick action got its Notion page: from now on it is held under that id
   added: (was, { id, url }) => { changes.swap(was, (t) => ({ ...t, id, notion: url, n: { ...t.n, url }, adding: false })); if (S.cur === was) S.cur = id; if (S.sel === was) S.sel = id; renderFree(); },
-  drop: (s) => { planner.close(); $('cmdk').open = false; $('capture').open = false; D = null; setDB({ items: [] }); S.cur = S.sel = null; S.status = s; render(); asOf(); },
+  // the data is taken down (the last visit's copy, when Notion's door turns out closed): the page says why, as before a first read
+  drop: (s) => { planner.close(); $('cmdk').open = false; D = null; setDB({ items: [] }); S.cur = S.sel = null; S.status = s; render(); asOf(); },
   asOf,
 });
 }

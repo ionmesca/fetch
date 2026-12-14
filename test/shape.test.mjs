@@ -536,7 +536,7 @@ test('started in an agent from the foot of a to-do with a prep sheet: a session 
   assert.ok(!ops.some((o) => o.input.page_id === t.start.prep), 'no write to the prep sheet');
 });
 
-test('a to-do added in Quick capture: one create in To-dos, the person\'s own, read back as the page showed it', () => {
+test('a to-do added in Quick action: one create in To-dos, the person\'s own, read back as the page showed it', () => {
   const op = addTodo({ title: '  Send the deck  ', due: '2026-12-11', doOn: '2026-12-07' }, { nowIso: '2026-12-04T08:40:11.000Z', uid: () => 'abc', ds: { todos: 't' } });
   const p = op.input.pages[0].properties;
   assert.equal(op.tool, 'notion-create-pages'); assert.equal(op.input.parent.data_source_id, 't'); assert.equal(op.find, 'fetch:abc');

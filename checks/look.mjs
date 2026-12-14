@@ -86,7 +86,7 @@ if (phone) {
   const fitsTray = () => page.evaluate(fetched => {
     const tabs = [...document.querySelectorAll('.tray [role=tab]')], search = document.querySelector('.tray-search').getBoundingClientRect();
     const views = document.querySelector('.tray .views.k-material-float')?.getBoundingClientRect();
-    if (!views || !document.querySelector('.views + button.tray-add.k-material-float[aria-label="Add a to-do"] + button.tray-search.k-material-float[aria-label="Search"]') ||
+    if (!views || !document.querySelector('.views + button.tray-add.k-material-float[aria-label="Add a to-do"] + button.tray-search.k-material-float[aria-label="Quick action"]') ||
         views.right >= search.left || search.width !== search.height || search.height !== views.height || views.top !== search.top) return false;
     const names = ['Work', 'Plan ahead', 'Track progress'];
     const count = document.querySelector('#tab-work .tray-count');
@@ -103,7 +103,7 @@ if (phone) {
         r.left >= 0 && r.right <= search.left && r.height >= 44 && r.width >= 44;
     }) && search.width >= 44 && search.right <= innerWidth && search.bottom <= innerHeight;
   }, fetched);
-  say('Work shows the full count in the floating tray beside separate round Add a to-do and Search buttons', await fitsTray() && await page.evaluate(() => {
+  say('Work shows the full count in the floating tray beside separate round Add a to-do and Quick action buttons', await fitsTray() && await page.evaluate(() => {
     const tray = document.querySelector('.tray').getBoundingClientRect(), label = document.querySelector('#tab-work .nav-l').getBoundingClientRect();
     const badge = document.querySelector('.tray-count').getBoundingClientRect(), list = document.querySelector('.bands');
     return Math.abs(label.top + label.height / 2 - badge.top - badge.height / 2) <= 1 &&
@@ -325,7 +325,7 @@ if (wide) {
   await r.locator('.row-t').click();
   say('a row redrawn under the pointer keeps its hover action lit (no flicker)', await page.evaluate(() => { const hot = document.querySelector('.row[data-hot] .row-acts'); return !!hot && getComputedStyle(hot).opacity === '1' && !!document.querySelector('.band[data-hot]'); }));
   await page.keyboard.press('Escape'); await w();
-  say('the navigation is the pup, search, add a to-do, three views and the fold: no list of areas', (await page.locator('.side .nav-i').count()) === 6 && (await page.locator('.brand .sky[role="switch"]').count()) === 1);
+  say('the navigation is the pup, Quick action, three views and the fold: no list of areas', (await page.locator('.side .nav-i').count()) === 5 && (await page.locator('.brand .sky[role="switch"]').count()) === 1);
   const glyphs = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.side .views .nav-i')].map((b) => [b.dataset.arg, b.querySelector('.ico path').getAttribute('d')])));
   const onWork = await glyphs(); await page.keyboard.press('2'); await w(); const onCal = await glyphs(); await page.keyboard.press('1'); await w();
   say('the open view\'s icon is filled, the others drawn in line; every icon has its hairline', onWork.work !== onCal.work && onWork.calendar !== onCal.calendar && onWork.progress === onCal.progress && await page.evaluate(() => [...document.querySelectorAll('.side .ico path')].every((p) => p.getAttribute('stroke') === 'currentColor' && Number(p.getAttribute('stroke-width')) > 0 && p.getAttribute('stroke-linejoin') === 'round')));
@@ -667,7 +667,9 @@ if (!phone) {
   say('search marks the match, offers a person walk and counts results', await person.locator('mark').count() === 1 && await text('.cmd-foot [role=status]') === (await page.locator('ui-command-item').count()) + ' results');
   say('a person offers Go through without a second count', await person.locator('.cmd-hint').textContent() === 'Go through');
   await page.keyboard.press('ArrowUp'); await w();
-  say('the up arrow wraps from the first to the last match', await person.getAttribute('aria-selected') === 'true');
+  say('the up arrow wraps from the first match to the last row, which adds the words as a to-do', await page.locator('ui-command-item[value^="add:"]').getAttribute('aria-selected') === 'true');
+  await page.keyboard.press('ArrowUp'); await w();
+  say('… and once more to the last match', await person.getAttribute('aria-selected') === 'true');
   await page.keyboard.press('Enter'); await w();
   const shared = await page.locator('.index .ix span').allTextContents();
   say('Enter opens both remaining to-dos with that person', /With Juno/.test(await text('.hello.chunk h1')) &&
@@ -685,7 +687,7 @@ if (!phone) {
   say(`⌘K finds a to-do (${found}) and opens it in Work`, found > 0 && (await page.locator('.panel #card-title').count()) === 1);
   await page.keyboard.press('Escape'); await w();
   await page.locator('.nav-i[data-do="search"]').click(); await w();
-  say('Search is the first thing in the navigation, with its key', (await page.locator('#cmdk-input').isVisible()) && /⌘K/.test(await text('.nav-i[data-do="search"]')));
+  say('Quick action is the first thing in the navigation, with its key', (await page.locator('#cmdk-input').isVisible()) && /^Quick action\s*⌘K$/.test((await text('.nav-i[data-do="search"]')).trim()));
   await page.keyboard.press('Escape'); await w();
   await page.locator('.nav-i[data-do="search"]').click(); await w(); await page.keyboard.type('Track pro'); await w(); await page.keyboard.press('Enter'); await w(500);
   say('a view chosen through search takes focus on its heading', await page.evaluate(() => !!document.activeElement?.matches('#view h1') && /Track progress/.test(document.activeElement.textContent)));
@@ -823,8 +825,8 @@ await activity();
   await page.locator('.tray-search').click(); await w(500);
   say('on a phone: search takes the whole screen, with Cancel', await page.evaluate(() => { const d = document.querySelector('#cmdk .k-dialog').getBoundingClientRect(); return d.width === innerWidth && d.height === innerHeight && document.querySelector('#cmdk ui-command-list').getBoundingClientRect().bottom > document.querySelector('#cmdk .tray').getBoundingClientRect().bottom; }) && (await page.locator('.cmdk-x').isVisible()));
   await page.keyboard.type('zzzz'); await w();
-  say('on a phone: a search that finds nothing shows the pup on a trail', (await page.locator('ui-command-empty .scene use[href="#s-sniff"]').isVisible()) && /Nothing found/.test(await text('ui-command-empty')));
-  await shot('search-nothing');
+  say('on a phone: words that find nothing are offered as a to-do to add, first', (await page.locator('#command ui-command-item').count()) === 1 && /^Add to-do: zzzz/.test(await text('#command ui-command-item')));
+  await shot('search-add');
   await page.locator('.cmdk-x').click(); await w();
   say('on a phone: Cancel puts search away', !(await page.locator('#cmdk-input').isVisible()));
   await page.locator('.tray-search').click(); await w(500); await page.keyboard.type('progress'); await w();

@@ -13,10 +13,10 @@
 //   setPref(key, value)  remember one
 //   seen(id)             the person opened a to-do (what is unread is counted from it)
 //   save(before, after)  the to-dos changed from `before` to `after` (each a { items } snapshot); undo is a change too
-//   add(words)           a to-do typed in Quick capture ({ title, due, doOn }: app/capture.mjs): saved as one new row in
+//   add(words)           a to-do typed in Quick action ({ title, due, doOn }: app/capture.mjs): saved as one new row in
 //                        To-dos, and returned at once as the page holds a to-do, marked `adding` and with no Notion page
 //                        yet; once Notion has made the row, the page is told its id (app.added)
-//   zone()               the person's time zone from the config (the day Quick capture counts from), or null
+//   zone()               the person's time zone from the config (the day Quick action counts days from), or null
 //   refresh(), retry()   read Notion again (Fetch again, Try again after a failed first read)
 //   readFailed()         the last read failed in whole or in part
 //   start(app)           called once, with the page's hooks: { adopt(data), status(s), prefs(), asOf(), drop(s),
@@ -66,7 +66,7 @@
 //     Notion are read once more: one that no longer holds (someone else changed it) stops the change, and the page says
 //     so. A row the page creates (a session, an Events line) carries an Action ID and is looked for by it before it is
 //     made again, no sooner than LOOK after it was first sent; two sessions met with one Action ID are shown as one.
-//   - A to-do added in Quick capture is a change of its own with one part, the create (its row carries an External
+//   - A to-do added in Quick action is a change of its own with one part, the create (its row carries an External
 //     key, by which it is looked for the same way). It is shown while it is saved or checked; shown as not finished, it
 //     is not on screen (Notion does not hold it) and the message names it, with Retry. "Saved" is said once Notion has
 //     made the row, and the page holds the row over Notion's lagging lists as it does a session it started.
@@ -383,7 +383,7 @@ function read(why) {
           const h = hold(q, raw[q.key], fresh); raw[q.key] = h.rows; agreed.push(...h.agreed);
         }
         raw.sessions = await withMade(qs.find((q) => q.key === 'sessions'), raw.sessions || []);
-        raw.todos = await withMade(qs.find((q) => q.key === 'todos'), raw.todos || []); // to-dos added in Quick capture
+        raw.todos = await withMade(qs.find((q) => q.key === 'todos'), raw.todos || []); // to-dos added in Quick action
         if (raw.todos) raw.todos = await mendRows(raw.todos);
         const twice = once(raw);
         const data = toPage(raw, { person: CFG.personName, directory: DIRECTORY, readAt, seen: priv.seen, since: priv.since });
@@ -470,7 +470,7 @@ function holds(row, props) {
 const meets = (row, need) => Object.entries(need).every(([k, v]) => (v == null ? row[k] == null || row[k] === '' : String(row[k] ?? '') === String(v)));
 const isCreate = (op) => op.tool === 'notion-create-pages';
 const aidOf = (op) => op.input.pages[0].properties['Action ID'];
-/** The read that finds the row a create made: by its Action ID, or (a to-do added in Quick capture) its External key. */
+/** The read that finds the row a create made: by its Action ID, or (a to-do added in Quick action) its External key. */
 const lookupOf = (op) => (op.find ? keyQuery(op.input.parent.data_source_id, op.find) : actionQuery(op.input.parent.data_source_id, aidOf(op)));
 const closedOf = (status) => status === STATUS.done || status === STATUS.gone;
 /** One row as Notion holds it now, by its id: the connector's fetch, which sees a change at once (its SQL lags behind
@@ -594,7 +594,7 @@ function took(u, p, res, input = p.op.input, row = null) {
   p.state = 'done'; rev++;
   const op = p.op;
   if (op.key?.startsWith('todo:')) {
-    // a to-do added in Quick capture: Notion has made its row; until its lists return it, the page holds it (withMade)
+    // a to-do added in Quick action: Notion has made its row; until its lists return it, the page holds it (withMade)
     const read = !!res?.url, id = read ? pageId(res.url) : createdId(res);
     if (!id) return;
     p.id = id;
@@ -611,7 +611,7 @@ function took(u, p, res, input = p.op.input, row = null) {
     if (key && p.before) pinRow(key, id, asRow(id, p.before), asRow(id, row || { ...p.before, ...input.properties }), Object.keys(input.properties));
   }
 }
-/** A to-do added in Quick capture has its Notion page: the page holds it under that id from now on. */
+/** A to-do added in Quick action has its Notion page: the page holds it under that id from now on. */
 function addedAs(u, id) {
   if (u.id === id) return;
   const was = u.id || u.todo, url = `https://www.notion.so/${id}`;
@@ -725,7 +725,7 @@ async function saved(u) {
   }
   if (held.get(u.todo) === u) held.delete(u.todo);
   u.phase = 'saved'; u.release();
-  // a to-do added in Quick capture is said saved every time: until now the page only showed it
+  // a to-do added in Quick action is said saved every time: until now the page only showed it
   if (u.err || u.note || u.fresh) app.status({ kind: 'ok', id: say(u), title: u.note ? `Saved to Notion. ${u.note}.` : 'Saved to Notion' });
   if (u.shown || u.note || u.fresh) read(u.fresh ? 'after a to-do was added' : 'after a change was finished');
 }
@@ -758,7 +758,7 @@ function change(b, a) {
   enqueue(run);
 }
 
-/** A to-do typed in Quick capture: shown at once (the item returned, as toPage would read its row, marked `adding`
+/** A to-do typed in Quick action: shown at once (the item returned, as toPage would read its row, marked `adding`
  * and with no Notion page), saved behind as one new row. Its unit is held under the id it was shown with until Notion
  * has made the row (addedAs, above). */
 function add(words) {

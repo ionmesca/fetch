@@ -670,7 +670,7 @@ for (const sq of SEQ) {
   ok('list controls changed before the owner is known: kept on this device once they are, beside the other list’s stored ones', kept.workList?.first === 'area' && kept.poolList?.first === 'type' && h.src.pref('workList')?.first === 'area' && h.src.pref('poolList')?.first === 'type', JSON.stringify(kept));
 }
 
-/* ---------- Quick capture: a to-do added on the page is one new row ---------- */
+/* ---------- Adding a to-do (Quick action): a to-do added on the page is one new row ---------- */
 // Shown at once, before Notion answers; "Saved" only once Notion holds the row; refused, hung or late, the screen is
 // what Notion holds and Retry ends with exactly one row (the External key finds a create whose answer was lost).
 const ADDED = 'Send Juno the invented deck';
@@ -696,17 +696,17 @@ const addWhy = (r) => r.seen.map((x) => `${x.stage}: ${x.said?.kind || '-'}${x.s
 {
   const r = await addCell(() => undefined), p = r.writes[0]?.input.pages[0].properties || {};
   const props = r.writes.length === 1 && r.writes[0].tool === 'notion-create-pages' && r.writes[0].input.parent.data_source_id === dsOf('todos').replace('collection://', '') && p.Title === ADDED && p.Status === 'Not started' && p.Origin === 'Self-started' && p.Source === 'Manual' && /^fetch:[0-9a-f-]{36}$/.test(p['External key']) && p['date:Created at:is_datetime'] === 1 && p['date:Last updated:is_datetime'] === 1 && p['date:Due:start'] === '2026-12-11' && p['date:Do on:start'] === '2026-12-07';
-  ok('Quick capture, clean: shown at once before Notion answers, one create in To-dos (Not started, Self-started, Manual, a fetch: key, Created at and Last updated as times), "Saved to Notion", then shown under its own id as Notion holds it', r.at0.shown === 1 && r.at0.adding && props && r.whole && r.honest && r.truthful, `${JSON.stringify(r.at0)} ${r.writes.length} writes ${JSON.stringify(p)}; ${addWhy(r)}`);
+  ok('Adding a to-do, clean: shown at once before Notion answers, one create in To-dos (Not started, Self-started, Manual, a fetch: key, Created at and Last updated as times), "Saved to Notion", then shown under its own id as Notion holds it', r.at0.shown === 1 && r.at0.adding && props && r.whole && r.honest && r.truthful, `${JSON.stringify(r.at0)} ${r.writes.length} writes ${JSON.stringify(p)}; ${addWhy(r)}`);
 }
 for (const mode of ['fail', 'hang', 'late']) {
   const r = await addCell((w) => (w === 1 ? mode : undefined));
-  ok(`Quick capture, the create ${mode}: never "Saved" before Notion holds it, the screen as Notion has it, and Retry ends with one row`, r.honest && r.truthful && r.whole, addWhy(r));
+  ok(`Adding a to-do, the create ${mode}: never "Saved" before Notion holds it, the screen as Notion has it, and Retry ends with one row`, r.honest && r.truthful && r.whole, addWhy(r));
 }
 { // once Notion made it, the added to-do is a to-do like any other: a change to it is saved under its own id
   const h = await harness(), t = h.add({ title: ADDED }); await h.tick(5000);
   const id = h.current.items.find((x) => x.title === ADDED)?.id;
   if (id) h.change(id, done); await h.tick(30e3);
-  ok('Quick capture: the added to-do takes a change at once, once Notion made it (marked done, under its own id)', !!id && id !== t.id && addedRows(h)[0]?.Status === 'Done' && addedRows(h).length === 1, `${t.id} → ${id}; ${addedRows(h).map((r) => r.Status)}`);
+  ok('Adding a to-do: the added to-do takes a change at once, once Notion made it (marked done, under its own id)', !!id && id !== t.id && addedRows(h)[0]?.Status === 'Done' && addedRows(h).length === 1, `${t.id} → ${id}; ${addedRows(h).map((r) => r.Status)}`);
 }
 
 /* ---------- part 3: every change that writes more than one row, against each failure ---------- */

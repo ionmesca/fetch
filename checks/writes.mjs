@@ -506,7 +506,7 @@ const rowOfUrl = (q, u) => q.evaluate((u) => { const r = Object.values(window.__
   say('… and a state chosen after a read took its to-do away changes nothing and breaks nothing: the page shows what it holds now', open && errs.length === e0 && (await writesOf(q, from2)) === 0 && (await q.locator('#card').count()) === 0 && (await q.locator(`.row-t[data-id="${B.id}"]`).count()) === 0, errs.slice(e0).join(' | '));
   await c.close();
 }
-/** Search, typed into and one of its results chosen. */
+/** Quick action, typed into and one of its results chosen. */
 const search = async (q, words, value) => { await q.keyboard.press('ControlOrMeta+k'); await q.locator('#cmdk-input').fill(words); await q.locator(`ui-command-item[value="${value}"]`).click(); await q.waitForTimeout(250); };
 const asleepNot = (d) => d.items.find((x) => picks.plain(x) && !x.n.wake);
 const keptSeen = (q) => q.evaluate(() => Object.keys(window.__dbDocs.get('data/users/u-stand-in/today')?.seen || {}));

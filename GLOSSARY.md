@@ -478,26 +478,26 @@ What the owner's day calls for now: a **meeting** about to start, or a gap betwe
 _Avoid_: context, mode
 
 **Command bar**:
-Search (⌘K). It opens a view, a **to-do** or a page action. **Go through** starts a **walk** for a person,
+Quick action (⌘K). It opens a view, a **to-do** or a page action, and adds what is typed as a new **to-do**. **Go through** starts a **walk** for a person,
 Quick wins or For agents.
 _Avoid_: command palette
 
-**Quick capture**:
-Add a to-do (N): one line typed as it would be said, its **Due** and **Do on** days read from its words, saved as one
-new **to-do** the owner started. Labelled "Add a to-do" on the page.
-_Avoid_: quick add, inbox, new task
+**Add a to-do**:
+In Quick action (N opens it ready to add): one line typed as it would be said, its **Due** and **Do on** days read from
+its words, saved as one new **to-do** the owner started. Its row says "Add to-do:" and the title.
+_Avoid_: quick capture, quick add, inbox, new task
 
 **Plan sheet**:
 One card for choosing a day, start and length for a **to-do**. **No time yet** clears the plan.
 _Avoid_: scheduler
 
 **Fetch again**:
-Read the record again by pressing the **fetched** time or choosing Fetch again in Search.
+Read the record again by pressing the **fetched** time or choosing Fetch again in Quick action.
 **Try again** appears when the page could not read all of the record.
 _Avoid_: Refresh
 
 **Tab tray**:
-The phone’s three views. Search floats beside the tray in its own circle. The badge on **Work** shows the full **fetched** count since the
+The phone’s three views. Add a to-do (+) and Quick action float beside the tray, each in its own circle. The badge on **Work** shows the full **fetched** count since the
 last **look**. Opening the **ball** clears the badge.
 _Avoid_: dock
 

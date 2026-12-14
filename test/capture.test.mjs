@@ -1,4 +1,4 @@
-// Quick capture's reading of a line (app/capture.mjs): the title, Due and Do on, and the days said back.
+// How a to-do typed in Quick action is read (app/capture.mjs): the title, Due and Do on, and the days said back.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parseCapture, saidOf, todayIn } from '../app/capture.mjs';

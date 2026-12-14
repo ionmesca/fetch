@@ -14,7 +14,7 @@ browser cannot blur. In Plan ahead the hours fade under the pinned days, and No 
 
 Desktop starts with an icon rail. Move to the left edge or tab into the rail to see the names over the page.
 The foot button and `[` pin or unpin it. Only pinning changes the space available to the page. The page remembers
-that choice. The app starts 24 px from the top and leaves 40 px for the footer. The pup switches themes, Search opens the command bar, and the current view has a filled icon.
+that choice. The app starts 24 px from the top and leaves 40 px for the footer. The pup switches themes, Quick action opens the command bar, and the current view has a filled icon.
 
 Press **Fetched** and its time to read the record again. On a phone, the button sits at the end of Work.
 The time belongs to the automation. Fetch again reads the record without starting a run.
@@ -33,7 +33,7 @@ group, its mark, name and count, in the list's order. Segment width shows the co
 already draws the group in: an area's folder paper, a person's doodle paper, the late flag's red, the ink of the today
 sun, each state's box; Priority and Work type have no hue on the page, so they run from ink to pale. A group with no
 value is pale grey. Pressing a line of the key unfolds that group and brings it to the top of the list (clearing the
-ball's filter). Escape dismisses the card. The count stays the same when the ball filters the list. An area opened from Search or Track progress
+ball's filter). Escape dismisses the card. The count stays the same when the ball filters the list. An area opened from Quick action or Track progress
 keeps its own name, folder, count and clear button.
 
 The sliders appear with the grouping pills. Focus, Person, Area and Priority start visible. Work type and Status
@@ -94,7 +94,8 @@ again to return to the whole delivery. The urgent line opens the specific to-do.
 
 ## Command bar
 
-Open Search with ⌘K or the magnifier. **Go to** gives Work, Plan ahead and Track progress a live hint and keys
+Quick action finds and adds. Open it with ⌘K or Quick action in the sidebar (the magnifier on a phone); its line says
+"Find a to-do or a view, or type one to add…" ("Find or add a to-do…" on a phone). **Go to** gives Work, Plan ahead and Track progress a live hint and keys
 1, 2 and 3. **Next today** lists up to three remaining actions in Smart order. Walk through today starts with
 that same list and continues through the rest of Today. Fetch again refreshes the page from the record.
 The theme action names the other theme. Undo explains when there is nothing to undo.
@@ -103,14 +104,17 @@ Typing brings in the full index. A to-do carries its state, ready sticker and ti
 also looks at people, area, work type and state. **Go through** beside a person opens the remaining actions
 with them. Quick wins and For agents offer the same action for their parts of today's remaining work.
 Areas, views and actions remain searchable. Waiting on others lives in Focus and Status. Done comes last and opens the stored card or its earlier summary.
-Arrows wrap past disabled rows, Enter opens the selection and Escape dismisses the bar. The result count is announced.
+Arrows wrap past disabled rows, Enter opens the selection, Escape empties the line and then dismisses the bar. The
+result count is announced. What is typed is offered as a to-do to add (below).
 
-## Quick capture
+## Adding a to-do
 
-A to-do in one line, typed as it would be said: "Send the deck by Friday". Press N anywhere the keyboard is free, or
-Add a to-do under Search in the sidebar, the + beside the phone's tray, or Add a to-do in the command bar. The dialog
-holds one field and, under it, what will be saved, said back as it is typed: the title in quotes and each day read
-("Due Fri 11 Dec · Do on tomorrow"), or what is missing.
+A to-do is added in Quick action, in one line typed as it would be said: "Send the deck by Friday". Whatever is typed
+is offered as a to-do too: the row "Add to-do: Send the deck", with what was read said back beside it ("due Fri 11
+Dec · do on tomorrow", or "no day"). It leads the list when nothing else matches well (no to-do, person, view, area or
+action holds the words in its own name) and ends it otherwise, one up arrow from the first result. N anywhere the
+keyboard is free, and the + beside the phone's tray, open Quick action ready to add: its line empty, the add row first
+with a hint ("like “Send the deck by Friday”"), and it stays first as the line is typed.
 
 - "by", "due", "due by" or "before" a day sets **Due**; "on" a day, or a day alone at the start or the end of the line,
   sets **Do on**. A day inside the title stays in it ("Prepare Friday demo"). Of two phrases for one field the last
@@ -118,12 +122,13 @@ holds one field and, under it, what will be saved, said back as it is typed: the
 - A day is today, tonight, tomorrow, next week (the Monday), a weekday (the next one after today; "next Fri" the one
   in next week), "in 3 days", "in 2 weeks", "3 Jan", "Jan 3rd" or a date like 2027-01-04. A date without a year is
   the next one. Days count from today in the person's time zone (the config's).
-- A line with only a day adds nothing: Add is off and the line says what to add.
-- Enter or Add saves it as one new to-do (Not started, Self-started, Source Manual, its days locked as the person's).
-  It shows at once, opened beside the list (on a phone, in its sheet), "Adding to Notion…" on its row, and the
-  toast says "Saved to Notion" only once Notion holds it. Until then nothing else can be done to it, and the page says
-  why. A save Notion refuses or never answers is said as "not in Notion" with Retry, and the to-do is not shown until
-  Notion holds it; Retry first looks for it (by its External key), so it is never added twice.
+- A line with only a day adds nothing: its add row is off and says what to add.
+- Enter on the add row saves it as one new to-do (Not started, Self-started, Source Manual, its days locked as the
+  person's). Quick action closes, and the to-do shows at once, opened beside the list (on a phone, in its sheet),
+  "Adding to Notion…" on its row, and the toast says "Saved to Notion" only once Notion holds it. Until then nothing
+  else can be done to it, and the page says why. A save Notion refuses or never answers is said as "not in Notion"
+  with Retry, and the to-do is not shown until Notion holds it; Retry first looks for it (by its External key), so it
+  is never added twice.
 - It has no Undo: taking it back would delete a row in Notion. Mark it Not mine instead.
 
 ## Plan ahead
@@ -215,8 +220,8 @@ since; rules marked *designed* are not built.
 | 4 | The record changes during a walk | The card in focus never moves or disappears; it gets one quiet line. Cards not yet reached may reorder | Built for the card in focus |
 | 5 | Urgent news arrives | One line above the walk, offered between cards: "1 urgent · Look · After this". Only the agent's urgent mark may do this, and it says why | Designed |
 | 6 | A meeting moves | Suggested slots move themselves to the next gap. A slot the person set keeps its time and shows a conflict, with a gap offered. What no longer fits goes to "No time yet" | Built for suggested slots |
-| 7 | Ten minutes, low energy | Search for Quick wins to go through today's messages, decisions and work of 20 minutes or less | Built |
-| 8 | Two free hours | Search for For agents to go through longer work with a prepared handoff | Built |
+| 7 | Ten minutes, low energy | Find Quick wins in Quick action to go through today's messages, decisions and work of 20 minutes or less | Built |
+| 8 | Two free hours | Find For agents in Quick action to go through longer work with a prepared handoff | Built |
 | 9 | A one-to-one in ten minutes | Choose Person to see what is open with someone, or use the meeting's count in Plan ahead | Built |
 | 10 | Back after two working days or more | A catch-up walk before the day's: what the agent marked done (to confirm), drafts older than their source (made again first), maybes | Designed |
 | 11 | Nothing prepared | Focus suggests where to start from the remaining open work | Built |
@@ -230,14 +235,14 @@ show icons and keep their names for screen readers. Work’s yellow badge centre
 beside its name when open. On the icon it has a white ring in both themes. It matches the ball in Work
 across New, With news and Done for you. Opening the ball clears the badge and its spoken count.
 The filter keeps its count while you go through the delivery.
-Add a to-do and Search float in two circles beside the tray, the same height and material. A view's name with no room beside them (Track progress, on a phone under 400 px wide) is left to its icon. Under 336 px there is no room for the + circle: Add a to-do is in Search's command bar there. Left and Right move between tabs, Home and End go to the ends.
+Add a to-do (+) and Quick action (the magnifier) float in two circles beside the tray, the same height and material; both open Quick action, the + ready to add. A view's name with no room beside them (Track progress, on a phone under 400 px wide) is left to its icon. Under 336 px there is no room for the + circle: a to-do is added by typing it in Quick action there. Left and Right move between tabs, Home and End go to the ends.
 The pill slides on a tap. Keyboard navigation and reduced motion switch instantly.
 
 Rows, hours, charts, walk cards and search results scroll under the tray, softening into the page colour.
 The last item scrolls clear of the tray and the home bar. Walk actions sit above the tray. A to-do sheet covers it.
 
 - **Work** puts the larger pup face, title, count, ball and sliders on one line. Tap the pup for the summary, the title
-  for area counts, or Search beside the tray for the theme switch. The pills scroll sideways. A to-do opens in a sheet that pulls down to close.
+  for area counts, or Quick action beside the tray for the theme switch. The pills scroll sideways. A to-do opens in a sheet that pulls down to close.
   **Go through** opens a sheet with the group, position and arrows above the swipeable cards and actions at the foot.
 - **Track progress** scrolls under a fixed row with the title, range and dates. The same nine parts in one column,
   nothing folded: a claim over its picture, the folders three to a row, the two comparisons one under the other.
