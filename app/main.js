@@ -15,6 +15,7 @@ import { playPup } from './play.mjs';
 import { fetchedOf, isOpeningDay, lookOf, nothingFetched, toolsOf } from './fetched.mjs';
 import * as edit from './changes.mjs';
 import { bareUrl, briefOf, shortUrl, webUrl } from './text.mjs';
+import { parseCapture, saidOf, todayIn } from './capture.mjs';
 import { GROUPS, LISTS, NAME, PRI, RS, byDay as dayOrder, dayOf as dayOfTodo, focusKey, groupsOf, inWalk, listControls, live, oldFolds, onToday as isOnToday, overdue, partOf, readyOf, scopeOf, stateOf } from './groups.mjs';
 import { PUP_ICON, MARK_DEFS, SCENE_DEFS } from '../pup/scene-defs.gen.mjs';
 
@@ -1230,7 +1231,7 @@ function row(t, mine = false, place = '') {
   // the grip is one of the row's hover actions; where nothing hovers (a phone, a tablet) it is the row's last thing
   const st = stateOf(t), k = readyOf(t), order = mine && live(t) ? orderGrip(t, place) : '', inRow = S.phone || !matchMedia('(hover:hover) and (pointer:fine)').matches;
   const act = S.detail && !t.snz && t.act;
-  return `<li class="row"${act ? ' data-act' : ''}${t.unread && live(t) ? ' data-unread' : ''}${S.sel === t.id ? ' aria-current="true"' : ''}>${markOf(t, { press: true })}<button type="button" class="row-t" data-do="show" data-id="${esc(t.id)}">${esc(t.title)}</button>${S.group === 'focus' ? '' : `<span class="k-sr">${NAME[st]}</span>`}${t.unread && live(t) ? '<i class="unread" role="img" aria-label="New activity" title="New activity"></i>' : ''}${k ? `<span class="row-k">${readyArt(k)}</span>` : ''}${t.kids.length ? `<button type="button" class="kb" data-do="kids" data-id="${esc(t.id)}" aria-expanded="${!!S.kids[t.id]}" aria-label="${plural(t.kids.length, 'related item')}" title="Related work">${num(t.kids.length)}${icon('chevron-down')}</button>` : ''}<span class="row-a">${t.snz ? `Back ${esc(whenText(t.snz, D.today))}` : st === 'waiting' && t.waitingOn ? `On ${esc(t.waitingOn)}` : ''}</span>${whenMark(t)}<span class="row-m">${live(t) && t.pri === 'high' ? priMark('high') : ''}</span>${inRow ? order : ''}${live(t) ? `<span class="row-acts">${inRow ? '' : order}${!mine && canPick(t) ? `<button type="button" class="row-snz" data-do="onToday" data-id="${esc(t.id)}" title="Put on today">${icon('sun-bright')}<span>Today</span></button>` : ''}<button type="button" class="row-snz" data-do="snooze" data-id="${esc(t.id)}" data-arg="${nextWorkday(D.today)}|${DAY_START}" title="Snooze until ${dayShort(nextWorkday(D.today))}">${icon('moon')}<span>Snooze</span></button></span>` : ''}${act ? `<span class="row-act"><span class="row-who" title="${esc(t.act.who || t.act.where || '')}">${speakerFace(t.act)}</span>${t.act.logo ? `<span class="row-src">${tool(t.act.logo)}</span>` : ''}${mid(t.act.text)}<span class="row-w">${esc(t.act.ago || '')}</span></span>` : ''}</li>${t.kids.length && S.kids[t.id] ? `<li class="row-kids">${kidsHTML(t)}</li>` : ''}`;
+  return `<li class="row"${act ? ' data-act' : ''}${t.unread && live(t) ? ' data-unread' : ''}${S.sel === t.id ? ' aria-current="true"' : ''}>${markOf(t, { press: true })}<button type="button" class="row-t" data-do="show" data-id="${esc(t.id)}">${esc(t.title)}</button>${S.group === 'focus' ? '' : `<span class="k-sr">${NAME[st]}</span>`}${t.unread && live(t) ? '<i class="unread" role="img" aria-label="New activity" title="New activity"></i>' : ''}${k ? `<span class="row-k">${readyArt(k)}</span>` : ''}${t.kids.length ? `<button type="button" class="kb" data-do="kids" data-id="${esc(t.id)}" aria-expanded="${!!S.kids[t.id]}" aria-label="${plural(t.kids.length, 'related item')}" title="Related work">${num(t.kids.length)}${icon('chevron-down')}</button>` : ''}<span class="row-a">${t.adding ? 'Adding to Notion…' : t.snz ? `Back ${esc(whenText(t.snz, D.today))}` : st === 'waiting' && t.waitingOn ? `On ${esc(t.waitingOn)}` : ''}</span>${whenMark(t)}<span class="row-m">${live(t) && t.pri === 'high' ? priMark('high') : ''}</span>${inRow ? order : ''}${live(t) ? `<span class="row-acts">${inRow ? '' : order}${!mine && canPick(t) ? `<button type="button" class="row-snz" data-do="onToday" data-id="${esc(t.id)}" title="Put on today">${icon('sun-bright')}<span>Today</span></button>` : ''}<button type="button" class="row-snz" data-do="snooze" data-id="${esc(t.id)}" data-arg="${nextWorkday(D.today)}|${DAY_START}" title="Snooze until ${dayShort(nextWorkday(D.today))}">${icon('moon')}<span>Snooze</span></button></span>` : ''}${act ? `<span class="row-act"><span class="row-who" title="${esc(t.act.who || t.act.where || '')}">${speakerFace(t.act)}</span>${t.act.logo ? `<span class="row-src">${tool(t.act.logo)}</span>` : ''}${mid(t.act.text)}<span class="row-w">${esc(t.act.ago || '')}</span></span>` : ''}</li>${t.kids.length && S.kids[t.id] ? `<li class="row-kids">${kidsHTML(t)}</li>` : ''}`;
 }
 const PAGE = 50;
 const shown = (key) => S.more[key] || PAGE;
@@ -2166,8 +2167,12 @@ function drawTray(tabs) {
   const before = ms && new Map([...rail.querySelectorAll(moving)].map(el => [key(el), el.getBoundingClientRect()]));
   rail.innerHTML = `<div class="tray">
     <div class="views k-material-float" role="tablist" aria-label="Views">${tabs}</div>
+    <button type="button" class="tray-add k-material-float" data-do="capture" aria-label="Add a to-do" aria-haspopup="dialog">${icon('plus')}</button>
     <button type="button" class="tray-search k-material-float" data-do="search" aria-label="Search" aria-haspopup="dialog">${icon('magnifying-glass')}</button>
   </div>`;
+  // a view's name too long for the room beside Add a to-do and Search is left to its icon (the tab keeps its label)
+  const name = rail.querySelector('.views [aria-selected=true] .nav-l');
+  if (name && name.scrollWidth > name.clientWidth + 1) name.classList.add('k-sr');
   if (!ms) return;
   const timing = { duration: ms, easing: easing() };
   for (const el of rail.querySelectorAll(moving)) {
@@ -2227,7 +2232,7 @@ function renderNav() {
   let brandChanged = false;
   if (!desktopNavMounted || !$('nav').querySelector('.views')) {
     $('nav').innerHTML = `<div class="brand">${brandHtml}</div>
-<div class="nav-g find"><button type="button" class="nav-i search-f" data-do="search" aria-label="Search, Command K" aria-haspopup="dialog">${icon('magnifying-glass')}<span class="nav-l">Search</span><kbd>⌘K</kbd></button></div>
+<div class="nav-g find"><button type="button" class="nav-i search-f" data-do="search" aria-label="Search, Command K" aria-haspopup="dialog">${icon('magnifying-glass')}<span class="nav-l">Search</span><kbd>⌘K</kbd></button><button type="button" class="nav-i add-f" data-do="capture" aria-label="Add a to-do, N" aria-haspopup="dialog">${icon('plus')}<span class="nav-l">Add a to-do</span><kbd>N</kbd></button></div>
 <div class="nav-g views">${tabs}</div><span class="grow"></span><div class="nav-g foot">${footHtml}</div>`;
     desktopNavMounted = true; lastNavBrand = brandHtml; lastNavTabs = tabs; lastNavFoot = footHtml; brandChanged = true;
   } else {
@@ -2276,7 +2281,7 @@ function switchTheme() {
 const BOX_KEY = [['todo', 'Not started. Tick it to mark it done'], ['flight', 'In flight: you or an agent started it'], ['waiting', 'Waiting on someone else'], ['maybe', 'Maybe yours, not confirmed'], ['snz', 'Snoozed until the day you chose'], ['done', 'Done'], ['gone', 'Not mine']];
 function keyHTML() {
   const line = (sign, words) => `<div class="key-l"><span class="key-s">${sign}</span><span>${words}</span></div>`;
-  const keys = [['J', 'Next to-do'], ['K', 'Previous to-do'], ['↵', 'Open, or do the main thing'], ['S', 'Snooze'], ['esc', 'Close, or leave the walk'], ['1 2 3', VIEWS.map((v) => v[1]).join(', ')], ['[', 'Hide or show the navigation'], ['⌘K', 'Search'], ['⌘Z', 'Undo'], ['?', 'This key']];
+  const keys = [['J', 'Next to-do'], ['K', 'Previous to-do'], ['↵', 'Open, or do the main thing'], ['S', 'Snooze'], ['esc', 'Close, or leave the walk'], ['1 2 3', VIEWS.map((v) => v[1]).join(', ')], ['[', 'Hide or show the navigation'], ['N', 'Add a to-do'], ['⌘K', 'Search'], ['⌘Z', 'Undo'], ['?', 'This key']];
   return `<div class="key-h"><h2>Key</h2><ui-popover-close><button type="button" class="k-button" data-variant="ghost" data-size="s" data-icon aria-label="Close the key" title="Close the key">${icon('xmark')}</button></ui-popover-close></div><div class="key-c">
 <section><h3>A to-do’s box</h3>${BOX_KEY.map(([st, words]) => line(mark(st), words)).join('')}</section>
 <section><h3>On a row</h3>${line(`<span class="row-due">${icon('sun-bright')}Today</span>`, 'On today: prepared for today, or planned into it')}${line(`<span class="row-due">${icon('flag')}Due today</span>`, 'Due today')}${line(`<span class="row-due" data-over>${icon('flag')}Late</span>`, 'Past its due day. Red is only ever this')}${line(priMark('high'), 'High priority. Other levels show only in a to-do’s details')}${line('<i class="unread"></i>', 'New activity since you opened it; its title is bold')}${line(`<span class="kb">2${icon('chevron-down')}</span>`, 'Related work. Press to see it under the to-do')}</section>
@@ -2381,6 +2386,7 @@ function commandItems(typed) {
     num(doneList().length) + ' ' + rangeNow().done] : [];
   const views = VIEWS.map(([v, label], i) => ({ value: 'view:' + v, label, glyph: VIEW_ICON[v][+(v === S.view)], hint: hints[i], key: i + 1 }));
   const actions = [
+    { value: 'capture:', label: 'Add a to-do', glyph: icon('plus'), keywords: ['new', 'capture', 'quick add'], key: 'N' },
     { value: 'today:', label: 'Walk through today', glyph: icon('play'), hint: today.length ? plural(today.length, 'to-do') : 'Nothing left today', disabled: !today.length },
     { value: 'refresh:', label: 'Fetch again', glyph: icon('refresh'), keywords: ['refresh'], hint: D?.run ? 'Fetched ' + D.run.time : D?.asOf },
     { value: 'theme:', label: isDark() ? 'Switch to light' : 'Switch to dark', glyph: isDark() ? icon('sun-bright') : icon('moon'), keywords: ['theme'] },
@@ -2538,6 +2544,52 @@ function openSearch() {
   focusSoon('#cmdk-input');
 }
 command.addEventListener('action', e => runCommand(e.detail.value), true);
+/* Quick capture: a to-do in one line ("Send the deck by Friday"). Its days are read as it is typed (capture.mjs), in the
+   person's time zone (the config's), and said back before it is saved, so the owner sees what will be saved. Saved as
+   one new row in To-dos behind the screen (SRC.add); it shows at once, says it is being added, and says "Saved" only
+   once Notion holds it. The dialog arrives in the app's files: a page set up before it has no markup for it. */
+if (!$('capture')) document.body.insertAdjacentHTML('beforeend', `<ui-dialog id="capture">
+  <ui-dialog-backdrop class="k-dialog-backdrop" hidden></ui-dialog-backdrop>
+  <ui-dialog-content class="k-dialog capture" hidden>
+    <ui-dialog-title class="k-dialog-title">Add a to-do</ui-dialog-title>
+    <label class="k-field"><span class="k-sr">What to do, and when</span><input id="capture-input" type="text" placeholder="Send the deck by Friday" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" aria-describedby="capture-says"></label>
+    <p class="capture-says" id="capture-says" role="status"></p>
+    <div class="k-actions"><ui-dialog-close><button type="button" class="k-button" data-variant="ghost">Cancel</button></ui-dialog-close><button type="button" class="k-button" id="capture-add" data-do="captureAdd">Add</button></div>
+  </ui-dialog-content>
+</ui-dialog>`);
+const captureInput = $('capture-input'), captureSays = $('capture-says'), captureAdd = $('capture-add');
+/** The day Quick capture counts from: today in the person's time zone (the page config's), else the reader's. */
+const captureToday = () => todayIn(SRC.zone?.());
+const readCapture = () => parseCapture(captureInput.value, { today: captureToday() });
+const CAPTURE_HINT = 'Add “by Friday” for a due day, or a day alone, like “tomorrow” or “Mon”, to do it on.';
+/** What will be saved, said back as it is typed: the title, then each day read from the words. */
+function sayCapture() {
+  const typed = !!captureInput.value.trim(), p = readCapture(), today = captureToday(), days = saidOf(p, today);
+  captureAdd.disabled = !p.title;
+  captureSays.toggleAttribute('data-bad', typed && !p.title);
+  if (!typed) { captureSays.textContent = CAPTURE_HINT; return; }
+  if (!p.title) { captureSays.innerHTML = `${days ? `<b>${esc(days)}</b>. ` : ''}Add what to do, too.`; return; }
+  captureSays.innerHTML = `Adds <span class="capture-t">“${esc(p.title)}”</span>${days ? ` · <b>${esc(days)}</b>` : ' with no day'}`;
+}
+function openCapture(words = '') {
+  if (!D) { toast('Your to-dos are still being fetched. Try again in a moment.'); return; }
+  $('cmdk').open = false;
+  captureInput.value = words; sayCapture();
+  $('capture').open = true;
+  focusSoon('#capture-input');
+}
+function addCaptured() {
+  const p = readCapture();
+  if (!p.title || !D) { sayCapture(); captureInput.focus(); return; }
+  $('capture').open = false;
+  const t = SRC.add({ title: p.title, due: p.due, doOn: p.doOn });
+  changes.add(t);
+  // opened beside the list (on the phone, as its sheet), so the owner sees what was added wherever its group is
+  S.sel = S.cur = t.id; render();
+  toast(`Adding “${t.title}” to Notion…`, { id: `save:${t.id}`, duration: Infinity });
+}
+captureInput.addEventListener('input', sayCapture);
+captureInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addCaptured(); } });
 function runCommand(v) {
   const i = v.indexOf(':'), arg = v.slice(i + 1);
   $('cmdk').open = false;
@@ -2891,6 +2943,10 @@ function createItemChanges({ read: get, write, render: redraw, limit = 60, id = 
     canUndo: () => past.length > 0,
     canRedo: () => future.length > 0,
     reset() { past = []; present = get(); future = []; },
+    // a to-do added in Quick capture is in every snapshot (it has no Undo of its own: Undo of an earlier change keeps
+    // it), and takes the id Notion gave it in every snapshot too
+    add(t) { const put = (s) => ({ ...s, items: [...s.items, t] }); past = past.map(put); future = future.map(put); present = put(get()); write(present); },
+    swap(was, as) { const sw = (s) => (s.items.some((x) => x.id === was) ? { ...s, items: s.items.map((x) => (x.id === was ? as(x) : x)) } : s); past = past.map(sw); future = future.map(sw); present = sw(get()); setDB(present); },
   };
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || typing(e.target) || !(e.metaKey || e.ctrlKey) || e.altKey || e.key.toLowerCase() !== 'z') return;
@@ -2905,7 +2961,7 @@ const changes = createItemChanges({ read: () => DB, write: (d) => { const before
  * the to-do away, or left it no longer one the press is for (`fits`: open, unless the caller says otherwise), nothing
  * is changed and the page is drawn as it now is. */
 const isOpen = (t) => !t.done && !t.gone;
-const still = (id, fits = isOpen) => { const t = item(id); if (t && fits(t)) return t; render(); return null; };
+const still = (id, fits = isOpen) => { const t = item(id); if (t?.adding) { toast('Still adding this to Notion. Try again in a moment.'); return null; } if (t && fits(t)) return t; render(); return null; };
 /** One change to one to-do, with its toast and Undo. In a walk, acting on the one in focus moves on to the next. */
 function change(id, message, fn, tone, fits) {
   if (!still(id, fits)) return;
@@ -3023,7 +3079,7 @@ const RUN = {
   prmore: () => { S.pr.more = !S.pr.more; if (!S.pr.more) S.pr.folder = null; render(); if (keyed()) focusSoon('[data-do="prmore"]'); },
   area: (a) => { Object.assign(S, { view: 'work', area: a, chunk: null, sel: null, cur: null, fetched: false, group: lists.work.first }); render(); scrollTo(0, 0); $('view').scrollTop = 0; },
   keys: () => showKey(!keysPop.open), theme: switchTheme,
-  search: openSearch, undo: () => changes.undo(),
+  search: openSearch, undo: () => changes.undo(), capture: () => openCapture(), captureAdd: () => addCaptured(),
   shortwalk: key => {
     const { label, matches } = shortWalks[key];
     walk(label, todayLeft().filter(matches).sort(todayOrder));
@@ -3195,6 +3251,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Enter' && (e.target === document.body || e.target.id === 'card-title') && S.cur) { if (S.view === 'work') RUN.show('', S.cur); else if (S.view === 'walk') document.querySelector('#card [data-lead]')?.click(); }
   else if (e.key === 's' && id) { const a = document.querySelector(`[data-snooze-for="${CSS.escape(id)}"]`); if (a) { e.preventDefault(); a.click(); } }
   else if (e.key === '?') RUN.keys();
+  else if (e.key === 'n') { e.preventDefault(); RUN.capture(); }
   else if (['1', '2', '3'].includes(e.key)) RUN.view(VIEWS[e.key - 1][0]);
   else if (e.key === '[' && !S.phone) RUN.nav();
 });
@@ -3317,7 +3374,7 @@ render();
 // Every redraw the page starts on its own (new data, late preferences) goes through renderFree: while the person is
 // typing or choosing (a field in focus, a menu, the planner, a popover or the search open, a drag under way) the data is
 // taken in at once but the redraw waits, so it never empties a field, moves the focus or closes a menu under them.
-const busy = () => !!(document.activeElement?.closest?.('input, textarea, [contenteditable]') || document.querySelector('ui-menu[data-open], ui-popover-content[data-open]:not(#keys), ui-menu-content:not([hidden])') || planner.open || $('cmdk').open || grip || splitDrag || pull || rowMove);
+const busy = () => !!(document.activeElement?.closest?.('input, textarea, [contenteditable]') || document.querySelector('ui-menu[data-open], ui-popover-content[data-open]:not(#keys), ui-menu-content:not([hidden])') || planner.open || $('cmdk').open || $('capture')?.open || grip || splitDrag || pull || rowMove);
 /** What names a control across a redraw: its id, what it does and to which to-do, the group it folds, the menu it
  * opens, where it links to. Null for one with no name of its own. */
 function nameOf(el) {
@@ -3363,7 +3420,9 @@ SRC.start({
   // preferences read late: the theme at once; the redraw they need waits while the person types or chooses
   prefs: () => { readLists(); readToday(); Object.assign(S.shut, SRC.pref('shut') || {}); if (D) Object.assign(S.shut, oldFolds(S.shut, DB.items)); keptTheme(); keptRange(); lateWin(); if (SRC.pref('navShut') != null) S.navShut = SRC.pref('navShut') !== false; const w = Number(SRC.pref('listW')); if (w > 0) S.listW = w; if (D) renderFree(); },
   // the data is taken down (the last visit's copy, when Notion's door turns out closed): the page says why, as before a first read
-  drop: (s) => { planner.close(); $('cmdk').open = false; D = null; setDB({ items: [] }); S.cur = S.sel = null; S.status = s; render(); asOf(); },
+  // a to-do added in Quick capture got its Notion page: from now on it is held under that id
+  added: (was, { id, url }) => { changes.swap(was, (t) => ({ ...t, id, notion: url, n: { ...t.n, url }, adding: false })); if (S.cur === was) S.cur = id; if (S.sel === was) S.sel = id; renderFree(); },
+  drop: (s) => { planner.close(); $('cmdk').open = false; $('capture').open = false; D = null; setDB({ items: [] }); S.cur = S.sel = null; S.status = s; render(); asOf(); },
   asOf,
 });
 }

@@ -482,6 +482,11 @@ Search (⌘K). It opens a view, a **to-do** or a page action. **Go through** sta
 Quick wins or For agents.
 _Avoid_: command palette
 
+**Quick capture**:
+Add a to-do (N): one line typed as it would be said, its **Due** and **Do on** days read from its words, saved as one
+new **to-do** the owner started. Labelled "Add a to-do" on the page.
+_Avoid_: quick add, inbox, new task
+
 **Plan sheet**:
 One card for choosing a day, start and length for a **to-do**. **No time yet** clears the plan.
 _Avoid_: scheduler

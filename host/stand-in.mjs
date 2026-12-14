@@ -22,7 +22,7 @@
 //   window.__dbSeed = { <path>: doc }, __dbGetDelay   (set before the page loads) the private state's documents, and
 //                                                     how long reading one takes
 import { fixtures } from './fixtures.mjs';
-import { actionQuery, answer, dsUrl, inputOf, pageId, queries, rowQuery } from '../app/record/shape.mjs';
+import { actionQuery, answer, dsUrl, inputOf, keyQuery, pageId, queries, rowQuery } from '../app/record/shape.mjs';
 import { todayKey } from '../app/days.mjs';
 
 const KEYS = ['todos', 'prepared', 'sessions', 'events', 'meetings', 'rollup'];
@@ -71,10 +71,10 @@ function listed(row) {
 
 function query(input) {
   const d = input?.data || {}, url = d.data_source_urls?.[0], p = d.params || [];
-  // the query must be one the page writes: a window query, one row by id, or a created row by its Action ID
+  // the query must be one the page writes: a window query, one row by id, or a created row by its Action ID or External key
   // (a window query of today, or of the day the page last read on: its first call of a visit asks with that day)
   const days = [todayKey(), (() => { try { return localStorage.getItem('today-read-day'); } catch { return null; } })()].filter(Boolean);
-  const asked = [...days.flatMap((day) => queries(N, day)).filter((x) => dsUrl(x.ds) === url), rowQuery(url, p[0]), actionQuery(url, p[0])];
+  const asked = [...days.flatMap((day) => queries(N, day)).filter((x) => dsUrl(x.ds) === url), rowQuery(url, p[0]), actionQuery(url, p[0]), keyQuery(url, p[0])];
   const q = asked.find((x) => { const want = inputOf(x, p.at(-1)).data; return d.query === want.query && JSON.stringify(p) === JSON.stringify(want.params); });
   if (!table[url]) throw fail('tool_error', `No such data source: ${url}`);
   if (!q) throw fail('tool_error', `Unexpected SQL for ${url}`);

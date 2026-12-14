@@ -7,12 +7,14 @@
 // Interface:
 //   queries(config, today)        the window's reads, each { key, ds, where, params, test }; `test` says in JavaScript
 //                                 what `where` says in SQL
-//   rowQuery(ds, id), actionQuery(ds, aid)   one row by its page id, or by the Action ID a write gave it
+//   rowQuery(ds, id), actionQuery(ds, aid), keyQuery(ds, key)   one row by its page id, by the Action ID a write gave
+//                                 it, or by the External key a to-do the page added carries
 //   inputOf(q, after)             the connector's query-data-sources input for one page of a query
 //   answer(q, rows, after)        what Notion's SQL returns for that page, from rows as SQL holds them (the stand-in)
 //   toPage(raw, opts)             the rows read, as the page's data
 //   toWrites(before, after, ctx)  a change on the page, as the writes that save it; clearWake(item, nowIso) the one
 //                                 write the page sends outside a change
+//   addTodo(words, ctx)           a to-do typed in Quick capture, as the one write that creates its row
 //   statusOf(item), STATUS        a to-do's Status, and Notion's names for the page's states
 //   pageId, iso, list, multi, dsUrl, dsId   a row's values as the connector writes them
 // Everything else is internal; forTests holds the row readers test/shape.test.mjs checks one by one.
@@ -107,6 +109,9 @@ export const rowQuery = (ds, id) => ({ key: 'row', ds, params: [id], where: 'ins
 /** The row of a data source a write created, by the Action ID it was given (Sessions, Events): for finding a row
  * whose creation was not confirmed before making it again. (A new row shows in SQL only after a minute or so.) */
 export const actionQuery = (ds, aid) => ({ key: 'action', ds, params: [aid], where: '"Action ID" = ?', test: (r) => r['Action ID'] === aid });
+/** The to-do a Quick capture created, by the External key the page gave it (`fetch:<id>`): the To-dos database has no
+ * Action ID, and the External key is the one the scheduled agent matches rows by. */
+export const keyQuery = (ds, key) => ({ key: 'external', ds, params: [key], where: '"External key" = ?', test: (r) => r['External key'] === key });
 
 /** What Notion's SQL returns for one page of a query, from rows as its index holds them: the rows the query keeps,
  * after the url `after`, in url order (SQL compares text byte by byte), PAGE at most. For the stand-in for Notion. */
@@ -432,7 +437,8 @@ export function toPage(raw, opts = {}) {
       n: { url: t.url, status: t.status, locked: t.locked, wake: t.wake, side: t.side },
       // what the pup brings (main.js, fetched): when the record got it and from which tool, its latest activity and that
       // activity's tool, and the automation's own urgent mark with its reason
-      fx: { came: t.came || null, news: news?.wrote || null, entry: logoOf(t.source ? t.source.split(/[:(]/)[0].trim() : ''), tool: news ? logoOf(news.tool, news.url) : null, urgent: !!t.urgent, reason: t.urgentReason || null },
+      fx: { came: /^manual$/i.test(t.source || '') ? null : t.came || null, // one the person added (Quick capture) was not fetched
+         news: news?.wrote || null, entry: logoOf(t.source ? t.source.split(/[:(]/)[0].trim() : ''), tool: news ? logoOf(news.tool, news.url) : null, urgent: !!t.urgent, reason: t.urgentReason || null },
     };
   };
   const items = todos.filter((t) => !CLOSED.has(t.state) && !childOf(t)).map(itemOf);
@@ -645,6 +651,22 @@ function dates(map) { const p = {}; for (const [k, v] of Object.entries(map)) se
  * null for empty). The source reads the row first, and leaves it alone when it has moved on. */
 const when = (op, need) => ({ ...op, need });
 function update(page, properties, todo, locks = [], ds) { return { tool: 'notion-update-page', todo, locks, ...(ds ? { ds } : {}), input: { page_id: page, command: 'update_properties', properties, allow_async: false } }; }
+/**
+ * A to-do typed in Quick capture (app/capture.mjs read its words), as the one write that creates its row in To-dos: the
+ * person's own (`Origin = Self-started`, `Source = Manual`), Not started, its days locked as the person's (an edit of
+ * them on the page locks them too), created and updated now, and an External key the scheduled agent matches it by
+ * (`fetch:<id>`), which is also how a create whose answer was lost is found before it is made again (keyQuery). The
+ * agent fills what it lacks (Estimate, Effort, Who can do it, Area, Type, Priority) on its next run.
+ *   words  { title, due, doOn }: day keys or null    ctx  { nowIso, uid(), ds: { todos } }
+ * Returns { tool, input, find }: `find` is the External key.
+ */
+export function addTodo({ title, due = null, doOn = null }, ctx) {
+  const ext = `fetch:${ctx.uid()}`, locks = [...(due ? ['Due'] : []), ...(doOn ? ['Do on'] : [])];
+  const properties = { Title: String(title).trim(), Status: STATUS.todo, Origin: 'Self-started', Source: 'Manual', Side: 'Work', 'External key': ext, ...(locks.length ? { 'Person-locked fields': multi(locks) } : {}), ...dates({ 'Created at': ctx.nowIso, 'Last updated': ctx.nowIso }) };
+  if (due) setDate(properties, 'Due', due, { time: false });
+  if (doOn) setDate(properties, 'Do on', doOn, { time: false });
+  return { tool: 'notion-create-pages', find: ext, input: { parent: { data_source_id: ctx.ds.todos }, pages: [{ properties }], allow_async: false } };
+}
 /** The write that clears a to-do's Wake reason once the person has seen it back. */
 export const clearWake = (item, nowIso) => update(item.n?.url || item.notion, { 'Wake reason': null, ...dates({ 'Last updated': nowIso }) }, item.id);
 

@@ -652,6 +652,20 @@ ui-command-empty b{font-weight:var(--ls-weight-heavy)}
 .cmd-hint[data-late]{color:var(--ls-danger)}
 .cmd-foot{justify-content:space-between;padding:var(--ls-space-s);border-block-start:var(--ls-border-s) solid var(--hairline)}
 #command ui-command-empty{overflow:auto;overscroll-behavior:contain}
+/* Quick capture (main.js, openCapture): one field, and under it what will be saved, said back as it is typed. On a
+   phone it sits at the top, clear of the keyboard. */
+ui-dialog-content.k-dialog.capture{inline-size:min(calc(var(--ls-space-xl) * 14),calc(100vw - 2 * var(--ls-space-m)));gap:var(--ls-space-s);inset-block-start:min(30%,calc(var(--ls-space-xxl) * 4));translate:-50% 0}
+.capture .k-dialog-title{font-size:var(--ls-text-m);line-height:var(--ls-leading-m);font-weight:var(--ls-weight-heavy)}
+.capture .k-field input{font-size:var(--ls-text-m);line-height:var(--ls-leading-m)}
+.capture-says{margin:0;min-block-size:calc(2 * var(--ls-leading-xs));font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-9);overflow-wrap:anywhere}
+.capture-says b{font-weight:var(--ls-weight-heavy);color:var(--ls-neutral-10)}
+.capture-says[data-bad]{color:var(--ls-danger)}
+.capture-t{color:var(--ls-neutral-10)}
+.capture .k-actions{justify-content:flex-end}
+@media (--phone){
+  ui-dialog-content.k-dialog.capture{inset:max(var(--ls-space-m),env(safe-area-inset-top,0px)) var(--ls-space-s) auto;translate:none;inline-size:auto;max-inline-size:none}
+  .capture .k-actions .k-button{min-block-size:var(--tap)}
+}
 @media (--phone){
   #cmdk .k-dialog{max-block-size:100dvh}
   #cmdk ui-command-item{gap:var(--ls-space-xs)}
@@ -1411,11 +1425,12 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .tray{
     position:absolute;inset-inline:0;inset-block-end:max(var(--ls-space-m),env(safe-area-inset-bottom,0px));z-index:4;
     display:flex;align-items:center;margin-inline:auto;gap:var(--ls-space-xs);pointer-events:none;
-    inline-size:min(calc(100% - 2 * var(--ls-space-xs)),calc(10 * var(--ls-space-xl)));
+    /* as wide as before, and one circle more for Add a to-do */
+    inline-size:min(calc(100% - 2 * var(--ls-space-xs)),calc(10 * var(--ls-space-xl) + var(--tray-height) + var(--ls-space-xs)));
   }
-  .tray .views,.tray-search{pointer-events:auto;block-size:var(--tray-height);border-radius:var(--ls-radius-full)}
+  .tray .views,.tray-search,.tray-add{pointer-events:auto;block-size:var(--tray-height);border-radius:var(--ls-radius-full)}
   .tray .views{isolation:isolate;padding:var(--ls-space-xxs);flex:auto;min-inline-size:0;display:flex;gap:var(--ls-space-xxs)}
-  .tray .nav-i,.tray-search{position:relative;display:flex;align-items:center;justify-content:center;min-block-size:var(--tap);border-radius:var(--ls-space-xxl);color:var(--ls-neutral-9);border:0;cursor:pointer}
+  .tray .nav-i,.tray-search,.tray-add{position:relative;display:flex;align-items:center;justify-content:center;min-block-size:var(--tap);border-radius:var(--ls-space-xxl);color:var(--ls-neutral-9);border:0;cursor:pointer}
   .tray .nav-i{background:none;flex:1 0 var(--tap);gap:var(--ls-space-xs);padding:var(--ls-space-xs) 0;font-weight:var(--ls-weight-heavy)}
   .tray .nav-i[aria-current]{flex:0 1 auto;padding-inline:var(--ls-space-m);color:var(--ls-neutral-1)}
   .tray-ink{position:absolute;inset:0;z-index:-1;background:var(--ls-neutral-10);border-radius:inherit;pointer-events:none}
@@ -1424,15 +1439,20 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .tray .ico{--k-icon:var(--ls-text-l)}
   /* Figtree’s capitals sit slightly above the centre of the line. */
   .tray .nav-i[aria-current] .tray-count{position:relative;inset:auto;inset-block-end:var(--ls-border-s)}
+  @media (max-width:400px){
+    .tray .nav-i[aria-current]{padding-inline:var(--ls-space-s)}
+  }
   @media (max-width:335px){
     .tray .nav-i[aria-current]{padding-inline:var(--ls-space-xs);gap:var(--ls-space-xxs)}
+    /* no room for a second circle beside the view's name: Add a to-do is in Search's command bar */
+    .tray-add{display:none}
   }
   @media (prefers-reduced-motion:no-preference){
     :root:not([data-keyboard]) .tray button{transition:scale var(--ls-duration) var(--ls-ease),background-color var(--ls-hover-out)}
     :root:not([data-keyboard]) .tray button:active{scale:97%}
   }
-  .tray-search{flex:none;inline-size:var(--tray-height);padding:0}
-  .tray-search:active{background-color:var(--ls-neutral-2)}
+  .tray-search,.tray-add{flex:none;inline-size:var(--tray-height);padding:0}
+  .tray-search:active,.tray-add:active{background-color:var(--ls-neutral-2)}
   .tray .nav-i:not([aria-current]):active{background:var(--ls-quiet)}
   .tray-count{
     position:absolute;inset-block-start:var(--ls-space-xxs);inset-inline-end:max(0px,calc(50% - var(--ls-space-l)));

@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { now, setNow } from '../app/days.mjs';
 import { fixtures } from '../host/fixtures.mjs';
-import { STATUS, actionQuery, clearWake, forTests, inputOf, iso, list, lostLink, mendLinks, pageId, queries, rowQuery, toPage, toWrites } from '../app/record/shape.mjs';
+import { STATUS, actionQuery, addTodo, clearWake, keyQuery, forTests, inputOf, iso, list, lostLink, mendLinks, pageId, queries, rowQuery, toPage, toWrites } from '../app/record/shape.mjs';
 
 const { linksOf, midnight, oneMark, relatedOf, runOf, shippedOf, todoOf } = forTests;
 
@@ -534,4 +534,26 @@ test('started in an agent from the foot of a to-do with a prep sheet: a session 
   const { ops, t } = change('Prep the roadmap check-in', (x) => { x.state = 'flight'; x.flightBy = 'you'; x.acted = 'Started · in flight'; });
   assert.ok(ops.some((o) => o.input.parent?.data_source_id === 'se-ds'), 'a Sessions row');
   assert.ok(!ops.some((o) => o.input.page_id === t.start.prep), 'no write to the prep sheet');
+});
+
+test('a to-do added in Quick capture: one create in To-dos, the person\'s own, read back as the page showed it', () => {
+  const op = addTodo({ title: '  Send the deck  ', due: '2026-12-11', doOn: '2026-12-07' }, { nowIso: '2026-12-04T08:40:11.000Z', uid: () => 'abc', ds: { todos: 't' } });
+  const p = op.input.pages[0].properties;
+  assert.equal(op.tool, 'notion-create-pages'); assert.equal(op.input.parent.data_source_id, 't'); assert.equal(op.find, 'fetch:abc');
+  assert.deepEqual({ Title: p.Title, Status: p.Status, Origin: p.Origin, Source: p.Source, Side: p.Side, key: p['External key'] }, { Title: 'Send the deck', Status: 'Not started', Origin: 'Self-started', Source: 'Manual', Side: 'Work', key: 'fetch:abc' });
+  assert.equal(p['date:Created at:start'], '2026-12-04T08:40:11.000Z'); assert.equal(p['date:Created at:is_datetime'], 1, 'Created at is a full datetime');
+  assert.equal(p['date:Last updated:start'], '2026-12-04T08:40:11.000Z'); assert.equal(p['date:Last updated:is_datetime'], 1);
+  assert.equal(p['date:Due:start'], '2026-12-11'); assert.equal(p['date:Due:is_datetime'], 0);
+  assert.equal(p['date:Do on:start'], '2026-12-07'); assert.equal(p['date:Do on:is_datetime'], 0);
+  assert.deepEqual(list(p['Person-locked fields']), ['Due', 'Do on'], 'the days the person typed are theirs');
+  for (const k of ['Estimate', 'Effort', 'Who can do it', 'Area', 'Type', 'Priority', 'Action ID']) assert.ok(!(k in p), `${k} is left for the agent`);
+  const bare = addTodo({ title: 'Call Sam' }, { nowIso: '2026-12-04T08:40:00.000Z', uid: () => 'x', ds: { todos: 't' } }).input.pages[0].properties;
+  assert.ok(!('date:Due:start' in bare) && !('date:Do on:start' in bare) && !('Person-locked fields' in bare), 'no days, no locks');
+  // read back: an open to-do, due and on its day, not counted as fetched
+  const row = { url: 'https://www.notion.so/0123456789abcdef0123456789abcdef', createdTime: '2026-12-04T08:40:11.000Z', ...Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v])) };
+  const t = toPage({ todos: [row] }, { person: PERSON }).items[0];
+  assert.deepEqual({ title: t.title, state: t.state, dueOn: t.dueOn, day: t.day, origin: t.origin, source: t.source, came: t.fx.came }, { title: 'Send the deck', state: 'todo', dueOn: '2026-12-11', day: '2026-12-07', origin: 'self-started', source: 'manual', came: null });
+  const q = keyQuery('t', 'fetch:abc');
+  assert.ok(q.test(row) && !q.test({ ...row, 'External key': 'fetch:abd' }));
+  assert.match(inputOf(q).data.query, /"External key" = \?/);
 });

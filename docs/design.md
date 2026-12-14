@@ -105,6 +105,27 @@ with them. Quick wins and For agents offer the same action for their parts of to
 Areas, views and actions remain searchable. Waiting on others lives in Focus and Status. Done comes last and opens the stored card or its earlier summary.
 Arrows wrap past disabled rows, Enter opens the selection and Escape dismisses the bar. The result count is announced.
 
+## Quick capture
+
+A to-do in one line, typed as it would be said: "Send the deck by Friday". Press N anywhere the keyboard is free, or
+Add a to-do under Search in the sidebar, the + beside the phone's tray, or Add a to-do in the command bar. The dialog
+holds one field and, under it, what will be saved, said back as it is typed: the title in quotes and each day read
+("Due Fri 11 Dec · Do on tomorrow"), or what is missing.
+
+- "by", "due", "due by" or "before" a day sets **Due**; "on" a day, or a day alone at the start or the end of the line,
+  sets **Do on**. A day inside the title stays in it ("Prepare Friday demo"). Of two phrases for one field the last
+  stands. The words left are the title.
+- A day is today, tonight, tomorrow, next week (the Monday), a weekday (the next one after today; "next Fri" the one
+  in next week), "in 3 days", "in 2 weeks", "3 Jan", "Jan 3rd" or a date like 2027-01-04. A date without a year is
+  the next one. Days count from today in the person's time zone (the config's).
+- A line with only a day adds nothing: Add is off and the line says what to add.
+- Enter or Add saves it as one new to-do (Not started, Self-started, Source Manual, its days locked as the person's).
+  It shows at once, opened beside the list (on a phone, in its sheet), "Adding to Notion…" on its row, and the
+  toast says "Saved to Notion" only once Notion holds it. Until then nothing else can be done to it, and the page says
+  why. A save Notion refuses or never answers is said as "not in Notion" with Retry, and the to-do is not shown until
+  Notion holds it; Retry first looks for it (by its External key), so it is never added twice.
+- It has no Undo: taking it back would delete a row in Notion. Mark it Not mine instead.
+
 ## Plan ahead
 
 The week follows the title, with the date picker between the arrows and Today when away.
@@ -209,7 +230,7 @@ show icons and keep their names for screen readers. Work’s yellow badge centre
 beside its name when open. On the icon it has a white ring in both themes. It matches the ball in Work
 across New, With news and Done for you. Opening the ball clears the badge and its spoken count.
 The filter keeps its count while you go through the delivery.
-Search floats in a separate circle beside the tray, the same height and material. Left and Right move between tabs, Home and End go to the ends.
+Add a to-do and Search float in two circles beside the tray, the same height and material. A view's name with no room beside them (Track progress, on a phone under 400 px wide) is left to its icon. Under 336 px there is no room for the + circle: Add a to-do is in Search's command bar there. Left and Right move between tabs, Home and End go to the ends.
 The pill slides on a tap. Keyboard navigation and reduced motion switch instantly.
 
 Rows, hours, charts, walk cards and search results scroll under the tray, softening into the page colour.

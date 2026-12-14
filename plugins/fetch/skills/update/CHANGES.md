@@ -487,6 +487,21 @@ Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to
    - How many to-dos were filed to a project this run, when any.
 ````
 
+### 8-29 · page · Add a to-do in one line: press N (or Add a to-do in the sidebar, the + on the phone's bar, or the command bar) and type it as you would say it, like "Send the deck by Friday". "by", "due" or "before" a day sets its due day, a day alone at the start or end ("tomorrow", "Mon", "on 3 Jan") the day to do it, and the page says what it read as you type. It shows at once and says "Saved" once Notion holds it
+**Files:** `app.css`, `app.js`
+
+### 8-30 · automation · Treats a to-do you added on the page as your own: keeps its title, days and key, fills what it lacks (priority, estimate, area and the rest) and never creates a second to-do for the same work
+**Needs:** 8-29
+**Before:**
+````
+- **Write idempotently.** Match existing to-dos by `External key` (or unambiguous thread/ticket link), meetings by `Event ID`, and daily roll-ups by `Day`. Give every `Events` row a deterministic `Action ID` (`run-<YYYY-MM-DDTHH:MM>-<todo-id-or-run>-<kind>`, with the run's start time in `person.timezone`) so a retried run never creates duplicates.
+````
+**After:**
+````
+- **Write idempotently.** Match existing to-dos by `External key` (or unambiguous thread/ticket link), meetings by `Event ID`, and daily roll-ups by `Day`. Give every `Events` row a deterministic `Action ID` (`run-<YYYY-MM-DDTHH:MM>-<todo-id-or-run>-<kind>`, with the run's start time in `person.timezone`) so a retried run never creates duplicates.
+- **A to-do added on the page is the person's own.** A row whose `External key` starts `fetch:` is one the person typed on the page (`Origin = Self-started`, `Source = Manual`), with no source behind it. Keep its `Title`, `Due`, `Do on`, `Origin`, `Source` and `External key` as written, fill what it lacks by Step 4 rule 9, and never create a second to-do for the same work: a signal about it extends this row (Step 5, point 1).
+````
+
 ## Version 7 (draft, alpha)
 
 ### 7-1 · record · Adds Impact to your to-dos, so Track progress can weigh what you finished by how much it mattered

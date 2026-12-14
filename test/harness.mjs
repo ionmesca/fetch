@@ -76,7 +76,9 @@ export async function harness({ intercept, prefixed = false, unlisted = false, d
   let current;
   const hold = (data, items) => ({ ...data, items: items.filter((t) => !t.ended), ended: items.filter((t) => t.ended) });
   const held = () => (current ? [...current.items, ...current.ended] : []);
-  const app = { adopt(d) { const read = structuredClone(d); current = hold(read, merge(held(), read, !current)); adopts.push(current); }, status(s) { statuses.push(s); }, prefs() {} };
+  const app = { adopt(d) { const read = structuredClone(d); current = hold(read, merge(held(), read, !current)); adopts.push(current); }, status(s) { statuses.push(s); }, prefs() {},
+    // a to-do added in Quick capture got its Notion page: the page holds it under that id, as main.js does
+    added(was, { id, url }) { if (current) current = hold(current, held().map((t) => (t.id === was ? { ...t, id, notion: url, n: { ...t.n, url }, adding: false } : t))); } };
   // every queued promise step runs before the clock moves on
   const flush = async () => { for (let i = 0; i < 3; i++) await new Promise((r) => setImmediate(r)); };
   async function tick(ms) {
@@ -97,9 +99,11 @@ export async function harness({ intercept, prefixed = false, unlisted = false, d
   /** One change to the to-do `id`, as main.js's change() makes it: what it was is kept first, for Put back. */
   const change = (id, fn) => changeAll((items) => { const t = items.find((x) => x.id === id); remember(t); fn(t, items); });
   /** Undo of a change: the snapshot before it, saved back. */
+  /** A to-do typed in Quick capture, as main.js adds it: shown at once, saved behind. */
+  const add = (words) => { const t = src.add(words); current = hold(current, [...held(), t]); return t; };
   const undo = (c) => { current = hold(current, structuredClone(c.before.items)); src.save(structuredClone(c.after), structuredClone(c.before)); };
   return {
-    win, src, app, logs, adopts, statuses, tick, tables, change, changeAll, undo, named,
+    win, src, app, logs, adopts, statuses, tick, tables, change, changeAll, undo, add, named,
     get docs() { return win.__dbDocs; },
     refresh: async (ms = 15000) => { src.refresh(); await tick(ms); },
     arm: (p) => { plan = p; writes = 0; }, disarm: () => { plan = null; },

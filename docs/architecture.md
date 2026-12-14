@@ -24,6 +24,7 @@ app/                               the page's source
   body.html, page.css              markup and the page's own styles over the kit's tokens
   folders.gen.mjs                  an edition's own folder pictures (generated, committed; the open build has none)
   days.mjs                         every date: day keys, the injectable clock, the page's reckoning
+  capture.mjs                      Quick capture's line read into a title and its days, pure
   signals.mjs                      the rules Track progress counts by, pure
   progress.mjs                     what Track progress shows, counted from plain lists, pure
   fetched.mjs                      what counts as fetched since the last look, pure
@@ -39,8 +40,8 @@ brand/                             the brand seam: index.mjs picks the adapter; 
 build/                             page.mjs (one build, writes dist/), plugin.mjs (the template into the plugin), people.mjs (an edition's directory),
                                    folders.mjs (an edition's folder pictures, checked)
 vendor/kit/                        the design kit's slice, copied by scripts/vendor-kit.mjs; VENDOR.json; vendor/kit.patch
-test/                              node --test: days, signals, progress, fetched, changes, groups, text, shape, the save checks
-checks/                            browser checks over the stand-in: look, writes, phone shots, phone board, detail shots
+test/                              node --test: days, capture, signals, progress, fetched, changes, groups, text, shape, the save checks
+checks/                            browser checks over the stand-in: look, writes, capture, phone shots, phone board, detail shots
 scripts/                           vendor-kit.mjs (copy the kit, or --verify it), check-open.mjs (the open-source guard),
                                    area-pictures.mjs (the instructions' table of folder pictures)
 private/                           git-ignored; one person's own settings
@@ -117,8 +118,9 @@ record store other than Notion has no second adapter in sight; `shape.mjs` stays
 
 | Module | Interface | What it hides |
 | --- | --- | --- |
-| `app/record/index.mjs` | `openRecord(host, config, { directory })` → the page's source: `now()`, `pref`, `setPref`, `seen`, `save(before, after)`, `refresh()`, `retry()`, `readFailed()`, `start(app)` | Reading (paging, the call cache, side-by-side reads, retries), the save queue and its checks, private prefs, Notion's lag |
-| `app/record/shape.mjs` | `queries`, `rowQuery`, `actionQuery`, `inputOf`, `answer`, `toPage`, `toWrites`, `clearWake`, `statusOf`, `STATUS`, `lostLink`, `mendLinks`, and the value writers (`pageId`, `iso`, `list`, `multi`, `dsUrl`, `dsId`) | The schema: which rows the page reads and the SQL for them, rows to page data, a change to the writes that save it. Pure. Its `answer` is what lets the stand-in reply exactly as Notion's SQL would |
+| `app/record/index.mjs` | `openRecord(host, config, { directory })` → the page's source: `now()`, `pref`, `setPref`, `seen`, `save(before, after)`, `add({ title, due, doOn })`, `zone()`, `refresh()`, `retry()`, `readFailed()`, `start(app)` | Reading (paging, the call cache, side-by-side reads, retries), the save queue and its checks, private prefs, Notion's lag |
+| `app/record/shape.mjs` | `queries`, `rowQuery`, `actionQuery`, `keyQuery`, `addTodo`, `inputOf`, `answer`, `toPage`, `toWrites`, `clearWake`, `statusOf`, `STATUS`, `lostLink`, `mendLinks`, and the value writers (`pageId`, `iso`, `list`, `multi`, `dsUrl`, `dsId`) | The schema: which rows the page reads and the SQL for them, rows to page data, a change to the writes that save it. Pure. Its `answer` is what lets the stand-in reply exactly as Notion's SQL would |
+| `app/capture.mjs` | `parseCapture(text, { today })`, `saidOf(parsed, today)`, `todayIn(zone)` | Quick capture's reading of a line: which words are a due day, which a day to do it on, the title left, and that said back. Pure; days are day keys |
 | `app/days.mjs` | day keys, `now()`, `setNow()`, `todayKey()`, and the reckoning (`fit`, `parseSnooze`, `whenText`, `busyMinutes`, `earlierPages`) | Time zones and the clock; every reckoning takes "now" as an argument so it is tested without waiting |
 | `app/sets.mjs` | `palette`, `hash`, `folderOf`, `folder`, `jacket`, `THEMES`, `MOTIF_NAMES`, `PICTURES`, `PLAIN_STICKERS`, `NEUTRAL`, `PLAIN`, `pairOf`, `nameOf`, `folderSet`, `OWN`, `OWN_PICTURES`, `doodle`, `doodleAt`, `doodlePaper`, `DOODLES` | The drawn sets: an area's folder (the picture its sticker or a word of its name names, the one place words and emoji become pictures) and a person's doodle, picked from names, on one palette. `hash` is the stable number they are picked by, and with `exact` the number a meeting prep's read mark is kept under. Pure |
 | `app/play.mjs` | `playPup()` → `{ react, schedule }` | The big pup of an empty place: following the pointer, the throw and the catch, its answers to a to-do done |
@@ -177,7 +179,10 @@ the write, never from its own copy.
 A change is one unit per to-do, its parts in order: the to-do's own write, the rows that belong to its meaning (a
 draft marked used, a session started or cancelled), its line in `Events`. Units run one at a time, each worked out by
 `toWrites` only when its turn comes. A to-do gone, or closed or reopened elsewhere since the page read it, stops the
-change and the page says so. A created row carries an `Action ID` and is looked for by it before it is made again.
+change and the page says so. A created row carries an `Action ID` and is looked for by it before it is made again. A to-do added in Quick capture is a unit of
+its own with one part, the create: it carries an `External key` (`fetch:<random id>`), is looked for by it
+(`keyQuery`) before it is made again, shows under a temporary id until Notion gives it a page, and is held over
+Notion's lagging lists like any row the page created.
 
 When a part is refused or does not answer, the page reads what Notion holds, shows it, says the change is not
 finished, and offers Retry; Retry reads first and sends only what is missing. "Saved" is said only when Notion holds

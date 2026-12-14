@@ -13,6 +13,7 @@ const RUNS = [
   ['look.mjs', '--file=../dist/fetch-stand-in/index.html'],
   ['look.mjs', '--width=390'],
   ['look.mjs', '--width=320'],
+  ['capture.mjs'],
   ['phone-shots.mjs'],
   ['phone-shots.mjs', '--dark'],
 ];

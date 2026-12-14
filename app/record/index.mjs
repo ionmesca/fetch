@@ -13,9 +13,14 @@
 //   setPref(key, value)  remember one
 //   seen(id)             the person opened a to-do (what is unread is counted from it)
 //   save(before, after)  the to-dos changed from `before` to `after` (each a { items } snapshot); undo is a change too
+//   add(words)           a to-do typed in Quick capture ({ title, due, doOn }: app/capture.mjs): saved as one new row in
+//                        To-dos, and returned at once as the page holds a to-do, marked `adding` and with no Notion page
+//                        yet; once Notion has made the row, the page is told its id (app.added)
+//   zone()               the person's time zone from the config (the day Quick capture counts from), or null
 //   refresh(), retry()   read Notion again (Fetch again, Try again after a failed first read)
 //   readFailed()         the last read failed in whole or in part
-//   start(app)           called once, with the page's hooks: { adopt(data), status(s), prefs(), asOf(), drop(s) };
+//   start(app)           called once, with the page's hooks: { adopt(data), status(s), prefs(), asOf(), drop(s),
+//                        added(was, { id, url }) };
 //                        until the first adopt the page shows that it is reading; adopt takes the data in at once
 //                        and redraws when the person is not typing or choosing; drop takes it down again and shows
 //                        `s` in its place
@@ -61,12 +66,16 @@
 //     Notion are read once more: one that no longer holds (someone else changed it) stops the change, and the page says
 //     so. A row the page creates (a session, an Events line) carries an Action ID and is looked for by it before it is
 //     made again, no sooner than LOOK after it was first sent; two sessions met with one Action ID are shown as one.
+//   - A to-do added in Quick capture is a change of its own with one part, the create (its row carries an External
+//     key, by which it is looked for the same way). It is shown while it is saved or checked; shown as not finished, it
+//     is not on screen (Notion does not hold it) and the message names it, with Retry. "Saved" is said once Notion has
+//     made the row, and the page holds the row over Notion's lagging lists as it does a session it started.
 //   - A newer change of the same to-do waits while its last change is being saved or checked; once that one is shown
 //     as not finished, the newer change takes its place (the page says so), worked out from what the screen shows.
 // A save cannot be made conditional on what Notion holds, so between the read and the write a narrow window remains,
 // and a write that answers late, after the page has read it as missing, can still land.
 import { todayKey } from '../days.mjs';
-import { STATUS, actionQuery, clearWake, dsId, inputOf, iso, list, lostLink, mendLinks, multi, pageId, queries, rowQuery, statusOf, toPage, toWrites } from './shape.mjs';
+import { STATUS, actionQuery, addTodo, clearWake, dsId, inputOf, iso, keyQuery, list, lostLink, mendLinks, multi, pageId, queries, rowQuery, statusOf, toPage, toWrites } from './shape.mjs';
 
 const SERVER = 'Notion', EVERY = 5 * 60e3, QUIET = 8e3, RETURN_COOLDOWN = 20e3;
 // The connector's call cache, for the window's list reads only (never one row by its id, never a write). A read of
@@ -374,6 +383,7 @@ function read(why) {
           const h = hold(q, raw[q.key], fresh); raw[q.key] = h.rows; agreed.push(...h.agreed);
         }
         raw.sessions = await withMade(qs.find((q) => q.key === 'sessions'), raw.sessions || []);
+        raw.todos = await withMade(qs.find((q) => q.key === 'todos'), raw.todos || []); // to-dos added in Quick capture
         if (raw.todos) raw.todos = await mendRows(raw.todos);
         const twice = once(raw);
         const data = toPage(raw, { person: CFG.personName, directory: DIRECTORY, readAt, seen: priv.seen, since: priv.since });
@@ -384,10 +394,11 @@ function read(why) {
         if (lastChange > began || pending || rev !== known) continue;
         // a to-do whose change is still being saved or checked stays as the page has it; one shown as not finished,
         // and every other, as Notion has it
-        const moving = [...held.values()].filter((u) => u.phase !== 'open').map((u) => u.todo);
+        // (a to-do being added is shown as the page holds it, under the id Notion gave it once it has one)
+        const units = [...held.values()].filter((u) => u.phase !== 'open'), moving = units.map((u) => u.id || u.todo);
         if (moving.length) {
           const mine = new Map(latest.map((t) => [t.id, t]));
-          data.items = [...data.items.filter((t) => !moving.includes(t.id)), ...moving.map((id) => mine.get(id)).filter(Boolean)];
+          data.items = [...data.items.filter((t) => !moving.includes(t.id)), ...units.map((u) => mine.get(u.id || u.todo) || (u.fresh ? u.item : null)).filter(Boolean)];
         }
         Object.assign(listed, lists);
         for (const [id, p, n] of agreed) if (pins.get(id) === p && p.versions.length === n) pins.delete(id); // the lists agree
@@ -459,6 +470,8 @@ function holds(row, props) {
 const meets = (row, need) => Object.entries(need).every(([k, v]) => (v == null ? row[k] == null || row[k] === '' : String(row[k] ?? '') === String(v)));
 const isCreate = (op) => op.tool === 'notion-create-pages';
 const aidOf = (op) => op.input.pages[0].properties['Action ID'];
+/** The read that finds the row a create made: by its Action ID, or (a to-do added in Quick capture) its External key. */
+const lookupOf = (op) => (op.find ? keyQuery(op.input.parent.data_source_id, op.find) : actionQuery(op.input.parent.data_source_id, aidOf(op)));
 const closedOf = (status) => status === STATUS.done || status === STATUS.gone;
 /** One row as Notion holds it now, by its id: the connector's fetch, which sees a change at once (its SQL lags behind
  * a property change by some seconds, and a new row by a minute or so), with the row's properties keyed as SQL keys
@@ -522,13 +535,16 @@ const gone = (u, why) => end(u, `The agent session this change started was ${why
 async function drive(u) {
   u.phase = 'running';
   let row;
-  try { row = await readRow(u.todo); } catch (e) { return unknown(u, null, e); }
   const main = u.parts.find((p) => p.op.main);
-  if (!row) return moot(u, 'deleted', null);
-  // closed or reopened elsewhere: Notion holds this change only when it holds the very status asked for
-  if (main?.state !== 'done' && closedOf(row.Status) !== u.wasClosed) return moot(u, row.Status === u.wants ? 'already' : closedOf(row.Status) ? (u.willClose ? 'closedAs' : 'closed') : 'reopened', row);
-  // a snooze is for an open to-do: one Notion holds closed is not snoozed, whatever the page took it for
-  if (main && main.state !== 'done' && closedOf(row.Status) && !('Status' in main.op.input.properties) && main.op.input.properties['date:Snooze until:start']) return moot(u, 'closed', row);
+  // a to-do being added has no row to read first: its one part is the create
+  if (!u.fresh) {
+    try { row = await readRow(u.todo); } catch (e) { return unknown(u, null, e); }
+    if (!row) return moot(u, 'deleted', null);
+    // closed or reopened elsewhere: Notion holds this change only when it holds the very status asked for
+    if (main?.state !== 'done' && closedOf(row.Status) !== u.wasClosed) return moot(u, row.Status === u.wants ? 'already' : closedOf(row.Status) ? (u.willClose ? 'closedAs' : 'closed') : 'reopened', row);
+    // a snooze is for an open to-do: one Notion holds closed is not snoozed, whatever the page took it for
+    if (main && main.state !== 'done' && closedOf(row.Status) && !('Status' in main.op.input.properties) && main.op.input.properties['date:Snooze until:start']) return moot(u, 'closed', row);
+  }
   for (const p of u.parts) {
     if (p.state === 'left') continue;
     if (p.state === 'sent') return halt(u, u.err);
@@ -577,7 +593,14 @@ async function drive(u) {
 function took(u, p, res, input = p.op.input, row = null) {
   p.state = 'done'; rev++;
   const op = p.op;
-  if (op.key?.startsWith('session:')) {
+  if (op.key?.startsWith('todo:')) {
+    // a to-do added in Quick capture: Notion has made its row; until its lists return it, the page holds it (withMade)
+    const read = !!res?.url, id = read ? pageId(res.url) : createdId(res);
+    if (!id) return;
+    p.id = id;
+    if (!read && !made.has(id)) made.set(id, { key: 'todos', row: structuredClone({ ...asRow(id, op.input.pages[0].properties), createdTime: p.sentAt ? new Date(p.sentAt).toISOString() : undefined }), at: Date.now() });
+    addedAs(u, id);
+  } else if (op.key?.startsWith('session:')) {
     const read = !!res?.url, id = read ? pageId(res.url) : createdId(res);
     if (!id) return;
     p.id = id; started.set(u.todo, id);
@@ -587,6 +610,16 @@ function took(u, p, res, input = p.op.input, row = null) {
     const id = pageId(op.input.page_id), key = listOf(op);
     if (key && p.before) pinRow(key, id, asRow(id, p.before), asRow(id, row || { ...p.before, ...input.properties }), Object.keys(input.properties));
   }
+}
+/** A to-do added in Quick capture has its Notion page: the page holds it under that id from now on. */
+function addedAs(u, id) {
+  if (u.id === id) return;
+  const was = u.id || u.todo, url = `https://www.notion.so/${id}`;
+  u.id = id;
+  const as = (t) => ({ ...t, id, notion: url, n: { ...t.n, url }, adding: false });
+  u.item = as(u.item);
+  latest = latest.map((t) => (t.id === was ? as(t) : t));
+  app.added?.(was, { id, url });
 }
 /** A session the page created that Notion's read does not return yet: its cancel waits for it to show. */
 const young = (p) => { const m = made.get(pageId(p.op.input.page_id)); return !!m && Date.now() - m.at < MADE.check; };
@@ -612,7 +645,7 @@ async function check(u) {
     if (['done', 'new', 'left'].includes(p.state)) continue;
     try {
       if (isCreate(p.op)) {
-        const at = Date.now(), row = (await readAll(actionQuery(p.op.input.parent.data_source_id, aidOf(p.op))))[0];
+        const at = Date.now(), row = (await readAll(lookupOf(p.op)))[0];
         if (row) took(u, p, row); else Object.assign(p, { state: 'missing', lookedAt: at });
       } else {
         const row = await rowOf(p);
@@ -633,7 +666,7 @@ const looking = (u) => u.parts.some((p) => isCreate(p.op) && ['sent', 'missing',
 /** A part failed: the change stops, and the page checks what Notion holds. */
 function halt(u, e) {
   u.err = e; u.phase = 'checking';
-  app.status({ kind: 'note', id: say(u), title: looking(u) ? 'Notion did not answer for all of this change. Checking whether Notion took it…' : 'Notion did not take all of this change. Checking what it holds…' });
+  app.status({ kind: 'note', id: say(u), title: u.fresh ? `Notion did not answer when “${u.item.title}” was added. Checking whether Notion took it…` : looking(u) ? 'Notion did not answer for all of this change. Checking whether Notion took it…' : 'Notion did not take all of this change. Checking what it holds…' });
   settle(u, async () => { if (held.get(u.todo) !== u) return; if (await check(u)) await saved(u); else unfinished(u); });
 }
 /** A read failed, or a create's outcome is not known: nothing is sent, and the change is not finished. */
@@ -645,7 +678,7 @@ function unknown(u, p, e) {
 /** Notion holds part of the change: the page shows what it holds, says the change is not finished, and offers Retry. */
 function unfinished(u) {
   u.phase = 'open'; u.shown = true; u.release();
-  app.status({ kind: 'error', id: say(u), title: `Not finished in Notion: ${trouble(u.err).title.toLowerCase()}. Showing what Notion holds; Retry sends the rest.`, retry: () => retry(u) });
+  app.status({ kind: 'error', id: say(u), title: u.fresh ? `“${u.item.title}” is not in Notion: ${trouble(u.err).title.toLowerCase()}. Retry adds it.` : `Not finished in Notion: ${trouble(u.err).title.toLowerCase()}. Showing what Notion holds; Retry sends the rest.`, retry: () => retry(u) });
   read('after a change that did not finish');
 }
 /** Retry: read again, then send only what Notion does not hold. Pressed again, or after a newer change, it does nothing. */
@@ -692,8 +725,9 @@ async function saved(u) {
   }
   if (held.get(u.todo) === u) held.delete(u.todo);
   u.phase = 'saved'; u.release();
-  if (u.err || u.note) app.status({ kind: 'ok', id: say(u), title: u.note ? `Saved to Notion. ${u.note}.` : 'Saved to Notion' });
-  if (u.shown || u.note) read('after a change was finished');
+  // a to-do added in Quick capture is said saved every time: until now the page only showed it
+  if (u.err || u.note || u.fresh) app.status({ kind: 'ok', id: say(u), title: u.note ? `Saved to Notion. ${u.note}.` : 'Saved to Notion' });
+  if (u.shown || u.note || u.fresh) read(u.fresh ? 'after a to-do was added' : 'after a change was finished');
 }
 
 /** The screen changed from `before` to `after`: each to-do that differs is queued as its own unit. */
@@ -722,6 +756,22 @@ function change(b, a) {
     await drive(u);
   };
   enqueue(run);
+}
+
+/** A to-do typed in Quick capture: shown at once (the item returned, as toPage would read its row, marked `adding`
+ * and with no Notion page), saved behind as one new row. Its unit is held under the id it was shown with until Notion
+ * has made the row (addedAs, above). */
+function add(words) {
+  const c = ctx(), temp = c.uid().replace(/-/g, '');
+  const op = { ...addTodo(words, c), todo: temp, key: `todo:${temp}` };
+  const item = toPage({ todos: [{ ...asRow(temp, op.input.pages[0].properties), createdTime: c.nowIso }] }, { person: CFG.personName, directory: DIRECTORY, seen: { [temp]: c.nowIso } }).items[0];
+  Object.assign(item, { notion: null, n: { ...item.n, url: null }, adding: true });
+  latest = [...latest, item]; lastChange = Date.now();
+  const u = { todo: temp, fresh: true, item, parts: [{ op, state: 'new' }], phase: 'running' };
+  u.wait = new Promise((r) => { u.release = r; });
+  held.set(temp, u);
+  enqueue(() => drive(u));
+  return item;
 }
 
 /* ---------- private state: the artifact's own database ---------- */
@@ -843,6 +893,8 @@ return {
     }
   },
   save,
+  add,
+  zone: () => (typeof CFG.timezone === 'string' && CFG.timezone && !CFG.timezone.startsWith('__') ? CFG.timezone : null),
   readFailed: () => readFailed,
   refresh: () => read('refresh'),
   retry: () => { app.status({ kind: 'reading', title: 'Fetching your to-dos', text: 'From Notion, through your connector.' }); return read('retry'); },
