@@ -199,7 +199,7 @@ function todoOf(r) {
     id: pageId(r.url), url: https(r.url) || r.url || null, title: txt(r.Title) || 'Untitled', status, state: STATE_OF[String(status || '').toLowerCase()] || 'todo',
     priority: txt(r.Priority), urgent: yes(r.Urgent), urgentReason: txt(r['Urgent reason']), due: keyOf(date(r, 'Due')), doOn: keyOf(date(r, 'Do on')),
     planStart: date(r, 'Plan start'), planEnd: date(r, 'Plan end'), planBy: txt(r['Plan set by']), estimate: num(r.Estimate),
-    area: txt(r.Area), sticker: oneMark(txt(r['Area sticker'])), type: txt(r.Type), impact: impactOf(r.Impact), side: txt(r.Side), origin: txt(r.Origin), source: txt(r.Source),
+    area: txt(r.Area), sticker: oneMark(txt(r['Area sticker'])), type: txt(r.Type), project: txt(r.Project), projectKind: txt(r['Project kind']), impact: impactOf(r.Impact), side: txt(r.Side), origin: txt(r.Origin), source: txt(r.Source),
     people: list(r.People), waitingOn: txt(r['Waiting on']), waitingSince: date(r, 'Waiting since'),
     snoozeUntil: date(r, 'Snooze until'), stateBefore: txt(r['State before snooze']), wake: txt(r['Wake reason']),
     next: txt(r['Next step']), context: txt(r.Context), decided: semis(r.Decided), open: semis(r['Still open']), outcome: txt(r.Outcome),
@@ -410,7 +410,7 @@ export function toPage(raw, opts = {}) {
     const meet = meetingFor(t, /^prep$/i.test(sheet?.kind || '') ? sheet : null);
     const due = dueOf(t.due, t0);
     return {
-      id: t.id, title: t.title, area: t.area, type: t.type, impact: t.impact, emoji: '',
+      id: t.id, title: t.title, area: t.area, type: t.type, project: t.project, impact: t.impact, emoji: '',
       state: t.state, pri: t.priority ? t.priority.toLowerCase() : null, est: t.estimate,
       waitingOn: t.state === 'waiting' ? t.waitingOn : null, waitingSince: t.state === 'waiting' ? t.waitingSince : null, due, dueOn: t.due, urgent: t.urgent || !!due?.late, day: t.doOn, people,
       ready: t.doOn === t0 || !!msg, unread: !!last && (!lastSeen || String(last.at) > String(lastSeen)),
@@ -459,7 +459,7 @@ export function toPage(raw, opts = {}) {
     .filter(({ day }) => day && day <= t0).sort((a, b) => b.day.localeCompare(a.day) || at_(b.t.doneAt) - at_(a.t.doneAt))
     .map(({ t, day }) => {
       const e = closedBy(t), entry = logoOf(t.source ? t.source.split(/[:(]/)[0].trim() : '');
-      return { id: t.id, title: t.title, area: t.area, type: t.type, impact: t.impact, outcome: t.outcome, when: dayName(day, t0), day, at: e?.wrote || null, tool: e ? logoOf(e.tool, e.url) : entry, seen: t.created ? keyOf(t.created) : null, origin: t.origin ? t.origin.toLowerCase() : null, source: t.source ? t.source.split(/[ :(]/)[0].toLowerCase() : null, prs: shippedOf(t.related),
+      return { id: t.id, title: t.title, area: t.area, type: t.type, project: t.project, projectKind: t.projectKind, impact: t.impact, outcome: t.outcome, when: dayName(day, t0), day, at: e?.wrote || null, tool: e ? logoOf(e.tool, e.url) : entry, seen: t.created ? keyOf(t.created) : null, origin: t.origin ? t.origin.toLowerCase() : null, source: t.source ? t.source.split(/[ :(]/)[0].toLowerCase() : null, prs: shippedOf(t.related),
         // for Track progress: who it was with (never the owner), the tool it came in through, the tool the automation
         // closed it in (its own closing; the owner's leaves none), and the evidence of what it moved (progress.mjs, movedOf)
         people: [...new Set(t.people.filter(notMe).map(who))], entry, closedIn: e ? logoOf(e.tool, e.url) : null, moved: provenOf(t) };

@@ -117,6 +117,9 @@ export function progressOf({ today, days, cols, open, aside = [], record, met = 
 
   // 1. Who it was for: the areas of what was done, each with the people on its to-dos, once each.
   const openIn = groupBy(open, areaOf);
+  // The efforts the done to-dos moved forward (a to-do names one or none): each with its kind, the area most of it sits in, and what is still open in it.
+  const projectOf = (x) => x.project || '', openInProject = groupBy(open, projectOf);
+  const projects = most(groupBy(done.filter((x) => x.project), projectOf)).map(([name, list]) => ({ name, kind: list.find((x) => x.projectKind)?.projectKind || '', area: most(groupBy(list, areaOf))[0][0], done: list, open: (openInProject.get(name) || []).length, people: [...new Set(list.flatMap((x) => x.people || []))] }));
   const areas = most(groupBy(done, areaOf)).map(([area, list]) => ({ area, done: list, open: (openIn.get(area) || []).length, people: [...new Set(list.flatMap((x) => x.people || []))] }));
 
   // 2. The shelf: a column a day (a week), its done to-dos by impact; under a working day the record holds meetings
@@ -169,7 +172,7 @@ export function progressOf({ today, days, cols, open, aside = [], record, met = 
   // 8 and 9. What is open, by state, oldest first; and what has been open more than a week (eight days or more).
   const aged = open.map((t) => ({ t, age: ageOf(t) })), byAge = (a, b) => (b.age ?? -1) - (a.age ?? -1);
   return {
-    today, start, done, open, record, areas, spot: spotlightOf(done, today),
+    today, start, done, open, record, areas, projects, spot: spotlightOf(done, today),
     shelf: { cols: shelfCols, tiers, high: done.filter((x) => x.impact === 'high'), tools: most(byTool), focus: { known, focused: known.filter((f) => f.focused).length } },
     win: { lv, pace, st, reach: st.n > 0 && st.days[st.days.length - 1] <= addDays(today, -34), best, badges },
     speed: closingTimes(done),
