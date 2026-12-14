@@ -100,6 +100,22 @@ t = 'Book the table for the birthday dinner'; url = await urlOf(t); await onRow(
 const venue = await page.evaluate((u) => window.__notionRows[Object.keys(window.__notionRows)[1]].find((r) => JSON.parse(r['To-do'] || '[]')[0] === u)?.url, url);
 const sendB = page.locator('#card [data-do="send"]'), draftB = page.locator('#card [data-do="draft"]');
 say('a Gmail draft with a destination offers Send now and Save draft', (await sendB.count()) === 1 && (await draftB.count()) === 1);
+// its subject shows above its words; made a reply (the id of the message it answers), the reply mark and Re: its thread's
+const subjectOf = () => page.locator('#card .prep[data-ready] .subject').first().evaluate((el) => `${el.querySelector('.ico') ? '[reply] ' : ''}${el.textContent.trim()}`).catch(() => '');
+const asNew = await subjectOf();
+const sendToBe = async (v) => {
+  await page.evaluate(([u, v]) => { const r = window.__notionRows[Object.keys(window.__notionRows)[1]].find((x) => x.url === u); r['Send to'] = v; }, [venue, v]);
+  for (let round = 0; round < 2; round++) {
+    const n = await page.evaluate(() => window.__adopts);
+    await page.clock.fastForward(21e3); await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    for (let i = 0; i < 40 && (await page.evaluate(() => window.__adopts)) === n; i++) { await page.clock.fastForward(1000); await w(60); }
+  }
+  await onRow(t);
+};
+await sendToBe('gmail | bookings@example.com | Table for six on Saturday | venue-message-1');
+const asReply = await subjectOf();
+await sendToBe('gmail | bookings@example.com | Table for six on Saturday');
+say('an email shows its subject above its words; a reply shows the reply mark and Re: its thread\'s subject', asNew === 'SubjectTable for six on Saturday' && asReply === '[reply] Re: Table for six on Saturday' && (await subjectOf()) === asNew, `${asNew} / ${asReply}`);
 // its words are edited where they are read: no box appears, the text does not move, and a pause in typing keeps them
 const draftT = page.locator('#card .prep[data-ready] .draft');
 const look = () => draftT.evaluate((el) => { const r = el.getBoundingClientRect(), p = el.querySelector('p').getBoundingClientRect(), c = getComputedStyle(el); return [r.x, r.y, r.width, p.x, p.y, c.borderTopWidth, c.backgroundColor, c.outlineStyle, c.fontSize, c.padding].join('|'); });
