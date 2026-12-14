@@ -6,7 +6,7 @@
 // export, and the source is the record (app/record/index.mjs, openRecord), which reads Notion and saves each change
 // behind. app/start.mjs hands it over.
 import { duration, easing, focusSoon, icon, logo, logoLabel } from '../vendor/kit/lib/page.mjs';
-import { toast } from '../vendor/kit/components/toast/behaviour.js';
+import { toast as kitToast } from '../vendor/kit/components/toast/behaviour.js';
 import { DAY_END, DAY_START, addDays, busyMinutes, dayLong, dayShort, daysApart, earlierPages, fit, hm, isWorkday, keyOf as dayKey, nextWorkday, parseSnooze, span, whenText, workdayFrom } from './days.mjs';
 import { FOCUS, IMPACT, LEVELS, shelfFit, waited } from './signals.mjs';
 import { RANGES, STATES, bundled, closedIn, marksOf, progressOf, rangeOf, startOf, unitFor } from './progress.mjs';
@@ -17,6 +17,8 @@ import * as edit from './changes.mjs';
 import { bareUrl, briefOf, shortUrl, webUrl } from './text.mjs';
 import { GROUPS, LISTS, NAME, PRI, RS, byDay as dayOrder, dayOf as dayOfTodo, focusKey, groupsOf, inWalk, listControls, live, oldFolds, onToday as isOnToday, overdue, partOf, readyOf, scopeOf, stateOf } from './groups.mjs';
 import { PUP_ICON, MARK_DEFS, SCENE_DEFS } from '../pup/scene-defs.gen.mjs';
+/** The kit's toast, with Dismiss on every error: an error stays until it is answered, so the person can always put it away. */
+const toast = (message, options = {}) => kitToast(message, options.tone === 'error' && !options.cancel ? { ...options, cancel: { label: 'Dismiss' } } : options);
 
 /** The page, started on `SRC`, the source (app/record/index.mjs). Called once. (The body is not indented: it holds
  * template literals that span lines, whose text indenting would change.) */
@@ -3354,8 +3356,9 @@ function keepFocus(draw) {
 /** A redraw that waits until the person is done typing or choosing (one at a time, however often it is asked for). */
 let freeTimer = 0;
 const renderFree = () => { clearTimeout(freeTimer); if (busy()) freeTimer = setTimeout(renderFree, 500); else keepFocus(render); };
-// A message from the source, by its id when it has one (a later one with the same id takes its place): an error stays,
-// with Retry when there is something to try again; a note stays until it is answered; "ok" is a passing success.
+// A message from the source, by its id when it has one (a later one with the same id takes its place): an error stays
+// until it is dismissed, with Retry when there is something to try again; a note stays until it is answered; "ok" is a
+// passing success.
 const say = (s) => toast(s.title, { tone: s.kind === 'ok' ? 'success' : s.kind === 'error' ? 'error' : undefined, ...(s.id ? { id: s.id } : {}), ...(s.kind === 'note' ? { duration: Infinity } : {}), ...(s.retry ? { action: { label: 'Retry', onAction: s.retry } } : {}) });
 SRC.start({
   adopt: (d) => { adopt(d); renderFree(); },

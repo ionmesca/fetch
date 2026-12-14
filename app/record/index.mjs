@@ -326,7 +326,7 @@ async function mendRows(rows) {
   return out;
 }
 
-let reading = null, readFailed = false, keptTried = false, privateRead = null;
+let reading = null, readFailed = false, saidFailed = false, keptTried = false, privateRead = null;
 // The to-dos done before the window (`past`) change little: read on the first read, on a new day, on Fetch again, and
 // otherwise once an hour; between, the rows of the last read stand.
 const HOUR = 36e5; let pastAt = 0, pastOn = '';
@@ -397,9 +397,12 @@ function read(why) {
         window.dispatchEvent(new CustomEvent('fetch:adopted', { detail: data }));
         const news = twice.filter((k) => !reported.has(k)); news.forEach((k) => reported.add(k));
         if (news.length) app.status({ kind: 'error', title: `Notion holds two agent sessions for ${news.length === 1 ? 'one start' : `${news.length} starts`} of yours. The page shows one; the other can be removed in Notion.` });
+        // a read that failed said so in a toast that stays: a whole read now takes its place with a passing "up to date"
+        if (saidFailed && !stale && !missed.length) { saidFailed = false; app.status({ kind: 'ok', id: 'read', title: 'Notion answered again. Up to date.' }); }
         if (missed.length && !stale) {
           const kept = missed.filter((k) => good[k]), lost = missed.filter((k) => !good[k]), names = (ks) => ks.map((k) => PART[k] || k).join(' and ');
-          app.status({ kind: 'error', title: [kept.length ? `Your ${names(kept)} could not be read from Notion just now. Showing them as read at ${clock(goodAt[kept[0]])}.` : '', lost.length ? `Your ${names(lost)} could not be read from Notion. The rest is up to date.` : ''].filter(Boolean).join(' ') });
+          saidFailed = true;
+          app.status({ kind: 'error', id: 'read', retry: () => { read('refresh'); }, title: [kept.length ? `Your ${names(kept)} could not be read from Notion just now. Showing them as read at ${clock(goodAt[kept[0]])}.` : '', lost.length ? `Your ${names(lost)} could not be read from Notion. The rest is up to date.` : ''].filter(Boolean).join(' ') });
         }
         console.info(`Today: ${stale ? 'showing the last visit' : 'read Notion'} (${why}) in ${Date.now() - began} ms, ${note.calls} calls${note.kept ? ` (${note.kept} kept)` : ''}: ${raw.todos.length} to-dos, ${raw.past?.length ?? 0} done before, ${raw.events?.length ?? 0} events, ${raw.meetings?.length ?? 0} meetings. By list: ${notes.map((n) => `${n.key} ${n.calls} in ${n.ms} ms`).join(', ')}.`);
         if (stale) { attempt--; continue; } // now Notion as it is
@@ -415,7 +418,7 @@ function read(why) {
       else {
         const turned = last.kept === 'updating'; // the copy stays, now with the time it is from
         if (turned) last.kept = 'old';
-        if (why !== 'timer' || turned) app.status({ kind: 'error', title: `${t.title}. Showing what was read before.` });
+        if (why !== 'timer' || turned) { app.status({ kind: 'error', id: 'read', title: `${t.title}. Showing what was read before.`, retry: () => { read('refresh'); } }); saidFailed = true; }
         else app.asOf(); // a failed background read offers Try again without interrupting work
       }
       console.warn('Today: read failed', e?.code, e?.message);

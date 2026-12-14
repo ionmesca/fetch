@@ -487,6 +487,9 @@ Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to
    - How many to-dos were filed to a project this run, when any.
 ````
 
+### 8-28 · page · A failed read's message offers Retry and Dismiss, and goes away by itself once Notion answers again. Every other error message offers Dismiss too
+**Files:** `app.js`
+
 ## Version 7 (draft, alpha)
 
 ### 7-1 · record · Adds Impact to your to-dos, so Track progress can weigh what you finished by how much it mattered

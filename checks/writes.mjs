@@ -624,6 +624,23 @@ const focusOn = (q) => q.evaluate(() => { const a = document.activeElement; retu
   say('… and a reply taken off its day (No time yet) stays off it through a read: no suggested time comes back', off === '' && (await q.locator(`.col .blk[data-id="${B.id}"]`).count()) === 0 && (await q.locator(`.pool .poolrow[data-id="${B.id}"]`).count()) === 1, off);
   await c.close();
 }
+/* a read that fails while the page shows what it read before: its toast offers Retry and Dismiss, and a whole read
+ * after it puts the toast away */
+{
+  const { q, c, on } = await fresh();
+  const toasts = () => q.evaluate(() => [...document.querySelectorAll('ui-toast')].map((t) => `${t.querySelector('ui-toast-title').textContent} [${[...t.querySelectorAll('ui-toast-action:not([hidden]) button, ui-toast-close:not([hidden]) button')].map((x) => x.textContent).join(', ')}]`));
+  const failRead = async () => { await q.evaluate(() => { window.__notionFail = { tool: 'query-data-sources' }; }); await q.locator('#status [data-do="refresh"]').click(); await on(3); };
+  await failRead();
+  const shown = await toasts();
+  await q.locator('ui-toast button', { hasText: 'Dismiss' }).click(); await on(1);
+  const dismissed = await toasts();
+  await failRead();
+  await q.locator('ui-toast button', { hasText: 'Retry' }).click(); await on(3);
+  const back = await toasts(); await on(6);
+  const gone = await toasts();
+  say('a failed read says so with Retry and Dismiss; Dismiss puts it away; Retry reads again and says Notion answered, then leaves', shown.join() === 'Could not reach Notion. Showing what was read before. [Retry, Dismiss]' && !dismissed.length && back.join() === 'Notion answered again. Up to date. []' && !gone.length, JSON.stringify({ shown, dismissed, back, gone }));
+  await c.close();
+}
 console.log(errs.length ? `ERRORS\n${[...new Set(errs)].join('\n')}` : 'no errors logged');
 await browser.close();
 process.exit(fails || errs.length ? 1 : 0);
