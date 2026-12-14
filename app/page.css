@@ -899,6 +899,7 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .imp-g{flex-wrap:wrap}
 .proj-l,.drawer .todo-l{display:flex;align-items:center;gap:var(--ls-space-xs);inline-size:calc(100% + 2 * var(--ls-space-xs));margin-inline:calc(-1 * var(--ls-space-xs));min-block-size:calc(var(--ls-space-xl) + var(--ls-space-s));padding:var(--ls-space-xs);border:0;border-radius:var(--ls-radius-m);background:none;color:var(--ls-neutral-10);font:inherit;text-align:start;cursor:pointer}
 .proj-l:is(:hover,:focus-visible),.drawer .todo-l:is(:hover,:focus-visible){background:var(--ls-quiet)}
+.drawer .todo-l .faces-n{display:none}
 .proj-n{flex:1;min-inline-size:0;display:flex;align-items:center;gap:var(--ls-space-xs);flex-wrap:wrap}
 .proj-n b{font-weight:var(--ls-weight-medium);overflow-wrap:anywhere}
 .proj-l .imp-st{font-size:var(--ls-text-m)}
