@@ -20,7 +20,13 @@ START, END = "<!-- TODAY_CONFIG_START -->", "<!-- TODAY_CONFIG_END -->"
 def main():
     if len(sys.argv) != 4:
         sys.exit(__doc__)
-    template, out, values = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
+    template, out = sys.argv[1], sys.argv[2]
+    try:
+        values = json.loads(sys.argv[3])
+    except ValueError as e:
+        sys.exit(f"stopped: the values are not JSON ({e})")
+    if not isinstance(values, dict):
+        sys.exit("stopped: the values must be a JSON object")
     missing = [k for k in SLOTS if not str(values.get(k, "")).strip()]
     if missing:
         sys.exit("stopped: no value for " + ", ".join(missing))
@@ -37,7 +43,11 @@ def main():
     left = re.findall(r"__[A-Z_]+__", block)
     if left:
         sys.exit("stopped: slots left open: " + ", ".join(left))
-    json.loads(re.search(r"<script[^>]*>(.*?)</script>", block, re.S).group(1))  # the block must still be JSON
+    body = re.search(r"<script[^>]*>(.*?)</script>", block, re.S)
+    try:
+        json.loads(body.group(1) if body else "")  # the block must still be JSON
+    except ValueError as e:
+        sys.exit(f"stopped: the filled block is not JSON any more ({e})")
     parent = os.path.dirname(out)
     if parent:
         os.makedirs(parent, exist_ok=True)
