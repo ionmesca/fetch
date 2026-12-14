@@ -891,13 +891,13 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .imp-g{display:inline-flex;font-size:var(--ls-text-m);padding:var(--ls-space-xxs)}
 .imp-g[data-imp="high"]{border-radius:var(--ls-radius-m);background:color-mix(in srgb,var(--ls-success) 22%,var(--ls-neutral-1));box-shadow:inset 0 calc(-1 * var(--ls-space-xxs)) 0 var(--ls-success)}
 .drawer .todo-l{display:flex;align-items:center;gap:var(--ls-space-xs);inline-size:calc(100% + 2 * var(--ls-space-xs));margin-inline:calc(-1 * var(--ls-space-xs));min-block-size:calc(var(--ls-space-xl) + var(--ls-space-s));padding:var(--ls-space-xs);border:0;border-radius:var(--ls-radius-m);background:none;color:var(--ls-neutral-10);font:inherit;text-align:start;cursor:pointer}
-.drawer .todo-l:is(:hover,:focus-visible){background:var(--ls-quiet)}
+.drawer .todo-l:focus-visible,button.proj-o:focus-visible{background:var(--ls-quiet)}
+@media (hover:hover) and (pointer:fine){.drawer .todo-l:hover,button.proj-o:hover{background:var(--ls-quiet)}}
 .drawer .todo-l .faces-n{display:none}
 .proj-h{display:flex;align-items:center;gap:var(--ls-space-xs);min-block-size:var(--ls-space-xl)}
 .proj-h>.grow{flex:1}
 .proj-o{display:inline-flex;align-items:center;gap:var(--ls-space-xs);flex-wrap:wrap;min-inline-size:0;margin-inline-start:calc(-1 * var(--ls-space-xs));padding:var(--ls-space-xxs) var(--ls-space-xs);border:0;border-radius:var(--ls-radius-m);background:none;color:var(--ls-neutral-10);font:inherit;text-align:start}
 button.proj-o{cursor:pointer}
-button.proj-o:is(:hover,:focus-visible){background:var(--ls-quiet)}
 .proj-o b{font-weight:var(--ls-weight-medium);overflow-wrap:anywhere}
 .proj-h .kb{flex:none}
 .proj-h>[data-icon]{flex:none;color:var(--ls-neutral-8);margin-inline-end:calc(-1 * var(--ls-space-xs))}
