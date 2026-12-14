@@ -119,8 +119,8 @@ quiet fill, bold ink and a check for the selection. Keyboard focus starts there.
 Enter selects and Escape closes. A pointer opens the picker without a focus ring.
 
 Above 960 px, **No time yet** sits to the left of the days. It keeps its own bar, Area, Status and Work type
-pills and sliders for their order, visibility, opening group and sort. A to-do or meeting prep opens on the
-right. When the frame has at least 1,300 px, all three panes stay visible. In less space, the list steps
+pills and sliders for their order, visibility, opening group and sort. A to-do, a meeting, a focus block or an all-day
+entry opens on the right. When the frame has at least 1,300 px, all three panes stay visible. In less space, the list steps
 aside for the detail, then the grid does too at 1,100 px and below. Closing restores the list at its position.
 
 Plan ahead draws meetings grey and the person's focus blocks (`Meetings.Kind = Focus`: focus-time events and events they
@@ -129,6 +129,18 @@ for Track progress's focused days and takes suggested slots. Each day shows its 
 Hover or tap for minutes and the planned count. An unread day says Not read yet. Every earlier Done row opens,
 with a read-only summary when the full to-do has left the two-week window. A day with many meetings at the
 same time can grow wider, with sideways scrolling inside Plan ahead.
+
+### A calendar entry, opened
+
+Press a meeting, a focus block or an all-day badge (decided 14 Dec 2026). It opens in the side panel a to-do opens in,
+the same frame (the bar with Close on top, the body that scrolls, a bar at its foot; on a phone the sheet from the foot
+over a scrim, pulled down to close), with no steps: J and K stay for to-dos. Top to bottom: its kind (Meeting, Focus
+block, All day) with the grid's swatch, its title, its day and time (or All day), how the person answered (Accepted,
+Tentative, Not answered; never on a focus block), Repeats, the people in it with their faces as a to-do shows people (six
+names and "and N more" past eight), who organised it (you, on your own meeting), its prep with Mark read, and the open
+to-dos linked to it under To-dos, each a row that opens that to-do in its place. Open notes and Open meeting sit in the
+bar at its foot when the record has the links. Only what the record holds is shown. Close, Escape, the scrim and a press
+on the same entry put it away, and focus goes back to the entry pressed.
 
 ### Plan sheet
 
@@ -254,7 +266,7 @@ The last item scrolls clear of the tray and the home bar. Walk actions sit above
   itself, the whole width beside hours that stay put: a row of days that swipes sideways and comes to rest on one,
   opening an hour before now. No time yet is a list behind its toggle in the header ("No time yet 12", inked while
   pressed), never over the days. Planning is by tap, not drag: a to-do from the day or from No time yet opens as the
-  sheet Work uses. Tap its plan to open the [plan sheet](#plan-sheet). Nothing drags or stretches on a phone. A meeting or focus block says its time and whole name when tapped. An earlier week is one list, each day's heading (what was done that day)
+  sheet Work uses. Tap its plan to open the [plan sheet](#plan-sheet). Nothing drags or stretches on a phone. A meeting, a focus block or an all-day badge opens as the same sheet; a swipe to another day puts it away. An earlier week is one list, each day's heading (what was done that day)
   over its rows.
 
 Only a list, a card, the day's hours or Track progress scrolls; the page itself never does, so nothing pulls or bounces behind it. A

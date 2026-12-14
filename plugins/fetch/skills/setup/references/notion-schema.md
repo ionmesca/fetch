@@ -150,11 +150,11 @@ Calendar events from 14 days back to 28 days ahead (working-location markers and
 | `All day` | Checkbox | `true` / `false`; `true` for all-day events and for day markers: an invite the person has not answered that lasts four hours or more (a meeting-free day), or an event of eight hours or more with no other attendees. An accepted invite with other attendees is a timed meeting at any length | Automation | All-day header strip above the hour grid |
 | `Kind` | Select | `Meeting`, `Focus`. `Focus` for a focus-time event and for an event the person made with no other attendees that is not a day marker; `Meeting` for every other event. Empty on rows written before it existed, read as `Meeting` | Automation | Calendar draws focus blocks in their own colour; a focus block is no meeting: no `Meeting minutes`, no slot moved off it, no prep |
 | `Attendees` | Multi-select | Canonical full names of other participants | Automation | Meeting moment ("what is open with this person") |
-| `Organizer` | Text | Organizer's name or email | Automation | Fix my calendar (deciding whether event can be moved directly) |
+| `Organizer` | Text | Organizer's name or email | Automation | Fix my calendar (deciding whether event can be moved directly); the meeting's panel in Plan ahead |
 | `RSVP` | Select | `Accepted`, `Tentative`, `Needs action`, `Declined` | Automation | Free-time reckoning (every timed meeting except `Declined` blocks time, an unanswered invite included; day markers and focus blocks take none); Fix my calendar |
-| `Recurring` | Checkbox | `true` / `false` | Automation | Fix my calendar (single occurrence vs series rule) |
-| `Meeting URL` | URL | Video call or calendar event link | Automation | Quick-join from meeting moment |
-| `Notes URL` | URL | Link to the Notion meeting notes/transcript page once recorded | Automation | Post-meeting follow-up and evidence links |
+| `Recurring` | Checkbox | `true` / `false` | Automation | Fix my calendar (single occurrence vs series rule); the meeting's panel in Plan ahead (Repeats) |
+| `Meeting URL` | URL | Video call or calendar event link | Automation | Quick-join from meeting moment and the meeting's panel in Plan ahead (Open meeting) |
+| `Notes URL` | URL | Link to the Notion meeting notes/transcript page once recorded | Automation | Post-meeting follow-up and evidence links; the meeting's panel in Plan ahead (Open notes) |
 | `Prep` | Text | Context-only prep written by the automation (Full: blank-line sections with bare headings `About`, `Read first` as `Label \| https://…`, `What to know`, `Bring`, omitting empty parts; or one plain sentence). Left empty when a linked open to-do carries a Ready `Prep` draft (`Where = Meeting "…"`), kept verbatim when unchanged so the page preserves its read state, and cleared at `End` or when declined, superseded, or obsolete | Automation | Calendar meeting prep panel when no linked `Prep` draft exists; read timestamps live in page-private `prepRead` |
 | `To-dos` | Relation (dual) | Linked rows in `To-dos` (`To-dos.Meeting`) | Automation | Prep cards and open items for a meeting |
 

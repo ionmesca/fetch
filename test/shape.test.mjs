@@ -165,7 +165,8 @@ test('the calendar: fifteen working days, declined and all-day meetings kept apa
   assert.equal(D.days.length + D.ahead.length, 15);
   assert.equal(D.days[0].key, '2026-12-04'); assert.equal(D.days[1].key, '2026-12-07');
   assert.ok(D.days.reduce((a, d) => a + d.meetings.length, 0) > 10);
-  assert.deepEqual(D.days[0].meetings[0], { s: 600, e: 630, at: '10:00', title: 'Stand-up' });
+  const { cal, ...first } = D.days[0].meetings[0];
+  assert.deepEqual(first, { s: 600, e: 630, at: '10:00', title: 'Stand-up' });
   assert.ok(!D.days[1].meetings.some((m) => m.title === 'Customer call'), 'a declined meeting is not on the day');
   assert.deepEqual(D.days.map((d) => d.allDay.length), [0, 0, 1, 0, 0], 'an all-day meeting ends the day before its end date');
   assert.equal(D.readTo, '2026-12-14');
@@ -173,13 +174,27 @@ test('the calendar: fifteen working days, declined and all-day meetings kept apa
 });
 
 test('focus blocks (Meetings.Kind = Focus) are kept apart from meetings: drawn on their day, never meeting time', () => {
-  assert.deepEqual(D.days[0].focus, [{ s: 510, e: 600, at: '08:30', title: 'Focus time' }]);
+  assert.deepEqual(D.days[0].focus.map(({ cal, ...b }) => b), [{ s: 510, e: 600, at: '08:30', title: 'Focus time' }]);
   assert.ok(D.days.every((d) => !d.meetings.some((m) => m.title === 'Focus time')), 'a focus block is no meeting');
   assert.deepEqual(D.days.map((d) => d.focus.length), [1, 0, 1, 0, 1]);
   const met = D.met.find((m) => m.day === '2026-12-04'), plain = toPage({ ...windowed(), meetings: windowed().meetings.filter((r) => r.Kind !== 'Focus') }, { person: PERSON, readAt: '2026-12-04T09:35:00+01:00' }).met.find((m) => m.day === '2026-12-04');
   assert.deepEqual(met, plain, 'focus time leaves the meeting count and the longest free stretch as they were');
   const old = toPage({ ...windowed(), meetings: windowed().meetings.map(({ Kind, ...r }) => r) }, { person: PERSON, readAt: '2026-12-04T09:35:00+01:00' });
   assert.ok(old.days[0].meetings.some((m) => m.title === 'Focus time') && old.days[0].focus.length === 0, 'a row with no Kind, written before it existed, reads as a meeting');
+});
+
+test('every calendar entry carries what its side panel shows, as the record holds it: kind, day, people, organiser, answer, links, open to-dos', () => {
+  const ev = D.days[0].meetings[0].cal;
+  assert.deepEqual(ev, { id: ev.id, day: '2026-12-04', title: 'Stand-up', kind: 'meeting', rsvp: 'Accepted', recurring: true, url: 'https://zoom.us/j/0', notes: null, people: ['Mo', 'Juno'], organizer: 'mo@example.com', todos: [] });
+  assert.match(ev.id, /^[0-9a-f]{32}$/);
+  const focus = D.days[0].focus[0].cal;
+  assert.equal(focus.kind, 'focus'); assert.deepEqual([focus.people, focus.organizer, focus.url], [[], null, null]);
+  const roadmap = D.days.flatMap((d) => d.meetings).find((m) => m.title === 'Roadmap check-in');
+  assert.ok(roadmap.prep && roadmap.cal.todos.length === 1 && roadmap.prep.todos === roadmap.cal.todos, 'a prep\'s to-dos are its meeting\'s');
+  const allDay = D.days.find((d) => d.allDay.length);
+  assert.deepEqual(allDay.allDayEntries.map((e) => [e.title, e.allDay, e.day]), [[allDay.allDay[0], true, allDay.key]], 'an all-day entry, at the same place as its title');
+  const own = toPage({ ...windowed(), meetings: windowed().meetings.map((r) => (r.Title === 'Stand-up' ? { ...r, Organizer: PERSON, 'Notes URL': 'https://www.notion.so/notes', 'Meeting URL': 'http://insecure.example.com' } : r)) }, { person: PERSON, readAt: '2026-12-04T09:35:00+01:00' }).days[0].meetings[0].cal;
+  assert.deepEqual([own.organizer, own.notes, own.url], [true, 'https://www.notion.so/notes', null], 'the person\'s own meeting, and only https links');
 });
 
 test('done newest first, by the instant: the page writes UTC, the automation a local offset', () => {
