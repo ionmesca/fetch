@@ -2,7 +2,7 @@
 // Save draft makes. Nothing here calls a connector.   node --test test/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { draftCall, routeOf, slackLink, subjectOf } from '../app/record/send.mjs';
+import { draftCall, draftNames, routeOf, slackLink, subjectOf } from '../app/record/send.mjs';
 
 const J = (o) => JSON.stringify(o);
 const THREAD = { via: 'slack', conversation: 'CEXAMPLE01', kind: 'public', mode: 'thread', root: '1700000000.000100', outside: false, name: '#charts-squad' };
@@ -129,4 +129,28 @@ test('a Slack route and its Target URL: the permalink must name the same convers
   assert.ok(routeOf(J(POST), 'Reply', at('1700000000.000300')).route, 'a post beside a message in the channel');
   assert.ok(routeOf(J(POST), 'Reply', at('1700000000.000300', '1700000000.000100')).refused, 'a post where the source is inside a thread: post or thread is not sure');
   assert.ok(routeOf(J(DM), 'Nudge', at('1700000000.000300')).refused, 'a DM route under a channel link');
+});
+
+test('a route needs its draft\'s kind: a row whose Kind is empty, or not text, has none', () => {
+  for (const kind of ['', undefined, null, 'Brief']) assert.ok(routeOf(J(THREAD), kind).refused, String(kind));
+});
+
+test('every Slack permalink form is read: a link to the conversation alone, an Enterprise Grid team, a #fragment', () => {
+  assert.deepEqual(slackLink('https://example.slack.com/archives/COTHER0001'), { channel: 'COTHER0001', ts: null, thread: null });
+  assert.deepEqual(slackLink('https://example.slack.com/archives/COTHER0001/'), { channel: 'COTHER0001', ts: null, thread: null });
+  assert.deepEqual(slackLink('https://org.enterprise.slack.com/archives/CEXAMPLE01/p1700000000000200?thread_ts=1700000000.000100&cid=CEXAMPLE01'), { channel: 'CEXAMPLE01', ts: '1700000000.000200', thread: '1700000000.000100' });
+  assert.deepEqual(slackLink('https://example.slack.com/archives/CEXAMPLE01/p1700000000000200?thread_ts=1700000000.000100#top'), { channel: 'CEXAMPLE01', ts: '1700000000.000200', thread: '1700000000.000100' });
+  assert.equal(slackLink('https://example.slack.com/archives/CEXAMPLE01/p1700000000000200#thread_ts=1700000000.000100').thread, null, 'a fragment is not the query');
+  const POST = { ...THREAD, mode: 'post', root: undefined };
+  assert.ok(routeOf(J(THREAD), 'Reply', 'https://example.slack.com/archives/COTHER0001').refused, 'another conversation, linked alone');
+  assert.ok(routeOf(J(POST), 'Reply', 'https://org.enterprise.slack.com/archives/COTHER0001/p1700000000000300').refused, 'another conversation on an Enterprise Grid team');
+  assert.ok(routeOf(J(THREAD), 'Reply', 'https://example.slack.com/archives/CEXAMPLE01').refused, 'the conversation alone never confirms a thread');
+  assert.ok(routeOf(J(POST), 'Reply', 'https://example.slack.com/archives/CEXAMPLE01').route, 'a post to the conversation it links');
+  assert.ok(routeOf(J(POST), 'Reply', 'https://example.slack.com/archives/CEXAMPLE01/p1700000000000300?thread_ts=1700000000.000100#top').refused, 'a post where the source is inside a thread, with a #fragment');
+});
+
+test('a draft tool by either of its spellings, and never another tool', () => {
+  assert.deepEqual(draftNames('slack'), ['slack_send_message_draft', 'send_message_draft']);
+  assert.deepEqual(draftNames('gmail'), ['create_draft', 'gmail_create_draft']);
+  for (const via of ['outlook', 'email', '__proto__', 'constructor', '']) assert.deepEqual(draftNames(via), [], via);
 });

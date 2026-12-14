@@ -10,6 +10,8 @@
 //   window.__notionDelay = { <tool>: ms }             each call to that tool takes that long (Slack's and Gmail's too)
 //   window.__declared = { <server>: [tool] }          what the page's declaration lists (listTools)
 //   window.__sendFail = { code } | { error: true }    the next Slack or Gmail draft fails that way, once
+//   window.__sendBare = true                          a Slack or Gmail draft is answered with its JSON as text only,
+//                                                     no payload (as some connectors answer)
 //   window.__notionLag = ms                           a row created (by the page, or pushed into a table by a check)
 //                                                     is not in what a query returns until ms after (default 60 s)
 //   window.__notionPropLag = [min, max]               a change to a row's properties shows in what a query returns
@@ -166,7 +168,7 @@ async function run(server, tool, input) {
     const f = window.__sendFail; if (f && (!f.tool || f.tool === tool)) { window.__sendFail = null; if (f.error) return { isError: true, content: [{ type: 'text', text: 'invalid_arguments' }] }; throw fail(f.code || 'upstream_error'); }
     if (!(window.__declared || DECLARED)[server]?.includes(tool)) throw fail('not_in_manifest');
     const payload = server === 'Slack' ? { ok: true, channel: input.channel_id } : { id: 'draft-1', threadId: 'thread-1', viewUrl: 'https://mail.google.com/mail/u/0/#drafts?compose=draft-1' };
-    return { payload, content: [{ type: 'text', text: JSON.stringify(payload) }] };
+    return { ...(window.__sendBare ? {} : { payload }), content: [{ type: 'text', text: JSON.stringify(payload) }] };
   }
   if (server !== 'Notion') throw fail('server_not_connected');
   const f = window.__notionFail;

@@ -524,7 +524,7 @@ const destIn = (marks, name, note, url) => `${marks}<b class="dest-n">${esc(name
 /** A message's way there, from its route (send.mjs) or, without one, from where the record says it goes: Slack's
  * channel, thread or person, or an email's addresses (every one, Cc too) and its client. */
 function messageHead(s) {
-  const r = s.route, app = r ? r.via : hostTool(s.url) || (/slack|^#|^dm |^thread in /i.test(s.where) ? 'slack' : /mail|inbox|outlook/i.test(s.where) || s.word === 'email' ? 'gmail' : '');
+  const r = s.route, app = r ? r.via : hostTool(s.url) || (/slack|^#|^dm |^thread in /i.test(s.where) ? 'slack' : /outlook/i.test(s.where) ? 'outlook' : /mail|inbox/i.test(s.where) || s.word === 'email' ? 'gmail' : '');
   if (app === 'slack') {
     const mark = tool('slack'), dm = r ? r.kind === 'dm' : /^dm /i.test(s.where), thread = r ? r.mode === 'thread' : !dm && s.word === 'reply' && /^#|^thread in /i.test(s.where);
     const name = r?.name || s.where.replace(/^(thread in|dm)\s+/i, '') || s.to;
@@ -533,7 +533,7 @@ function messageHead(s) {
     return dest(destIn(`${mark}${glyph}`, name.replace(/^#/, '#'), note, s.url), s.url, { outside: r?.outside, title: `Open in Slack` });
   }
   const client = r?.copyOnly ? r.client : app === 'gmail' || app === 'outlook' ? VIA[app]?.name || 'Outlook' : '';
-  const mark = tool(app === 'outlook' ? 'microsoft-outlook' : app), who = s.to && D.people[s.to] ? face(s.to) : ''; // a face only for someone the directory knows: a doodle beside a venue's address reads as theirs
+  const mark = tool(app), who = s.to && D.people[s.to] ? face(s.to) : ''; // a face only for someone the directory knows: a doodle beside a venue's address reads as theirs
   const name = r ? r.to.join(', ') : s.to && s.to !== 'them' ? s.to : s.where, note = [r?.cc.length ? `Cc ${r.cc.join(', ')}` : !r && s.where !== name ? s.where : '', !mark && client && !/mail|outlook/i.test(s.where) ? client : ''].filter(Boolean).join(' · ');
   return dest(destIn(`${who}${mark}`, name, note, s.url), s.url, { outside: r?.outside, title: client ? `Open in ${client}` : '' });
 }
@@ -564,14 +564,18 @@ function ready(t) {
   const body = e?.status === 'conflict' ? clash(e)
     : editable ? `<div class="draft draft-e"${short}><textarea class="draft-t" data-edit="${esc(id)}" data-prep="${esc(s.prep)}" aria-label="Your ${k} to ${esc(s.to || 'them')}, to edit" spellcheck="true" autocomplete="off">\n${esc(text)}</textarea></div>`
     : `<div class="draft"${short}>${k === 'prep' ? prepText(text) : paras(text, !msg)}</div>`;
-  const fold = long && e?.status !== 'conflict' ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="fold" data-arg="p:${esc(id)}" aria-expanded="${whole}">${whole ? 'Show less' : 'Read full draft'}${icon('chevron-down')}</button>` : '';
-  return `<div class="prep" data-ready="${k}"${msg ? ` data-msg="${esc(id)}"` : ''}>${msg ? messageHead(s) : sheetHead(t, k)}${subjectLine(s)}${body}${fold}${msg ? messageActs(t) : sheetActs(t, k)}</div>`;
+  const fold = long && e?.status !== 'conflict' ? draftFold(id, whole) : '';
+  const editing = editable && e?.status !== 'conflict' && editingNow(s.prep) ? ' data-editing' : '';
+  return `<div class="prep" data-ready="${k}"${msg ? ` data-msg="${esc(id)}"` : ''}${editing}>${msg ? messageHead(s) : sheetHead(t, k)}${subjectLine(s)}${body}${fold}${msg ? messageActs(t) : sheetActs(t, k)}</div>`;
 }
+/** Read full draft, or Show less: a long draft's fold. */
+const draftFold = (id, whole) => `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="fold" data-arg="p:${esc(id)}" aria-expanded="${whole}">${whole ? 'Show less' : 'Read full draft'}${icon('chevron-down')}</button>`;
 /** A changed-elsewhere draft: the person's words and Notion's latest, one above the other, for them to choose. */
 const clash = (e) => `<div class="clash" role="group" aria-label="Changed elsewhere"><p class="clash-h">Changed elsewhere</p><div class="clash-v"><p class="clash-l">Yours</p><p class="clash-x">${esc(e.buf)}</p></div><div class="clash-v"><p class="clash-l">Latest</p><p class="clash-x">${esc(e.latest)}</p></div></div>`;
 /** A card's main action: ink, as wide as the longest label it can take (`also`), so a change of label never moves
  * what is beside it. */
-const mainAct = (label, verb, id, { also = [], lead = false, off = false, words = false, title = '' } = {}) => `<button type="button" class="k-button act-m" data-size="s" data-do="${verb}" data-id="${esc(id)}"${title ? ` title="${esc(title)}"` : ''}${lead ? ' data-lead' : ''}${words ? ' data-needs-words' : ''}${off ? ' disabled' : ''}><span class="swap"><span>${esc(label)}</span>${also.filter((x) => x && x !== label).map((x) => `<span aria-hidden="true">${esc(x)}</span>`).join('')}</span></button>`;
+// `busy`: under way, so pressing it does nothing, but it keeps the focus it has (a disabled button would drop it)
+const mainAct = (label, verb, id, { also = [], lead = false, off = false, busy = false, words = false, title = '' } = {}) => `<button type="button" class="k-button act-m" data-size="s" data-do="${verb}" data-id="${esc(id)}"${title ? ` title="${esc(title)}"` : ''}${lead ? ' data-lead' : ''}${words ? ' data-needs-words' : ''}${off ? ' disabled' : ''}${busy ? ' data-disabled aria-disabled="true"' : ''}><span class="swap"><span>${esc(label)}</span>${also.filter((x) => x && x !== label).map((x) => `<span aria-hidden="true">${esc(x)}</span>`).join('')}</span></button>`;
 const linkAct = (label, url, { lead = false } = {}) => `<a class="k-button act-m" data-size="s" href="${esc(url)}" target="_blank" rel="noopener noreferrer"${lead ? ' data-lead' : ''}>${esc(label)}${icon('arrow-up-right')}</a>`;
 const quietAct = (label, verb, id) => `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="${verb}" data-id="${esc(id)}">${esc(label)}</button>`;
 /** ••• : the other actions a card allows, by their RUN verbs ([verb, label, needs words]). None, no menu. */
@@ -598,7 +602,7 @@ function messageActs(t) {
   const why = d?.why && d.key === key ? d.why : null, saved = d?.ok && d.key === key, earlier = d?.ok && !saved;
   const draftB = (label) => mainAct(label, 'draft', id, { also: all, lead: true, words: true, off: empty, title: account && account.server !== app ? `Save a draft in ${account.server}` : '' });
   let rest, line = '';
-  if (d?.busy) rest = mainAct(d.checking ? 'Checking Notion…' : 'Saving draft…', 'draft', id, { also: all, off: true, lead: true });
+  if (d?.busy) rest = mainAct(d.checking ? 'Checking Notion…' : 'Saving draft…', 'draft', id, { also: all, busy: true, lead: true });
   else if (saved) { line = `Saved in ${app}`; rest = d.url ? `${linkAct('Open draft', d.url, { lead: true })}${quietAct('Mark sent', 'main', id)}` : mainAct('Mark sent', 'main', id, { also: all, lead: true }); rest += moreActs(id, [['copyAgain', s.act, true]], empty); }
   else if (why === 'unsure') { line = DRAFT_SAY.unsure(); rest = linkAct('Open drafts', r.via === 'slack' ? s.url || VIA.slack.drafts : VIA.gmail.drafts, { lead: true }) + moreActs(id, [...copy, ...(canDraft ? [['draft', 'Save draft again', true]] : [])], empty); }
   else if (why && (why === 'policy' || !canDraft)) { line = DRAFT_SAY[why](app); rest = copied ? mainAct('Mark sent', 'main', id, { also: all, lead: true }) + moreActs(id, [['copyAgain', s.act, true]], empty) : mainAct(s.act, 'main', id, { also: all, lead: true, words: true, off: empty }); }
@@ -611,7 +615,7 @@ function messageActs(t) {
 /** How a message's edit stands, said beside its actions (or the line its last draft left). An edit that did not reach
  * Notion is said first, with Try again and Copy my edit; then an edit of a draft a newer one replaced; then an empty
  * draft (with Restore, while the words before are in reach); then saving and saved. */
-function edSay(id, line = '') {
+function edSay(id, line = '', field = false) {
   const t = item(id), e = edOf(t); if (!t) return esc(line);
   const b = (verb, label, prep) => `<button type="button" class="say-b" data-do="${verb}" data-arg="${esc(prep)}" data-id="${esc(id)}">${label}</button>`;
   const mine = (x) => (x.buf !== x.base && x.buf.trim() ? ` · ${b('copyMine', 'Copy my edit', x.prep)}` : '');
@@ -623,7 +627,8 @@ function edSay(id, line = '') {
   const old = t.start.kind === 'message' ? displaced(t) : null;
   if (old) return `Your edit of the earlier draft wasn’t saved${mine(old)}`;
   if (t.start.kind === 'message' && t.start.prep && !wordsOf(t).trim()) return `Add a message${e?.was ? ` · ${b('restore', 'Restore', e.prep)}` : ''}`;
-  const said = { saving: 'Saving…', checking: 'Checking Notion…', saved: 'Saved' }[e?.status];
+  // changed elsewhere, said while the field keeps the focus (both versions show once it lets go)
+  const said = { saving: 'Saving…', checking: 'Checking Notion…', saved: 'Saved', ...(field ? { conflict: 'Changed elsewhere' } : {}) }[e?.status];
   return said ?? esc(line);
 }
 /** An agent's session, as the record has it now: its tool, its state and when it changed, what it was, its result,
@@ -3029,6 +3034,7 @@ async function copy(text) {
 }
 /** The words of a sheet as a toast says they were copied. */
 const COPIED = { prep: 'Prep copied.', decision: 'Decision copied.' };
+const MARKING = new Set(); // to-dos whose Mark sent waits for an edit to reach Notion
 async function main(id) {
   const t = item(id); if (!t) return; // a press on a to-do a read has since taken away
   const s = t.start, text = s.kind === 'message' ? wordsOf(t) : s.copy;
@@ -3039,7 +3045,15 @@ async function main(id) {
     toast(s.kind === 'message' ? `Copied. Paste it in ${s.where}, then mark it sent.` : s.sheet === 'brief' ? `Brief copied. Paste it into ${s.to || 'your agent'}, then mark it started.` : COPIED[s.sheet] || 'Copied.'); return;
   }
   // a closed to-do's card offers its draft too: marking it sent or started is not held to open to-dos
-  if (s.kind === 'message') change(id, `Sent. Now waiting on ${s.to}.`, (x) => edit.sent(x), 'success', () => true);
+  if (s.kind === 'message') {
+    // marked for the words copied: an edit of them still on its way to Notion is saved first, or nothing is marked
+    // (the card says why, with Try again); the draft is marked used only for the words Notion then holds
+    if (MARKING.has(id)) return;
+    MARKING.add(id);
+    try { if (s.prep && ED.has(s.prep) && !(await flushEdit(s.prep))) return; } finally { MARKING.delete(id); }
+    const now = item(id); if (!now || now.start.kind !== 'message' || now.start.prep !== s.prep || !credited(now)) { renderFree(); return; }
+    change(id, `Sent. Now waiting on ${now.start.to}.`, (x) => edit.sent(x), 'success', () => true);
+  }
   else change(id, 'Started. It is in flight.', edit.started, 'success', () => true);
 }
 /** Start in agent, from the bar at a to-do's foot when no brief is ready: the first press copies the to-do for an
@@ -3079,7 +3093,7 @@ function paint(id) {
   const empty = t.start.kind === 'message' && !wordsOf(t).trim();
   for (const box of document.querySelectorAll(`.prep[data-msg="${CSS.escape(id)}"]`)) {
     for (const b of box.querySelectorAll('[data-needs-words]')) b.toggleAttribute('disabled', empty);
-    const say = box.querySelector('.prep-say'); if (say) say.innerHTML = edSay(id, say.dataset.line || '');
+    const say = box.querySelector('.prep-say'); if (say) say.innerHTML = edSay(id, say.dataset.line || '', !!box.querySelector('.draft-t'));
   }
 }
 /** A field as tall as its words, where the browser cannot size it itself (field-sizing). */
@@ -3130,14 +3144,48 @@ async function flushEdit(prep) {
   }
   return false;
 }
+// While a message's field has the focus, or the focus went on from it to Done or a word of its edit line, its card shows
+// Done in place of its actions (data-editing), across a redraw too, until the focus leaves those three.
+const EDIT_ZONE = '.draft-t, .acts-edit [data-do], .prep-say .say-b';
+/** Whether the focus is in the edit of the draft `prep` (its Prepared row) now. */
+const editingNow = (prep) => { const z = document.activeElement?.closest?.(EDIT_ZONE), box = z?.closest('.prep[data-msg]'); return !!box && (z.matches('.draft-t') || box.hasAttribute('data-editing')) && box.querySelector('.draft-t')?.dataset.prep === prep; };
+function leaveEdit() { for (const b of document.querySelectorAll('.prep[data-editing]')) b.removeAttribute('data-editing'); }
 document.addEventListener('focusin', (e) => {
+  const z = e.target.closest?.(EDIT_ZONE), box = z?.closest('.prep[data-msg]');
+  if (z && box && (z.matches('.draft-t') || box.hasAttribute('data-editing'))) box.setAttribute('data-editing', '');
   const el = e.target.closest?.('.draft-t'); if (!el) return;
   const id = el.dataset.edit, prep = el.dataset.prep, t = item(id), ed = ED.get(prep);
-  if (t && t.start.prep === prep && (!ed || (['idle', 'saved'].includes(ed.status) && ed.sure !== false))) ED.set(prep, { todo: id, prep, base: t.start.text, buf: el.value, status: 'idle', was: ed?.was || '', checks: 0 });
+  // the edit starts from the words the field shows (as drawn): when a read brought newer ones while the card waited to
+  // be drawn again, an edit of the shown words is checked against those, and Notion's newer words are a conflict
+  if (t && t.start.prep === prep && (!ed || (['idle', 'saved'].includes(ed.status) && ed.sure !== false))) ED.set(prep, { todo: id, prep, base: el.defaultValue, buf: el.value, status: 'idle', was: ed?.was || '', checks: 0 });
   if (t && ED.get(prep)) ED.get(prep).drawn = copyKey(t); // the words the card's actions were drawn for
-  // a long draft folded to its first lines opens whole while it is edited
-  const box = el.closest('.draft'); if (box?.hasAttribute('data-short')) { box.removeAttribute('data-short'); S.open[`p:${id}`] = true; }
+  // a long draft folded to its first lines opens whole while it is edited, and its fold says so
+  const box2 = el.closest('.draft');
+  if (box2?.hasAttribute('data-short')) { box2.removeAttribute('data-short'); S.open[`p:${id}`] = true; const fb = el.closest('.prep')?.querySelector('[data-do="fold"]'); if (fb) fb.outerHTML = draftFold(id, true); }
 });
+// the focus leaves the field, Done and the edit line for anywhere else: the card's actions are back
+document.addEventListener('focusout', (e) => {
+  if (!e.target.closest?.(EDIT_ZONE) || !e.target.closest('.prep[data-editing]')) return;
+  const to = e.relatedTarget;
+  if (to?.closest?.(EDIT_ZONE) && to.closest('.prep') === e.target.closest('.prep')) return;
+  leaveEdit();
+});
+// a press of Done or a word of the edit line while the field has the focus keeps it there: the footer does not change
+// under the pointer before the press lands
+document.addEventListener('mousedown', (e) => { if (e.button === 0 && e.target.closest?.('.acts-edit [data-do], .prep-say .say-b') && document.activeElement?.matches?.('.draft-t')) e.preventDefault(); });
+/** After an action in a message's card that takes its own control away: the focus goes to the card's main action
+ * (or, `field`, to its words), when the keyboard or that card had it. */
+function focusCard(id, field = false) {
+  if (!field) leaveEdit();
+  requestAnimationFrame(() => {
+    const box = $('card')?.querySelector(`.prep[data-msg="${CSS.escape(id)}"]`); if (!box) return;
+    const a = document.activeElement; if (a && a !== document.body && !box.contains(a)) return;
+    const seen = (sel) => [...box.querySelectorAll(sel)].find((el) => !el.disabled && (el.checkVisibility?.() ?? el.offsetParent !== null));
+    const to = field ? seen('.draft-t') || seen('.acts-rest .k-button') : seen('.acts-rest .k-button') || seen('.draft-t');
+    to?.focus({ preventScroll: true });
+  });
+}
+const sayFocused = () => !!document.activeElement?.closest?.('.prep-say');
 document.addEventListener('input', (e) => {
   const el = e.target.closest?.('.draft-t'); if (!el) return;
   const ed = ED.get(el.dataset.prep); if (!ed) return;
@@ -3158,7 +3206,7 @@ document.addEventListener('focusout', (e) => {
   if (ed?.status === 'dirty') saveEdit(ed.prep);
   if (ed && t && (ed.drawn !== copyKey(t) || t.start.prep !== ed.prep)) setTimeout(renderFree, 0);
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && e.target.matches?.('.draft-t')) { e.preventDefault(); e.target.blur(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && e.target.matches?.('.draft-t')) { e.preventDefault(); const id = e.target.dataset.edit; e.target.blur(); focusCard(id); } });
 /** Restore: the words the field held before it was emptied, back in it, and kept. */
 function restoreWords(prep) {
   const e = ED.get(prep); if (!e?.was || item(e.todo)?.start.prep !== prep) return;
@@ -3306,11 +3354,14 @@ const RUN = {
   // the panel's own lists (pf, pl, pn) open whole; the others a page more
   more: (a) => { const mine = { pf: '.dr-todos .todo-ls>li', pl: '.dr-points .rels>li', pn: '.dr-group:last-child .todo-ls>li' }[a], had = mine ? document.querySelectorAll(`#pr-folder ${mine}`).length : 0; S.more[a] = mine ? Infinity : shown(a) + PAGE; render(); if (mine && keyed()) focusSoon(`#pr-folder ${mine}:nth-child(${had}) :is(a,button)`); },
   draft: (a, id) => saveDraft(id), copyAgain: (a, id) => { S.copied[id] = null; main(id); },
-  editDone: (a, id) => { document.activeElement?.blur?.(); focusSoon(`#card .prep[data-msg="${CSS.escape(id)}"] .acts-rest .k-button`); },
-  editAgain: (a) => { const e = ED.get(a); if (e) e.checks = 0; saveEdit(a); }, copyMine: (a) => copyMine(a), restore: (a) => restoreWords(a),
+  editDone: (a, id) => { document.activeElement?.blur?.(); focusCard(id); },
+  // a word of the edit line pressed from the keyboard goes away with the line: the focus goes on in the card
+  editAgain: (a, id) => { const k = sayFocused(), e = ED.get(a); if (e) e.checks = 0; saveEdit(a); if (k) focusCard(id); },
+  copyMine: (a, id) => { const k = sayFocused(); copyMine(a); if (k) focusCard(id); },
+  restore: (a, id) => { const k = sayFocused(); restoreWords(a); if (k) focusCard(id, true); },
   // a conflict is settled on the draft the card shows, and only while it still shows it
-  useLatest: (a, id) => { const t = item(id), e = edOf(t); if (!e || e.status !== 'conflict') return; ED.delete(e.prep); t.start.text = e.latest; render(); focusSoon(`#card .prep[data-msg="${CSS.escape(id)}"] .acts-rest .k-button`); },
-  keepMine: (a, id) => { const e = edOf(item(id)); if (!e || e.status !== 'conflict') return; Object.assign(e, { base: e.latest, status: 'dirty', latest: null }); render(); saveEdit(e.prep); },
+  useLatest: (a, id) => { const t = item(id), e = edOf(t); if (!e || e.status !== 'conflict') return; ED.delete(e.prep); t.start.text = e.latest; render(); focusCard(id); },
+  keepMine: (a, id) => { const e = edOf(item(id)); if (!e || e.status !== 'conflict') return; Object.assign(e, { base: e.latest, status: 'dirty', latest: null }); render(); saveEdit(e.prep); focusCard(id); },
   kids: (a, id) => { S.kids[id] = !S.kids[id]; render(); },
   onToday: (a, id) => { const t = item(id); if (!t || !canPick(t)) return; const card = !!document.activeElement?.closest?.('#card'); HAND = [...todayIds().filter((x) => x !== id), id]; PICK.add(id); keepToday(); toast('On today, last in your order'); render(); todayFocus(id, card ? '#card [data-do="offToday"]' : `[data-menu="order:${CSS.escape(id)}"]`); },
   offToday: (a, id) => { const card = !!document.activeElement?.closest?.('#card'); PICK.delete(id); HAND = HAND.filter((x) => x !== id); keepToday(); render(); todayFocus(id, card ? '#card [data-do="onToday"]' : `.row-t[data-id="${CSS.escape(id)}"]`); },
@@ -3578,12 +3629,12 @@ const busy = () => !!(document.activeElement?.closest?.('input, textarea, [conte
  * opens, where it links to. Null for one with no name of its own. */
 function nameOf(el) {
   const d = el.dataset, q = (v) => CSS.escape(v), fold = el.closest('ui-collapsible-trigger') && el.closest('ui-collapsible[data-fold]'), menu = el.closest('ui-menu[data-for]');
-  if (el.id) return `#${q(el.id)}`;
+  if (el.id && !/^ui-sdk-/.test(el.id)) return `#${q(el.id)}`; // an id the UI SDK gave (a menu's trigger) is new on every draw
   if (d.do) return `[data-do="${d.do}"]${d.arg ? `[data-arg="${q(d.arg)}"]` : ''}${d.id ? `[data-id="${q(d.id)}"]` : ''}`;
   if (fold) return `ui-collapsible[data-fold="${fold.dataset.fold}"][data-key="${q(fold.dataset.key)}"] ui-collapsible-trigger button`;
   if (d.menu) return `[data-menu="${q(d.menu)}"]`;
   if (d.snoozeFor) return `[data-snooze-for="${q(d.snoozeFor)}"]`;
-  if (menu) return `ui-menu[data-for="${q(menu.dataset.for)}"] ui-menu-trigger button`;
+  if (menu) return `ui-menu[data-for="${q(menu.dataset.for)}"]${menu.matches('.prep-more') ? '.prep-more' : ':not(.prep-more)'} ui-menu-trigger button`;
   if (el.matches('a[href]')) return `a[href="${q(el.getAttribute('href'))}"]`;
   return el.matches('.split-h, .glance-trigger') ? `.${el.classList[0]}` : null;
 }
@@ -3595,12 +3646,15 @@ function nameOf(el) {
 function keepFocus(draw) {
   const el = keyed() ? document.activeElement : null, box = el?.closest?.('#view, #nav');
   if (!box) return draw();
-  const name = nameOf(el), inCard = !!el.closest('#card'), row = el.closest('.row'), tipWas = !!tipFor;
+  const name = nameOf(el), inCard = !!el.closest('#card'), row = el.closest('.row'), tipWas = !!tipFor, msg = el.closest('#card .prep[data-msg]')?.dataset.msg;
   const near = row && [row.nextElementSibling, row.previousElementSibling].find((r) => r?.matches('.row'))?.querySelector('.row-t')?.dataset.id;
   const place = name || !el.matches('[data-mark]') ? -1 : [...box.querySelectorAll('[data-mark]')].indexOf(el);
   draw();
   if (document.activeElement && document.activeElement !== document.body) return; // it was not replaced
-  const to = (name && ((inCard && $('card')?.querySelector(name)) || box.querySelector(name))) || box.querySelectorAll('[data-mark]')[place] ||
+  const seen = (el2) => (el2 && (el2.checkVisibility?.() ?? el2.offsetParent !== null) ? el2 : null);
+  const inMsg = (sel) => msg && [...($('card')?.querySelectorAll(`.prep[data-msg="${CSS.escape(msg)}"] ${sel}`) || [])].find((x) => !x.disabled && seen(x));
+  const ownAct = inMsg('.acts-rest .k-button') || inMsg('.draft-t'); // a message card's control the redraw took away: its main action, else its words
+  const to = (name && seen((inCard && $('card')?.querySelector(name)) || box.querySelector(name))) || box.querySelectorAll('[data-mark]')[place] || ownAct ||
     (near && document.querySelector(`#view .row-t[data-id="${CSS.escape(near)}"]`)) || (inCard && $('card-title')) || document.querySelector('#view h1');
   if (!to) return;
   if (to.matches('h1')) to.tabIndex = -1;

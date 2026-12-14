@@ -28,6 +28,13 @@ const PROVIDERS = ['slack', 'gmail', 'outlook', 'email'], SLACK_KINDS = ['dm', '
 /** The draft tools the page may call: one per app, and only these (a page config may name the server, never another
  * tool). */
 export const DRAFT_TOOLS = { slack: 'slack_send_message_draft', gmail: 'create_draft' };
+/** The names a connector may give an app's draft tool: as written in DRAFT_TOOLS, or the same with the app's name and
+ * `_` added in front or taken away (`create_draft` or `gmail_create_draft`; `slack_send_message_draft` or
+ * `send_message_draft`), as Notion's connector names its tools with `notion-` or without. Never another tool. */
+export function draftNames(via) {
+  const name = Object.prototype.hasOwnProperty.call(DRAFT_TOOLS, via) ? DRAFT_TOOLS[via] : null, pre = `${via}_`;
+  return name ? [name, name.startsWith(pre) ? name.slice(pre.length) : pre + name] : [];
+}
 
 const KEYS = {
   slack: ['v', 'via', 'conversation', 'kind', 'mode', 'root', 'outside', 'name'],
@@ -60,8 +67,7 @@ function read(sendTo, kind, target) {
   const extra = Object.keys(o).find((k) => !keys.includes(k)); // '' and __proto__ too
   if (extra != null) return no(`unknown key ${JSON.stringify(extra)}`);
   if (typeof o.outside !== 'boolean') return no('outside');
-  if (!str(kind)) return no('kind');
-  if (kind && !/^(reply|nudge|email)$/i.test(kind)) return no(`a ${kind} has no route`);
+  if (!str(kind) || !/^(reply|nudge|email)$/i.test(kind)) return no(kind ? `a ${kind} has no route` : 'kind');
   const email = /^email$/i.test(kind);
   if (via === 'slack') {
     if (email) return no('an email with a Slack route');
@@ -86,12 +92,14 @@ function read(sendTo, kind, target) {
   return { route: { via, mode: o.mode, to, cc, subject: o.subject, message: o.mode === 'reply' ? o.message : null, thread: o.mode === 'reply' ? o.thread : null, outside: o.outside } };
 }
 /** A Slack permalink's conversation, message and thread (`https://<team>.slack.com/archives/C…/p<16 digits>`, with
- * `thread_ts` for a message inside a thread). Null for any other link. */
+ * `thread_ts` for a message inside a thread; an Enterprise Grid team's `<team>.enterprise.slack.com` too). A link to
+ * the conversation alone (`/archives/C…`) names no message and no thread (ts and thread null), so it never confirms a
+ * thread. Null for any other link. */
 export function slackLink(url) {
-  const m = /^https:\/\/[a-z0-9-]+\.slack\.com\/archives\/([CDG][A-Z0-9]{8,})\/p(\d{10})(\d{6})(?:[?#](.*))?$/i.exec(str(url) ? url.trim() : '');
+  const m = /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)*\.slack\.com\/archives\/([CDG][A-Z0-9]{8,})(?:\/p(\d{10})(\d{6}))?\/?(?:\?([^#]*))?(?:#.*)?$/i.exec(str(url) ? url.trim() : '');
   if (!m) return null;
-  const thread = /(?:^|&)thread_ts=(\d{10}\.\d{6})(?:&|$)/.exec(m[4] || '')?.[1] || null;
-  return { channel: m[1], ts: `${m[2]}.${m[3]}`, thread };
+  const thread = m[2] ? /(?:^|&)thread_ts=(\d{10}\.\d{6})(?:&|$)/.exec(m[4] || '')?.[1] || null : null;
+  return { channel: m[1], ts: m[2] ? `${m[2]}.${m[3]}` : null, thread };
 }
 
 /** An email's subject as it shows and is saved: its own for a new email; for a reply, "Re: " and its thread's. */

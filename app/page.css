@@ -335,11 +335,12 @@ dialog.planner{--gap:var(--ls-space-m);--width:calc(9 * var(--ls-space-xxl));pos
 .clash-l{font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9)}
 .clash-x{white-space:pre-wrap;overflow-wrap:anywhere;text-wrap:pretty}
 /* A card's footer: one main action (ink), a second at most, ••• for the rest; how an edit or a draft stands beside
-   them, in the same row. While the words are edited, Done takes the actions' place. */
+   them, in the same row. While the words are edited (the focus in the field, or gone on from it to Done or the edit
+   line: data-editing), Done takes the actions' place. */
 .acts-rest,.acts-edit{display:contents}
 .acts-edit{display:none}
-.prep:has(.draft-t:focus) .acts-rest{display:none}
-.prep:has(.draft-t:focus) .acts-edit{display:contents}
+.prep[data-editing] .acts-rest,.prep:has(.draft-t:focus) .acts-rest{display:none}
+.prep[data-editing] .acts-edit,.prep:has(.draft-t:focus) .acts-edit{display:contents}
 .prep-say{font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9);text-wrap:pretty}
 .prep-say:empty{display:none}
 .say-b{padding:0;border:0;background:none;color:var(--ls-neutral-10);font:inherit;font-weight:var(--ls-weight-medium);text-decoration-line:underline;text-decoration-color:var(--ls-neutral-6);text-underline-offset:var(--ls-space-xxs);cursor:pointer}

@@ -172,10 +172,15 @@ reads top to bottom as the story so far (the Briefing, chosen on 12 Dec 2026 fro
   (Mark read beside it for a meeting's), a decision Copy decision. The page never sends.
 - **A message's words are its field.** A click or Tab puts the cursor in them where they are read: same face, size,
   line height and place; a hover lights a surface behind them, the focus rings them, and a long draft opens whole.
-  While they are edited the actions give way to Done and how the edit stands (Saving…, Saved, Couldn't save · Try
+  While they are edited (the focus in them, or gone on from them to Done or the edit line) the actions give way to Done
+  and how the edit stands (Saving…, Saved, Changed elsewhere while the field keeps the focus, Couldn't save · Try
   again · Copy my edit, No longer ready in Notion, and Checking Notion… while Notion's words may be formatting and were
   edited moments ago; it checks again by itself and ends saved, changed elsewhere or, after a few tries, Couldn't check
-  Notion · Try again). A pause or leaving the field keeps them in Notion exactly as typed, a space at the end too. An edit that did not reach Notion is said before anything else. An emptied draft stays
+  Notion · Try again). A press on Done or the edit line leaves the focus where it is until the press lands, so nothing
+  moves under the pointer; Done, Escape and an action that takes its own button away hand the focus to the card's
+  main action (Restore, to the words). The edit starts from the words the field shows: newer words a read brought
+  while the card waited to be drawn again are changed elsewhere, never written over. Mark sent waits for an edit
+  still on its way to Notion. A pause or leaving the field keeps them in Notion exactly as typed, a space at the end too. An edit that did not reach Notion is said before anything else. An emptied draft stays
   empty and says Add a message · Restore (the words before, back); Copy and Save draft wait for words. An edit
   belongs to its draft: a newer draft that replaces it starts clean, and the card says Your edit of the earlier draft
   wasn't saved · Copy my edit. When Notion's words changed since the

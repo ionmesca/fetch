@@ -134,7 +134,7 @@ say('… nothing is written while the person is still typing', !(await page.eval
 await run(1500); calls = await sent(from);
 let edited = calls.filter((c) => c.tool === 'notion-update-page' && venue.includes(c.input.page_id) && c.input.properties?.Text != null);
 say('… a pause keeps the words in Notion in one write, byte for byte (no line break added or lost)', edited.length === 1 && edited[0].input.properties.Text === `${words0}\nSee you then!`, JSON.stringify(edited.map((c) => c.input.properties.Text)));
-say('… and says Saving…, then Saved, beside Done', /Saved/.test(await sayLine()));
+say('… and says Saved, beside Done (Saving… while a write is under way: the review of b315a28, 13, below)', (await sayLine()) === 'Saved' && (await page.locator('#card .prep [data-do="editDone"]').isVisible()));
 await unfocus();
 // emptied on purpose: Copy and Save draft wait for words; the empty draft is kept, never the old words back
 from = await mark();
@@ -835,6 +835,137 @@ const focusOn = (q) => q.evaluate(() => { const a = document.activeElement; retu
   await q.locator('.nav-i', { hasText: 'Plan ahead' }).click(); await q.waitForTimeout(200);
   say('… and a reply taken off its day (No time yet) stays off it through a read: no suggested time comes back', off === '' && (await q.locator(`.col .blk[data-id="${B.id}"]`).count()) === 0 && (await q.locator(`.pool .poolrow[data-id="${B.id}"]`).count()) === 1, off);
   await c.close();
+}
+/* the review of b315a28 (PR 9): a message's field, its footer and the focus; each check here failed on that build */
+{
+  const PREP = (q) => q.evaluate(() => Object.keys(window.__notionRows)[1]);
+  const draftOf = async (q, title) => { const t = (await dataOf(q)).items.find((x) => x.title === title); const prep = await q.evaluate(([u, k]) => window.__notionRows[k].find((r) => r.State === 'Ready' && JSON.parse(r['To-do'] || '[]')[0] === u)?.url, [t.n.url, await PREP(q)]); return { id: t.id, prep }; };
+  const setQ = async (q, u, p) => q.evaluate(([x, v, k]) => Object.assign(window.__notionRows[k].find((r) => r.url === x), v), [u, p, await PREP(q)]);
+  const textQ = async (q, u) => q.evaluate(([x, k]) => window.__notionRows[k].find((r) => r.url === x)?.Text, [u, await PREP(q)]);
+  const stateQ = async (q, u) => q.evaluate(([x, k]) => window.__notionRows[k].find((r) => r.url === x)?.State, [u, await PREP(q)]);
+  const field = (q) => q.locator('#card .prep[data-msg] .draft-t');
+  const atEnd = async (q) => { await field(q).click(); await field(q).evaluate((el) => el.setSelectionRange(el.value.length, el.value.length)); };
+  const sayQ = (q) => q.locator('#card .prep-say').first().textContent().then((x) => x.trim()).catch(() => '');
+  const active = (q) => q.evaluate(() => { const a = document.activeElement; return !a || a === document.body ? 'BODY' : `${a.dataset.do || a.className || a.tagName}${a.closest('#card .prep[data-msg]') ? '@prep' : a.closest('#card') ? '@card' : ''}${a.closest('.acts-rest') ? '@rest' : ''}${a.closest('.prep-more') ? '@more' : ''}`; });
+  const visible = (q, sel) => q.locator(sel).first().evaluate((el) => el.checkVisibility()).catch(() => false);
+  const SAM = 'Nudge Sam about the hiring brief', JUNO = 'Answer Juno about the chart colours', LEA = 'Reply to Lea on the onboarding copy', VENUE = 'Book the table for the birthday dinner';
+
+  // 1. a read brings newer words while a popover keeps the card from being drawn again; the person clicks into the
+  // words they still see and edits them: Changed elsewhere, never a silent write over the newer words
+  {
+    const { q, c } = await fresh(); const { id, prep } = await draftOf(q, SAM); await rowIn(q, id);
+    const shown = await field(q).inputValue();
+    await q.locator('#card [data-snooze-for]').click(); await q.waitForTimeout(150);
+    await setQ(q, prep, { Text: 'AGENT REWRITE: Sam, the brief is due Monday.' }); await tick(q, 21e3); await readIn(q);
+    await q.keyboard.press('Escape'); await q.waitForTimeout(100);
+    const stale = (await field(q).inputValue()) === shown;
+    await atEnd(q); await q.keyboard.type(' Sounds good!'); await q.evaluate(() => document.activeElement?.blur()); await tick(q, 3000);
+    say('review of b315a28, 1: words edited while a newer version waited to be drawn: Changed elsewhere, and Notion keeps the newer words', stale && (await textQ(q, prep)) === 'AGENT REWRITE: Sam, the brief is due Monday.' && (await q.locator('#card .clash').count()) === 1, `${stale} ${JSON.stringify(await textQ(q, prep))}`);
+    await c.close();
+  }
+  // 2. the keyboard and the pointer between the field, Done, the edit line and the card's actions (a fresh card each)
+  const samCard = async () => { const f = await fresh(); const { id } = await draftOf(f.q, SAM); await rowIn(f.q, id); return f; };
+  {
+    const { q, c } = await samCard();
+    await atEnd(q); await q.keyboard.type('!'); await q.keyboard.press('Tab'); await q.waitForTimeout(150);
+    const onDone = await active(q), doneShows = await visible(q, '#card [data-do="editDone"]');
+    await tick(q, 2000); await q.waitForTimeout(100);
+    const stillDone = await active(q);
+    await q.keyboard.press('Enter'); await q.waitForTimeout(150);
+    say('review of b315a28, 2: Tab from the words lands on Done and stays there (a save meanwhile too); Enter on it goes to the card\'s main action', onDone === 'editDone@prep' && doneShows && stillDone === 'editDone@prep' && /^(main|draft)@prep@rest$/.test(await active(q)), `${onDone} ${doneShows} ${stillDone} ${await active(q)}`);
+    await c.close();
+  }
+  {
+    const { q, c } = await samCard();
+    await atEnd(q); await q.keyboard.type('?'); await q.locator('#card [data-do="editDone"]').click({ timeout: 3000 }).catch(() => {}); await q.waitForTimeout(150);
+    say('… a click on Done ends the edit: the card\'s actions are back and the focus is on its main action', /^(main|draft)@prep@rest$/.test(await active(q)) && (await visible(q, '#card .acts-rest .k-button')), await active(q));
+    await c.close();
+  }
+  {
+    const { q, c } = await samCard();
+    await atEnd(q); await q.keyboard.press('Escape'); await q.waitForTimeout(150);
+    say('… Escape in the words goes to the card\'s main action', /^(main|draft)@prep@rest$/.test(await active(q)), await active(q));
+    await c.close();
+  }
+  {
+    const { q, c } = await samCard();
+    const was = await field(q).inputValue();
+    await atEnd(q); await q.keyboard.press('ControlOrMeta+A'); await q.keyboard.press('Backspace'); await q.waitForTimeout(100);
+    await q.locator('#card .prep-say [data-do="restore"]').click({ timeout: 3000 }).catch(() => {}); await q.waitForTimeout(150);
+    say('… Restore clicked while the words have the focus: the first click lands, the words are back, the focus stays in them', (await field(q).inputValue()) === was && (await active(q)) === 'draft-t@prep', `${JSON.stringify((await field(q).inputValue()).slice(0, 20))} ${await active(q)}`);
+    await q.evaluate(() => document.activeElement?.blur()); await tick(q, 3000);
+    await c.close();
+  }
+  {
+    const { q, c } = await fresh(); const { id } = await draftOf(q, JUNO); await rowIn(q, id);
+    await q.evaluate(() => { window.__notionDelay = { slack_send_message_draft: 3000 }; });
+    await q.locator('#card [data-do="draft"]').focus(); await q.keyboard.press('Enter'); await q.waitForTimeout(150);
+    const during = await active(q);
+    await tick(q, 8000); await q.waitForTimeout(150); await q.evaluate(() => { window.__notionDelay = null; });
+    say('review of b315a28, 2: Save draft from the keyboard keeps the focus while it saves, and it goes on to the card\'s main action after', during === 'draft@prep@rest' && /^main@prep@rest$/.test(await active(q)), `${during} ${await active(q)}`);
+    await c.close();
+  }
+  // 5. Mark sent pressed while the words copied are still being saved: the draft is used, for those words
+  {
+    const { q, c } = await fresh(); const { id, prep } = await draftOf(q, SAM); await rowIn(q, id);
+    await q.evaluate(() => { window.__notionDelay = { 'notion-update-page': 2000 }; });
+    await atEnd(q); await q.keyboard.type(' Thanks!'); await q.evaluate(() => document.activeElement?.blur()); await q.waitForTimeout(100);
+    await q.locator('#card .prep [data-lead]').click(); await q.waitForTimeout(150); // Copy nudge
+    await q.locator('#card .prep [data-lead]').click(); await q.waitForTimeout(150); // Mark sent, the edit still saving
+    await tick(q, 20000); await q.evaluate(() => { window.__notionDelay = null; }); await tick(q, 3000);
+    const text = await textQ(q, prep);
+    say('review of b315a28, 5: Mark sent while the edit is still saving: the edit lands, then the draft is used with those words', /Thanks!$/.test(text || '') && (await stateQ(q, prep)) === 'Used' && !/not marked used/.test(await q.locator('ui-toast').allTextContents().then((a) => a.join(' '))), `${await stateQ(q, prep)} ${JSON.stringify(text)}`);
+    await c.close();
+  }
+  // 7. a long draft folded to its first lines opens whole when its words are clicked, and its fold says Show less
+  {
+    const { q, c } = await fresh(); const { id } = await draftOf(q, LEA); await rowIn(q, id);
+    const before = await q.locator('#card [data-do="fold"][data-arg^="p:"]').getAttribute('aria-expanded');
+    await field(q).click(); await q.waitForTimeout(100);
+    const fold = q.locator('#card [data-do="fold"][data-arg^="p:"]');
+    say('review of b315a28, 7: a folded long draft whose words are clicked opens whole, and its fold says Show less, expanded', before === 'false' && (await fold.getAttribute('aria-expanded')) === 'true' && /Show less/.test(await fold.textContent()) && !(await q.locator('#card .draft[data-short]').count()), `${before} ${await fold.getAttribute('aria-expanded')} ${await fold.textContent()}`);
+    await c.close();
+  }
+  // 11. changed elsewhere while the words keep the focus: said at once, not a blank line
+  {
+    const { q, c } = await fresh(); const { id, prep } = await draftOf(q, SAM); await rowIn(q, id);
+    await atEnd(q); await setQ(q, prep, { Text: 'Rewritten by the agent a moment ago.' });
+    await q.keyboard.type(' (mine)'); await tick(q, 2000); await q.waitForTimeout(100);
+    say('review of b315a28, 11: changed elsewhere while the words still have the focus: "Changed elsewhere" beside Done', (await sayQ(q)) === 'Changed elsewhere' && (await active(q)) === 'draft-t@prep', `${JSON.stringify(await sayQ(q))} ${await active(q)}`);
+    await c.close();
+  }
+  // 12. the focus across a redraw: the card's ••• keeps it; a word of the edit line pressed from the keyboard hands it on
+  {
+    const { q, c } = await fresh(); const { id, prep } = await draftOf(q, JUNO); await rowIn(q, id);
+    await q.locator('#card .prep-more ui-menu-trigger button').focus(); await q.keyboard.press('Shift'); await tick(q, 21e3); await readIn(q);
+    say('review of b315a28, 12: a read while the card\'s ••• has the focus: the focus stays on that •••, not the status menu', /@more$/.test(await active(q)), await active(q));
+    await c.close();
+  }
+  {
+    const { q, c } = await fresh(); const { id, prep } = await draftOf(q, JUNO); await rowIn(q, id);
+    await q.evaluate(() => { window.__notionFail = { tool: 'notion-update-page', code: 'upstream_error' }; });
+    await atEnd(q); await q.keyboard.type(' (unsaved)'); await q.keyboard.press('Escape'); await tick(q, 2000); await q.waitForTimeout(100);
+    const line = await sayQ(q);
+    await q.locator('#card .prep-say [data-do="editAgain"]').focus(); await q.keyboard.press('Enter'); await tick(q, 3000); await q.waitForTimeout(150);
+    say('… Try again pressed from the keyboard: the edit saves and the focus goes to the card\'s main action, not the page heading', /^Couldn’t save · Try again/.test(line) && /Copy my edit/.test(line) && /\(unsaved\)$/.test(await textQ(q, prep)) && /^(main|draft)@prep@rest$/.test(await active(q)), `${line} / ${await active(q)}`);
+    await c.close();
+  }
+  // 10. an Outlook email carries Outlook's mark, routed or not; 13. Saving…, then Saved
+  {
+    const { q, c } = await fresh(); const { id, prep } = await draftOf(q, VENUE);
+    await setQ(q, prep, { 'Send to': JSON.stringify({ via: 'outlook', to: ['bookings@example.com'], subject: 'Table for six on Saturday', outside: true }) }); await tick(q, 21e3); await readIn(q); await rowIn(q, id);
+    const routed = await q.locator('#card .dest svg[aria-label]').evaluateAll((l) => l.map((x) => x.getAttribute('aria-label')).join(','));
+    await setQ(q, prep, { 'Send to': null, 'Target URL': null, Where: 'Outlook' }); await tick(q, 21e3); await readIn(q); await rowIn(q, id);
+    const plain = await q.locator('#card .dest svg[aria-label]').evaluateAll((l) => l.map((x) => x.getAttribute('aria-label')).join(','));
+    say('review of b315a28, 10: an Outlook email shows Outlook\'s mark, with a route and without one, never Gmail\'s', /outlook/i.test(routed) && /outlook/i.test(plain) && !/gmail/i.test(routed + plain), `${routed} / ${plain}`);
+    await q.evaluate(() => { window.__notionDelay = { 'notion-update-page': 2000 }; });
+    await atEnd(q); await q.keyboard.type(' See you!'); await tick(q, 2000); await q.waitForTimeout(100);
+    const saving = await sayQ(q);
+    for (let i = 0; i < 8 && (await sayQ(q)) === 'Saving…'; i++) await tick(q, 1000);
+    await q.evaluate(() => { window.__notionDelay = null; });
+    say('review of b315a28, 13: a pause in typing says Saving… while the write is under way, then Saved', saving === 'Saving…' && (await sayQ(q)) === 'Saved', `${saving} / ${await sayQ(q)}`);
+    await c.close();
+  }
 }
 console.log(errs.length ? `ERRORS\n${[...new Set(errs)].join('\n')}` : 'no errors logged');
 await browser.close();

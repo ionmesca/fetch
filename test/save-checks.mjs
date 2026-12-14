@@ -1027,6 +1027,72 @@ const hungBack = async () => { // the first fetch of the draft after a write to 
   ok('edit: A → B never landed, typed back to A: saved without a write, Notion holds A', r1?.why === 'unsure' && r2?.ok === true && row().Text === A && h.calls().length === before, `${JSON.stringify([r1, r2])} ${JSON.stringify(row().Text)}`);
 }
 
+/* ---------- the review of b315a28 (PR 9): each check here fails on that build ---------- */
+/** A read the page takes in, seconds from now (a refresh asked moments after a change may wait for the next). */
+const readSoon = async (h) => { const n = h.adopts.length; for (let i = 0; i < 4 && h.adopts.length === n; i++) await h.refresh(2000); return h.adopts.length > n; };
+{ // 3. Use latest, then a read while the lists still give the words before the other writer's: the card keeps the latest
+  const { h, t, prep, row } = await promptOf(), base = t.start.text;
+  row().Text = 'The agent’s newer words.'; await h.tick(2000);
+  const said = h.src.edit(prep, `${base} Mine.`, base); await h.tick(3000); const r = await said;
+  h.item(t.id).start.text = r.latest; // Use latest
+  const read = await readSoon(h);
+  ok('edit: Use latest, then a read within Notion\'s lag: the card keeps the latest words, never the ones before', read && r?.why === 'conflict' && h.item(t.id)?.start.text === 'The agent’s newer words.', JSON.stringify(h.item(t.id)?.start.text));
+}
+{ // 3. Keep mine, then a read within the lag: the person's words stay
+  const { h, t, prep, row } = await promptOf(), base = t.start.text;
+  row().Text = 'The agent’s newer words.'; await h.tick(2000);
+  const said = h.src.edit(prep, `${base} Mine.`, base); await h.tick(3000); const r = await said;
+  const mine = `${r.latest} Mine.`, kept = h.src.edit(prep, mine, r.latest); await h.tick(3000); const r2 = await kept; h.item(t.id).start.text = mine;
+  const read = await readSoon(h);
+  ok('edit: Keep mine, then a read within Notion\'s lag: the card keeps the person\'s words, never the ones before the conflict', read && r2?.ok === true && row().Text === mine && h.item(t.id)?.start.text === mine, JSON.stringify(h.item(t.id)?.start.text));
+}
+{ // 3. A → B unsure, then C over it, then a read whose lists still give A: the card keeps C
+  const { h, t, prep, row } = await hungBack(), A = t.start.text, B = `${A} One.`, C = `${A} Two.`;
+  h.win.__notionPropLag = [120e3, 120e3];
+  const one = h.src.edit(prep, B, A); await h.tick(60e3); const r1 = await one;
+  const two = h.src.edit(prep, C, A); await h.tick(3000); const r2 = await two; h.item(t.id).start.text = C;
+  const read = await readSoon(h);
+  ok('edit: a save over an unsure one, then a read whose lists still give the words before both: the card keeps the last save', read && r1?.why === 'unsure' && r2?.ok === true && row().Text === C && h.item(t.id)?.start.text === C, `${JSON.stringify([r1, r2])} ${JSON.stringify(h.item(t.id)?.start.text)}`);
+}
+for (const mode of ['fail', 'hang']) { // 4. A → B unsure; C's write refused or unanswered; Try again: B is still the page's own
+  const { h, t, prep, row } = await hungBack(), A = t.start.text, B = `${A} One.`, C = `${A} Two.`;
+  const one = h.src.edit(prep, B, A); await h.tick(60e3); const r1 = await one;
+  h.arm((n) => (n === 1 ? mode : undefined));
+  const two = h.src.edit(prep, C, A); await h.tick(30e3); const r2 = await two; h.disarm();
+  const three = h.src.edit(prep, C, A); await h.tick(3000); const r3 = await three;
+  ok(`edit: A → B unsure, then C's write ${mode === 'fail' ? 'refused' : 'unanswered'}: Try again writes C over B, the page's own words (no false Changed elsewhere)`, r1?.why === 'unsure' && r2?.why === (mode === 'fail' ? 'failed' : 'unsure') && r3?.ok === true && row().Text === C, `${JSON.stringify([r1, r2, r3])} ${JSON.stringify(row().Text)}`);
+}
+{ // 6. A listing that does not answer just before a draft: Save draft is offered again once a later listing answers
+  let down = false;
+  const { h, route, press } = await routed({ listing: async (server, all) => { if (down) throw Object.assign(new Error('Claude did not answer in time'), { code: 'timeout' }); return all(); } });
+  down = true;
+  const said = h.src.deliver(route, press()); await h.tick(3000); const r = await said;
+  const off = h.src.draftable('slack');
+  down = false; await h.tick(31e3); h.src.draftable('slack'); await h.tick(500);
+  ok('draft: a listing that timed out just before a draft: nothing saved, then Save draft is back once a listing answers', r?.why === 'changed' && off == null && h.src.draftable('slack')?.server === 'Slack', `${JSON.stringify(r)} ${JSON.stringify(h.src.draftable('slack'))}`);
+}
+for (const [what, apps, via, want] of [ // 9. a draft tool by its other spelling; 13. a server name with underscores
+  ['Slack\'s draft tool listed as send_message_draft', { Slack: ['send_message_draft'] }, 'slack', ['Slack', 'send_message_draft']],
+  ['Gmail\'s draft tool listed as gmail_create_draft', { Gmail: ['gmail_create_draft'] }, 'gmail', ['Gmail', 'gmail_create_draft']],
+  ['a Gmail that lists only gmail_send_message', { Gmail: ['gmail_send_message'] }, 'gmail', null],
+  ['a Slack server named claude_ai_Slack', { claude_ai_Slack: ['slack_send_message_draft'] }, 'slack', ['claude_ai_Slack', 'slack_send_message_draft']],
+  ['a server named Slackbot is not Slack', { Slackbot: ['slack_send_message_draft'] }, 'slack', null],
+]) {
+  const h = await harness({ apps }); h.src.draftable(via); await h.tick(500); const a = h.src.draftable(via);
+  ok(`draft account: ${what} → ${want ? want.join(' / ') : 'none (Copy only)'}`, want ? a?.server === want[0] && a?.draft === want[1] : a == null, JSON.stringify(a));
+}
+{ // 9. the draft is saved by the spelling the listing gives
+  const { h, route, press } = await routed({ apps: { Slack: ['send_message_draft'], Gmail: ['create_draft'] } });
+  const said = h.src.deliver(route, press()); await h.tick(3000); const r = await said, got = slackCalls(h);
+  ok('draft: saved with the draft tool by the spelling the declaration lists', r?.ok === true && got.length === 1 && got[0].tool === 'send_message_draft', `${JSON.stringify(r)} ${JSON.stringify(got.map((c) => c.tool))}`);
+}
+{ // 13. a connector that answers with its JSON as text only: Open draft still has its link
+  const h = await harness(), t = h.current.items.find((x) => x.start.kind === 'message' && x.start.route?.via === 'gmail');
+  h.src.draftable('gmail'); await h.tick(500); h.win.__sendBare = true;
+  const said = h.src.deliver(t.start.route, { prep: t.start.prep, text: t.start.text, account: h.src.draftable('gmail') }); await h.tick(3000); const r = await said;
+  ok('draft: a connector that answers with JSON text and no payload: the draft\'s link is read from the text', r?.ok === true && /^https:\/\/mail\.google\.com\//.test(r.url || ''), JSON.stringify(r));
+}
+
 /* ---------- part 3: every change that writes more than one row, against each failure ---------- */
 const rows = [];
 for (const a of ACTIONS) {

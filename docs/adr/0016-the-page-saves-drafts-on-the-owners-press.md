@@ -19,7 +19,8 @@ draft Copy only. A `Target URL` alone never makes a route.
 
 ## Consequences
 
-- The page's declaration names the draft tools only (Slack's `slack_send_message_draft`, Gmail's `create_draft`), so
+- The page's declaration names the draft tools only (Slack's `slack_send_message_draft`, Gmail's `create_draft`, each by
+  the spelling the connector lists: with the app's name and `_` in front or without, as Notion's tools take `notion-`), so
   Claude asks the person before the page first uses each, and no send tool is in reach. Save draft shows only when a
   full listing of the declaration shows exactly one server for the app with the draft tool (or the page config names
   that server, which alone may be looked up by name): two accounts that could both be it, a listing that does not

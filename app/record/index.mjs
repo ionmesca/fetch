@@ -81,7 +81,7 @@
 // A save cannot be made conditional on what Notion holds, so between the read and the write a narrow window remains,
 // and a write that answers late, after the page has read it as missing, can still land.
 import { todayKey } from '../days.mjs';
-import { DRAFT_TOOLS, VIA, draftCall, routeOf } from './send.mjs';
+import { VIA, draftCall, draftNames, routeOf } from './send.mjs';
 import { STATUS, actionQuery, clearWake, editText, dsId, https, inputOf, iso, list, lostLink, mendLinks, multi, pageId, queries, rowQuery, statusOf, textOf, toPage, toWrites } from './shape.mjs';
 
 const SERVER = 'Notion', EVERY = 5 * 60e3, QUIET = 8e3, RETURN_COOLDOWN = 20e3;
@@ -896,10 +896,13 @@ async function loadPrivate() {
 // screen until a list read agrees (pinRow), as any write is.
 /** Whether a fetched row is a draft the person can still use: Ready, and not past its Expires at. */
 const usable = (r) => !!r && /^ready$/i.test(r.State || '') && !(r['date:Expires at:start'] && Date.parse(iso(r['date:Expires at:start'])) < Date.now());
-// tried: Prepared row id → the words last written there whose landing no fetch has confirmed (the write or its
-// read-back did not answer, or the read-back could not say yet). Notion may hold them: the next edit of that row may
-// write over them as over its base; any other words there are someone else's (a conflict).
+// tried: Prepared row id → every set of words written there whose landing no fetch has confirmed (the write or its
+// read-back did not answer, or the read-back could not say yet), kept until a fetch settles the row: the words land
+// (saved), or Notion holds someone else's (a conflict), or the draft is gone. Notion may hold any of them: the next edit
+// of that row may write over them as over its base; any other words there are someone else's (a conflict). A later
+// write that fails cleanly takes only its own words out: one that did not answer before may still be what Notion holds.
 const tried = new Map();
+const triedHas = (id, have) => [...(tried.get(id) || [])].some((x) => same(have, x));
 const waitOf = (w) => ({ ok: false, why: 'checking', after: w.wait });
 function edit(prep, text, base) {
   const id = pageId(prep), ds = ctx().ds.prepared; lastChange = Date.now(); rev++;
@@ -910,58 +913,70 @@ function edit(prep, text, base) {
     const w = await wordsIn(id, r, 'Text', ds);
     if (w.wait != null) return waitOf(w);
     if (w.unread) return { ok: false, why: 'unread' };
-    const have = w.text, mine = tried.get(id);
-    if (same(have, text)) { tried.delete(id); if (mine != null) pinText(id, r, base, text); return { ok: true }; }
-    if (!same(have, base) && !(mine != null && same(have, mine))) { tried.delete(id); return { ok: false, why: 'conflict', latest: have }; }
-    const op = editText(id, text);
-    tried.set(id, text);
+    const have = w.text, mine = triedHas(id, have);
+    if (same(have, text)) { const was = tried.has(id); tried.delete(id); if (was) pinText(id, r, base, text); return { ok: true }; }
+    // someone else's words: held on screen as Notion holds them (Use latest shows them), until a list agrees
+    if (!same(have, base) && !mine) { tried.delete(id); pinText(id, r, base, have); return { ok: false, why: 'conflict', latest: have }; }
+    const op = editText(id, text), all = tried.get(id) || new Set(), had = [...all].some((x) => same(x, text));
+    all.add(text); tried.set(id, all);
+    const drop = () => { if (!had) all.delete(text); if (!all.size && tried.get(id) === all) tried.delete(id); };
     try { await call(op.tool, op.input, { write: true }); }
-    catch (e) { const unsure = e?.uncertain || e?.code === 'timeout'; if (!unsure) tried.delete(id); return { ok: false, why: unsure ? 'unsure' : 'failed' }; }
+    catch (e) { const unsure = e?.uncertain || e?.code === 'timeout'; if (!unsure) drop(); return { ok: false, why: unsure ? 'unsure' : 'failed' }; }
     // an answer that looks like success proves nothing: the words count as saved only once a fetch holds them
     let back; try { back = await readRow(id); } catch { return { ok: false, why: 'unsure' }; }
     if (!back) { tried.delete(id); learn('prepared', id, back); return { ok: false, why: 'gone' }; }
     const got = await wordsIn(id, back, 'Text', ds);
     if (got.wait != null) return waitOf(got);
     if (got.unread) return { ok: false, why: 'unsure' };
+    if (!same(got.text, text)) { drop(); return { ok: false, why: 'failed' }; }
     tried.delete(id);
-    if (!same(got.text, text)) return { ok: false, why: 'failed' };
     pinText(id, r, have, text);
     return { ok: true };
   });
 }
-/** The page's words now in Notion: held on screen over the lists' `was` until a list read agrees (pinRow). */
+/** The page's words now in Notion: held on screen until a list read agrees (pinRow), over every version a lagging list
+ * may still give: the one it lists (when a version the page knew of since, `was`, is not it) and `was`. */
 function pinText(id, r, was, text) {
-  const listedRow = listed.prepared?.get(id), before = { ...(listedRow ?? asRow(id, r)), Text: was };
+  const listedRow = listed.prepared?.get(id), p = pins.get(id), known = (v) => p?.versions.some((x) => x && same(x.Text, v));
+  if (listedRow && !same(listedRow.Text, was) && !known(listedRow.Text)) pinRow('prepared', id, listedRow, { ...listedRow, Text: was }, ['Text']);
+  const before = { ...(listedRow ?? asRow(id, r)), Text: was };
   pinRow('prepared', id, before, { ...before, Text: text }, ['Text']); rev++;
 }
 
 /* ---------- a private draft in the person's Slack or Gmail ---------- */
 // The page's only call outside Notion: on the person's press of Save draft, once, never repeated on its own (a call that
 // answers late may still land, and a second would be a second draft). It never sends. Its account is one server that
-// the page's declaration lists with the app's draft tool (send.mjs, DRAFT_TOOLS; never another tool): the one the page
-// config names (`send`: { slack: { server }, gmail: { server } }), else the only server named for the app that a full
-// listing shows with the draft tool. Only a server the config names may be looked up alone (a listing of one server
+// the page's declaration lists with the app's draft tool (send.mjs, DRAFT_TOOLS; never another tool), by either of its
+// spellings (draftNames: a connector may name it with the app's name in front, or without, as Notion's connector does
+// its tools), the one the listing gives: the server the page config names (`send`: { slack: { server }, gmail: {
+// server } }), else the only server named for the app that a full listing shows with the draft tool. Only a server the config names may be looked up alone (a listing of one server
 // cannot say no other could be it). Two that could be it, a full listing that does not answer or a runtime that lists
 // nothing: no account, and Save draft is not offered (Copy is). The account found is asked again just before each
 // draft is saved (deliver).
-const urlOf = (res) => { const p = payloadOf(res); const u = p.viewUrl || p.permalink || p.url; return typeof u === 'string' && /^https:\/\//.test(u) ? u : null; };
+/** The way to the saved draft, from the answer's payload or, when a connector gives none, the JSON of its text. */
+const urlOf = (res) => {
+  const pick = (p) => { const u = p?.viewUrl || p?.permalink || p?.url; return typeof u === 'string' && /^https:\/\//.test(u) ? u : null; };
+  const text = res?.content?.[0]?.text;
+  let inText = null; if (typeof text === 'string') { try { inText = JSON.parse(text); } catch { /* words, not JSON */ } }
+  return (res?.payload != null ? pick(payloadOf(res)) : null) || pick(inText);
+};
 const accounts = {}; // via → { server, draft } or null, once the listing answered
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 /** The account for `via` as the declaration lists it now: { got: { server, draft } | null, again } (`again`: the
  * listing did not answer or listed nothing, so it is worth asking again). */
 async function lookUp(via) {
-  const want = CFG.send?.[via], draft = DRAFT_TOOLS[via];
+  const want = CFG.send?.[via], names = draftNames(via);
   const server = typeof want === 'string' ? want : typeof want?.server === 'string' ? want.server : null;
-  if (want?.draft != null && want.draft !== draft) return { got: null, again: false }; // never another tool
-  const has = (s) => Array.isArray(s?.tools) && s.tools.some((t) => t?.name === draft);
+  if (want?.draft != null && !names.includes(want.draft)) return { got: null, again: false }; // never another tool
+  const draftIn = (s) => (Array.isArray(s?.tools) ? names.find((n) => s.tools.some((t) => t?.name === n)) : undefined), has = (s) => !!draftIn(s);
   const listed = async (...a) => (await bounded(mcp.listTools(...a), LIMIT.read))?.servers || [];
   let all;
   try {
     try { all = await listed(); } catch (e) { if (!server) throw e; all = await listed(server); }
   } catch { return { got: null, again: true }; }
-  const named = new RegExp(`\\b${VIA[via].name}\\b`, 'i');
+  const named = new RegExp(`(?:^|[^a-z0-9])${VIA[via].name}(?:$|[^a-z0-9])`, 'i'); // "Slack", "claude.ai Slack", "claude_ai_Slack"; never "Slackbot"
   const could = server ? all.filter((s) => s.server === server && has(s)) : all.filter((s) => typeof s.server === 'string' && named.test(s.server) && has(s));
-  return { got: could.length === 1 ? { server: could[0].server, draft } : null, again: !all.length };
+  return { got: could.length === 1 ? { server: could[0].server, draft: draftIn(could[0]) } : null, again: !all.length };
 }
 const sameAccount = (a, b) => !!a && !!b && a.server === b.server && a.draft === b.draft;
 /** The account a draft for `via` ('slack' or 'gmail') is saved in: { server, draft }, or null (none, not yet known,
@@ -970,12 +985,14 @@ function draftable(via) {
   if (!hasOwn(VIA, via) || !mcp?.listTools) return null;
   if (hasOwn(accounts, via)) return accounts[via];
   accounts[via] = null; // until the listing answers
-  lookUp(via).then(({ got, again }) => {
-    accounts[via] = got;
-    if (again) setTimeout(() => { delete accounts[via]; }, 30e3);
-    if (got) app?.redraw?.();
-  });
+  lookUp(via).then((found) => { take(via, found); if (found.got) app?.redraw?.(); });
   return null;
+}
+/** What a listing found for `via`, kept; one that did not answer, or listed nothing, is asked again after a while (the
+ * page redraws then, and the next draw asks). */
+function take(via, { got, again }) {
+  accounts[via] = got;
+  if (again) setTimeout(() => { if (accounts[via] === got) { delete accounts[via]; app?.redraw?.(); } }, 30e3);
 }
 /** The press of Save draft, as it was: `snap` = { prep, text, account } (the draft's row, its words, the account its
  * button named), `route` its route. Saved only when, read just now and after the saves before it, the row is still
@@ -1000,8 +1017,8 @@ async function deliver(route, snap) {
   if (why === 'checking') return { ok: false, why, after };
   if (why !== 'ok') return { ok: false, why: why || 'unread' };
   // the account, asked again: a declaration that no longer gives this one (or cannot say) saves nothing
-  const { got } = await lookUp(via);
-  if (!sameAccount(got, snap.account)) { accounts[via] = got; app?.redraw?.(); return { ok: false, why: 'changed' }; }
+  const found = await lookUp(via);
+  if (!sameAccount(found.got, snap.account)) { take(via, found); app?.redraw?.(); return { ok: false, why: 'changed' }; }
   const { input } = draftCall(route, { text: snap.text });
   try {
     const res = await bounded(mcp.callTool(acct.server, acct.draft, input), LIMIT.write);

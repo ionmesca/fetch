@@ -119,7 +119,7 @@ record store other than Notion has no second adapter in sight; `shape.mjs` stays
 | Module | Interface | What it hides |
 | --- | --- | --- |
 | `app/record/index.mjs` | `openRecord(host, config, { directory })` → the page's source: `now()`, `pref`, `setPref`, `seen`, `save(before, after)`, `edit(prep, text, base)`, `draftable(via)`, `deliver(route, snap)`, `refresh()`, `retry()`, `readFailed()`, `start(app)` | Reading (paging, the call cache, side-by-side reads, retries), the save queue and its checks, private prefs, Notion's lag |
-| `app/record/send.mjs` | `routeOf(sendTo, kind, target)`, `slackLink(url)`, `draftCall(route, snapshot)`, `subjectOf(route)`, `VIA`, `DRAFT_TOOLS` | A message draft's route from its `Send to` JSON, refused rather than guessed, and the input of the one draft tool Save draft calls. Pure; `deliver` in index.mjs makes the call, once, and never sends (ADR 0016) |
+| `app/record/send.mjs` | `routeOf(sendTo, kind, target)`, `slackLink(url)`, `draftCall(route, snapshot)`, `subjectOf(route)`, `VIA`, `DRAFT_TOOLS`, `draftNames(via)` | A message draft's route from its `Send to` JSON, refused rather than guessed, and the input of the one draft tool Save draft calls. Pure; `deliver` in index.mjs makes the call, once, and never sends (ADR 0016) |
 | `app/record/shape.mjs` | `queries`, `rowQuery`, `actionQuery`, `inputOf`, `answer`, `toPage`, `toWrites`, `clearWake`, `statusOf`, `STATUS`, `lostLink`, `mendLinks`, and the value writers (`pageId`, `iso`, `list`, `multi`, `dsUrl`, `dsId`) | The schema: which rows the page reads and the SQL for them, rows to page data, a change to the writes that save it. Pure. Its `answer` is what lets the stand-in reply exactly as Notion's SQL would |
 | `app/days.mjs` | day keys, `now()`, `setNow()`, `todayKey()`, and the reckoning (`fit`, `parseSnooze`, `whenText`, `busyMinutes`, `earlierPages`) | Time zones and the clock; every reckoning takes "now" as an argument so it is tested without waiting |
 | `app/sets.mjs` | `palette`, `hash`, `folderOf`, `folder`, `jacket`, `THEMES`, `MOTIF_NAMES`, `PICTURES`, `PLAIN_STICKERS`, `NEUTRAL`, `PLAIN`, `pairOf`, `nameOf`, `folderSet`, `OWN`, `OWN_PICTURES`, `doodle`, `doodleAt`, `doodlePaper`, `DOODLES` | The drawn sets: an area's folder (the picture its sticker or a word of its name names, the one place words and emoji become pictures) and a person's doodle, picked from names, on one palette. `hash` is the stable number they are picked by, and with `exact` the number a meeting prep's read mark is kept under. Pure |
@@ -189,9 +189,11 @@ Notion exactly once).
 
 A message's words edited on the page (`edit(prep, text, base)`) are written exactly as typed, in turn with the
 changes, and only while the draft is Ready and Notion still holds `base`, the words the edit started from, or words the
-page itself wrote there whose landing no fetch has confirmed yet (`tried`, per Prepared row: a write or its read-back
-that did not answer); otherwise nothing is written and the page shows both versions for the person to choose (changed
-elsewhere). So words typed back after an unconfirmed edit (A to B, then back to A) are an ordinary edit written against
+page itself wrote there whose landing no fetch has confirmed yet (`tried`, per Prepared row: every write or read-back
+that did not answer, kept until a fetch shows the words landed, someone else's, or the draft gone; a later write that
+fails cleanly takes out only its own words); otherwise nothing is written and the page shows both versions for the
+person to choose (changed elsewhere), and holds Notion's words on screen over the lists' lag, as it holds its own
+saved words over every version a lagging list may still give (`pinText`). So words typed back after an unconfirmed edit (A to B, then back to A) are an ordinary edit written against
 what Notion holds (B, or A when B never landed), never a blind write-back; the page (`main.js`, `saveEdit`) takes words
 equal to `base` for saved without asking only while its last save there was confirmed (`sure`). The words compared are
 a fetch's of the row just before the write, never a list's: a list lags a property change by up to 20 s and would
