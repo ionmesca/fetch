@@ -1,5 +1,7 @@
 // ALL THE BROWSER CHECKS, side by side. Each run is its own browser and writes its own screenshots (their names carry
-// the run's tag), so they run in parallel: the longest first, as many at once as the machine has cores (at most 4).
+// the run's tag), so they run in parallel: the longest first, as many at once as the machine has cores. Inside a run,
+// its cases on pages of their own run side by side too (cases.mjs), and no check sits through the stand-in's lag in
+// real time (settle.mjs): what is left is the browsers' own work, so more runs at once than cores gains nothing.
 //   node checks/all.mjs [--jobs=N]
 // Each run's output prints whole when it ends, under its name and time. Fails when any run fails.
 import { spawn } from 'node:child_process';
@@ -17,7 +19,7 @@ const RUNS = [
   ['phone-shots.mjs', '--dark'],
 ];
 const asked = Number(process.argv.find((a) => a.startsWith('--jobs='))?.slice(7) || process.env.FETCH_JOBS);
-const jobs = Math.max(1, asked || Math.min(4, availableParallelism()));
+const jobs = Math.max(1, asked || availableParallelism());
 const here = (p) => new URL(p, import.meta.url).pathname;
 const t0 = Date.now(), secs = (t) => `${Math.round((Date.now() - t) / 1000)} s`;
 

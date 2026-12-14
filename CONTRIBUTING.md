@@ -34,7 +34,7 @@ Claude's artifact runtime and an invented Notion record (`host/`).
 | `pnpm test` | Unit tests through each module's interface: days and the clock (`test/days.test.mjs`), Progress's counts (`signals`), the trail's text helpers (`text`), the record's shape both ways (`shape`), and the save checks (`save.test.mjs` runs `test/save-checks.mjs`: every change that writes more than one row, with each write refused, hung and late) |
 | `pnpm build` | Rebuilds the page template into the plugin with `SHA256SUMS`, and stops if its config block holds anything but placeholders |
 | `pnpm build:stand-in` | `dist/fetch-stand-in.html`: the page over the stand-in, and the same page split into its five files |
-| `pnpm check:browser` | `checks/all.mjs`: these eight runs side by side, up to four at once (`--jobs=N` or `FETCH_JOBS` to change it), each run's output whole when it ends. Over the stand-in page: `checks/look.mjs` at desktop width, dark, 390 and 320 px wide (clicks through every state and keeps screenshots in `shots/polish/`), and once more on the split page (`--file=../dist/fetch-stand-in/index.html`: `index.html` and its four files, the shape people get); phone screenshots light and dark (`shots/phone/`); `checks/writes.mjs` (each control's calls to Notion and the properties in them) |
+| `pnpm check:browser` | `checks/all.mjs`: these eight runs side by side, as many at once as the machine has cores (`--jobs=N` or `FETCH_JOBS` to change it), each run's output whole when it ends. Over the stand-in page: `checks/look.mjs` at desktop width, dark, 390 and 320 px wide (clicks through every state and keeps screenshots in `shots/polish/`), and once more on the split page (`--file=../dist/fetch-stand-in/index.html`: `index.html` and its four files, the shape people get); phone screenshots light and dark (`shots/phone/`); `checks/writes.mjs` (each control's calls to Notion and the properties in them) |
 | `pnpm validate` | `claude plugin validate --strict` on the marketplace and the plugin |
 | `pnpm check` | All of the above, in order; `pnpm validate` runs when the `claude` CLI is on PATH and is skipped with a line saying so otherwise. The gate before every commit |
 | `pnpm check:release` | After a clean rebuild, compare generated files against the Git index, check the plugin version against the template and change history, compare shipped policies and check the four app hashes |
@@ -42,6 +42,14 @@ Claude's artifact runtime and an invented Notion record (`host/`).
 The browser runs should finish with `no errors logged`. A fresh clone runs the generic privacy checks.
 The maintainer also runs the private word list before publication. Review and stage any regenerated files,
 then run `pnpm check:release` separately. The basic gate is `pnpm check`, which rebuilds files in place.
+
+A browser check moves the page's clock on rather than waiting in real time (`checks/settle.mjs`): every page installs
+Playwright's clock, the stand-in still lags as Notion does on it, and `pass(page, ms)` lets that much of the page's time
+go by at once, its timers firing in order; `settle(page, ms)`, the pause after a press, also ends the transitions due
+in that time and waits out a smooth scroll. Wait in real time only where a check looks at an animation itself. A new
+case in `checks/writes.mjs` is a `check(name, async () => { const { q, c } = await fresh(); …; await c.close(); })`
+block beside the ones it belongs with (`checks/cases.mjs` runs them side by side and prints each one's lines together);
+`node checks/writes.mjs --only=<words of its name>` runs it alone.
 
 On every pull request, GitHub runs `pnpm check` and then compares the committed page files with the fresh build it
 made (`.github/workflows/check.yml`; a difference means the committed build was stale). Not in the gate yet: the
