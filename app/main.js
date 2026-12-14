@@ -1634,8 +1634,7 @@ const tally = (pairs, kind, words, lead = '') => {
 let shelfUnit = 1;
 function shelfHTML(P, cols = P.shelf.cols) {
   const { tiers } = P.shelf, pane = Math.min(innerWidth - (S.phone ? 0 : 144), 1104), colW = Math.max(0, (pane - (pane < 720 ? 56 : 152)) / Math.min(7, cols.length));
-  const { u, k, cell } = shelfFit(Math.max(1, ...tiers.map((t) => t.max)), colW); shelfUnit = u;
-  const rowsOf = (t) => Math.max(1, Math.ceil(t.max / u / k));
+  const { u, k, cell } = shelfFit(Math.max(1, ...cols.map((c) => c.items.length)), colW); shelfUnit = u; // a day is one stack: the fullest day sets the fit
   let first = true, tilt = 0;
   const one = (c, t, list, j) => {
     const x = list[0], f = first, said = list.length === 1 ? `${x.title}, done ${dayOn(x.day)}, ${byArea(x)}, ${t.label}` : `${plural(list.length, 'to-do')} done ${c.name}, ${t.label}`; first = false;
@@ -1644,9 +1643,9 @@ function shelfHTML(P, cols = P.shelf.cols) {
   const col = (c) => {
     const n = c.items.length, f = c.focus[0], said = c.before ? `${c.title}: before Fetch kept a record` : `${c.title}, ${num(n)} done${!c.week && f ? `. ${focusWords(f)}` : ''}`;
     const foot = c.before ? `<span class="sh-day" title="${esc(said)}"><span>${esc(c.label)}</span><b>–</b></span>` : `<button type="button" class="sh-day"${cardAttrs(`d:${c.key}`, said, false)}><span>${esc(c.label)}</span><b>${num(n)}</b>${f ? fdot(f) : '<i class="fdot"></i>'}</button>`;
-    return `<li class="sh-col"${c.now ? ' data-today' : ''}${c.before ? ' data-before' : ''}>${tiers.map((t) => `<div class="sh-tier" style="--rows:${rowsOf(t)}">${chunk(c.by[t.key], u).map((g, j) => one(c, t, g, j)).join('')}</div>`).join('')}${foot}</li>`;
+    return `<li class="sh-col"${c.now ? ' data-today' : ''}${c.before ? ' data-before' : ''}><div class="sh-stack">${tiers.map((t) => (c.by[t.key].length ? `<div class="sh-tier" data-imp="${t.key}">${chunk(c.by[t.key], u).map((g, j) => one(c, t, g, j)).join('')}</div>` : '')).join('')}</div>${foot}</li>`;
   };
-  return `<div class="shelf"${k > 1 ? ' data-abreast' : ''} style="--cell:${cell.toFixed(1)}px;--k:${k}"><div class="sh-names" aria-hidden="true">${tiers.map((t) => `<span style="--rows:${rowsOf(t)}">${t.label}</span>`).join('')}</div><ul class="sh-cols" role="list" ${ROVE} aria-label="Done each day by impact, a sticker for ${u > 1 ? `every ${num(u)}` : 'each'}. Arrow keys move between them.">${cols.map(col).join('')}</ul></div>`;
+  return `<div class="shelf" data-stack${k > 1 ? ' data-abreast' : ''} style="--cell:${cell.toFixed(1)}px;--k:${k}"><ul class="sh-cols" role="list" ${ROVE} aria-label="Done each day by impact, a sticker for ${u > 1 ? `every ${num(u)}` : 'each'}. Arrow keys move between them.">${cols.map(col).join('')}</ul></div>`;
 }
 /** Over five weeks a week is a row: a bar in the areas' colours as long as its count (an area's folder on its stretch
  * where the stretch has room for it), the count, and how many mattered. */
@@ -1662,7 +1661,7 @@ function winsHTML(P) {
   const n = P.done.length, { tiers, focus, cols } = P.shelf, top = tiers[0], many = top.key === 'none' ? 'not rated' : `${num(cols.reduce((a, c) => a + c.by[top.key].length, 0))} with ${top.label.toLowerCase()} impact`;
   const words = n === 1 ? (top.key === 'none' ? '1 done, not rated' : `1 done, ${top.label.toLowerCase()} impact`) : P.spot || top.key === 'none' ? `${num(n)} done, ${many}` : capFirst(many);
   const shelf = cols[0]?.week ? weeksHTML(P) : cols.length > 7 ? shelfHTML(P, cols.slice(0, 7)) + shelfHTML(P, cols.slice(7)) : shelfHTML(P);
-  const f = focus.known.length, key = `${f ? `<button type="button" class="fkey"${cardAttrs('focus:focused', `${num(focus.focused)} of ${plural(f, 'working day')} focused`, true)}>${fdot({ focused: true })}${num(focus.focused)} of ${plural(f, 'day')} focused</button>${f > focus.focused ? `<button type="button" class="fkey"${cardAttrs('focus:scattered', `${plural(f - focus.focused, 'working day')} scattered`, false)}>${fdot({ focused: false })}${num(f - focus.focused)} scattered</button>` : ''}` : ''}${shelfUnit > 1 && !cols[0]?.week ? `<span class="unit-key">${blank('')}1 sticker = up to ${num(shelfUnit)} done</span>` : ''}${cols.some((c) => c.before) ? '<span class="unit-key"><i class="hatch"></i>Before Fetch kept a record</span>' : ''}`;
+  const f = focus.known.length, key = `${f ? `<button type="button" class="fkey"${cardAttrs('focus:focused', `${num(focus.focused)} of ${plural(f, 'working day')} focused`, true)}>${fdot({ focused: true })}${num(focus.focused)} of ${plural(f, 'day')} focused</button>${f > focus.focused ? `<button type="button" class="fkey"${cardAttrs('focus:scattered', `${plural(f - focus.focused, 'working day')} scattered`, false)}>${fdot({ focused: false })}${num(f - focus.focused)} scattered</button>` : ''}` : ''}${!cols[0]?.week && tiers.some((t) => t.key !== 'none') ? `<span class="unit-key imp-key">${tiers.map((t) => `<span data-imp="${t.key}"><i></i>${t.label}</span>`).join('')}</span>` : ''}${shelfUnit > 1 && !cols[0]?.week ? `<span class="unit-key">${blank('')}1 sticker = up to ${num(shelfUnit)} done</span>` : ''}${cols.some((c) => c.before) ? '<span class="unit-key"><i class="hatch"></i>Before Fetch kept a record</span>' : ''}`;
   return pagePart('wins', `<div class="pg-top"><div class="pg-say">${claim('wins', words, impactHelp())}</div>${tally(P.shelf.tools, 'tool', 'Where it was closed', 'closed in')}</div><div class="pg-pic">${shelf}</div>${key ? `<div class="fkeys" ${ROVE} role="group" aria-label="Focused and scattered days">${key}</div>` : ''}`, { wash: 'grey' });
 }
 
