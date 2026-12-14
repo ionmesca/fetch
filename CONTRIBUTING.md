@@ -34,8 +34,9 @@ read `no errors logged`. Until [docs/OPEN.md](docs/OPEN.md) items 1 and 4 close 
 `pnpm validate` exits 0 (`Validation passed`) with expected directory-submission warnings for `LICENSE` and the icon;
 those do not fail the check.
 
-Not in the gate yet: a compare of the committed page files with a fresh build, and the worst-case datasets
-([docs/OPEN.md](docs/OPEN.md)). After a change to how the page draws long or many things, look at it against the
+On every pull request, GitHub runs `pnpm check` and then compares the committed page files with the fresh build it
+made (`.github/workflows/check.yml`; a difference means the committed build was stale). Not in the gate yet: the
+worst-case datasets ([docs/OPEN.md](docs/OPEN.md)). After a change to how the page draws long or many things, look at it against the
 worst cases listed in [docs/design.md](docs/design.md) by hand.
 
 ## Data

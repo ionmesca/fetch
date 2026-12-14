@@ -1,0 +1,42 @@
+# The gate on every pull request: the same `pnpm check` a contributor runs before a commit
+# (CONTRIBUTING.md, "The checks"). It needs no account and no private file: every check runs over the
+# stand-in and its invented record. `pnpm validate` is skipped here (no `claude` CLI on the runner).
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4   # the version comes from packageManager in package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Playwright's Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm check
+      # A build that changes the committed page files means they were stale (AGENTS.md, "Build and check").
+      - name: Committed page files match a fresh build
+        run: git diff --exit-code -- plugins/fetch/skills/setup/assets/fetch-page/
+      - name: Screenshots, when a check fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: shots/
+          retention-days: 7
