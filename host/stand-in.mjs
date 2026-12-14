@@ -144,7 +144,7 @@ const CACHE = 'today-stub-cache' + (CASE || '');
 const cached = (() => { try { return new Map(JSON.parse(sessionStorage.getItem(CACHE) || '[]')); } catch { return new Map(); } })();
 // What the page's declaration lists (window.__declared, server → tool names; Notion's four, Slack's and Gmail's draft
 // tools by default), as listTools answers it.
-const DECLARED = { Notion: ['query-data-sources', 'notion-update-page', 'notion-create-pages', 'fetch'], Slack: ['slack_send_message_draft'], Gmail: ['create_draft'] };
+const DECLARED = { Google_Calendar: ['create_event'], Notion: ['query-data-sources', 'notion-update-page', 'notion-create-pages', 'fetch'], Slack: ['slack_send_message_draft'], Gmail: ['create_draft'] };
 const mcp = Object.freeze({
   async listTools(server) {
     await wait(5);
@@ -176,7 +176,7 @@ async function run(server, tool, input) {
   // `__blockFail.hang`: the answer never comes (the page's own limit ends the wait)
   if (CALENDAR[server]) {
     const f = window.__blockFail; if (f && (!f.tool || f.tool === tool)) { window.__blockFail = null; if (f.hang) return new Promise(() => {}); throw fail(f.code || 'upstream_error'); }
-    if (!CALENDAR[server].includes(tool)) throw fail('not_in_manifest');
+    if (!(window.__declared || DECLARED)[server]?.includes(tool)) throw fail('not_in_manifest');
     const payload = { id: `stand-in-event-${++events}`, status: 'confirmed', summary: input.summary, htmlLink: `https://calendar.google.com/calendar/event?eid=stand-in-${events}` };
     return { payload, content: [{ type: 'text', text: JSON.stringify(payload) }] };
   }

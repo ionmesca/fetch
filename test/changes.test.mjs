@@ -74,14 +74,14 @@ test('a stretch changes the plan on its day and leaves the rest', () => {
   assert.deepEqual([t.slot, t.day, t.ready], [{ day: '2026-12-07', s: 600, e: 690, set: true }, '2026-12-07', true]);
 });
 
-test('Block this time: the time becomes the owner\'s with its event kept; moving it lets the event go, planning it the same keeps it', () => {
+test('Block this time: the time becomes the owner\'s with its event kept; moving or clearing the plan keeps the event', () => {
   const t = message('a', { day: null });
   edit.blocked(t, { day: '2026-12-07', s: 600, e: 630 }, { id: 'ev-1', url: 'https://calendar.google.com/x' }, TODAY);
   assert.deepEqual([t.slot, t.day, t.block], [{ day: '2026-12-07', s: 600, e: 630, set: true }, '2026-12-07', { id: 'ev-1', url: 'https://calendar.google.com/x' }]);
   edit.plan(t, { day: '2026-12-07', s: 600, e: 630 }, TODAY); assert.ok(t.block, 'the same time keeps its event');
-  edit.stretch(t, { day: '2026-12-07', s: 600, e: 660 }); assert.equal(t.block, null, 'longer: the event no longer matches');
-  edit.blocked(t, { day: '2026-12-07', s: 600, e: 660 }, { id: 'ev-2' }, TODAY); edit.plan(t, { day: '2026-12-08', s: 600, e: 660 }, TODAY); assert.equal(t.block, null);
-  edit.blocked(t, { day: '2026-12-07', s: 600, e: 660 }, { id: 'ev-3' }, TODAY); edit.unplan(t); assert.equal(t.block, null);
+  edit.stretch(t, { day: '2026-12-07', s: 600, e: 660 }); assert.equal(t.block.id, 'ev-1');
+  edit.plan(t, { day: '2026-12-08', s: 600, e: 660 }, TODAY); assert.equal(t.block.id, 'ev-1');
+  edit.unplan(t); assert.equal(t.block.id, 'ev-1');
 });
 
 test('No time yet clears the time, the day and being on today', () => {

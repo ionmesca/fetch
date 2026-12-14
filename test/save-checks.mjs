@@ -1114,6 +1114,62 @@ for (const a of ACTIONS) {
   }
   rows.push(line);
 }
+// The Calendar call is outside Notion retries. Exercise the boundary over the same lagging record.
+{
+  const apps = { Google_Calendar: ['create_event'] };
+  const make = async (more = {}) => {
+    const h = await harness({ apps, ...more }), t = h.current.items.find(plain);
+    h.src.calendarAccount(); await h.tick(100);
+    const snap = h.src.freezeBlock(t, { day: '2026-12-07', s: 1080, e: 1110 });
+    return { h, t, snap, creates: () => h.calls().filter(c => c.tool === 'create_event').length };
+  };
+  for (const reason of ['closed', 'changed', 'exists', 'busy', 'past']) {
+    const { h, t, snap, creates } = await make(), row = rowOf(h, t.id);
+    if (reason === 'closed') row.Status = 'Done';
+    if (reason === 'changed') { row['Plan set by'] = 'Person'; row['date:Plan start:start'] = '2026-12-07T08:00:00Z'; }
+    if (reason === 'exists') row['Calendar block ID'] = 'existing';
+    const frozen = reason === 'busy' || reason === 'past' ? h.src.freezeBlock(t, { day: '2026-12-04', s: reason === 'busy' ? 600 : 480, e: 630 }) : snap;
+    const pending = h.src.block(frozen); await h.tick(4000);
+    ok('fresh Calendar check stops ' + reason, (await pending)?.why === reason && creates() === 0);
+  }
+  {
+    const { h, t, snap, creates } = await make();
+    h.win.__blockFail = { hang: true };
+    const pending = h.src.block(snap); await h.tick(24000);
+    ok('unclear Calendar outcome is durable', (await pending)?.why === 'unsure' && h.docs.get('data/users/u-stand-in/today').calendarAttempts[t.id].state === 'unsure');
+    const again = h.src.block(snap); await h.tick(2000);
+    ok('no automatic or repeated create', (await again)?.why === 'unsure' && creates() === 1);
+    const restored = await harness({ apps, db: { seed: h.docs.get('data/users/u-stand-in/today') } });
+    ok('uncertainty survives reload', restored.src.pref('calendarAttempts')[t.id].state === 'unsure');
+  }
+  {
+    const { h, t, snap, creates } = await make();
+    h.arm(n => n === 1 ? 'fail' : null);
+    const pending = h.src.block(snap); await h.tick(4000);
+    ok('a refused Notion link keeps the confirmed event', (await pending)?.why === 'link' && creates() === 1);
+    h.disarm(); await h.tick(35000);
+    const retry = h.src.retryLink(t.id); await h.tick(6000);
+    const r = rowOf(h, t.id);
+    ok('Retry link reads back both properties and never creates again', (await retry)?.ok && !!r['Calendar block ID'] && !!r['Calendar block URL'] && creates() === 1);
+  }
+}
+{
+  const apps = { Google_Calendar: ['create_event'], 'Google Calendar 2': ['create_event'] };
+  const ambiguous = await harness({ apps });
+  ambiguous.src.calendarAccount(); await ambiguous.tick(100);
+  ok('two declared Calendar accounts grant no destination', ambiguous.src.calendarAccount() === null);
+  let moved = false;
+  const h = await harness({ apps: { Google_Calendar: ['create_event'] }, listing: async (_, all) => {
+    const list = await all();
+    if (moved) list.servers.at(-1).server = 'Google Calendar 2';
+    return list;
+  } });
+  h.src.calendarAccount(); await h.tick(100);
+  const t = h.current.items.find(plain), sl = { day: '2026-12-07', s: 1080, e: 1110 };
+  const snap = h.src.freezeBlock(t, sl); sl.s = 500; moved = true;
+  const result = h.src.block(snap); await h.tick(2000);
+  ok('the press freezes the time and stops on a changed account', snap.slot.s === 1080 && (await result)?.why === 'account' && !h.calls().length);
+}
 if (TABLE) {
   console.log('\nTABLE');
   for (const l of rows) console.log(`${l.action} (${l.writes} writes): ${l.cells.map((c) => `#${c.k} ${c.what} ${c.mode} → ${c.outcome}`).join('; ')}`);

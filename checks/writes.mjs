@@ -323,32 +323,33 @@ async function planThirdDay(q) {
 t = 'Check the FAQ draft'; url = await urlOf(t); await onRow(t); from = await mark();
 await planThirdDay(page); calls = await sent(from); p = props(updateOf(calls, url));
 say('planning sends Plan start and end, set by the person, and its day', /T/.test(p['date:Plan start:start']) && /T/.test(p['date:Plan end:start']) && p['Plan set by'] === 'Person' && /^\d{4}-\d\d-\d\d$/.test(p['date:Do on:start']) && p['date:Do on:is_datetime'] === 0 && locks(p, 'Plan', 'Do on') && event(calls, url, /Planned/));
-/* 5b. Block this time: the to-do's time as a busy focus-time event in the stand-in's Google Calendar, on a confirmed press */
+/* 5b. Block this time: the to-do's time as a busy focus-time event in the stand-in's Google Calendar, after five seconds to undo */
 {
   const cals = (n) => page.evaluate((k) => window.__notionCalls.slice(k).filter((c) => c.server === 'Google_Calendar').map((c) => ({ tool: c.tool, input: c.input })), n);
-  const blockB = page.locator('#card [data-do="block"]'), inCal = page.locator('#card a.k-button', { hasText: 'In Google Calendar' });
+  const blockB = page.locator('#card [data-do="block"]'), inCal = page.locator('#card a.k-button', { hasText: 'Open in Google Calendar' });
   await onRow('Prep the roadmap check-in');
   say('a time already in Google Calendar is not offered again: the way to its event instead', !(await blockB.count()) && (await inCal.getAttribute('href'))?.includes('example-roadmap-prep'));
   t = 'Decide the empty state wording'; url = await urlOf(t); await onRow(t); // on today, with only a suggested time (Sam's nudge is sent by 3b above)
   say('a to-do with a time ahead, only suggested, offers Block this time beside its plan', /Today ·/.test(await page.locator('#card [data-do="plan"]').textContent()) && (await page.locator('#card .meta.plan [data-do="plan"] + [data-do="block"]').count()) === 1);
   from = await mark(); await blockB.click(); await w(300);
-  say('Block this time asks once more before it makes anything', /Confirm in Google Calendar/.test(await blockB.textContent()) && !(await cals(from)).length);
-  await page.clock.fastForward(6000); await w(200);
-  say('… and lets go of the question after a few seconds', /Block this time/.test(await blockB.textContent()));
-  // refused: the connector is not allowed for this page (no Google Calendar in its declaration)
-  await page.evaluate(() => { window.__blockFail = { code: 'not_in_manifest', tool: 'create_event' }; }); from = await mark();
-  await blockB.click(); await w(200); await blockB.click(); await w(600);
-  say('Google Calendar not allowed: the page says why, writes nothing to Notion, and still offers it', (await page.locator('ui-toast', { hasText: 'Google Calendar is not allowed for this page yet' }).count()) > 0 && !(await sent(from)).length && (await blockB.count()) === 1);
-  // no answer: the page's own limit ends the wait, and it says to look before trying again
-  await page.evaluate(() => { window.__blockFail = { hang: true, tool: 'create_event' }; }); from = await mark();
-  await blockB.click(); await w(200); await blockB.click(); await w(200);
-  say('… while it waits the button says so and takes no second press', /Blocking/.test(await blockB.textContent()) && await blockB.isDisabled());
-  await page.clock.fastForward(21e3); await w(600);
-  say('no answer from Google Calendar: the page says to check the calendar first, and writes nothing to Notion', (await page.locator('ui-toast', { hasText: 'Google Calendar did not answer in time' }).count()) > 0 && /Check Google Calendar/.test(await toastText()) && !(await sent(from)).length && (await blockB.isEnabled()));
-  // made: one event, then the to-do keeps it
-  from = await mark(); await blockB.click(); await w(200); await blockB.click(); calls = await sent(from);
+  say('one press holds for five seconds and explains new invitations', /Blocking in 5s · Undo/.test(await blockB.textContent()) && (await page.locator('#card').innerText()).includes('Declines new invites in this time') && !(await cals(from)).length);
+  await blockB.click(); await page.clock.fastForward(6000); await w(200);
+  say('Undo cancels before Google', /Block this time/.test(await blockB.textContent()) && !(await cals(from)).length);
+  await blockB.click(); await page.keyboard.press('Escape'); await page.clock.fastForward(6000);
+  say('Escape cancels the hold', !(await cals(from)).length && await blockB.isVisible());
+  const hold = async () => { await blockB.click(); await page.clock.fastForward(5100); await w(1000); };
+  await page.evaluate(() => { window.__blockFail = { code: 'not_in_manifest' }; });
+  await hold();
+  say('Calendar refusal is inline with a next step', (await page.locator('#card').innerText()).includes('Connect Google Calendar') && !(await sent(from)).length && await blockB.isEnabled());
+  await page.evaluate(() => { window.__blockFail = { hang: true }; }); from = await mark();
+  await hold();
+  say('while Google answers the button takes no second press', await blockB.isDisabled());
+  await page.clock.fastForward(21000); await w(600);
+  say('unclear outcome prevents another press', (await page.locator('#card').innerText()).includes('This time may already be blocked') && !(await blockB.count()) && (await cals(from)).length === 1);
+  await page.locator('#card [data-do="notblocked"]').click();
+  from = await mark(); await hold(); calls = await sent(from);
   const made = await cals(from), ev = made[0]?.input || {};
-  say('the second press makes one event: busy focus time named after the to-do, in the config\'s time zone, with the way back to it', made.length === 1 && made[0].tool === 'create_event' && ev.summary === t && ev.eventType === 'FOCUS_TIME' && ev.availability === 'AVAILABILITY_BUSY' && ev.timeZone === cfg.timezone && /^\d{4}-\d\d-\d\dT\d\d:\d\d:00$/.test(ev.startTime) && ev.endTime > ev.startTime && ev.description.includes(url) && !ev.attendees, JSON.stringify(made));
+  say('one private busy focus event, new conflicts only, no guests or conference', made.length === 1 && made[0].tool === 'create_event' && ev.summary === t && ev.eventType === 'FOCUS_TIME' && ev.availability === 'AVAILABILITY_BUSY' && ev.timeZone === cfg.timezone && ev.endTime > ev.startTime && ev.description === 'From Fetch' && ev.calendarId === 'primary' && ev.focusTimeProperties.autoDeclineMode === 'declineOnlyNewConflictingInvitations' && ev.visibility === 'private' && ev.notificationLevel === 'NONE' && !ev.attendees && !ev.conferenceData, JSON.stringify(made));
   p = props(updateOf(calls, url));
   say('… and the to-do keeps it: the suggested time made the owner\'s, the event\'s id and link, and an Events line that says it went from the page', p['Plan set by'] === 'Person' && /T/.test(p['date:Plan start:start']) && /^stand-in-event-\d+$/.test(p['Calendar block ID']) && /^https:\/\/calendar\.google\.com\//.test(p['Calendar block URL']) && locks(p, 'Plan') && event(calls, url, /Blocked .* in Google Calendar from the page/), JSON.stringify(p));
   say('… then it is not offered again: the way to the event instead', !(await blockB.count()) && (await inCal.count()) === 1);
@@ -823,16 +824,16 @@ const focusOn = (q) => q.evaluate(() => { const a = document.activeElement; retu
   const peek = await fresh(), p = (await dataOf(peek.q)).days[0].meetings.find((m) => m.prep).prep; await peek.c.close();
   const { q, c } = await fresh({ seed: { prepRead: { [`${p.id}/${p.day}/${hash(p.text)}`]: '2026-12-03T10:00:00.000Z' } } });
   await q.locator('.nav-i', { hasText: 'Plan ahead' }).click(); await q.waitForTimeout(150);
-  const block = q.locator(`.prep-open[data-arg="${p.id}"]`), pressed = () => q.locator('.cal-prep [data-do="readprep"]').getAttribute('aria-pressed');
+  const block = q.locator(`.entry-open[data-arg="${p.id}:${p.day}"]`), pressed = () => q.locator('#entry [data-do="readprep"]').getAttribute('aria-pressed');
   const kept = /, read$/.test(await block.getAttribute('aria-label'));
   await block.click(); await q.waitForTimeout(200);
   const shown = await pressed();
-  await q.locator('.cal-prep [data-do="readprep"]').click(); await q.waitForTimeout(200); const unread = await pressed();
-  await q.locator('.cal-prep [data-do="readprep"]').click(); await q.waitForTimeout(200); const again = await pressed();
+  await q.locator('#entry [data-do="readprep"]').click(); await q.waitForTimeout(200); const unread = await pressed();
+  await q.locator('#entry [data-do="readprep"]').click(); await q.waitForTimeout(200); const again = await pressed();
   say('review before version 8, 11: a prep marked read on an earlier page is still read, and can be marked unread and read again', kept && shown === 'true' && unread === 'false' && again === 'true', `${kept} ${shown} ${unread} ${again}`);
   await q.evaluate((id) => { const m = Object.values(window.__notionRows)[4].find((r) => r.url.endsWith(id)); m.Prep = m.Prep.toUpperCase(); }, p.id);
   await tick(q, 21e3); await readIn(q);
-  say('… and a prep whose capitals alone changed since is to be read again', (await pressed()) === 'false' && /[A-Z]{4}/.test(await q.locator('.cal-prep .draft').textContent()), await pressed());
+  say('… and a prep whose capitals alone changed since is to be read again', (await pressed()) === 'false' && /[A-Z]{4}/.test(await q.locator('#entry .draft').textContent()), await pressed());
   await c.close();
 }
 /* 15. a read's redraw gives the keyboard its place back: a pill, a card's action, a row, and the row beside one the read took */

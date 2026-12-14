@@ -119,16 +119,28 @@ quiet fill, bold ink and a check for the selection. Keyboard focus starts there.
 Enter selects and Escape closes. A pointer opens the picker without a focus ring.
 
 Above 960 px, **No time yet** sits to the left of the days. It keeps its own bar, Area, Status and Work type
-pills and sliders for their order, visibility, opening group and sort. A to-do or meeting prep opens on the
-right. When the frame has at least 1,300 px, all three panes stay visible. In less space, the list steps
+pills and sliders for their order, visibility, opening group and sort. A to-do, a meeting, a focus block or an all-day
+entry opens on the right. When the frame has at least 1,300 px, all three panes stay visible. In less space, the list steps
 aside for the detail, then the grid does too at 1,100 px and below. Closing restores the list at its position.
 
 Plan ahead draws meetings grey and the person's focus blocks (`Meetings.Kind = Focus`: focus-time events and events they
-made alone) in a calm teal under the to-dos that share their time. A focus block is never a meeting: it frees the day
+made alone) in a calm teal beside the to-dos that share their time. A focus block is never a meeting: it frees the day
 for Track progress's focused days and takes suggested slots. Each day shows its planned count. The bar shows the share of 9:00 to 18:00 taken by meetings.
 Hover or tap for minutes and the planned count. An unread day says Not read yet. Every earlier Done row opens,
 with a read-only summary when the full to-do has left the two-week window. A day with many meetings at the
 same time can grow wider, with sideways scrolling inside Plan ahead.
+
+### A calendar entry, opened
+
+Press a meeting, a focus block or an all-day badge (decided 14 Dec 2026). It opens in the side panel a to-do opens in,
+the same frame (the bar with Close on top, the body that scrolls, a bar at its foot; on a phone the sheet from the foot
+over a scrim, pulled down to close), with no steps: J and K stay for to-dos. Top to bottom: its kind (Meeting, Focus
+block, All day) with the grid's swatch, its title, its day and time (or All day), how the person answered (Accepted,
+Tentative, Not answered; never on a focus block), Repeats, the people in it with their faces as a to-do shows people (six
+names and "and N more" past eight), who organised it (you, on your own meeting), its prep with Mark read, and the open
+to-dos linked to it under To-dos, each a row that opens that to-do in its place. Open notes and Open meeting sit in the
+bar at its foot when the record has the links. A focus block offers Open in Google Calendar only for a Google Calendar event link. Only what the record holds is shown. Close, Escape, the scrim and a press
+on the same entry put it away, and focus goes back to the entry pressed.
 
 ### Plan sheet
 
@@ -154,11 +166,10 @@ reads top to bottom as the story so far (the Briefing, chosen on 12 Dec 2026 fro
   fifteen working days as the grid. Previous and Next follow the order of the list or grid that opened the to-do.
 - **The title, then its properties:** area (its folder), type (its icon), the people on it (stacked faces beside their names), estimate,
   high priority; the plan opens the [plan sheet](#plan-sheet). The due day turns red only when late. Beside a time
-  still ahead, the person's or the suggested one, **Block this time** puts it in their Google Calendar as a busy
-  focus-time event named after the to-do, after a second press (Confirm in Google Calendar, for a few seconds), and the
-  time becomes theirs. Then **In Google Calendar** opens the event instead, so a time is never blocked twice, and the
-  calendar's next read draws that event as the to-do, not as a second block. Moving the time lets the event go: the
-  page says to move it in the calendar too. Without the Google Calendar connector, the press says why.
+  still ahead, **Block this time** gives five seconds to undo before reserving private busy Focus time on the
+  owner's primary Google Calendar. Google may decline new invitations during that time. The page saves the event
+  link in Notion and offers **Open in Google Calendar**. Replanning leaves the event at its actual time.
+  A lost answer asks the person to check Google Calendar. A failed link save offers **Retry link**.
 - **Where it stands, said once:** snoozed until when; waiting on whom since when (with They replied), in the waiting
   amber, the same colour as the waiting box everywhere; back for a reason.
 - **Latest activity:** who said what (their face: their picture, else their doodle; the person's own words as
@@ -259,7 +270,7 @@ The last item scrolls clear of the tray and the home bar. Walk actions sit above
   itself, the whole width beside hours that stay put: a row of days that swipes sideways and comes to rest on one,
   opening an hour before now. No time yet is a list behind its toggle in the header ("No time yet 12", inked while
   pressed), never over the days. Planning is by tap, not drag: a to-do from the day or from No time yet opens as the
-  sheet Work uses. Tap its plan to open the [plan sheet](#plan-sheet). Nothing drags or stretches on a phone. A meeting or focus block says its time and whole name when tapped. An earlier week is one list, each day's heading (what was done that day)
+  sheet Work uses. Tap its plan to open the [plan sheet](#plan-sheet). Nothing drags or stretches on a phone. A meeting, a focus block or an all-day badge opens as the same sheet; a swipe to another day puts it away. An earlier week is one list, each day's heading (what was done that day)
   over its rows.
 
 Only a list, a card, the day's hours or Track progress scrolls; the page itself never does, so nothing pulls or bounces behind it. A

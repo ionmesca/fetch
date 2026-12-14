@@ -480,6 +480,12 @@ One **to-do** opened beside **Work** or **Plan ahead**, or in a **walk**: its st
 **latest activity**, what is ready, related work and links, and a bar of its actions at its foot.
 _Avoid_: card (in prose), panel, drawer, details
 
+**Side panel**:
+The one frame something opened stands in beside **Work** or **Plan ahead**, and on a phone the sheet from the foot: a
+**detail**, or a **meeting**, **focus block** or **day marker** opened from **Plan ahead**. Close, Escape and the scrim
+put it away, and focus goes back to what opened it.
+_Avoid_: drawer, sidebar, modal
+
 **Latest activity**:
 In the **detail**, who said what, where and when: the ask that started a **to-do** and the latest word, with Earlier
 activity opening the **events** between them.
