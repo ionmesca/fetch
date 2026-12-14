@@ -7,13 +7,21 @@
 // checks (checks/look.mjs, checks/writes.mjs) can say what the page sent. What the checks can make it do:
 //   window.__notionFail = { tool, code, page?, ds? }  the next call to that tool (on that page, or reading that data
 //                                                     source) fails with that code, once
-//   window.__notionDelay = { <tool>: ms }             each call to that tool takes that long
+//   window.__notionDelay = { <tool>: ms }             each call to that tool takes that long (Slack's and Gmail's too)
+//   window.__declared = { <server>: [tool] }          what the page's declaration lists (listTools)
+//   window.__sendFail = { code } | { error: true }    the next Slack or Gmail draft fails that way, once
+//   window.__sendBare = true                          a Slack or Gmail draft is answered with its JSON as text only,
+//                                                     no payload (as some connectors answer)
 //   window.__notionLag = ms                           a row created (by the page, or pushed into a table by a check)
 //                                                     is not in what a query returns until ms after (default 60 s)
 //   window.__notionPropLag = [min, max]               a change to a row's properties shows in what a query returns
 //                                                     only after this long (default 15 to 20 s)
 //   row.__trash = true                                that row is in Notion's trash: no query returns it, and fetch
 //                                                     answers it marked deleted
+//   window.__notionMarkdown = 'bare' | 'escaped'      how a fetch writes $ ~ _ * that are the characters themselves:
+//                                                     left bare, or escaped with a backslash (unset: * and _ escaped,
+//                                                     $ and ~ bare). Notion's own convention is not known for sure, so
+//                                                     the save checks run both
 // Notion's SQL lags (measured on the real record, 7 and 8 Dec): a property change shows in a query only after 15 to
 // 20 seconds, a new row only after a minute; a fetch of one page by id is current at once. So does the stand-in's:
 // every row keeps its versions, each with when a query first returns it, and a query answers from the newest version
@@ -44,12 +52,13 @@ function lagOf(row, at) {
 }
 function remember(row) {
   const vs = row[VERSIONS], at = Date.now(), prev = vs[vs.length - 1];
-  vs.push({ snap: plainOf(row), shows: Math.max(prev ? prev.shows : -Infinity, at + lagOf(row, at)) });
+  vs.push({ snap: plainOf(row), shows: Math.max(prev ? prev.shows : -Infinity, at + lagOf(row, at)), at });
 }
-/** A row whose every change is kept as a version. `born`: when a query first returns it (-Infinity: always has). */
+/** A row whose every change is kept as a version, with when it was made (`at`: a fetch gives the last as the page's
+ * last edited time). `born`: when a query first returns it (-Infinity: always has, last edited a day ago). */
 function tracked(row, born) {
   if (Object.getOwnPropertyDescriptor(row, VERSIONS)) return row;
-  Object.defineProperty(row, VERSIONS, { value: [{ snap: plainOf(row), shows: born }], enumerable: false });
+  Object.defineProperty(row, VERSIONS, { value: [{ snap: plainOf(row), shows: born, at: born === -Infinity ? Date.now() - 864e5 : Date.now() }], enumerable: false });
   return new Proxy(row, {
     set(t, k, v) { const was = t[k]; t[k] = v; if (k !== VERSIONS && was !== v) remember(t); return true; },
     deleteProperty(t, k) { const had = k in t; delete t[k]; if (had) remember(t); return true; },
@@ -105,20 +114,25 @@ function create(input) {
   return { pages };
 }
 /** A text property as the connector's fetch gives it (seen on the real record, 8 Dec): Notion's markdown, its special
- * characters escaped and a new line as <br />, where SQL gives the plain words. */
-const markdown = (v) => String(v).replace(/[\\*_[\]<>`]/g, (c) => `\\${c}`).replace(/\r?\n/g, '<br />');
+ * characters escaped and a new line as <br />, where SQL gives the plain words. Which of $ ~ _ * it escapes when they
+ * are the characters themselves follows window.__notionMarkdown. */
+const ESCAPES = { bare: /[\\[\]<>`]/g, escaped: /[\\*_[\]<>`$~]/g };
+const markdown = (v) => String(v).replace(ESCAPES[window.__notionMarkdown] || /[\\*_[\]<>`]/g, (c) => `\\${c}`).replace(/\r?\n/g, '<br />');
 /** One page by its id, as the connector's fetch answers it: the properties as JSON inside <properties>, a multi-select or
- * relation as an array, an empty value left out. It sees a row as it is now, a new one too (unlike SQL: __notionLag). */
+ * relation as an array, an empty value left out, and when the page was last edited, to the minute (as Notion's API
+ * gives a page's last_edited_time). It sees a row as it is now, a new one too (unlike SQL: __notionLag). */
 function fetchPage(input) {
   const id = pageId(input?.id), row = Object.values(table).flat().find((r) => pageId(r.url) === id);
   if (!row) throw Object.assign(new Error(`Could not find page with ID: ${input?.id}. Check that you have access.`), { code: 'object_not_found', retryable: false });
   const props = {};
   for (const [k, v] of Object.entries(row)) {
     if (k === 'createdTime' || k === '__trash' || v == null || v === '') continue;
-    props[k] = typeof v === 'string' && v.startsWith('[') ? (() => { try { return JSON.parse(v); } catch { return v; } })() : k === 'Text' ? markdown(v) : v;
+    // a text property first: its words may start with "[" or read as JSON, and stay words
+    props[k] = k === 'Text' || k === 'Send to' ? markdown(v) : typeof v === 'string' && v.startsWith('[') ? (() => { try { return JSON.parse(v); } catch { return v; } })() : v;
   }
   Object.assign(props, row.__md || {}); // a property whose markdown holds what SQL drops (fixtures.mjs: a URL made a mention)
-  return { metadata: { type: 'page' }, title: row.Title || row.Label || '', url: `${row.url}?pvs=204`, text: `Here is the result of "fetch" for the Page with URL ${row.url}:\n<page url="${row.url}"${row.__trash ? ' deleted' : ''}>\n<properties>\n${JSON.stringify(props)}\n</properties>\n</page>` };
+  const at = row[VERSIONS]?.at(-1)?.at ?? Date.now(), edited = new Date(Math.floor(at / 60e3) * 60e3).toISOString();
+  return { metadata: { type: 'page', last_edited_time: edited }, title: row.Title || row.Label || '', url: `${row.url}?pvs=204`, text: `Here is the result of "fetch" for the Page with URL ${row.url}:\n<page url="${row.url}"${row.__trash ? ' deleted' : ''}>\n<properties>\n${JSON.stringify(props)}\n</properties>\n</page>` };
 }
 const TOOLS = { 'query-data-sources': query, 'notion-update-page': update, 'notion-create-pages': create, fetch: fetchPage };
 
@@ -128,7 +142,15 @@ const TOOLS = { 'query-data-sources': query, 'notion-update-page': update, 'noti
 const CASE = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('data') || document.querySelector('meta[name="fetch-case"]')?.content || null; // the meta: a copy of the page that opens on one case, where the address can carry no ?data
 const CACHE = 'today-stub-cache' + (CASE || '');
 const cached = (() => { try { return new Map(JSON.parse(sessionStorage.getItem(CACHE) || '[]')); } catch { return new Map(); } })();
+// What the page's declaration lists (window.__declared, server → tool names; Notion's four, Slack's and Gmail's draft
+// tools by default), as listTools answers it.
+const DECLARED = { Notion: ['query-data-sources', 'notion-update-page', 'notion-create-pages', 'fetch'], Slack: ['slack_send_message_draft'], Gmail: ['create_draft'] };
 const mcp = Object.freeze({
+  async listTools(server) {
+    await wait(5);
+    const all = window.__declared || DECLARED;
+    return { servers: Object.entries(all).filter(([k]) => !server || k === server).map(([k, tools]) => ({ server: k, tools: tools.map((name) => ({ name })) })) };
+  },
   async callTool(server, tool, input, opts) {
     const c = opts?.cache || null, id = c ? `${tool}|${JSON.stringify(input)}` : null, had = id && !c.refresh ? cached.get(id) : null;
     if (had && Date.now() - had.at < (c.staleTime || 0)) { calls.push({ server, tool, input: structuredClone(input), at: Date.now(), cached: true }); await wait(1); return { ...structuredClone(had.res), cache: { storedAt: had.at, revalidating: false } }; }
@@ -140,6 +162,14 @@ const mcp = Object.freeze({
 async function run(server, tool, input) {
   calls.push({ server, tool, input: structuredClone(input), at: Date.now() });
   await wait(window.__notionDelay?.[tool] ?? (tool === 'query-data-sources' || tool === 'fetch' ? 40 : 60));
+  // Slack and Gmail: the stand-in keeps nothing and sends nothing; it answers a draft tool as the connector would
+  // (window.__sendFail = { code } or { error: true }: the next one fails, once)
+  if (server === 'Slack' || server === 'Gmail') {
+    const f = window.__sendFail; if (f && (!f.tool || f.tool === tool)) { window.__sendFail = null; if (f.error) return { isError: true, content: [{ type: 'text', text: 'invalid_arguments' }] }; throw fail(f.code || 'upstream_error'); }
+    if (!(window.__declared || DECLARED)[server]?.includes(tool)) throw fail('not_in_manifest');
+    const payload = server === 'Slack' ? { ok: true, channel: input.channel_id } : { id: 'draft-1', threadId: 'thread-1', viewUrl: 'https://mail.google.com/mail/u/0/#drafts?compose=draft-1' };
+    return { ...(window.__sendBare ? {} : { payload }), content: [{ type: 'text', text: JSON.stringify(payload) }] };
+  }
   if (server !== 'Notion') throw fail('server_not_connected');
   const f = window.__notionFail;
   if (f && (!f.tool || f.tool === tool) && (!f.page || pageId(input?.page_id ?? input?.id) === pageId(f.page)) && (!f.ds || input?.data?.data_source_urls?.[0] === dsUrl(f.ds))) { window.__notionFail = null; throw fail(f.code || 'upstream_error'); }

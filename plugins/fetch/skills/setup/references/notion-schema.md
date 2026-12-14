@@ -81,7 +81,7 @@ One row per to-do. Subtasks (`Parts`) and follow-ups (`Follows`) are rows in thi
 
 ## 2. Prepared
 
-One row per draft or preparation prepared ahead for the person. Copying a draft is never sending it; the person marks a row `Used` after sending or starting.
+One row per draft or preparation prepared ahead for the person. Copying a draft is never sending it; the person marks a row `Used` after sending or starting. On the person's press of Save draft, the page puts a message in their own Slack or Gmail drafts (never sending it); the automation never sends and never saves drafts.
 
 | Property | Notion type | Allowed values / format | Written by | Needed on page for |
 | --- | --- | --- | --- | --- |
@@ -92,6 +92,7 @@ One row per draft or preparation prepared ahead for the person. Copying a draft 
 | `To` | Text | Recipient name, the person's own name (for self-directed prep), or agent target (e.g. `Maya Chen`, `Claude Code`) | Automation | Prepared sentence ("Reply to Maya Chen in #project-alpha") |
 | `Where` | Text | Exact destination: the channel, the person, the meeting/PR/doc, or the agent (e.g. `#project-alpha`, `DM Sam Patel`, `Thread in #project-alpha`, `Meeting "Weekly sync"`, `PR #42`, `Personal Gmail`; for a `Brief`, the agent that runs it, such as `Claude Code`); never only the tool, such as `Slack`. Required | Automation | Prepared sentence and destination icon |
 | `Target URL` | URL | Bare `https://` permalink to the Slack message or thread, email, meeting, PR, ticket or doc the draft answers or prepares for. Required on every draft | Automation | "Open thread" / "Open" button |
+| `Send to` | Text | Where a `Reply`, `Nudge` or `Email` goes, as one JSON object, written only from ids, addresses and subjects read in the source (never guessed); empty otherwise. Slack: `{"via":"slack","conversation":"C…, D… or G… id","kind":"dm\|group\|private\|public","mode":"post\|thread","root":"<thread ts, 10 digits.6 digits; thread only>","outside":true\|false,"name":"#channel or person"}`. Gmail: `{"via":"gmail","mode":"new\|reply","to":["…"],"cc":["…"],"subject":"…","message":"<id of the message answered; reply only>","thread":"<thread id; reply only>","outside":true\|false}` (for a reply, `subject` is the thread's own). Another email client: `{"via":"outlook"\|"email","to":["…"],"cc":["…"],"subject":"…","outside":true\|false}`. `outside` is true when any address is not on `person.email`'s domain or is a personal mail domain, or the Slack conversation is shared with another organisation; unknown counts as true. The page refuses anything else (an unknown key, a missing field or one of the wrong type, a Slack route on an `Email`, a Slack route whose conversation or thread is not the one a Slack permalink in `Target URL` names) and offers Copy only | Automation | Save draft (Slack and Gmail only) and the card's top line; an email's subject |
 | `Source version` | Text | Timestamp or ID of the newest source message/update this draft reflects | Automation | Detecting stale drafts when the source moves on; avoiding redrafting dismissed items |
 | `State` | Select | `Ready`, `Used`, `Dismissed`, `Expired` | Automation (`Ready`, `Expired`), Page (`Used`, `Dismissed`) | Only `Ready` rows count as live prepared work |
 | `Made at` | Date (with time) | ISO 8601 datetime | Automation | Ordering and catch-up staleness check |

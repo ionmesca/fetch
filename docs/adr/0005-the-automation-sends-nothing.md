@@ -13,3 +13,6 @@ feature.
 
 - The rule is in the automation's instructions only. Set-up does not yet ask for the connectors' send tools to be
   turned off, so a run could still send if it disobeyed; enforcing the rule is open.
+- On the person's own press, the page may save a prepared message as a private draft in their own Slack or Gmail
+  ([0016](0016-the-page-saves-drafts-on-the-owners-press.md)); it never sends, and the automation still never does
+  either.
