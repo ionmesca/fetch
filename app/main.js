@@ -2421,7 +2421,7 @@ searchInput.setAttribute('aria-label', 'Find a to-do, person or action, or type 
 $('cmdk').querySelector('ui-dialog-title').textContent = 'Quick action';
 /** The line's placeholder: shorter where a phone's line has less room. */
 const placeholder = () => { searchInput.placeholder = S.phone ? 'Find or add a to-do…' : 'Find a to-do or a view, or type one to add…'; };
-command.insertAdjacentHTML('beforeend', '<template><ui-command-item><ui-command-item-icon></ui-command-item-icon><ui-command-item-text></ui-command-item-text><span class="cmd-tail"></span></ui-command-item></template><div class="cmd-foot" hidden><span role="status"></span><span aria-hidden="true"><kbd>↑</kbd> <kbd>↓</kbd> move　<kbd>↵</kbd> open</span></div>');
+command.insertAdjacentHTML('beforeend', '<template><ui-command-item><ui-command-item-icon></ui-command-item-icon><ui-command-item-text></ui-command-item-text><span class="cmd-tail"></span></ui-command-item></template><div class="cmd-foot" hidden><span role="status"></span><span aria-hidden="true"><kbd>↑</kbd> <kbd>↓</kbd> move　<kbd>↵</kbd> <span class="cmd-go">open</span></span></div>');
 const resultFoot = command.querySelector('.cmd-foot');
 const filled = new WeakMap();
 let commands, searching, cmdAll = null, cmdMatches = null, cmdTotal = 0, cmdShown = 0, cmdLimit = CMD_PAGE, cmdAdd = null, addFirst = false;
@@ -2432,7 +2432,8 @@ let commands, searching, cmdAll = null, cmdMatches = null, cmdTotal = 0, cmdShow
 let toAdd = false;
 /** The day Quick action counts days from: today in the person's time zone (the page config's), else the reader's. */
 const addToday = () => todayIn(SRC.zone?.());
-const ADD_HINT = { value: 'add:', label: 'Type a to-do to add it', glyph: icon('plus'), hint: 'like “Send the deck by Friday”', disabled: true };
+// highlighted, so Enter on the empty line keeps the hint rather than opening a view (runCommand leaves it be)
+const ADD_HINT = { value: 'add:', label: 'Type a to-do to add it', glyph: icon('plus'), hint: 'like “Send the deck by Friday”' };
 /** The row that adds what is typed: its title, and what was read from its words, said back. */
 function addRow(typed) {
   const today = addToday(), p = parseCapture(typed, { today }), days = saidOf(p, today).replace(/(^|· )([A-Z])/g, (_, a, b) => a + b.toLowerCase());
@@ -2520,11 +2521,15 @@ function fillCommands() {
       (entry.hint ? `<span class="cmd-hint"${entry.late ? ' data-late' : ''} title="${esc(entry.hint)}">${esc(entry.hint)}</span>` : '') +
       (entry.key ? `<kbd>${entry.key}</kbd>` : '');
   }
+  sayGo();
   resultFoot.firstElementChild.textContent = searching && cmdTotal > cmdShown
     ? `Showing ${num(cmdShown)} of ${num(cmdTotal)} results`
     : plural(searching ? cmdTotal : rows.length, 'result');
 }
 new MutationObserver(fillCommands).observe(results, { childList: true });
+/** The footer names what Enter does to the highlighted row: adds it, or opens it. */
+const sayGo = () => { resultFoot.querySelector('.cmd-go').textContent = String(command.value || '').startsWith('add:') ? 'add' : 'open'; };
+command.addEventListener('valuechange', () => queueMicrotask(sayGo), true);
 results.addEventListener('scroll', () => {
   if (!searching || cmdShown >= cmdTotal) return;
   if (results.scrollTop + results.clientHeight >= results.scrollHeight - 120) {
@@ -2563,7 +2568,7 @@ function openSearch({ add = false } = {}) {
   cmdAll = null;
   updateSearchResults('');
   command.query = '';
-  command.value = add ? null : 'view:work';
+  command.value = add ? 'add:' : 'view:work';
   $('cmdk').open = true;
   focusSoon('#cmdk-input');
 }
@@ -2579,6 +2584,8 @@ function addTyped(typed) {
   toast(`Adding “${t.title}” to Notion…`, { id: `save:${t.id}`, duration: Infinity });
 }
 function runCommand(v) {
+  // the add hint, chosen before anything is typed: nothing to add yet, so Quick action stays open on its line
+  if (v === 'add:') { searchInput.focus(); return; }
   const i = v.indexOf(':'), arg = v.slice(i + 1);
   $('cmdk').open = false;
   S.origin = '[data-do="search"]';

@@ -51,10 +51,15 @@ async function until(q, test, ms = 120e3) { for (let i = 0; i < ms / 1000; i++) 
   await q.keyboard.press('n'); await q.waitForTimeout(250);
   let rows = await list(q);
   say('N opens Quick action, its line empty and in focus', (await open(q)) && (await q.evaluate(() => document.activeElement?.id)) === 'cmdk-input' && (await q.locator('#cmdk-input').inputValue()) === '');
-  say('… with the add hint first, before anything is typed', rows[0]?.value === 'add:' && rows[0].off && /Type a to-do to add it/.test(rows[0].text) && /Send the deck by Friday/.test(rows[0].hint), JSON.stringify(rows[0]));
+  say('… with the add hint first and highlighted, before anything is typed', rows[0]?.value === 'add:' && rows[0].lit && !rows.some((r) => r.lit && r !== rows[0]) && /Type a to-do to add it/.test(rows[0].text) && /Send the deck by Friday/.test(rows[0].hint), JSON.stringify(rows.filter((r) => r.lit)));
+  const heading = await q.locator('#view h1, .vh h1').first().textContent().catch(() => '');
+  await q.keyboard.press('Enter'); await q.waitForTimeout(250);
+  say('… Enter on the empty line opens nothing: Quick action stays open on its hint', (await open(q)) && (await list(q))[0]?.lit && (await q.evaluate(() => document.activeElement?.id)) === 'cmdk-input' && (await q.locator('#view h1, .vh h1').first().textContent().catch(() => '')) === heading && (await creates(q, 0)).length === 0);
   await q.keyboard.type(`${T} by Friday`); await q.waitForTimeout(200);
   rows = await list(q);
+  const go = () => q.locator('#command .cmd-go').textContent();
   say('as it is typed, the first row adds it: its title, and "by Friday" said back as the Due day, next Friday', rows[0]?.value?.startsWith('add:') && rows[0].text === `Add to-do: ${T}` && rows[0].hint === 'due Fri 11 Dec' && rows[0].lit && !rows[0].off, JSON.stringify(rows[0]));
+  say('… and the footer says Enter adds it', (await go()) === 'add', await go());
   await shot(q, 'desktop-light');
   await typeIn(q, 'Plan the offsite tomorrow by Fri');
   say('… a bare day at the end is the Do on day, beside a Due day', (await addOf(q))?.hint === 'due Fri 11 Dec · do on tomorrow', JSON.stringify(await addOf(q)));
@@ -97,8 +102,9 @@ async function until(q, test, ms = 120e3) { for (let i = 0; i < ms / 1000; i++) 
   await typeIn(q, 'chart colours');
   rows = await list(q);
   say('a line that names a to-do finds it first; its add row comes last, one up arrow from the top', rows[0]?.value?.startsWith('open:') && rows.at(-1)?.value?.startsWith('add:') && rows.at(-1).text === 'Add to-do: chart colours', JSON.stringify(rows.map((r) => r.value)));
+  say('… the footer says Enter opens it', (await go()) === 'open', await go());
   await q.keyboard.press('ArrowUp'); await q.waitForTimeout(150);
-  say('… and the up arrow from the first result reaches it', !!(await addOf(q))?.lit);
+  say('… and the up arrow from the first result reaches it, the footer now saying Enter adds', !!(await addOf(q))?.lit && (await go()) === 'add', await go());
   await typeIn(q, 'Call the invented plumber on Mon');
   rows = await list(q);
   say('a line nothing matches well puts its add row first, ready for Enter', rows[0]?.value?.startsWith('add:') && rows[0].lit && rows[0].text === 'Add to-do: Call the invented plumber' && rows[0].hint === 'do on Mon 7 Dec', JSON.stringify(rows[0]));
