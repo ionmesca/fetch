@@ -185,7 +185,7 @@ test('focus blocks (Meetings.Kind = Focus) are kept apart from meetings: drawn o
 
 test('every calendar entry carries what its side panel shows, as the record holds it: kind, day, people, organiser, answer, links, open to-dos', () => {
   const ev = D.days[0].meetings[0].cal;
-  assert.deepEqual(ev, { id: ev.id, day: '2026-12-04', title: 'Stand-up', kind: 'meeting', rsvp: 'Accepted', recurring: true, url: 'https://zoom.us/j/0', notes: null, people: ['Mo', 'Juno'], organizer: 'mo@example.com', todos: [] });
+  assert.deepEqual(ev, { id: ev.id, fromDay: '2026-12-04', toDay: '2026-12-04', from: '10:00', until: '10:30', day: '2026-12-04', title: 'Stand-up', kind: 'meeting', rsvp: 'Accepted', recurring: true, url: 'https://zoom.us/j/0', notes: null, people: ['Mo', 'Juno'], organizer: 'mo@example.com', todos: [] });
   assert.match(ev.id, /^[0-9a-f]{32}$/);
   const focus = D.days[0].focus[0].cal;
   assert.equal(focus.kind, 'focus'); assert.deepEqual([focus.people, focus.organizer, focus.url], [[], null, null]);
@@ -587,4 +587,16 @@ test('a prepared message keeps its words exactly: spaces and blank lines at eith
   t.Text = '\n  Hi,\n\nThanks,\nRobin \n';
   const item = toPage(raw, { person: 'Robin Example', readAt: now().toISOString(), seen: {}, since: null }).items.find((x) => x.start?.prep === pageId(t.url));
   assert.equal(item?.start.text, '\n  Hi,\n\nThanks,\nRobin \n');
+});
+
+test('calendar details preserve short events, midnight crossings and safe focus destinations', () => {
+  setNow('2026-12-04T09:40:00');
+  const raw = windowed(), row = raw.meetings.find(r => r.Title === 'Focus time');
+  const read = (end, url) => toPage({ ...raw, meetings: [{ ...row, 'date:Start:start': '2026-12-04T10:00:00', 'date:End:start': end, 'Meeting URL': url }] }, { person: PERSON }).days;
+  assert.equal(read('2026-12-04T10:05:00')[0].focus[0].cal.until, '10:05');
+  const days = read('2026-12-07T12:00:00', 'https://calendar.google.com/calendar/event?eid=abc');
+  assert.equal(days[1].focus[0].s, 0);
+  assert.equal(days[1].focus[0].cal.fromDay, days[0].key);
+  assert.ok(days[0].focus[0].cal.url);
+  assert.equal(read('2026-12-04T11:00:00', 'https://calendar.google.com.evil.example/event')[0].focus[0].cal.url, null);
 });

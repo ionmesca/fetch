@@ -788,7 +788,7 @@ const focusOn = (q) => q.evaluate(() => { const a = document.activeElement; retu
   const peek = await fresh(), p = (await dataOf(peek.q)).days[0].meetings.find((m) => m.prep).prep; await peek.c.close();
   const { q, c } = await fresh({ seed: { prepRead: { [`${p.id}/${p.day}/${hash(p.text)}`]: '2026-12-03T10:00:00.000Z' } } });
   await q.locator('.nav-i', { hasText: 'Plan ahead' }).click(); await q.waitForTimeout(150);
-  const block = q.locator(`.entry-open[data-arg="${p.id}"]`), pressed = () => q.locator('#entry [data-do="readprep"]').getAttribute('aria-pressed');
+  const block = q.locator(`.entry-open[data-arg="${p.id}:${p.day}"]`), pressed = () => q.locator('#entry [data-do="readprep"]').getAttribute('aria-pressed');
   const kept = /, read$/.test(await block.getAttribute('aria-label'));
   await block.click(); await q.waitForTimeout(200);
   const shown = await pressed();

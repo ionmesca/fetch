@@ -45,7 +45,7 @@ Save draft and the top line from the route read `Send to`, which only drafts mad
 ### 9-4 · page · A failed read's message offers Retry and Dismiss, and goes away by itself once Notion answers again. Every other error message offers Dismiss too
 **Files:** `app.js`
 
-### 9-10 · page · In Plan ahead, press any meeting, focus block or all-day entry to open it beside the week (on a phone, as a sheet), in the same panel a to-do opens in: its time, how you answered, who is in it and who organised it, its prep with Mark read, the to-dos linked to it, and Open meeting and Open notes when the record has them
+### 9-5 · page · In Plan ahead, press any meeting, focus block or all-day entry to open it beside the week (on a phone, as a sheet), in the same panel a to-do opens in: its time, how you answered, who is in it and who organised it, its prep with Mark read, the to-dos linked to it, and Open meeting and Open notes when the record has them
 **Files:** `app.css`, `app.js`
 
 ## Version 8 (draft, alpha)

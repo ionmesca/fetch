@@ -124,7 +124,7 @@ entry opens on the right. When the frame has at least 1,300 px, all three panes 
 aside for the detail, then the grid does too at 1,100 px and below. Closing restores the list at its position.
 
 Plan ahead draws meetings grey and the person's focus blocks (`Meetings.Kind = Focus`: focus-time events and events they
-made alone) in a calm teal under the to-dos that share their time. A focus block is never a meeting: it frees the day
+made alone) in a calm teal beside the to-dos that share their time. A focus block is never a meeting: it frees the day
 for Track progress's focused days and takes suggested slots. Each day shows its planned count. The bar shows the share of 9:00 to 18:00 taken by meetings.
 Hover or tap for minutes and the planned count. An unread day says Not read yet. Every earlier Done row opens,
 with a read-only summary when the full to-do has left the two-week window. A day with many meetings at the
@@ -139,7 +139,7 @@ block, All day) with the grid's swatch, its title, its day and time (or All day)
 Tentative, Not answered; never on a focus block), Repeats, the people in it with their faces as a to-do shows people (six
 names and "and N more" past eight), who organised it (you, on your own meeting), its prep with Mark read, and the open
 to-dos linked to it under To-dos, each a row that opens that to-do in its place. Open notes and Open meeting sit in the
-bar at its foot when the record has the links. Only what the record holds is shown. Close, Escape, the scrim and a press
+bar at its foot when the record has the links. A focus block offers Open in Google Calendar only for a Google Calendar event link. Only what the record holds is shown. Close, Escape, the scrim and a press
 on the same entry put it away, and focus goes back to the entry pressed.
 
 ### Plan sheet

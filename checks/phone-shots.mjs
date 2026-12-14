@@ -9,7 +9,7 @@ const errs = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('con
 await page.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
 await page.goto(`file://${here('../dist/fetch-stand-in.html')}`);
 const w = (ms = 400) => page.waitForTimeout(ms), shot = async (n) => { await w(); await page.screenshot({ path: here(`../shots/phone/${n}-${tag}.png`) }); console.log('shot', n); };
-await page.waitForSelector('.k-empty-big, .bands', { timeout: 15e3 }); await shot('0-reading');
+await page.waitForSelector('.k-empty-big:visible, .bands:visible', { timeout: 15e3 }); await shot('0-reading');
 const WALK = '[data-do=walkband][data-arg="work:focus:ready"]';
 await page.waitForSelector(WALK, { timeout: 15e3 }); await w(600); await shot('1-work');
 await page.locator(WALK).tap(); await w(600); await shot('2-walk');

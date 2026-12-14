@@ -765,13 +765,14 @@ function prepText(text) {
   return briefOf(text).map(({ head, body }) => (head == null ? body.map(run).join('') : `<div class="part-p"><b>${esc(head)}</b>${body.map(run).join('')}</div>`)).join('');
 }
 /** What opens an entry's side panel from the grid: its time and name, and the prep sticker when it has a prep. */
+const entryKey = en => en && `${en.id}:${en.day}`;
 function entryOpen(b, label) {
   const en = b.cal, prep = b.prep; if (!en) return label;
   const title = `${b.at}–${hm(b.e)} ${b.title}`;
-  return `<button type="button" class="entry-open"${prep && b.e - b.s >= 45 && b.of < 3 ? ' data-tall' : ''} data-do="meeting" data-arg="${esc(en.id)}" aria-expanded="${S.meeting === en.id}" aria-label="${esc(title)}${prep ? `, prep${prepRead(prep) ? ', read' : ''}` : ''}">${label}${prep ? readyArt('prep') : ''}</button>`;
+  return `<button type="button" class="entry-open"${prep && b.e - b.s >= 45 && b.of < 3 ? ' data-tall' : ''} data-do="meeting" data-arg="${esc(entryKey(en))}" aria-expanded="${S.meeting === entryKey(en)}" aria-label="${esc(title)}${prep ? `, prep${prepRead(prep) ? ', read' : ''}` : ''}">${label}${prep ? readyArt('prep') : ''}</button>`;
 }
 function meetingBlock(b, today) {
-  const p = personOf(b), n = p ? withPerson(p).length : 0, active = b.cal && S.meeting === b.cal.id;
+  const p = personOf(b), n = p ? withPerson(p).length : 0, active = b.cal && S.meeting === entryKey(b.cal);
   const title = `${b.at}–${hm(b.e)} ${b.title}`;
   const label = `<span class="blk-t"><b>${esc(b.at)}</b> <span class="blk-n">${esc(b.title)}</span></span>`;
   const count = n ? `<button type="button" class="with" data-do="person" data-arg="${esc(p)}" title="${n} open with ${esc(p)}. Go through them." aria-label="${n} open with ${esc(p)}. Go through them.">${n}</button>` : '';
@@ -784,7 +785,10 @@ const RSVP = { accepted: 'Accepted', tentative: 'Tentative', 'needs action': 'No
  * foot. Only what the record holds is shown. */
 function entryPanel(en, b) {
   const focus = en.kind === 'focus', p = b?.prep;
-  const when = `${en.day === D.today ? 'Today' : dayShort(en.day)} · ${en.allDay ? 'All day' : `${b.at}–${hm(b.e)}`}`;
+  const day = k => k === D.today ? 'Today' : dayShort(k);
+  const across = en.fromDay !== en.toDay;
+  const when = en.allDay ? `${day(en.fromDay)}${across ? '–' + day(en.toDay) : ''} · All day`
+    : `${day(en.fromDay)} · ${en.from}${en.until ? '–' + (across ? day(en.toDay) + ' · ' : '') + en.until : ''}`;
   const rsvp = !focus && RSVP[String(en.rsvp || '').toLowerCase()];
   const names = en.people.map((x) => D.people[x]?.name || x), shown = names.length > 8 ? names.slice(0, 6) : names;
   const who = en.people.length ? `<p class="meta"><span class="meta-who">${avatars(en)}${esc(shown.join(', '))}${names.length > shown.length ? ` and ${num(names.length - shown.length)} more` : ''}</span></p>` : '';
@@ -794,9 +798,9 @@ function entryPanel(en, b) {
   // its connections: the open to-dos linked to it, each a row that opens it here, as a card names a to-do
   const todos = en.todos.map(item).filter((t) => t && live(t));
   const linkedTodos = todos.length ? `<section class="sec"><h3 class="sec-l">To-dos <span class="soft">${num(todos.length)}</span></h3><div class="prep-for">${todos.map((t) => { const k = t.id !== p?.todo && readyOf(t); return `<button type="button" class="todo-l" data-do="show" data-id="${esc(t.id)}">${pic(stateOf(t))}<span class="todo-w"><span class="todo-t">${esc(t.title)}</span>${k ? `<span class="todo-m">${readyArt(k)}</span>` : ''}</span>${icon('chevron-right')}</button>`; }).join('')}</div></section>` : '';
-  const ways = en.notes || en.url ? `<div class="f-bar">${en.notes ? outBtn('Open notes', en.notes, { mark: tool(hostTool(en.notes)) }) : ''}<span class="grow"></span>${en.url ? outBtn('Open meeting', en.url, { mark: tool(hostTool(en.url)), lead: true }) : ''}</div>` : '';
+  const ways = en.notes || en.url ? `<div class="f-bar">${en.notes ? outBtn('Open notes', en.notes, { mark: tool(hostTool(en.notes)) }) : ''}<span class="grow"></span>${en.url ? outBtn(focus ? 'Open in Google Calendar' : 'Open meeting', en.url, { mark: tool(hostTool(en.url)), lead: true }) : ''}</div>` : '';
   const kind = `<div class="card-state"><span class="st-pick"><i class="entry-kind" data-kind="${focus ? 'focus' : 'meeting'}" aria-hidden="true"></i>${focus ? 'Focus block' : en.allDay ? 'All day' : 'Meeting'}</span></div>`;
-  return sidePanel({ id: 'entry', cls: 'entry-panel', pane: `entry:${en.id}`, title: 'entry-title', body: `${kind}<h2 class="f-title" id="entry-title" tabindex="-1">${esc(en.title)}</h2>${facts}${who}${by}${prep}${linkedTodos}`, foot: ways });
+  return sidePanel({ id: 'entry', cls: 'entry-panel', pane: `entry:${entryKey(en)}`, title: 'entry-title', body: `${kind}<h2 class="f-title" id="entry-title" tabindex="-1">${esc(en.title)}</h2>${facts}${who}${by}${prep}${linkedTodos}`, foot: ways });
 }
 /** Opens the side panel on what `open` names: it draws the view again and puts focus on the panel's heading. A tip
  * the press showed (an entry's block says its time and name) goes with the block it was for. */
@@ -814,9 +818,9 @@ function toggleMeeting(id) {
 function openEntry() {
   if (!S.meeting) return null;
   for (const d of pageDays()) {
-    const b = [...d.meetings, ...(d.focus || [])].find((x) => x.cal?.id === S.meeting);
+    const b = [...d.meetings, ...(d.focus || [])].find((x) => entryKey(x.cal) === S.meeting);
     if (b) return { cal: b.cal, b };
-    const a = (d.allDayEntries || []).find((x) => x?.id === S.meeting);
+    const a = (d.allDayEntries || []).find((x) => entryKey(x) === S.meeting);
     if (a) return { cal: a, b: null };
   }
   return null;
@@ -824,21 +828,20 @@ function openEntry() {
 
 function dayCol(d) {
   const todos = DB.items.filter((t) => inWalk(t) && slotOf(t)?.day === d.key);
-  const blocks = [...d.meetings.map((m) => ({ ...m, m: true })), ...todos.map((t) => ({ ...slotOf(t), t }))].sort((a, b) => a.s - b.s || (a.m ? 1 : -1));
+  const blocks = [...(d.focus || []).map(f => ({ ...f, focus: true })), ...d.meetings.map((m) => ({ ...m, m: true })), ...todos.map((t) => ({ ...slotOf(t), t }))].sort((a, b) => a.s - b.s || (a.m ? 1 : -1));
   // a block is drawn at least one line tall, with room for the gap, about 30 minutes, so that is how long it holds its lane
   for (const b of blocks) b.end = Math.max(b.e, b.s + 30);
   const lanes = []; for (const b of blocks) { let i = lanes.findIndex((end) => end <= b.s); if (i < 0) i = lanes.length; lanes[i] = b.end; b.lane = i; }
   for (const b of blocks) b.of = Math.max(...blocks.filter((o) => o.s < b.end && o.end > b.s).map((o) => o.lane)) + 1;
   const today = d.key === D.today;
-  // the person's focus blocks lie under the rest, the column's width: time kept for work, so a to-do may sit in one
-  const focus = (d.focus || []).map((f) => `<div class="blk" data-kind="focus"${today && f.e <= S.now ? ' data-past' : ''}${f.cal && S.meeting === f.cal.id ? ' aria-current="true"' : ''} style="${pos({ ...f, lane: 0, of: 1 })}" title="${esc(f.at)}–${hm(f.e)} ${esc(f.title)}">${entryOpen({ ...f, of: 1 }, `<span class="blk-t"><b>${esc(f.at)}</b> <span class="blk-n">${esc(f.title)}</span></span>`)}</div>`).join('');
-  return `<div class="col" data-drop="${d.key}" style="--lanes:${lanes.length}">${focus}${today ? `<i class="past" style="--l:${Math.min(H1 - H0, Math.max(0, (S.now - H0 * 60) / 60))}"></i>${S.now >= H0 * 60 && S.now <= H1 * 60 ? `<i class="nowl" style="--s:${(S.now - H0 * 60) / 60}"></i>` : ''}` : ''}${blocks.map((b) => {
+  return `<div class="col" data-drop="${d.key}" style="--lanes:${lanes.length}">${today ? `<i class="past" style="--l:${Math.min(H1 - H0, Math.max(0, (S.now - H0 * 60) / 60))}"></i>${S.now >= H0 * 60 && S.now <= H1 * 60 ? `<i class="nowl" style="--s:${(S.now - H0 * 60) / 60}"></i>` : ''}` : ''}${blocks.map((b) => {
+    if (b.focus) return `<div class="blk" data-kind="focus"${today && b.e <= S.now ? ' data-past' : ''}${b.cal && S.meeting === entryKey(b.cal) ? ' aria-current="true"' : ''} style="${pos(b)}" title="${esc(b.at)}–${hm(b.e)} ${esc(b.title)}">${entryOpen(b, `<span class="blk-t"><b>${esc(b.at)}</b> <span class="blk-n">${esc(b.title)}</span></span>`)}</div>`;
     if (b.m) return meetingBlock(b, today);
     return `<button type="button" class="blk" data-kind="todo"${b.set ? '' : ' data-suggested'}${S.sel === b.t.id ? ' aria-current="true"' : ''} style="${pos(b)}"${S.phone ? '' : ` draggable="true" data-drag="${esc(b.t.id)}"`} data-do="show" data-id="${esc(b.t.id)}" title="${b.set ? '' : 'Suggested · '}${hm(b.s)}–${hm(b.e)}">${markOf(b.t)}<span class="blk-t">${esc(b.t.title)}</span>${S.phone ? '' : `<i class="grip" data-grip="${esc(b.t.id)}" aria-hidden="true"></i>`}</button>`;
   }).join('')}</div>`;
 }
 /** A day's all-day entries, each a badge that opens its side panel (one the record gives no id stays a badge). */
-const allDayBadges = (d) => d.allDay.map((a, i) => { const en = d.allDayEntries?.[i]; return en ? `<button type="button" class="k-badge entry-day" data-variant="outline" title="${esc(a)}" data-do="meeting" data-arg="${esc(en.id)}" aria-expanded="${S.meeting === en.id}" aria-label="${esc(a)}, all day">${esc(a)}</button>` : `<span class="k-badge" data-variant="outline" title="${esc(a)}">${esc(a)}</span>`; }).join('');
+const allDayBadges = (d) => d.allDay.map((a, i) => { const en = d.allDayEntries?.[i]; return en ? `<button type="button" class="k-badge entry-day" data-variant="outline" title="${esc(a)}" data-do="meeting" data-arg="${esc(entryKey(en))}" aria-expanded="${S.meeting === entryKey(en)}" aria-label="${esc(a)}, all day">${esc(a)}</button>` : `<span class="k-badge" data-variant="outline" title="${esc(a)}">${esc(a)}</span>`; }).join('');
 const hours = () => `<div class="hours" aria-hidden="true">${Array.from({ length: H1 - H0 + 1 }, (_, i) => `<span style="--s:${i}">${H0 + i}:00</span>`).join('')}</div>`;
 
 /* ---------- Work shortcuts and the walk ---------- */
@@ -2755,6 +2758,7 @@ function render() {
   if (S.view === 'progress') afterProgress();
   const track = document.querySelector('.track'), sheet = S.phone && $('view').querySelector('.panel');
   if (track) { const el = track.querySelector('[aria-current="true"]'); if (el) track.scrollLeft = el.offsetLeft - track.firstElementChild.offsetLeft; }
+  isolateEntry(sheet && sheet.id === 'entry' ? sheet : null);
   if (sheet && (!previousSheet || previousSheet.inert || previousSheet.getAnimations().length)) {
     slide(sheet, true, top == null ? sheet.offsetHeight : Math.max(0, top - sheet.getBoundingClientRect().top));
   }
@@ -2846,7 +2850,24 @@ function endPull(e) {
 document.addEventListener('pointerup', endPull); document.addEventListener('pointercancel', endPull);
 /** Closes the side panel open now (sidePanel: a to-do's or an entry's), and gives focus back to what opened it. On a
  * phone its sheet slides down first, and only the sheet and its scrim leave: the view under it is not drawn again. */
+function isolateEntry(sheet) {
+  for (const el of document.querySelectorAll('[data-entry-inert]')) { el.inert = false; el.removeAttribute('data-entry-inert'); }
+  for (let node = sheet; node && node !== document.body; node = node.parentElement) {
+    for (const el of node.parentElement.children) if (el !== node && !el.inert && !el.matches('.scrim,script,style,svg')) {
+      el.inert = true; el.dataset.entryInert = '';
+    }
+  }
+}
+document.addEventListener('keydown', e => {
+  const sheet = document.querySelector('#entry[aria-modal]:not([inert])');
+  if (!sheet || e.key !== 'Tab') return;
+  const stops = [...sheet.querySelectorAll('button:enabled,a[href],[tabindex="0"]')].filter(el => el.getClientRects().length);
+  const i = stops.indexOf(document.activeElement);
+  e.preventDefault();
+  stops[i < 0 ? 0 : (i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus();
+});
 function closePanel(speed = 0) {
+  isolateEntry(null);
   const back = S.meeting ? `[data-do="meeting"][data-arg="${CSS.escape(S.meeting)}"]` : `[data-do="show"][data-id="${CSS.escape(S.sel || '')}"]`;
   const sheet = S.phone && SHEETS.has(S.view) && document.querySelector('#view article.panel');
   S.sel = S.meeting = null; pull = null;

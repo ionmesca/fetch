@@ -1135,6 +1135,10 @@ if (!file) for (const [data, what, test] of [
     const f = await frame(), heading = await ev.locator('#entry-title').textContent();
     await ev.mouse.move(310, 1); await ev.screenshot({ path: here(`../shots/polish/entry-${cases.findIndex((c) => c[0] === name) + 1}-${tag}.png`) });
     say(`${name} opens in the side panel, in the to-do's frame${phone ? ' (a sheet over a scrim)' : ''}`, !!f && f.box === todo.box && f.top === todo.top && f.body === todo.body && f.dialog === todo.dialog && f.grab === todo.grab && f.scrim === todo.scrim && f.close && f.steps === 0 && f.pane === `entry:${id}` && label.includes(heading));
+    if (phone) {
+      await ev.keyboard.press('Tab');
+      say('Tab stays in the sheet and the grid is inert', await ev.evaluate(() => !!document.activeElement.closest('#entry') && !!document.querySelector('.col').closest('[inert]')));
+    }
     const facts = await ev.locator('#entry .f-body').innerText();
     if (sel.includes('focus')) say('… a focus block says so and its time, and shows no answer, people or link', /Focus block/.test(facts) && /\d+:\d\d–\d+:\d\d/.test(facts) && !/Accepted|Organised/.test(facts) && !await ev.locator('#entry .meta-who, #entry .f-foot').count());
     else say(`… ${name} shows its day and time, its answer, its people with their faces, its organiser and Open meeting`, /Today · \d+:\d\d–\d+:\d\d/.test(facts) && /Accepted/.test(facts) && /Organised by/.test(facts) && await ev.locator('#entry .meta-who .faces .k-avatar').count() > 0 && await ev.locator('#entry .f-foot a', { hasText: 'Open meeting' }).count() === 1);
@@ -1165,6 +1169,21 @@ if (!file) for (const [data, what, test] of [
     for (let i = 0; i < 2 && !await badge.count(); i++) { await next.click(); await pause(); badge = ev.locator('.calh .entry-day').first(); }
     if (await badge.count()) { await badge.click(); await pause(); say('an all-day entry opens from its badge, said as all day', /All day/.test(await ev.locator('#entry .meta').first().textContent()) && (await frame()).box === todo.box); await ev.keyboard.press('Escape'); await pause(); }
     else say('an all-day entry is on a week ahead', false);
+    await ev.evaluate(() => {
+      const events = Object.values(window.__notionRows)[4];
+      events.find(x => x.Title === 'Company offsite')['date:End:start'] = '2026-12-10';
+      const f = events.find(x => x.Title === 'Focus time' && x['date:Start:start'].startsWith('2026-12-04'));
+      f['date:Start:start'] = '2026-12-04T09:00:00Z';
+      f['date:End:start'] = '2026-12-04T09:05:00Z';
+      f['Meeting URL'] = 'https://calendar.google.com/calendar/event?eid=abc';
+    });
+    await ev.clock.fastForward(25000); await ev.locator('[data-do=refresh]').click();
+    const later = ev.locator('.calh .entry-day').nth(1);
+    await later.click(); await pause(); await ev.keyboard.press('Escape'); await pause();
+    say('Escape returns to the second day of the same all-day entry', await later.evaluate(x => document.activeElement === x));
+    await press(col.locator('.blk[data-kind="focus"] .entry-open').first()); await pause();
+    say('focus beside a meeting opens at its true five-minute length with its Calendar link', /10:00–10:05/.test(await ev.locator('#entry').innerText()) && await ev.locator('#entry a', { hasText: 'Open in Google Calendar' }).count() === 1);
+
   }
   await ev.close();
 }
