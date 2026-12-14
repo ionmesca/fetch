@@ -17,6 +17,7 @@ import * as edit from './changes.mjs';
 import { bareUrl, briefOf, shortUrl, webUrl } from './text.mjs';
 import { GROUPS, LISTS, NAME, PRI, RS, byDay as dayOrder, dayOf as dayOfTodo, groupsOf, inWalk, listControls, live, oldFolds, onToday as isOnToday, overdue, partOf, readyOf, scopeOf, stateOf } from './groups.mjs';
 import { PUP_ICON, MARK_DEFS, SCENE_DEFS } from '../pup/scene-defs.gen.mjs';
+import { VIA } from './record/send.mjs';
 
 /** The page, started on `SRC`, the source (app/record/index.mjs). Called once. (The body is not indented: it holds
  * template literals that span lines, whose text indenting would change.) */
@@ -33,7 +34,7 @@ function setDB(next) {
   for (let i = 0; i < DB.items.length; i++) { const t = DB.items[i]; itemsById.set(t.id, t); itemIndex.set(t.id, i); }
 }
 const VIEWS = [['work', 'Work'], ['calendar', 'Plan ahead'], ['progress', 'Track progress']];
-const S = { navShut: SRC.pref('navShut') !== false, view: 'work', now: SRC.now(), page: 0, detail: false, chunk: null, cur: null, sel: null, area: null, group: 'focus', more: {}, open: {}, kids: {}, shut: { done: true, snz: true, ...(SRC.pref('shut') || {}) }, copied: {}, poolBy: 'area', range: '7', calDay: 0, calPool: false, meeting: null,
+const S = { navShut: SRC.pref('navShut') !== false, view: 'work', now: SRC.now(), page: 0, detail: false, chunk: null, cur: null, sel: null, area: null, group: 'focus', more: {}, open: {}, kids: {}, shut: { done: true, snz: true, ...(SRC.pref('shut') || {}) }, copied: {}, sending: {}, sure: null, poolBy: 'area', range: '7', calDay: 0, calPool: false, meeting: null,
   // set as the page runs: the screen (phone, listW), what was fetched and the look it is counted from (fetched, took,
   // fromKept, bounce, landed), the pup's mood, the source's status, where focus goes back to (origin), the walk's card
   // held through a read (keep), a grouping the person chose (groupChosen, poolByChosen), No time yet's order (poolOrder)
@@ -522,8 +523,18 @@ function ready(t) {
   const to = k === 'email' || k === 'brief' ? s.to : '', meet = k === 'prep' && t.meet;
   const prep = meet && s.prep && meetingPreps().find((p) => p.draft === s.prep);
   const button = s.then ? swapBtn(copied ? s.then : s.act, copied ? s.act : s.then, 'main', id, { lead: ['message', 'brief'].includes(leadKind(t)) }) : `<button type="button" class="k-button lead-b" data-variant="ghost" data-size="s" data-do="main" data-id="${esc(id)}"${leadKind(t) === 'copy' ? ' data-lead' : ''}>${icon('copy')}${esc(s.act)}</button>`;
+  const send = s.kind === 'message' && s.send && SRC.deliver ? sendBtns(t) : '';
   const where = meet?.url ? outBtn('Open meeting', meet.url, { mark: tool('google-calendar') }) : go && s.url && s.url !== t.trail?.[t.trail.length - 1]?.url ? outBtn(go, s.url, { mark: tool(hostTool(s.url)) }) : '';
-  return `<div class="prep" data-ready="${k}">${message ? destination(s) : `<p class="prep-h">${readyArt(k === 'prep' && s.kind === 'review' ? 'review' : k)}<b>${label}</b>${to ? `<span class="soft">for ${esc(to)}</span>` : ''}</p>`}${meet ? `<p class="meet">${tool('google-calendar')}<b>${esc(meet.title)}</b><span class="soft">${meet.day === D.today ? 'Today' : dayShort(meet.day)}${meet.s != null ? ` · ${hm(meet.s)}${meet.e != null ? `–${hm(meet.e)}` : ''}` : ''}</span></p>` : ''}<div class="draft"${long && !whole ? ' data-short' : ''}>${k === 'prep' ? prepText(text) : paras(text, k !== 'reply' && k !== 'nudge')}</div>${long ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="fold" data-arg="p:${esc(id)}" aria-expanded="${whole}">${whole ? 'Show less' : 'Read full draft'}${icon('chevron-down')}</button>` : ''}<div class="f-acts">${button}${where}${prep ? readButton(prep) : ''}</div></div>`;
+  return `<div class="prep" data-ready="${k}">${message ? destination(s) : `<p class="prep-h">${readyArt(k === 'prep' && s.kind === 'review' ? 'review' : k)}<b>${label}</b>${to ? `<span class="soft">for ${esc(to)}</span>` : ''}</p>`}${meet ? `<p class="meet">${tool('google-calendar')}<b>${esc(meet.title)}</b><span class="soft">${meet.day === D.today ? 'Today' : dayShort(meet.day)}${meet.s != null ? ` · ${hm(meet.s)}${meet.e != null ? `–${hm(meet.e)}` : ''}` : ''}</span></p>` : ''}<div class="draft"${long && !whole ? ' data-short' : ''}${s.kind === 'message' && s.prep && SRC.edit ? ` contenteditable="plaintext-only" spellcheck="true" role="textbox" aria-multiline="true" aria-label="Your ${k}, to edit" data-edit="${esc(id)}"` : ''}>${k === 'prep' ? prepText(text) : paras(text, k !== 'reply' && k !== 'nudge')}</div>${long ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="fold" data-arg="p:${esc(id)}" aria-expanded="${whole}">${whole ? 'Show less' : 'Read full draft'}${icon('chevron-down')}</button>` : ''}<div class="f-acts">${button}${send}${where}${prep ? readButton(prep) : ''}</div></div>`;
+}
+/** Send now and Save draft, on a message the record says where to send: through the person's own Slack or Gmail
+ * connector, only on their press. Send now asks once more before it sends (the press turns it into "Confirm send"
+ * for a few seconds); Save draft puts the words in their drafts there, to finish and send themselves. */
+function sendBtns(t) {
+  const id = t.id, via = VIA[t.start.send.via], busy = S.sending[id], sure = S.sure === id;
+  const b = (verb, glyph, words, variant = 'ghost') => `<button type="button" class="k-button" data-variant="${variant}" data-size="s" data-do="${verb}" data-id="${esc(id)}"${busy ? ' disabled' : ''}>${glyph}${esc(words)}</button>`;
+  return b('send', icon('paper-plane-tilt'), busy === 'send' ? 'Sending…' : sure ? `Confirm send in ${via.name}` : 'Send now', sure ? 'primary' : 'ghost')
+    + b('draft', icon('note-pencil'), busy === 'draft' ? 'Saving…' : 'Save draft');
 }
 /** An agent's session, as the record has it now: its tool, its state and when it changed, what it was, its result,
  * the way in. One started on the page and not yet in the record is said as started by you. */
@@ -2776,6 +2787,52 @@ async function agent(id) {
   }
   change(id, 'Started. It is in flight.', edit.started, 'success');
 }
+/** Send now: the first press asks for a second within a few seconds; the second sends the words as they stand, once.
+ * Sent, the to-do is marked sent the way Mark sent marks it (the draft used, waiting on them). Not sent, the page says
+ * why and nothing changes; when the answer did not come, it says to look in Slack or Gmail before sending again. */
+let unsure = 0;
+async function sendNow(id) {
+  const t = item(id), s = t?.start;
+  if (!s?.send || S.sending[id]) return;
+  if (S.sure !== id) { S.sure = id; render(); clearTimeout(unsure); unsure = setTimeout(() => { if (S.sure === id) { S.sure = null; render(); } }, 5000); focusSoon(`[data-do="send"][data-id="${CSS.escape(id)}"]`); return; }
+  clearTimeout(unsure); S.sure = null; S.sending[id] = 'send'; render();
+  const via = VIA[s.send.via], r = await SRC.deliver(s.send, s.text, 'send');
+  delete S.sending[id];
+  if (!r.ok) { render(); toast(`${r.title}. ${r.text}`, { tone: 'error', duration: r.uncertain ? Infinity : undefined }); return; }
+  change(id, `Sent in ${via.name}. Now waiting on ${s.to}.`, (x) => { edit.sent(x); x.sentVia = via.name; x.acted = `Sent in ${via.name} · waiting on ${s.to}`; }, 'success');
+}
+/** Save draft: the words go to the person's drafts in Slack or Gmail, and the to-do waits for them to send it there;
+ * its button then offers Mark sent, as after a copy. */
+async function saveDraft(id) {
+  const t = item(id), s = t?.start;
+  if (!s?.send || S.sending[id]) return;
+  S.sure = null; S.sending[id] = 'draft'; render();
+  const via = VIA[s.send.via], r = await SRC.deliver(s.send, s.text, 'draft');
+  delete S.sending[id];
+  if (!r.ok) { render(); toast(`${r.title}. ${r.text}`, { tone: 'error' }); return; }
+  S.copied[id] = copyKey(t); render();
+  toast(`Saved to ${via.drafts}. Send it there, then mark it sent.`, { tone: 'success', ...(r.url ? { action: { label: `Open ${via.name}`, onAction: () => window.open(r.url, '_blank', 'noopener') } } : {}) });
+}
+/** A message's words are the person's to change where they read them: the draft is the field (no box appears, the text
+ * stays put). Each pause in typing keeps the words in Notion (SRC.edit); leaving the draft keeps them at once. Copy,
+ * Send now and Save draft take the words as they stand. */
+const typed = new Map(); // to-do id → its timer
+function keepWords(el, now = false) {
+  const id = el.dataset.edit, t = item(id), s = t?.start;
+  if (!s || s.kind !== 'message' || !s.prep) return;
+  const text = el.innerText.replace(/\u00a0/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  clearTimeout(typed.get(id)); typed.delete(id);
+  const write = () => {
+    if (!text || text === s.text) return;
+    s.text = text; // the page's own copy follows at once; Notion's follows the write (held on screen until a read agrees)
+    SRC.edit(s.prep, text).then((r) => { if (r && !r.ok) toast(r.text, { tone: 'error' }); });
+  };
+  if (now) write(); else typed.set(id, setTimeout(write, 900));
+}
+document.addEventListener('input', (e) => { const el = e.target.closest?.('[data-edit]'); if (el) keepWords(el); });
+document.addEventListener('focusout', (e) => { const el = e.target.closest?.('[data-edit]'); if (el) { keepWords(el, true); renderFree(); } });
+// a long draft folded to its first lines opens whole when the person starts to edit it
+document.addEventListener('focusin', (e) => { const el = e.target.closest?.('[data-edit]'); if (el?.hasAttribute('data-short')) { el.removeAttribute('data-short'); S.open[`p:${el.dataset.edit}`] = true; } });
 const RUN = {
   // a view chosen from inside the key (Every part) puts the key away, so it never covers the view it opened
   view: (a) => { peek(false); if (a === 'work') S.group = lists.work.first; if (a === 'calendar') S.poolBy = lists.pool.first; Object.assign(S, { view: a, page: 0, calDay: 0, calPool: false, area: null, chunk: null, sel: null, cur: null, fetched: false, meeting: null }); PANE = {}; if (!$('keys').hidden) showKey(false); render(); scrollTo(0, 0); $('view').scrollTop = 0; },
@@ -2859,6 +2916,7 @@ const RUN = {
   close: () => closeCard(),
   unsearch: () => { $('cmdk').open = false; },
   more: (a) => { S.more[a] = shown(a) + PAGE; render(); },
+  send: (a, id) => sendNow(id), draft: (a, id) => saveDraft(id),
   kids: (a, id) => { S.kids[id] = !S.kids[id]; render(); },
   fold: (a) => { S.open[a] = !S.open[a]; render(); },
   main: (a, id) => main(id), agent: (a, id) => agent(id),

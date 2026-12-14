@@ -32,6 +32,7 @@ app/                               the page's source
   text.mjs                         a trail line's where and how long ago; a prep's text read as a brief, pure
   record/index.mjs                 THE RECORD: openRecord(host, config, { directory })
   record/shape.mjs                 the schema in code: queries, rows to page data, a change to writes
+  record/send.mjs                  where a prepared message goes, and the Slack or Gmail call that sends it or saves it as a draft
 pup/                               the pup: marks.html, scenes.html (the drawings), stickers/ (the medals', badges' and paw's
                                    pictures), pup.mjs, scene-defs.gen.mjs (generated, committed)
 host/                              the stand-in for Claude's artifact runtime: stand-in.mjs, stand-in-entry.mjs, fixtures.mjs (invented)
@@ -117,7 +118,8 @@ record store other than Notion has no second adapter in sight; `shape.mjs` stays
 
 | Module | Interface | What it hides |
 | --- | --- | --- |
-| `app/record/index.mjs` | `openRecord(host, config, { directory })` → the page's source: `now()`, `pref`, `setPref`, `seen`, `save(before, after)`, `refresh()`, `retry()`, `readFailed()`, `start(app)` | Reading (paging, the call cache, side-by-side reads, retries), the save queue and its checks, private prefs, Notion's lag |
+| `app/record/index.mjs` | `openRecord(host, config, { directory })` → the page's source: `now()`, `pref`, `setPref`, `seen`, `save(before, after)`, `edit(prep, text)`, `deliver(target, text, mode)`, `refresh()`, `retry()`, `readFailed()`, `start(app)` | Reading (paging, the call cache, side-by-side reads, retries), the save queue and its checks, private prefs, Notion's lag |
+| `app/record/send.mjs` | `sendTarget(sendTo, targetUrl)`, `sendCall(target, text, mode)`, `VIA` | A draft's destination from its `Send to` (or its Slack permalink) and the one connector call that sends it or saves it as a draft. Pure; `deliver` in index.mjs makes the call, once (ADR 0015) |
 | `app/record/shape.mjs` | `queries`, `rowQuery`, `actionQuery`, `inputOf`, `answer`, `toPage`, `toWrites`, `clearWake`, `statusOf`, `STATUS`, `lostLink`, `mendLinks`, and the value writers (`pageId`, `iso`, `list`, `multi`, `dsUrl`, `dsId`) | The schema: which rows the page reads and the SQL for them, rows to page data, a change to the writes that save it. Pure. Its `answer` is what lets the stand-in reply exactly as Notion's SQL would |
 | `app/days.mjs` | day keys, `now()`, `setNow()`, `todayKey()`, and the reckoning (`fit`, `parseSnooze`, `whenText`, `busyMinutes`, `earlierPages`) | Time zones and the clock; every reckoning takes "now" as an argument so it is tested without waiting |
 | `app/sets.mjs` | `palette`, `hash`, `folderOf`, `folder`, `jacket`, `THEMES`, `MOTIF_NAMES`, `PICTURES`, `PLAIN_STICKERS`, `NEUTRAL`, `PLAIN`, `pairOf`, `nameOf`, `folderSet`, `OWN`, `OWN_PICTURES`, `doodle`, `doodleAt`, `doodlePaper`, `DOODLES` | The drawn sets: an area's folder (the picture its sticker or a word of its name names, the one place words and emoji become pictures) and a person's doodle, picked from names, on one palette. `hash` is the stable number they are picked by, and with `exact` the number a meeting prep's read mark is kept under. Pure |

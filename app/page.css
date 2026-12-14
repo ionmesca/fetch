@@ -307,6 +307,7 @@ dialog.planner{--gap:var(--ls-space-m);--width:calc(9 * var(--ls-space-xxl));pos
 .meet b{font-weight:var(--ls-weight-medium)}
 .draft{display:flex;flex-direction:column;gap:var(--ls-space-s);max-inline-size:68ch;overflow-wrap:anywhere}
 .draft[data-short]{max-block-size:calc(var(--ls-leading-m) * 7);overflow:hidden;mask-image:linear-gradient(var(--ls-neutral-10) 55%,transparent)}
+.draft[contenteditable]{cursor:text;outline:none}.draft[contenteditable] p{white-space:pre-wrap}
 .part-p b{display:block;font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-medium)}
 /* A prep read as a brief (prepText): its points a list, its references a to-do's link rows */
 .brief-l{margin:0;padding-inline-start:var(--ls-space-m);display:flex;flex-direction:column;gap:var(--ls-space-xxs)}

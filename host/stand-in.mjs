@@ -137,9 +137,17 @@ const mcp = Object.freeze({
     return res;
   },
 });
+const SENDS = { Slack: ['slack_send_message', 'slack_send_message_draft'], Gmail: ['send_message', 'reply', 'create_draft'] };
 async function run(server, tool, input) {
   calls.push({ server, tool, input: structuredClone(input), at: Date.now() });
   await wait(window.__notionDelay?.[tool] ?? (tool === 'query-data-sources' || tool === 'fetch' ? 40 : 60));
+  // Slack and Gmail: the stand-in sends nothing; it answers as the connector would, so the page's sending can be seen
+  if (server === 'Slack' || server === 'Gmail') {
+    const f = window.__sendFail; if (f && (!f.tool || f.tool === tool)) { window.__sendFail = null; throw fail(f.code || 'upstream_error'); }
+    if (!SENDS[server].includes(tool)) throw fail('not_in_manifest');
+    const payload = server === 'Slack' ? { ok: true, permalink: `https://example.slack.com/archives/${input.channel_id}/p1` } : { id: 'm1', threadId: 't1', viewUrl: 'https://mail.google.com/mail/u/0/#drafts' };
+    return { payload, content: [{ type: 'text', text: JSON.stringify(payload) }] };
+  }
   if (server !== 'Notion') throw fail('server_not_connected');
   const f = window.__notionFail;
   if (f && (!f.tool || f.tool === tool) && (!f.page || pageId(input?.page_id ?? input?.id) === pageId(f.page)) && (!f.ds || input?.data?.data_source_urls?.[0] === dsUrl(f.ds))) { window.__notionFail = null; throw fail(f.code || 'upstream_error'); }

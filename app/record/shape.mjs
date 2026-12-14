@@ -41,6 +41,7 @@
 import { DAY_END, DAY_START, addDays, at, dIdx, dayLabel, hasTime, isWorkday, keyOf, longestFree, minOfDay, now, stamp, tm, todayKey, weekday, workdays } from '../days.mjs';
 import { ago, whereShort } from '../text.mjs';
 import { movedOf } from '../progress.mjs';
+import { sendTarget } from './send.mjs';
 
 const PAGE = 50;
 /** A data source's collection:// URL, from its id or its URL. */
@@ -209,7 +210,7 @@ function todoOf(r) {
     came: valid(r.createdTime) || date(r, 'Created at'), // when the row was written: `Created at` is the source's time, which can be days before
   };
 }
-const preparedOf = (r) => ({ id: pageId(r.url), url: r.url, headline: txt(r.Headline), todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), text: txt(r.Text) || '', to: txt(r.To), where: txt(r.Where), target: https(r['Target URL']), state: txt(r.State), made: date(r, 'Made at'), expires: date(r, 'Expires at') });
+const preparedOf = (r) => ({ id: pageId(r.url), url: r.url, headline: txt(r.Headline), todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), text: txt(r.Text) || '', to: txt(r.To), where: txt(r.Where), target: https(r['Target URL']), sendTo: txt(r['Send to']), state: txt(r.State), made: date(r, 'Made at'), expires: date(r, 'Expires at') });
 const sessionOf = (r) => ({ id: pageId(r.url), url: r.url, label: txt(r.Label) || 'Agent session', todo: list(r['To-do']).map(pageId)[0] || null, tool: txt(r.Tool), link: https(r.Link), state: txt(r.State), by: txt(r['Started by']), updated: date(r, 'Updated at'), result: txt(r.Result) });
 const eventOf = (r) => ({ id: pageId(r.url), what: txt(r.What) || '', todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), who: txt(r.Who), where: txt(r.Where), tool: txt(r.Tool), url: https(r['userDefined:URL'] ?? r.URL), when: date(r, 'When'), wrote: valid(r.createdTime) || date(r, 'When') });
 const meetingOf = (r) => ({ id: pageId(r.url), title: txt(r.Title) || 'Busy', focus: /^focus$/i.test(txt(r.Kind) || ''), start: date(r, 'Start'), end: date(r, 'End'), allDay: yes(r['All day']), rsvp: txt(r.RSVP), attendees: list(r.Attendees), prep: txt(r.Prep), link: https(r['Meeting URL']) });
@@ -277,14 +278,14 @@ function dueOf(k, t0) {
 const dayName = (k, t0) => (k === t0 ? 'Today' : dIdx(k) === 1 ? 'Tomorrow' : dayLabel(k));
 
 /** What the person would start with, prepared ahead, from the record's Prepared rows: a message (`Reply`, `Nudge`,
- * `Email`), or a sheet (`Brief`, `Prep`, `Decision`) to copy, each with its own copy button (`act`). A brief is started
+ * `Email`), with where it can be sent or saved as a draft from the page (`send`, send.mjs) when the row says, or a sheet (`Brief`, `Prep`, `Decision`) to copy, each with its own copy button (`act`). A brief is started
  * in an agent once copied (`then`); a prep or a decision sheet is copied and read. */
 const COPY = { brief: 'Copy brief', prep: 'Copy prep', decision: 'Copy decision' };
 function startOf(t, { msg, sheet }, who) {
   if (msg) {
     const nudge = /^nudge$/i.test(msg.kind), email = /^email$/i.test(msg.kind), word = nudge ? 'nudge' : email ? 'email' : 'reply';
     const to = who(msg.to) || msg.to || 'them', where = msg.where || (email ? 'email' : 'Slack');
-    return { kind: 'message', word, label: `${nudge ? 'Nudge' : email ? 'Email' : 'Reply'} to ${to} in ${where}`, text: msg.text, act: `Copy ${word}`, then: 'Mark sent', where, to, nudge, url: msg.target, prep: msg.id };
+    return { kind: 'message', word, label: `${nudge ? 'Nudge' : email ? 'Email' : 'Reply'} to ${to} in ${where}`, text: msg.text, act: `Copy ${word}`, then: 'Mark sent', where, to, nudge, url: msg.target, prep: msg.id, send: sendTarget(msg.sendTo, msg.target) };
   }
   const k = sheet ? String(sheet.kind).toLowerCase() : null;
   const s = sheet ? { copy: sheet.text, sheet: k, prep: sheet.id, to: k === 'brief' ? sheet.to || null : who(sheet.to) || sheet.to || null, where: sheet.where || null, url: sheet.target } : {};
@@ -592,7 +593,7 @@ export function toWrites(before, after, ctx) {
     const prepB = b.start?.prep, prepA = a.start?.prep;
     const P = ctx.ds?.prepared, S = ctx.ds?.sessions;
     // a draft is marked used only while it still holds the words the person copied (`copied`: the source compares them)
-    if (sent && prepB) { own.push({ ...when(update(prepB, { State: 'Used', ...dates({ 'Used at': nowIso }) }, a.id, [], P), { State: 'Ready' }), copied: b.start.text ?? '', copyOf: 'draft' }); what.push(`Marked sent to ${b.start.to}`); }
+    if (sent && prepB) { own.push({ ...when(update(prepB, { State: 'Used', ...dates({ 'Used at': nowIso }) }, a.id, [], P), { State: 'Ready' }), copied: b.start.text ?? '', copyOf: 'draft' }); what.push(a.sentVia ? `Sent to ${b.start.to} in ${a.sentVia} from the page` : `Marked sent to ${b.start.to}`); }
     else if (unsent && prepA) { own.push(when(update(prepA, { State: 'Ready', ...dates({ 'Used at': null }) }, a.id, [], P), { State: 'Used' })); what.push('Marked not sent'); }
     if (a.start?.dismissed && !b.start?.dismissed && prepA) { own.push(when(update(prepA, { State: 'Dismissed' }, a.id, [], P), { State: 'Ready' })); what.push('Dismissed a draft'); }
     else if (b.start?.dismissed && !a.start?.dismissed && prepA) { own.push(when(update(prepA, { State: 'Ready' }, a.id, [], P), { State: 'Dismissed' })); what.push('Brought a draft back'); }
@@ -641,6 +642,8 @@ function dates(map) { const p = {}; for (const [k, v] of Object.entries(map)) se
  * null for empty). The source reads the row first, and leaves it alone when it has moved on. */
 const when = (op, need) => ({ ...op, need });
 function update(page, properties, todo, locks = [], ds) { return { tool: 'notion-update-page', todo, locks, ...(ds ? { ds } : {}), input: { page_id: page, command: 'update_properties', properties, allow_async: false } }; }
+/** The write that keeps the person's own words in a draft, edited on the page (Prepared.Text, the page's to write when refined). */
+export const editText = (prep, text) => update(prep, { Text: text });
 /** The write that clears a to-do's Wake reason once the person has seen it back. */
 export const clearWake = (item, nowIso) => update(item.n?.url || item.notion, { 'Wake reason': null, ...dates({ 'Last updated': nowIso }) }, item.id);
 

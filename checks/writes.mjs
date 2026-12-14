@@ -27,7 +27,7 @@ const idOf = (title) => page.evaluate((t) => JSON.parse(document.getElementById(
 const urlOf = (title) => page.evaluate((t) => JSON.parse(document.getElementById('today-data').textContent).items.find((x) => x.title === t)?.n.url, title);
 const mark = () => page.evaluate(() => window.__notionCalls.length);
 /** The writes sent since `from`, once the page's queue has run dry. */
-async function sent(from) { await w(900); return page.evaluate((n) => window.__notionCalls.slice(n).filter((c) => c.tool !== 'query-data-sources' && c.tool !== 'fetch').map((c) => ({ tool: c.tool, input: c.input })), from); }
+async function sent(from) { await w(900); return page.evaluate((n) => window.__notionCalls.slice(n).filter((c) => c.server === 'Notion' && c.tool !== 'query-data-sources' && c.tool !== 'fetch').map((c) => ({ tool: c.tool, input: c.input })), from); }
 const props = (c) => c?.input.properties || c?.input.pages?.[0].properties || {};
 const updateOf = (calls, url) => calls.find((c) => c.tool === 'notion-update-page' && url && (c.input.page_id === url || url.includes(c.input.page_id)));
 const createsIn = (calls, ds) => calls.filter((c) => c.tool === 'notion-create-pages' && c.input.parent.data_source_id === ds);
@@ -91,6 +91,43 @@ await page.locator('#card [data-lead]').first().click(); calls = await sent(from
 const pp = props(updateOf(calls, prep));
 say('"Mark sent" sends Status Waiting on the to-do, locked', p.Status === 'Waiting' && locks(p, 'Status') && touched(p));
 say('… and marks its draft Used, with the time', pp.State === 'Used' && /T/.test(pp['date:Used at:start']) && event(calls, url, /Marked sent to/));
+
+/* 3b. a message sent, or saved as a draft, from the page (Send now, Save draft): through the stand-in's Slack or Gmail */
+const sends = (n) => page.evaluate((k) => window.__notionCalls.slice(k).filter((c) => c.server !== 'Notion').map((c) => ({ server: c.server, tool: c.tool, input: c.input })), n);
+await onRow('Nudge Sam about the hiring brief');
+say('a draft with no destination keeps Copy only: no Send now, no Save draft', !(await page.locator('#card [data-do="send"], #card [data-do="draft"]').count()));
+t = 'Book the table for the birthday dinner'; url = await urlOf(t); await onRow(t);
+const venue = await page.evaluate((u) => window.__notionRows[Object.keys(window.__notionRows)[1]].find((r) => JSON.parse(r['To-do'] || '[]')[0] === u)?.url, url);
+const sendB = page.locator('#card [data-do="send"]'), draftB = page.locator('#card [data-do="draft"]');
+say('a Gmail draft with a destination offers Send now and Save draft', (await sendB.count()) === 1 && (await draftB.count()) === 1);
+// its words are edited where they are read: no box appears, the text does not move, and a pause in typing keeps them
+const draftT = page.locator('#card .prep[data-ready] .draft');
+const look = () => draftT.evaluate((el) => { const r = el.getBoundingClientRect(), p = el.querySelector('p').getBoundingClientRect(), c = getComputedStyle(el); return [r.x, r.y, r.width, p.x, p.y, c.borderTopWidth, c.backgroundColor, c.outlineStyle, c.fontSize, c.padding].join('|'); });
+const still = await look(); from = await mark();
+await draftT.click(); await w(100);
+say('a message draft is edited in place: in focus it looks as it did, and its text does not move', (await draftT.getAttribute('contenteditable')) === 'plaintext-only' && (await look()) === still);
+await page.keyboard.press('ControlOrMeta+End'); await page.keyboard.type(' See you then!'); await w(300);
+say('… nothing is written while the person is still typing', !(await page.evaluate((n) => window.__notionCalls.slice(n).filter((c) => c.input?.properties?.Text).length, from)));
+await page.clock.fastForward(1200); calls = await sent(from);
+const edited = calls.filter((c) => c.tool === 'notion-update-page' && venue.includes(c.input.page_id) && c.input.properties?.Text);
+say('… a pause keeps the edited words in its Prepared row, in one write', edited.length === 1 && /19:30[\s\S]*See you then!$/.test(edited[0].input.properties.Text));
+await page.locator('#card .prep-h').first().click(); await w(200);
+await page.evaluate(() => { window.__sendFail = { code: 'blocked_by_policy' }; }); from = await mark();
+await draftB.click(); await w(600);
+say('Gmail not allowed: the page says so, and nothing is written to Notion', (await page.locator('ui-toast', { hasText: 'Gmail is not allowed for this page yet' }).count()) > 0 && !(await sent(from)).length);
+from = await mark(); await draftB.click(); await w(600);
+let out = await sends(from);
+say('Save draft makes one Gmail draft with the words, the address and the subject, and writes nothing to Notion', out.length === 1 && out[0].tool === 'create_draft' && out[0].input.to?.[0] === 'bookings@example.com' && /19:30/.test(out[0].input.body) && out[0].input.subject && !(await sent(from)).length);
+say('… then the lead button asks to mark it sent', (await page.locator('#card [data-lead]').first().textContent()).includes('Mark sent'));
+from = await mark(); await sendB.click(); await w(300);
+say('Send now asks once more before it sends', /Confirm send in Gmail/.test(await sendB.textContent()) && !(await sends(from)).length);
+await page.clock.fastForward(6000); await w(200);
+say('… and lets go of the question after a few seconds', (await sendB.textContent()).includes('Send now'));
+await sendB.click(); await w(200); await sendB.click(); calls = await sent(from); out = await sends(from);
+p = props(updateOf(calls, url));
+say('the second press sends it once, through Gmail, with the edited words', out.length === 1 && out[0].tool === 'send_message' && out[0].input.to?.[0] === 'bookings@example.com' && /See you then!$/.test(out[0].input.body));
+say('… and marks it sent: waiting, its draft Used, and an Events line that says it went from the page', p.Status === 'Waiting' && props(updateOf(calls, venue)).State === 'Used' && event(calls, url, /Sent to .* in Gmail from the page/));
+
 /* 4. started by the person: a Sessions row */
 t = 'Audit the spacing tokens'; url = await urlOf(t); await onRow(t);
 await page.locator('#card [data-lead]').first().click(); await w(); from = await mark();

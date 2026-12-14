@@ -322,6 +322,25 @@ Do not rewrite the person's `types:` block in `Settings` by pair; Step 8's revie
    - Set `Title` (the action first, 40 characters or fewer), `Area` from **Settings** (the area whose `covers` fits — or name if `covers` is absent — and `Other` only when none does; never create an area or an option) and that area's `Area sticker` from **Settings**, `Type` from **Settings** (the type whose `covers` fits — its name when it has none; never a type or option not in **Settings**), `Origin` (`Asked` when someone asked or it came from a meeting; `Self-started` when the person took it up unasked), `Source`, `Sources`, `People`, `People IDs`, `Related work` (one line per ticket or pull request it depends on, with its live state), `Links` (everything else), `Created at = now`, `Last updated = now`, `External key`, and `Field reasons`.
 ````
 
+### 8-19 · record · Adds Send to to your drafts, so the page knows where a Slack or Gmail message goes
+Add the property `Send to` to the Prepared database: Text. Existing drafts keep it empty.
+
+### 8-20 · automation · Writes where each Slack or Gmail message goes (Send to), so you can send it or save it as a draft from the page
+Needs `8-19` (`Prepared.Send to`).
+**Before:**
+````
+4. **Set required fields and log:** for each new `Prepared` row, set `Headline` (why it matters now), `To-do`, `Kind`, `Text`, `Made at = now`, `Expires at`, `State = Ready`, `To` (canonical recipient name, `person.name` for self-directed prep, or agent target such as `Claude Code`), `Where` (exact destination: `#channel-name`, `DM Maya Chen`, `Thread in #channel-name`, `Comment on PROJ-42`, `Meeting "<title>"`, `PR #42`, `Doc "<title>"`, `Personal Gmail`, or the agent name for a `Brief`; never only the tool, such as `Slack`, `GitHub`, or `Jira`), `Target URL` (bare `https://` permalink of the message, thread, meeting, PR, ticket, or doc it answers or prepares for), and `Source version`. Append a `Draft ready` row in `Events` with `Target URL` as its `URL`.
+````
+**After:**
+````
+4. **Set required fields and log:** for each new `Prepared` row, set `Headline` (why it matters now), `To-do`, `Kind`, `Text`, `Made at = now`, `Expires at`, `State = Ready`, `To` (canonical recipient name, `person.name` for self-directed prep, or agent target such as `Claude Code`), `Where` (exact destination: `#channel-name`, `DM Maya Chen`, `Thread in #channel-name`, `Comment on PROJ-42`, `Meeting "<title>"`, `PR #42`, `Doc "<title>"`, `Personal Gmail`, or the agent name for a `Brief`; never only the tool, such as `Slack`, `GitHub`, or `Jira`), `Target URL` (bare `https://` permalink of the message, thread, meeting, PR, ticket, or doc it answers or prepares for), `Send to` for a `Reply`, `Nudge` or `Email` going to Slack or Gmail (`slack | <channel or DM id> | <thread ts>`, with the thread ts only for an answer in a thread and the recipient's user id for a DM; or `gmail | <address>, <address> | <subject> | <message id>`, with the id of the message it answers only for a reply; only ids and addresses read from the source, never guessed; else empty), and `Source version`. `Send to` is for the person's own Send now or Save draft on the Fetch page: you never send. Append a `Draft ready` row in `Events` with `Target URL` as its `URL`.
+````
+
+### 8-21 · page · Edit a message draft where you read it (a click puts the cursor in, nothing else changes, and a pause in typing keeps your words in Notion), then Send now or Save draft on a Slack or Gmail message: Send now sends it through your own connector after you confirm, and marks it sent; Save draft puts it in your Slack or Gmail drafts to finish there
+Needs `8-19`; drafts made before `8-20` get the buttons only when they answer a Slack message. Editing works on every message draft.
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+Then read the page's declaration (`read_declaration`) and add the person's Slack and Gmail connectors beside Notion, by the names this session lists for them, keeping the rest as it is: Slack with `slack_send_message` and `slack_send_message_draft`, Gmail with `send_message`, `reply` and `create_draft`. Tell the person that Claude asks once, on the first Send now or Save draft, before the page may use each. Add only the connectors the person has and wants to send from; without one, its drafts keep Copy only.
+
 ## Version 7 (draft, alpha)
 
 ### 7-1 · record · Adds Impact to your to-dos, so Track progress can weigh what you finished by how much it mattered

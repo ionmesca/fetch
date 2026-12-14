@@ -108,6 +108,7 @@ CREATE TABLE (
   "To" RICH_TEXT,
   "Where" RICH_TEXT,
   "Target URL" URL,
+  "Send to" RICH_TEXT,
   "Source version" RICH_TEXT,
   "State" SELECT('Ready':blue, 'Used':green, 'Dismissed':gray, 'Expired':brown),
   "Made at" DATE,

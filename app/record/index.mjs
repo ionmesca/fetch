@@ -14,6 +14,13 @@
 //   seen(id)             the person opened a to-do (what is unread is counted from it)
 //   save(before, after)  the to-dos changed from `before` to `after` (each a { items } snapshot); undo is a change too
 //   refresh(), retry()   read Notion again (Fetch again, Try again after a failed first read)
+//   edit(prep, text)     keep the person's own words in a draft (its Prepared row's Text), edited on the page: the
+//                        last of a run of edits is written, only while the draft is still Ready → Promise of
+//                        { ok: true } or { ok: false, text }
+//   deliver(target, text, mode)  send a draft's words to where it goes (mode 'send'), or save them there as a draft
+//                        ('draft'), through the person's Slack or Gmail connector, once: → { ok: true, url } or
+//                        { ok: false, title, text, uncertain } (send.mjs). It writes nothing to Notion: a sent message is
+//                        marked sent by the change the page makes after it (save)
 //   readFailed()         the last read failed in whole or in part
 //   start(app)           called once, with the page's hooks: { adopt(data), status(s), prefs(), asOf(), drop(s) };
 //                        until the first adopt the page shows that it is reading; adopt takes the data in at once
@@ -66,7 +73,8 @@
 // A save cannot be made conditional on what Notion holds, so between the read and the write a narrow window remains,
 // and a write that answers late, after the page has read it as missing, can still land.
 import { todayKey } from '../days.mjs';
-import { STATUS, actionQuery, clearWake, dsId, inputOf, iso, list, lostLink, mendLinks, multi, pageId, queries, rowQuery, statusOf, toPage, toWrites } from './shape.mjs';
+import { VIA, sendCall } from './send.mjs';
+import { STATUS, actionQuery, clearWake, editText, dsId, inputOf, iso, list, lostLink, mendLinks, multi, pageId, queries, rowQuery, statusOf, toPage, toWrites } from './shape.mjs';
 
 const SERVER = 'Notion', EVERY = 5 * 60e3, QUIET = 8e3, RETURN_COOLDOWN = 20e3;
 // The connector's call cache, for the window's list reads only (never one row by its id, never a write). A read of
@@ -557,7 +565,9 @@ async function drive(u) {
       // words are read as the lists give them, the form he copied (a fetch gives Notion's markdown: escapes, <br />)
       if (p.op.copied != null) {
         let now; try { now = (await readAll(rowQuery(p.op.ds, pageId(p.op.input.page_id))))[0]; } catch (e) { return unknown(u, p, e); }
-        if (now && words(now.Text) !== words(p.op.copied)) { leave(u, p, r, 'changed'); continue; }
+        // the words the page itself last wrote there are his own: the lists may not show them yet
+        const mine = wrote.get(pageId(p.op.input.page_id));
+        if (now && words(now.Text) !== words(p.op.copied) && !(mine != null && words(mine) === words(p.op.copied))) { leave(u, p, r, 'changed'); continue; }
       }
       input = build(p, r);
       if (holds(r, input.properties)) { Object.assign(p, { sent: input, before: r }); took(u, p, r, input, r); continue; }
@@ -792,6 +802,49 @@ async function loadPrivate() {
   } catch (e) { console.warn('Today: private state not read; nothing will be kept this time', e?.code || e); priv.since ??= dayBack(); }
 }
 
+/* ---------- a draft's words, edited on the page ---------- */
+// Typed edits arrive often (main.js debounces them): only the newest of a draft's is written, after the saves before
+// it, decided from the row as Notion holds it. Held on screen until a list read agrees (pinRow), as any write is.
+const edits = new Map(); // Prepared page id → the newest words not yet written
+const wrote = new Map(); // Prepared page id → the words this page last wrote there
+function edit(prep, text) {
+  const id = pageId(prep); edits.set(id, text); lastChange = Date.now(); rev++;
+  return enqueue(async () => {
+    if (!edits.has(id)) return { ok: true }; // written by an earlier turn of the queue
+    const want = edits.get(id); edits.delete(id);
+    let r; try { r = await readRow(id); } catch (e) { edits.set(id, edits.get(id) ?? want); return { ok: false, text: 'Notion could not be read, so your edit is not saved yet. It will be with your next keystroke.' }; }
+    if (!r || !/^ready$/i.test(r.State || '')) return { ok: false, text: 'This draft is no longer ready in Notion, so your edit was not saved.' };
+    if (words(r.Text) === words(want)) return { ok: true };
+    const op = editText(id, want);
+    try { await call(op.tool, op.input, { write: true }); }
+    catch (e) { if (!edits.has(id)) edits.set(id, want); return { ok: false, text: e?.code === 'timeout' ? 'Notion did not answer in time; your edit may not be saved.' : 'Notion did not take your edit. It will try again with your next keystroke.' }; }
+    const before = listed.prepared?.get(id) ?? asRow(id, r);
+    wrote.set(id, want);
+    pinRow('prepared', id, before, { ...before, Text: want }, ['State', 'Text']); rev++;
+    return { ok: true };
+  });
+}
+
+/* ---------- sending ---------- */
+// Sent once, never tried again by the page: a send that answers late may still land, and a second would be a second
+// message. A server's name is the connector's own (config `send`: { slack, gmail } when it is not Slack or Gmail).
+const urlOf = (res) => { const p = payloadOf(res); const u = p.viewUrl || p.permalink || p.message_link || p.link || p.channel_link || p.url; return typeof u === 'string' && /^https:\/\//.test(u) ? u : null; };
+async function deliver(target, text, mode) {
+  const c = sendCall(target, text, mode), via = VIA[c.via], server = CFG.send?.[c.via] || via.server;
+  if (!mcp) return { ok: false, title: `${via.name} is not reachable from here`, text: 'Open this page on claude.ai.' };
+  try {
+    const res = await bounded(mcp.callTool(server, c.tool, c.input), LIMIT.write);
+    if (res?.isError) { const said = (res.content || []).map((x) => x?.text || '').join(' ').trim(); return { ok: false, title: `${via.name} said no`, text: said.slice(0, 160) || `${via.name} answered with an error.` }; }
+    return { ok: true, url: urlOf(res) };
+  } catch (e) {
+    const code = e?.code || 'upstream_error';
+    if (code === 'timeout') return { ok: false, uncertain: true, title: `${via.name} did not answer in time`, text: `Check ${via.name} before you try again: it may have gone through.` };
+    if (['blocked_by_policy', 'approval_required', 'not_in_manifest', 'consent_required', 'not_granted'].includes(code)) return { ok: false, title: `${via.name} is not allowed for this page yet`, text: `Allow ${via.name} when Claude asks, or add it to the page's connectors. Copy still works.` };
+    if (['server_not_connected', 'server_not_found', 'needs_reauth'].includes(code)) return { ok: false, title: `Connect ${via.name} to Claude`, text: `Add or reconnect it in claude.ai, Settings, Connectors. Copy still works.` };
+    return { ok: false, title: `${via.name} could not take it`, text: String(e?.message || '').slice(0, 160) || 'Try again in a moment.' };
+  }
+}
+
 /* ---------- start ---------- */
 async function boot() {
   if (!host?.use) { app.status({ kind: 'error', scene: 'door', title: 'Open this page on claude.ai', text: 'It reads your to-dos through your Notion connector, which only works inside Claude.' }); return; }
@@ -833,6 +886,8 @@ return {
   },
   save,
   readFailed: () => readFailed,
+  edit,
+  deliver,
   refresh: () => read('refresh'),
   retry: () => { app.status({ kind: 'reading', title: 'Fetching your to-dos', text: 'From Notion, through your connector.' }); return read('retry'); },
   start(a) { app = a; boot(); },

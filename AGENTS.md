@@ -138,7 +138,9 @@ checkout.
   build made here. Nothing is read from a brand checkout outside the repository. Enforced by `scripts/check-open.mjs`
   and `scripts/vendor-kit.mjs --verify`.
 - **Nothing is sent for anyone.** The scheduled agent and every test write to Notion only: no chat message, email,
-  ticket edit, calendar change or push notification. Tests that need a real record use a throwaway one.
+  ticket edit, calendar change or push notification. Tests that need a real record use a throwaway one. The page
+  sends a prepared message, or saves it to the person's drafts, only on the person's own press of Send now (confirmed)
+  or Save draft, through their own connector ([ADR 0015](docs/adr/0015-the-page-sends-on-the-owners-press.md)).
 - **Keep the legacy names.** `TODAY_CONFIG_START` / `TODAY_CONFIG_END`, the ids `today-config` and `today-people`, the
   file `today-people.js`, the stored keys (`today-read-day`, `today-private`, the artifact database doc `today`), and
   the `Today` hub / `Today — Work Sync` task names live in people's published pages, hubs and stored state. Renaming
