@@ -1129,7 +1129,11 @@ if (!file) for (const [data, what, test] of [
   // the to-do panel first, opened from the grid, for its frame
   await press(col.locator('.blk[data-kind="todo"]').first()); await pause();
   const todo = await frame();
-  await ev.keyboard.press('Escape'); await pause();
+  if (phone) {
+    await ev.keyboard.press('Tab');
+    say('Tab stays in the to-do sheet and the grid is inert', await ev.evaluate(() => !!document.activeElement.closest('#card') && !!document.querySelector('.col').closest('[inert]')));
+  }
+  await ev.locator('#card [data-do=close]').first().click(); await pause();
   const cases = [['a meeting with no prep', '.blk[data-kind="meeting"]:not(:has(.art))'], ['a meeting with a prep', '.blk[data-kind="meeting"]:has(.art)'], ['a focus block', '.blk[data-kind="focus"]']];
   for (const [name, sel] of cases) {
     const open = col.locator(`${sel} .entry-open`).first(), id = await open.getAttribute('data-arg'), label = await open.getAttribute('aria-label');
@@ -1139,6 +1143,7 @@ if (!file) for (const [data, what, test] of [
     say(`${name} opens in the side panel, in the to-do's frame${phone ? ' (a sheet over a scrim)' : ''}`, !!f && f.box === todo.box && f.top === todo.top && f.body === todo.body && f.dialog === todo.dialog && f.grab === todo.grab && f.scrim === todo.scrim && f.close && f.steps === 0 && f.pane === `entry:${id}` && label.includes(heading));
     if (phone) {
       await ev.keyboard.press('Tab');
+      say('toast actions remain available', await ev.evaluate(() => !document.querySelector('ui-toast-region').closest('[inert]')));
       say('Tab stays in the sheet and the grid is inert', await ev.evaluate(() => !!document.activeElement.closest('#entry') && !!document.querySelector('.col').closest('[inert]')));
     }
     const facts = await ev.locator('#entry .f-body').innerText();
@@ -1165,6 +1170,12 @@ if (!file) for (const [data, what, test] of [
     await ev.keyboard.press('Escape'); await pause(700);
     say('… and Escape closes it', await closed());
   } else say('the meeting with a prep has a to-do linked to it', false);
+  if (phone) {
+    await press(col.locator('.entry-open').first()); await pause();
+    await ev.locator('.cal-days').evaluate(el => { el.scrollLeft = el.clientWidth; });
+    await pause();
+    say('a pending day change releases the grid when it dismisses a sheet', await closed() && !await ev.locator('[data-entry-inert]').count());
+  }
   // an all-day entry's badge opens it too, said as all day
   if (!phone) {
     const next = ev.locator('[data-do="page"][data-arg="1"]'); let badge = ev.locator('.calh .entry-day').first();

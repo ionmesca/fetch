@@ -270,7 +270,7 @@ The last item scrolls clear of the tray and the home bar. Walk actions sit above
   itself, the whole width beside hours that stay put: a row of days that swipes sideways and comes to rest on one,
   opening an hour before now. No time yet is a list behind its toggle in the header ("No time yet 12", inked while
   pressed), never over the days. Planning is by tap, not drag: a to-do from the day or from No time yet opens as the
-  sheet Work uses. Tap its plan to open the [plan sheet](#plan-sheet). Nothing drags or stretches on a phone. A meeting, a focus block or an all-day badge opens as the same sheet; a swipe to another day puts it away. An earlier week is one list, each day's heading (what was done that day)
+  sheet Work uses. Tap its plan to open the [plan sheet](#plan-sheet). Nothing drags or stretches on a phone. A meeting, a focus block or an all-day badge opens as the same sheet. Close it to swipe to another day. An earlier week is one list, each day's heading (what was done that day)
   over its rows.
 
 Only a list, a card, the day's hours or Track progress scrolls; the page itself never does, so nothing pulls or bounces behind it. A

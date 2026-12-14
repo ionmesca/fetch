@@ -21,7 +21,7 @@ A `page` change to the app itself gives `**Files:**` in place of the two texts: 
 ## Version 10 (draft, alpha)
 
 ### 10-1 · page · In Plan ahead, press any meeting, focus block or all-day entry to open it beside the week (on a phone, as a sheet), in the same panel a to-do opens in: its time, how you answered, who is in it and who organised it, its prep with Mark read, the to-dos linked to it, and Open meeting and Open notes when the record has them
-**Files:** `app.css`, `app.js`
+**Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ### 10-2 · record · Adds Calendar block ID and Calendar block URL to your To-dos, so the page can remember a time you put in your Google Calendar
 Add two properties to the To-dos database: `Calendar block ID`, Text (`RICH_TEXT`), and `Calendar block URL`, URL. Existing to-dos keep them empty.

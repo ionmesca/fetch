@@ -1078,9 +1078,10 @@ function calPhone(keys, past, pool, t, meeting) {
 }
 /** The day in view on a phone, said by the date picker and the day's line; a swipe or a press on the date picker changes it in place. */
 function markCalDay() {
-  // an entry's sheet belongs to the day it was opened on: a swipe to another puts it away
+  // an entry's sheet belongs to the day it was opened on: a pending day change puts it away
   if (S.meeting) {
     S.meeting = null;
+    isolateSheet(null);
     const panel = document.querySelector('#entry');
     panel?.previousElementSibling?.matches('.scrim') && panel.previousElementSibling.remove(); panel?.remove();
     for (const open of document.querySelectorAll('[data-do="meeting"][aria-expanded="true"]')) { open.setAttribute('aria-expanded', 'false'); open.closest('.blk')?.removeAttribute('aria-current'); }
@@ -2799,7 +2800,7 @@ function render() {
   if (S.view === 'progress') afterProgress();
   const track = document.querySelector('.track'), sheet = S.phone && $('view').querySelector('.panel');
   if (track) { const el = track.querySelector('[aria-current="true"]'); if (el) track.scrollLeft = el.offsetLeft - track.firstElementChild.offsetLeft; }
-  isolateEntry(sheet && sheet.id === 'entry' ? sheet : null);
+  isolateSheet(sheet && sheet.matches('article.panel[aria-modal]') ? sheet : null);
   if (sheet && (!previousSheet || previousSheet.inert || previousSheet.getAnimations().length)) {
     slide(sheet, true, top == null ? sheet.offsetHeight : Math.max(0, top - sheet.getBoundingClientRect().top));
   }
@@ -2891,25 +2892,25 @@ function endPull(e) {
 document.addEventListener('pointerup', endPull); document.addEventListener('pointercancel', endPull);
 /** Closes the side panel open now (sidePanel: a to-do's or an entry's), and gives focus back to what opened it. On a
  * phone its sheet slides down first, and only the sheet and its scrim leave: the view under it is not drawn again. */
-function isolateEntry(sheet) {
+function isolateSheet(sheet) {
   for (const el of document.querySelectorAll('[data-entry-inert]')) { el.inert = false; el.removeAttribute('data-entry-inert'); }
   for (let node = sheet; node && node !== document.body; node = node.parentElement) {
-    for (const el of node.parentElement.children) if (el !== node && !el.inert && !el.matches('.scrim,script,style,svg')) {
+    for (const el of node.parentElement.children) if (el !== node && !el.inert && !el.matches('.scrim,dialog,ui-toast-region,script,style,svg')) {
       el.inert = true; el.dataset.entryInert = '';
     }
   }
 }
 document.addEventListener('keydown', e => {
-  const sheet = document.querySelector('#entry[aria-modal]:not([inert])');
-  if (!sheet || e.key !== 'Tab') return;
-  const stops = [...sheet.querySelectorAll('button:enabled,a[href],[tabindex="0"]')].filter(el => el.getClientRects().length);
+  const sheet = document.querySelector('article.panel[aria-modal]:not([inert])');
+  if (!sheet || e.key !== 'Tab' || document.querySelector('dialog[open],ui-popover-content[data-open]')) return;
+  const stops = [...document.querySelectorAll('article.panel[aria-modal]:not([inert]) :is(button:enabled,a[href],[tabindex="0"]),ui-toast-region :is(button:enabled,a[href])')].filter(el => el.getClientRects().length);
   const i = stops.indexOf(document.activeElement);
   e.preventDefault();
   stops[i < 0 ? 0 : (i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus();
 });
 function closePanel(speed = 0) {
   cancelBlock();
-  isolateEntry(null);
+  isolateSheet(null);
   const back = S.meeting ? `[data-do="meeting"][data-arg="${CSS.escape(S.meeting)}"]` : `[data-do="show"][data-id="${CSS.escape(S.sel || '')}"]`;
   const sheet = S.phone && SHEETS.has(S.view) && document.querySelector('#view article.panel');
   S.sel = S.meeting = null; pull = null;
