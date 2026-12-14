@@ -192,7 +192,7 @@ changes, and only while the draft is Ready and Notion still holds `base`, the wo
 page itself wrote there whose landing no fetch has confirmed yet (`tried`, per Prepared row: every write or read-back
 that did not answer, kept until a fetch shows the words landed, someone else's, or the draft gone; a later write that
 fails cleanly takes out only its own words); otherwise nothing is written and the page shows both versions for the
-person to choose (changed elsewhere), and holds Notion's words on screen over the lists' lag, as it holds its own
+person to choose (changed while you edited), and holds Notion's words on screen over the lists' lag, as it holds its own
 saved words over every version a lagging list may still give (`pinText`). So words typed back after an unconfirmed edit (A to B, then back to A) are an ordinary edit written against
 what Notion holds (B, or A when B never landed), never a blind write-back; the page (`main.js`, `saveEdit`) takes words
 equal to `base` for saved without asking only while its last save there was confirmed (`sure`). The words compared are
@@ -207,7 +207,7 @@ or saved and the answer is `checking`, with how long to wait. How recent the edi
 edited time (a whole minute, as Notion's API gives it, counted to its end), else from when the page first fetched
 that markdown; never from the list row, whose times lag with it. The page shows "Checking Notion…" and asks again
 when the wait is over, up to `CHECKS` (3) times, then says "Couldn’t check Notion" with Try again. Plain words of a
-formatted value that differ from `base` are changed elsewhere; plain words equal to it are written over, so an edit
+formatted value that differ from `base` are changed while you edited; plain words equal to it are written over, so an edit
 on the page keeps the words and drops formatting made elsewhere. The write's answer proves nothing: an answer marked
 as the tool's error fails, and the words count as saved only once a fetch of the row holds them (read back the same
 way, so words just written whose markdown is ambiguous are `checking` until the lists catch up). Marking a draft or

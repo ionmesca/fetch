@@ -403,10 +403,11 @@ The owner's press that puts a message **draft** in their own Slack or Gmail draf
 not sending: the owner sends it there. The page never sends.
 _Avoid_: send, send now, deliver, push
 
-**Changed elsewhere**:
+**Changed while you edited**:
 A **draft** whose words Notion holds differently from those the owner's edit started from (the automation rewrote it,
-or another device saved it). Nothing is written; the owner chooses Use latest or Keep mine.
-_Avoid_: conflict (in the page's words), merge
+or another device saved it). Nothing is written; the card shows Your edit and Now in Notion, and the owner chooses Use
+new version or Keep my edit.
+_Avoid_: changed elsewhere, conflict (in the page's words), merge
 
 ### Agent sessions, events, meetings, roll-ups
 

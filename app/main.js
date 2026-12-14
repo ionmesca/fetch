@@ -517,7 +517,7 @@ const firstName = (name) => String(name || '').trim().split(/\s+/)[0] || '';
 /** A card's top line: its marks, the name of where it goes and a note, as one link to the source when there is one;
  * Outside beside it when the message leaves the person's organisation. */
 function dest(inner, url, { outside = false, title = '' } = {}) {
-  const tag = outside ? '<span class="k-badge" data-variant="warning">Outside</span>' : '';
+  const tag = outside ? '<span class="k-badge" data-variant="warning" title="Goes to someone outside your company">Outside</span>' : '';
   return url ? `<p class="dest"><a class="dest-a" href="${esc(url)}" target="_blank" rel="noopener noreferrer"${title ? ` title="${esc(title)}"` : ''}>${inner}</a>${tag}</p>` : `<p class="dest">${inner}${tag}</p>`;
 }
 const destIn = (marks, name, note, url) => `${marks}<b class="dest-n">${esc(name)}</b>${note ? `<span class="soft">${esc(note)}</span>` : ''}${url ? icon('arrow-up-right') : ''}`;
@@ -571,7 +571,7 @@ function ready(t) {
 /** Read full draft, or Show less: a long draft's fold. */
 const draftFold = (id, whole) => `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="fold" data-arg="p:${esc(id)}" aria-expanded="${whole}">${whole ? 'Show less' : 'Read full draft'}${icon('chevron-down')}</button>`;
 /** A changed-elsewhere draft: the person's words and Notion's latest, one above the other, for them to choose. */
-const clash = (e) => `<div class="clash" role="group" aria-label="Changed elsewhere"><p class="clash-h">Changed elsewhere</p><div class="clash-v"><p class="clash-l">Yours</p><p class="clash-x">${esc(e.buf)}</p></div><div class="clash-v"><p class="clash-l">Latest</p><p class="clash-x">${esc(e.latest)}</p></div></div>`;
+const clash = (e) => `<div class="clash" role="group" aria-label="Changed while you edited"><p class="clash-h">Changed while you edited</p><div class="clash-v"><p class="clash-l">Your edit</p><p class="clash-x">${esc(e.buf)}</p></div><div class="clash-v"><p class="clash-l">Now in Notion</p><p class="clash-x">${esc(e.latest)}</p></div></div>`;
 /** A card's main action: ink, as wide as the longest label it can take (`also`), so a change of label never moves
  * what is beside it. */
 // `busy`: under way, so pressing it does nothing, but it keeps the focus it has (a disabled button would drop it)
@@ -588,7 +588,7 @@ function sheetActs(t, k) {
   return footer(`${mainAct(copied && s.then ? s.then : s.act, 'main', id, { also: [s.act, s.then], lead })}${prep ? readButton(prep) : ''}`, '', '', id);
 }
 /** What a draft saved in Slack or Gmail came to, when it did not: one line in the card, never a code. */
-const DRAFT_SAY = { consent: (a) => `Allow ${a} when Claude asks`, disconnected: (a) => `Reconnect ${a} in Claude`, refused: (a) => `${a} didn’t save it`, policy: (a) => `${a} drafts aren’t allowed on this page`, unsure: () => 'Not sure it saved', changed: () => 'Changed before it saved: nothing saved', gone: () => 'No longer ready in Notion: nothing saved', unread: () => 'Couldn’t check Notion: nothing saved' };
+const DRAFT_SAY = { consent: (a) => `Allow ${a} when Claude asks.`, disconnected: (a) => `Reconnect ${a} in Claude.`, refused: (a) => `${a} didn’t save the draft.`, policy: (a) => `This page can’t save ${a} drafts. Copy it instead.`, unsure: () => 'Not sure it saved. Check your drafts before saving again.', changed: () => 'Draft changed before saving. Nothing saved.', gone: () => 'This draft was replaced or closed. Nothing saved.', unread: () => 'Couldn’t check Notion. Nothing saved.' };
 /** A message's footer, by what it can do and what was done: Save draft when its route is valid and one account may
  * keep a draft there, else Copy; after a copy or a saved draft, Mark sent (for those words, there, only). What a draft
  * came to is said before anything else, and Copy stays in reach in every state. While its words are edited, Done and
@@ -596,14 +596,14 @@ const DRAFT_SAY = { consent: (a) => `Allow ${a} when Claude asks`, disconnected:
 function messageActs(t) {
   const s = t.start, id = t.id, e = edOf(t), r = s.route, key = copyKey(t), empty = !wordsOf(t).trim();
   const dr = DR.get(id), d = dr && dr.prep === s.prep && r && dr.to === routeKey(t) ? dr : null; // what a draft came to, for this draft and route
-  if (e?.status === 'conflict') return footer(`${mainAct('Use latest', 'useLatest', id, { lead: true })}${quietAct('Keep mine', 'keepMine', id)}`, '', '', id);
+  if (e?.status === 'conflict') return footer(`${mainAct('Use new version', 'useLatest', id, { lead: true })}${quietAct('Keep my edit', 'keepMine', id)}`, '', '', id);
   const app = r && VIA[r.via]?.name, account = r && !r.copyOnly ? SRC.draftable?.(r.via) : null, canDraft = !!account && !['gone', 'moved'].includes(e?.status);
   const copied = credited(t), copy = [['copyAgain', s.act, true], ...(copied ? [['main', 'Mark sent', false]] : [])], all = [s.act, 'Mark sent', 'Save draft', 'Try again'];
   const why = d?.why && d.key === key ? d.why : null, saved = d?.ok && d.key === key, earlier = d?.ok && !saved;
   const draftB = (label) => mainAct(label, 'draft', id, { also: all, lead: true, words: true, off: empty, title: account && account.server !== app ? `Save a draft in ${account.server}` : '' });
   let rest, line = '';
   if (d?.busy) rest = mainAct(d.checking ? 'Checking Notion…' : 'Saving draft…', 'draft', id, { also: all, busy: true, lead: true });
-  else if (saved) { line = `Saved in ${app}`; rest = d.url ? `${linkAct('Open draft', d.url, { lead: true })}${quietAct('Mark sent', 'main', id)}` : mainAct('Mark sent', 'main', id, { also: all, lead: true }); rest += moreActs(id, [['copyAgain', s.act, true]], empty); }
+  else if (saved) { line = `Saved in ${app} drafts`; rest = d.url ? `${linkAct('Open draft', d.url, { lead: true })}${quietAct('Mark sent', 'main', id)}` : mainAct('Mark sent', 'main', id, { also: all, lead: true }); rest += moreActs(id, [['copyAgain', s.act, true]], empty); }
   else if (why === 'unsure') { line = DRAFT_SAY.unsure(); rest = linkAct('Open drafts', r.via === 'slack' ? s.url || VIA.slack.drafts : VIA.gmail.drafts, { lead: true }) + moreActs(id, [...copy, ...(canDraft ? [['draft', 'Save draft again', true]] : [])], empty); }
   else if (why && (why === 'policy' || !canDraft)) { line = DRAFT_SAY[why](app); rest = copied ? mainAct('Mark sent', 'main', id, { also: all, lead: true }) + moreActs(id, [['copyAgain', s.act, true]], empty) : mainAct(s.act, 'main', id, { also: all, lead: true, words: true, off: empty }); }
   else if (why) { line = DRAFT_SAY[why](app); rest = draftB(why === 'consent' ? 'Save draft' : 'Try again') + moreActs(id, copy, empty); } // changed, gone or unread: pressed again, it checks again (a draft that is truly gone leaves with the next read)
@@ -621,14 +621,14 @@ function edSay(id, line = '', field = false) {
   const mine = (x) => (x.buf !== x.base && x.buf.trim() ? ` · ${b('copyMine', 'Copy my edit', x.prep)}` : '');
   if (e) {
     const again = b('editAgain', 'Try again', e.prep);
-    const err = { failed: `Couldn’t save · ${again}${mine(e)}`, unsure: `Not sure it saved · ${again}${mine(e)}`, unread: `Couldn’t check Notion · ${again}${mine(e)}`, gone: `No longer ready in Notion${mine(e)}` }[e.status];
+    const err = { failed: `Couldn’t save your edit · ${again}${mine(e)}`, unsure: `Not sure your edit saved · ${again}${mine(e)}`, unread: `Couldn’t check Notion · ${again}${mine(e)}`, gone: `This draft was replaced or closed${mine(e)}` }[e.status];
     if (err) return err;
   }
   const old = t.start.kind === 'message' ? displaced(t) : null;
-  if (old) return `Your edit of the earlier draft wasn’t saved${mine(old)}`;
-  if (t.start.kind === 'message' && t.start.prep && !wordsOf(t).trim()) return `Add a message${e?.was ? ` · ${b('restore', 'Restore', e.prep)}` : ''}`;
+  if (old) return `A new draft replaced the one you were editing${mine(old)}`;
+  if (t.start.kind === 'message' && t.start.prep && !wordsOf(t).trim()) return `Add a message${e?.was ? ` · ${b('restore', 'Undo clear', e.prep)}` : ''}`;
   // changed elsewhere, said while the field keeps the focus (both versions show once it lets go)
-  const said = { saving: 'Saving…', checking: 'Checking Notion…', saved: 'Saved', ...(field ? { conflict: 'Changed elsewhere' } : {}) }[e?.status];
+  const said = { saving: 'Saving to Fetch…', checking: 'Checking Notion…', saved: 'Saved in Fetch', ...(field ? { conflict: 'Changed while you edited' } : {}) }[e?.status];
   return said ?? esc(line);
 }
 /** An agent's session, as the record has it now: its tool, its state and when it changed, what it was, its result,
@@ -3219,7 +3219,7 @@ function restoreWords(prep) {
 async function copyMine(prep) {
   const e = ED.get(prep); if (!e) return;
   if (!(await copy(e.buf))) { toast('Couldn’t copy from here. Select the text and copy it.', { tone: 'error' }); return; }
-  toast('Your edit is copied.');
+  toast('Edit copied');
   if (item(e.todo)?.start.prep !== prep) { ED.delete(prep); renderFree(); }
 }
 

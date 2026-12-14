@@ -224,7 +224,7 @@ function trouble(e) {
   if (code === 'capability_disabled' || code === 'capability_removed') return { scene: 'door', title: 'Open this page on claude.ai', text: 'It reads your to-dos through your Notion connector, which only works inside Claude.' };
   if (code === 'response_too_large') return { title: 'Notion sent too much at once', text: 'A part of your record is larger than this page can take in one read.', action: 'Try again' };
   if (code === 'timeout') return { title: 'Notion did not answer in time', text: 'It may be a moment. Your changes on the page were not affected.', action: 'Try again' };
-  if (code === 'tool_error') return { title: 'Notion could not answer', text: String(e.message || '').slice(0, 160) || 'Notion answered with an error.', action: 'Try again' };
+  if (code === 'tool_error') { console.warn('Today: Notion answered with an error', e?.message); return { title: 'Notion didn’t take the change', text: 'Try again.', action: 'Try again' }; }
   return { title: 'Could not reach Notion', text: 'It may be a moment. Your changes on the page were not affected.', action: 'Try again' };
 }
 
@@ -667,7 +667,7 @@ function later(u, ms = SHOW) { u.phase = 'waiting'; sleep(ms).then(() => enqueue
  * says so until it is saved. */
 function recheck(u, ms) {
   u.checked = true;
-  app.status({ kind: 'note', id: say(u), title: 'Checking the draft’s words in Notion…' });
+  app.status({ kind: 'note', id: say(u), title: 'Checking Notion…' });
   later(u, ms + 1e3);
 }
 /** A part not sent: its row has moved on (or is gone), or a draft was rewritten since the person copied it. A session left as
@@ -675,8 +675,8 @@ function recheck(u, ms) {
 function leave(u, p, r, why) {
   p.state = 'left';
   learn(listOf(p.op), pageId(p.op.input.page_id), r);
-  if (why === 'changed') { u.note = `The ${p.op.copyOf || 'draft'} changed in Notion since you copied it, so it was not marked used`; return; }
-  if (why === 'unread') { u.note = `The ${p.op.copyOf || 'draft'}'s words in Notion could not be checked, so it was not marked used`; return; }
+  if (why === 'changed') { u.note = `The ${p.op.copyOf || 'draft'} changed in Notion since you copied it, so it’s kept`; return; }
+  if (why === 'unread') { u.note = `Couldn’t check the ${p.op.copyOf || 'draft'} in Notion, so it’s kept`; return; }
   if (!p.op.cancel) return;
   for (const q of u.parts) if (q.op.withCancel && q.state === 'new') q.state = 'left';
   u.note = r ? `The agent session had moved on in Notion (${r.State || 'no state'}${r.Result ? ', with a result' : ''}), so it is left as it is` : 'The agent session is no longer in Notion, so it is left as it is';
