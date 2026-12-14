@@ -45,6 +45,34 @@ Save draft and the top line from the route read `Send to`, which only drafts mad
 ### 9-4 · page · A failed read's message offers Retry and Dismiss, and goes away by itself once Notion answers again. Every other error message offers Dismiss too
 **Files:** `app.js`
 
+### 9-7 · record · Adds Calendar block ID and Calendar block URL to your To-dos, so the page can remember a time you put in your Google Calendar
+Add two properties to the To-dos database: `Calendar block ID`, Text (`RICH_TEXT`), and `Calendar block URL`, URL. Existing to-dos keep them empty.
+
+### 9-8 · automation · Reads a time you blocked from the page as that to-do's own: its focus block in your calendar makes no to-do and leaves the to-do's plan alone, and once you delete the event the page can offer the time again
+**Needs:** 8-2, 8-24, 9-7
+**Before:**
+````
+- **A focus block is the person's own time.** A focus-time event, and an event the person made with no other attendees that is not a day marker, is a focus block: time they keep for their own work. Store it in `Meetings` with `Kind = Focus` so the page draws it in its own colour, and every other event with `Kind = Meeting`; read a row with no `Kind` as `Meeting`. A focus block is no meeting: it adds nothing to `Meeting minutes`, never moves a suggested slot, and gets no prep.
+````
+**After:**
+````
+- **A focus block is the person's own time.** A focus-time event, and an event the person made with no other attendees that is not a day marker, is a focus block: time they keep for their own work. Store it in `Meetings` with `Kind = Focus` so the page draws it in its own colour, and every other event with `Kind = Meeting`; read a row with no `Kind` as `Meeting`. A focus block is no meeting: it adds nothing to `Meeting minutes`, never moves a suggested slot, and gets no prep. A focus block whose `Event ID` is an open to-do's `Calendar block ID` is that to-do's own time, which the person put in their calendar from the Fetch page: store it like any focus block, make no to-do from it, and leave that to-do's `Plan start`, `Plan end`, `Plan set by`, `Calendar block ID` and `Calendar block URL` as they are; only when the event is cancelled or gone from the calendar, clear `Calendar block ID` and `Calendar block URL` so the page can offer the time again.
+````
+**Before:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**After:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Calendar block ID`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+
+### 9-9 · page · Block this time: beside a to-do's plan, press it twice to put the time (yours or the one suggested) in your Google Calendar as a busy focus-time event named after the to-do, through your own Google Calendar connector. The time becomes yours, In Google Calendar then opens the event, and Plan ahead draws it once. Moving the time says to move the event too
+**Needs:** 9-7
+Without 9-8 the runs still leave a blocked time alone (it is the person's), but the page never offers it again once its event is deleted.
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+**Then:** read the page's declaration (`read_declaration`) and add the person's Google Calendar connector beside Notion, by the server and tool names this session lists for it, keeping the rest as it is: `create_event`. Tell the person that Claude asks once, on the first Block this time, before the page may use it. Add it only when the person has Google Calendar connected and wants to block time from the page; without it, the button says Google Calendar is not allowed for this page yet.
+
 ## Version 8 (draft, alpha)
 
 ### 8-1 · record · Adds Prep to your Meetings, so Calendar can show context-only meeting prep without creating a to-do

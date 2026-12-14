@@ -1084,6 +1084,8 @@ if (!file) for (const [data, what, test] of [
   // on its to-do, in Work
   await brief.locator('.row-t', { hasText: 'Prep the roadmap check-in' }).click(); await brief.waitForTimeout(400);
   if (await brief.locator('#card [data-do=fold][data-arg^="p:"][aria-expanded=false]').count()) { await brief.locator('#card [data-do=fold][data-arg^="p:"]').click(); await brief.waitForTimeout(300); }
+  // the pointer leaves the opened prep: a link it rests on shows its title as a tooltip, which takes the title while it shows
+  await brief.mouse.move(1, 1); await brief.waitForTimeout(300);
   say('a prep on its to-do reads as a brief: headings, one group of links with their tools\' marks, a list, no raw address', asBrief(await read('#card .prep[data-ready="prep"]')));
   await brief.screenshot({ path: here(`../shots/polish/prep-todo-${tag}.png`) });
   if (phone) { await brief.locator('#card [data-do=close], .back').first().click(); await brief.waitForTimeout(300); await brief.locator('.views .nav-i[data-arg="calendar"]').click(); } else await brief.locator('.nav-i', { hasText: 'Plan ahead' }).click();

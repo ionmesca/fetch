@@ -14,6 +14,9 @@
 //   plan(x, slot, today)       a time on a day, { day, s, e }: from the plan sheet, a drop on Plan ahead, a kept suggestion
 //   stretch(x, slot)           its plan made longer or shorter on the day it is on
 //   unplan(x)                  back to No time yet: no time and no day, held through the sitting's reads
+//   blocked(x, slot, ev, today) its time put in the owner's Google Calendar (Block this time): the time is the owner's,
+//                              and the event ({ id, url }) is kept on it. Moving or clearing the time lets the event go
+//                              (it stays in the calendar, at the time it was made for)
 //   putBack(x)                 a closed to-do open again; an open one with a line as it was before the line
 // Taking a read in:
 //   merge(held, read, first)   the page's to-dos after a read: `read` is the page's data, `held` what the page holds
@@ -48,13 +51,18 @@ export function wake(x) { x.snz = null; }
 /** A plan is the owner's time on a day, and the day is the to-do's Do on. Planned on another day, it is no longer on
  * today for being prepared (`ready`). */
 export function plan(x, { day, s, e }, today) {
+  letBlockGo(x, { day, s, e });
   x.slot = { day, s, e, set: true }; x.day = day; x.cleared = false;
   if (day !== today) x.ready = false;
 }
-export function stretch(x, { day, s, e }) { x.slot = { day, s, e, set: true }; x.day = day; }
+export function stretch(x, { day, s, e }) { letBlockGo(x, { day, s, e }); x.slot = { day, s, e, set: true }; x.day = day; }
 /** `cleared`: the owner took it off its day. The record has nowhere to say so of a to-do with no day (a reply drafted
  * is read as prepared for today every time), so the page holds it for the sitting (merge). */
-export function unplan(x) { x.slot = null; x.ready = false; x.day = null; x.cleared = true; }
+export function unplan(x) { letBlockGo(x, null); x.slot = null; x.ready = false; x.day = null; x.cleared = true; }
+/** The time made a busy event in the owner's calendar, and the event kept on the to-do. */
+export function blocked(x, slot, ev, today) { plan(x, slot, today); x.block = { id: ev.id || null, url: ev.url || null }; }
+/** A blocked time that moves is no longer the event's: the to-do lets the event go. */
+function letBlockGo(x, sl) { if (x.block && !(x.slot?.set && sl && x.slot.day === sl.day && x.slot.s === sl.s && x.slot.e === sl.e)) x.block = null; }
 /** A closed to-do is open again, and awake: only the close is undone. What was done to it before (a message sent, a
  * session started, taken as the owner's) stays, and so does its line, whose own Undo takes that back. A to-do closed
  * elsewhere (`ended`) is put back to Not started. An open to-do with a line is as it was before the change that gave

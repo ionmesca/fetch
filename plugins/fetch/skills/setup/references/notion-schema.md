@@ -39,6 +39,8 @@ One row per to-do. Subtasks (`Parts`) and follow-ups (`Follows`) are rows in thi
 | `Plan start` | Date (with time) | ISO 8601 datetime | Page, Automation (suggestions) | Calendar block start; Fix my calendar |
 | `Plan end` | Date (with time) | ISO 8601 datetime | Page, Automation (suggestions) | Calendar block end; Fix my calendar |
 | `Plan set by` | Select | `Person`, `Agent` | Page (`Person`), Automation (`Agent`) | Solid slot (`Person`) vs dashed suggestion (`Agent`), conflict handling |
+| `Calendar block ID` | Text | The id of the busy focus-time event the person put in their Google Calendar from the page (Block this time) for this to-do's `Plan start`..`Plan end`; `unknown` when the connector gave no id; empty when the time was never blocked, or moved after it was (the event stays in the calendar) | Page (sets; clears when the time moves), Automation (clears when the event is cancelled or gone) | "In Google Calendar" in place of Block this time, so a time is not blocked twice; the calendar's next read draws that event as the to-do, not as a second block |
+| `Calendar block URL` | URL | Bare `https://` link to that event in Google Calendar, when the connector gave one | Page (with `Calendar block ID`), Automation (clears with it) | "In Google Calendar" link |
 | `Estimate` | Number | Positive integer minutes; required on every open to-do | Automation, Person | Quick wins lens (≤ 20 min), day load, slot length |
 | `Effort` | Select | `Light`, `Deep`; required on every open to-do | Automation, Person | Energy/gap lenses, slot pairing |
 | `Who can do it` | Select | `Me`, `Delegate`, `Agent`; required on every open to-do | Automation, Person | "For agents" lens, delegation triage |

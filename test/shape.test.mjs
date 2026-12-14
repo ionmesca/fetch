@@ -336,6 +336,28 @@ test('3b. a message carries its route when Send to holds a valid one; none, or a
   assert.match(JSON.stringify(ops.at(-1).input), /Marked sent to Juno/);
 });
 
+test('3c. a time blocked in Google Calendar from the page: kept on the to-do, the time the owner\'s; the event read back is not drawn twice', () => {
+  const r = byTitle('Prep the roadmap check-in');
+  assert.deepEqual(r.block, { id: 'ev-block-roadmap-prep', url: 'https://calendar.google.com/calendar/event?eid=example-roadmap-prep' });
+  assert.equal(byTitle('Check the FAQ draft').block, undefined);
+  const focus = [...D.days, ...D.ahead].flatMap((d) => d.focus.map((f) => f.title));
+  assert.ok(!focus.includes('Prep the roadmap check-in') && focus.includes('Focus time'), 'the block is drawn as its to-do, other focus time as focus');
+  // the to-do closed, its event is the person's focus time again
+  const closedRaw = { ...windowed(), todos: windowed().todos.map((x) => (x.Title === 'Prep the roadmap check-in' ? { ...x, Status: 'Done', ...{ 'date:Done at:start': '2026-12-04T09:00:00+01:00' } } : x)) };
+  assert.ok(toPage(closedRaw, { person: PERSON }).days.flatMap((d) => d.focus.map((f) => f.title)).includes('Prep the roadmap check-in'));
+  // blocked from a suggestion: the time becomes the owner's (locked), the event is kept, and the Events line says so
+  const { ops } = change('Check the FAQ draft', (x) => { x.slot = { day: '2026-12-07', s: 600, e: 630, set: true }; x.day = '2026-12-07'; x.block = { id: 'ev-1', url: 'https://calendar.google.com/calendar/event?eid=1' }; });
+  const p = props(ops)[0];
+  assert.equal(p['Plan set by'], 'Person'); assert.equal(p['Calendar block ID'], 'ev-1'); assert.equal(p['Calendar block URL'], 'https://calendar.google.com/calendar/event?eid=1');
+  assert.ok(JSON.parse(p['Person-locked fields']).includes('Plan'));
+  assert.match(JSON.stringify(ops.at(-1).input), /Blocked 2026-12-07 10:00–10:30 in Google Calendar from the page/);
+  // an event the connector gave no id for is still kept, so the time is not offered again
+  assert.equal(props(change('Check the FAQ draft', (x) => { x.block = { id: null, url: null }; }).ops)[0]['Calendar block ID'], 'unknown');
+  // let go: both cleared, and the Events line says the event stays
+  const go = change('Prep the roadmap check-in', (x) => { x.block = null; });
+  assert.equal(props(go.ops)[0]['Calendar block ID'], null); assert.match(JSON.stringify(go.ops.at(-1).input), /Calendar block let go/);
+});
+
 test('4. marked started: In flight, and a Sessions row started by the person', () => {
   const { ops, t } = change('Audit the spacing tokens', (x) => { x.state = 'flight'; x.flightBy = 'you'; x.acted = 'Started · in flight'; });
   assert.equal(props(ops)[0].Status, 'In flight');

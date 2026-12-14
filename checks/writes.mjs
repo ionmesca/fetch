@@ -22,6 +22,7 @@ await page.waitForSelector('#today-data', { state: 'attached', timeout: 15e3 });
 await page.evaluate(() => { window.__adopts = 0; window.addEventListener('fetch:adopted', () => { window.__adopts++; }); });
 const w = (ms = 350) => page.waitForTimeout(ms);
 let fails = 0;
+const toastText = () => page.locator('ui-toast').allTextContents().then((a) => a.join(' '));
 const say = (m, c, more = '') => { if (!c) fails++; console.log(c ? 'ok  ' : 'FAIL', m, !c && more ? more : ''); };
 const idOf = (title) => page.evaluate((t) => JSON.parse(document.getElementById('today-data').textContent).items.find((x) => x.title === t)?.id, title);
 const urlOf = (title) => page.evaluate((t) => JSON.parse(document.getElementById('today-data').textContent).items.find((x) => x.title === t)?.n.url, title);
@@ -322,6 +323,40 @@ async function planThirdDay(q) {
 t = 'Check the FAQ draft'; url = await urlOf(t); await onRow(t); from = await mark();
 await planThirdDay(page); calls = await sent(from); p = props(updateOf(calls, url));
 say('planning sends Plan start and end, set by the person, and its day', /T/.test(p['date:Plan start:start']) && /T/.test(p['date:Plan end:start']) && p['Plan set by'] === 'Person' && /^\d{4}-\d\d-\d\d$/.test(p['date:Do on:start']) && p['date:Do on:is_datetime'] === 0 && locks(p, 'Plan', 'Do on') && event(calls, url, /Planned/));
+/* 5b. Block this time: the to-do's time as a busy focus-time event in the stand-in's Google Calendar, on a confirmed press */
+{
+  const cals = (n) => page.evaluate((k) => window.__notionCalls.slice(k).filter((c) => c.server === 'Google_Calendar').map((c) => ({ tool: c.tool, input: c.input })), n);
+  const blockB = page.locator('#card [data-do="block"]'), inCal = page.locator('#card a.k-button', { hasText: 'In Google Calendar' });
+  await onRow('Prep the roadmap check-in');
+  say('a time already in Google Calendar is not offered again: the way to its event instead', !(await blockB.count()) && (await inCal.getAttribute('href'))?.includes('example-roadmap-prep'));
+  t = 'Decide the empty state wording'; url = await urlOf(t); await onRow(t); // on today, with only a suggested time (Sam's nudge is sent by 3b above)
+  say('a to-do with a time ahead, only suggested, offers Block this time beside its plan', /Today ·/.test(await page.locator('#card [data-do="plan"]').textContent()) && (await page.locator('#card .meta.plan [data-do="plan"] + [data-do="block"]').count()) === 1);
+  from = await mark(); await blockB.click(); await w(300);
+  say('Block this time asks once more before it makes anything', /Confirm in Google Calendar/.test(await blockB.textContent()) && !(await cals(from)).length);
+  await page.clock.fastForward(6000); await w(200);
+  say('… and lets go of the question after a few seconds', /Block this time/.test(await blockB.textContent()));
+  // refused: the connector is not allowed for this page (no Google Calendar in its declaration)
+  await page.evaluate(() => { window.__blockFail = { code: 'not_in_manifest', tool: 'create_event' }; }); from = await mark();
+  await blockB.click(); await w(200); await blockB.click(); await w(600);
+  say('Google Calendar not allowed: the page says why, writes nothing to Notion, and still offers it', (await page.locator('ui-toast', { hasText: 'Google Calendar is not allowed for this page yet' }).count()) > 0 && !(await sent(from)).length && (await blockB.count()) === 1);
+  // no answer: the page's own limit ends the wait, and it says to look before trying again
+  await page.evaluate(() => { window.__blockFail = { hang: true, tool: 'create_event' }; }); from = await mark();
+  await blockB.click(); await w(200); await blockB.click(); await w(200);
+  say('… while it waits the button says so and takes no second press', /Blocking/.test(await blockB.textContent()) && await blockB.isDisabled());
+  await page.clock.fastForward(21e3); await w(600);
+  say('no answer from Google Calendar: the page says to check the calendar first, and writes nothing to Notion', (await page.locator('ui-toast', { hasText: 'Google Calendar did not answer in time' }).count()) > 0 && /Check Google Calendar/.test(await toastText()) && !(await sent(from)).length && (await blockB.isEnabled()));
+  // made: one event, then the to-do keeps it
+  from = await mark(); await blockB.click(); await w(200); await blockB.click(); calls = await sent(from);
+  const made = await cals(from), ev = made[0]?.input || {};
+  say('the second press makes one event: busy focus time named after the to-do, in the config\'s time zone, with the way back to it', made.length === 1 && made[0].tool === 'create_event' && ev.summary === t && ev.eventType === 'FOCUS_TIME' && ev.availability === 'AVAILABILITY_BUSY' && ev.timeZone === cfg.timezone && /^\d{4}-\d\d-\d\dT\d\d:\d\d:00$/.test(ev.startTime) && ev.endTime > ev.startTime && ev.description.includes(url) && !ev.attendees, JSON.stringify(made));
+  p = props(updateOf(calls, url));
+  say('… and the to-do keeps it: the suggested time made the owner\'s, the event\'s id and link, and an Events line that says it went from the page', p['Plan set by'] === 'Person' && /T/.test(p['date:Plan start:start']) && /^stand-in-event-\d+$/.test(p['Calendar block ID']) && /^https:\/\/calendar\.google\.com\//.test(p['Calendar block URL']) && locks(p, 'Plan') && event(calls, url, /Blocked .* in Google Calendar from the page/), JSON.stringify(p));
+  say('… then it is not offered again: the way to the event instead', !(await blockB.count()) && (await inCal.count()) === 1);
+  for (let i = 0; i < 25; i++) { await page.clock.fastForward(1000); await w(40); }
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); for (let i = 0; i < 10; i++) { await page.clock.fastForward(1000); await w(60); }
+  await onRow(t);
+  say('… through the reads after it too', !(await blockB.count()) && (await inCal.count()) === 1 && (await cals(from)).length === 1);
+}
 /* a save that fails: the page says it is not finished, shows what Notion holds, and Retry finishes it */
 const retryButton = () => page.locator('ui-toast button', { hasText: 'Retry' });
 t = 'Draft the quarterly design update'; url = await urlOf(t);

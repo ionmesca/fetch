@@ -159,6 +159,8 @@ const mcp = Object.freeze({
     return res;
   },
 });
+const CALENDAR = { Google_Calendar: ['create_event'] };
+let events = 0;
 async function run(server, tool, input) {
   calls.push({ server, tool, input: structuredClone(input), at: Date.now() });
   await wait(window.__notionDelay?.[tool] ?? (tool === 'query-data-sources' || tool === 'fetch' ? 40 : 60));
@@ -169,6 +171,14 @@ async function run(server, tool, input) {
     if (!(window.__declared || DECLARED)[server]?.includes(tool)) throw fail('not_in_manifest');
     const payload = server === 'Slack' ? { ok: true, channel: input.channel_id } : { id: 'draft-1', threadId: 'thread-1', viewUrl: 'https://mail.google.com/mail/u/0/#drafts?compose=draft-1' };
     return { ...(window.__sendBare ? {} : { payload }), content: [{ type: 'text', text: JSON.stringify(payload) }] };
+  }
+  // Google Calendar: the stand-in makes no event; it answers as the connector would, so Block this time can be seen.
+  // `__blockFail.hang`: the answer never comes (the page's own limit ends the wait)
+  if (CALENDAR[server]) {
+    const f = window.__blockFail; if (f && (!f.tool || f.tool === tool)) { window.__blockFail = null; if (f.hang) return new Promise(() => {}); throw fail(f.code || 'upstream_error'); }
+    if (!CALENDAR[server].includes(tool)) throw fail('not_in_manifest');
+    const payload = { id: `stand-in-event-${++events}`, status: 'confirmed', summary: input.summary, htmlLink: `https://calendar.google.com/calendar/event?eid=stand-in-${events}` };
+    return { payload, content: [{ type: 'text', text: JSON.stringify(payload) }] };
   }
   if (server !== 'Notion') throw fail('server_not_connected');
   const f = window.__notionFail;

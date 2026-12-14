@@ -29,6 +29,10 @@
 //                        sends, writes nothing to Notion → { ok: true, url } or { ok: false, why: 'changed' | 'gone' |
 //                        'unread' (nothing called) | 'checking' (nothing called: ask again `after` ms from now) |
 //                        'consent' | 'policy' | 'disconnected' | 'refused' | 'unsure' }
+//   block(slot, { title, link })  put a planned slot ({ day, s, e }) in the person's Google Calendar as a busy
+//                        focus-time event titled after the to-do, once (Block this time): → { ok: true, id, url } or
+//                        { ok: false, title, text, uncertain } (calendar.mjs). It writes nothing to Notion: the event is
+//                        kept on the to-do by the change the page makes after it (save)
 //   readFailed()         the last read failed in whole or in part
 //   start(app)           called once, with the page's hooks: { adopt(data), status(s), prefs(), asOf(), drop(s), redraw() };
 //                        until the first adopt the page shows that it is reading; adopt takes the data in at once
@@ -82,6 +86,7 @@
 // and a write that answers late, after the page has read it as missing, can still land.
 import { todayKey } from '../days.mjs';
 import { VIA, draftCall, draftNames, routeOf } from './send.mjs';
+import { CALENDAR, blockCall, eventOf } from './calendar.mjs';
 import { STATUS, actionQuery, clearWake, editText, dsId, https, inputOf, iso, list, lostLink, mendLinks, multi, pageId, queries, rowQuery, statusOf, textOf, toPage, toWrites } from './shape.mjs';
 
 const SERVER = 'Notion', EVERY = 5 * 60e3, QUIET = 8e3, RETURN_COOLDOWN = 20e3;
@@ -1035,6 +1040,31 @@ async function deliver(route, snap) {
     return { ok: false, why: 'refused' };
   }
 }
+/* ---------- blocking time ---------- */
+// Made once, never tried again by the page: a call that answers late may still land, and a second would be a second
+// event in the calendar. The server's name is the connector's own (config `calendar` when it is not Google_Calendar).
+const eventUrlOf = (res) => { const p = payloadOf(res); const u = p.htmlLink || p.link || p.url; return typeof u === 'string' && /^https:\/\//.test(u) ? u : null; };
+/** Block this time: the slot as a busy focus-time event in the person's Google Calendar, made once. → { ok: true, id,
+ * url } or { ok: false, title, text, uncertain }. It writes nothing to Notion: the page records the event on the to-do
+ * by the change it makes after it (save). */
+async function block(slot, todo) {
+  const c = blockCall(slot, { title: todo.title, link: todo.link, timeZone: CFG.timezone });
+  const { name, still } = CALENDAR, server = (typeof CFG.calendar === 'string' && CFG.calendar) || CALENDAR.server;
+  if (!mcp) return { ok: false, title: `${name} is not reachable from here`, text: 'Open this page on claude.ai.' };
+  let res;
+  try {
+    res = await bounded(mcp.callTool(server, c.tool, c.input), LIMIT.write);
+  } catch (e) {
+    const code = e?.code || 'upstream_error';
+    if (code === 'timeout') return { ok: false, uncertain: true, title: `${name} did not answer in time`, text: `Check ${name} before you try again: it may have gone through.` };
+    if (['blocked_by_policy', 'approval_required', 'not_in_manifest', 'consent_required', 'not_granted'].includes(code)) return { ok: false, title: `${name} is not allowed for this page yet`, text: `Allow ${name} when Claude asks, or add it to the page's connectors. ${still}` };
+    if (['server_not_connected', 'server_not_found', 'needs_reauth'].includes(code)) return { ok: false, title: `Connect ${name} to Claude`, text: `Add or reconnect it in claude.ai, Settings, Connectors. ${still}` };
+    return { ok: false, title: `${name} could not take it`, text: String(e?.message || '').slice(0, 160) || 'Try again in a moment.' };
+  }
+  if (res?.isError) { const said = (res.content || []).map((x) => x?.text || '').join(' ').trim(); return { ok: false, title: `${name} said no`, text: said.slice(0, 160) || `${name} answered with an error.` }; }
+  const e = eventOf(payloadOf(res));
+  return { ok: true, id: e.id, url: e.url || eventUrlOf(res) };
+}
 
 /* ---------- start ---------- */
 async function boot() {
@@ -1080,6 +1110,7 @@ return {
   edit,
   draftable,
   deliver,
+  block,
   refresh: () => read('refresh'),
   retry: () => { app.status({ kind: 'reading', title: 'Fetching your to-dos', text: 'From Notion, through your connector.' }); return read('retry'); },
   start(a) { app = a; boot(); },

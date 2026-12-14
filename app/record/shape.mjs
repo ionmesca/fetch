@@ -203,7 +203,7 @@ function todoOf(r) {
   return {
     id: pageId(r.url), url: https(r.url) || r.url || null, title: txt(r.Title) || 'Untitled', status, state: STATE_OF[String(status || '').toLowerCase()] || 'todo',
     priority: txt(r.Priority), urgent: yes(r.Urgent), urgentReason: txt(r['Urgent reason']), due: keyOf(date(r, 'Due')), doOn: keyOf(date(r, 'Do on')),
-    planStart: date(r, 'Plan start'), planEnd: date(r, 'Plan end'), planBy: txt(r['Plan set by']), estimate: num(r.Estimate),
+    planStart: date(r, 'Plan start'), planEnd: date(r, 'Plan end'), planBy: txt(r['Plan set by']), blockId: txt(r['Calendar block ID']), blockUrl: https(r['Calendar block URL']), estimate: num(r.Estimate),
     area: txt(r.Area), sticker: oneMark(txt(r['Area sticker'])), type: txt(r.Type), project: txt(r.Project), projectKind: txt(r['Project kind']), impact: impactOf(r.Impact), side: txt(r.Side), origin: txt(r.Origin), source: txt(r.Source),
     people: list(r.People), waitingOn: txt(r['Waiting on']), waitingSince: date(r, 'Waiting since'),
     snoozeUntil: date(r, 'Snooze until'), stateBefore: txt(r['State before snooze']), wake: txt(r['Wake reason']),
@@ -217,7 +217,7 @@ function todoOf(r) {
 const preparedOf = (r) => ({ id: pageId(r.url), url: r.url, headline: txt(r.Headline), todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), text: r.Text == null ? '' : String(r.Text), to: txt(r.To), where: txt(r.Where), target: https(r['Target URL']), sendTo: txt(r['Send to']), state: txt(r.State), made: date(r, 'Made at'), expires: date(r, 'Expires at') });
 const sessionOf = (r) => ({ id: pageId(r.url), url: r.url, label: txt(r.Label) || 'Agent session', todo: list(r['To-do']).map(pageId)[0] || null, tool: txt(r.Tool), link: https(r.Link), state: txt(r.State), by: txt(r['Started by']), updated: date(r, 'Updated at'), result: txt(r.Result) });
 const eventOf = (r) => ({ id: pageId(r.url), what: txt(r.What) || '', todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), who: txt(r.Who), where: txt(r.Where), tool: txt(r.Tool), url: https(r['userDefined:URL'] ?? r.URL), when: date(r, 'When'), wrote: valid(r.createdTime) || date(r, 'When') });
-const meetingOf = (r) => ({ id: pageId(r.url), title: txt(r.Title) || 'Busy', focus: /^focus$/i.test(txt(r.Kind) || ''), start: date(r, 'Start'), end: date(r, 'End'), allDay: yes(r['All day']), rsvp: txt(r.RSVP), attendees: list(r.Attendees), prep: txt(r.Prep), link: https(r['Meeting URL']) });
+const meetingOf = (r) => ({ id: pageId(r.url), eventId: txt(r['Event ID']), title: txt(r.Title) || 'Busy', focus: /^focus$/i.test(txt(r.Kind) || ''), start: date(r, 'Start'), end: date(r, 'End'), allDay: yes(r['All day']), rsvp: txt(r.RSVP), attendees: list(r.Attendees), prep: txt(r.Prep), link: https(r['Meeting URL']) });
 
 /* ---------- the page's data from the record ---------- */
 /** The automation's newest run, from its heartbeat row (automation-work-template.md, Step 7): when it ran, when the
@@ -430,7 +430,7 @@ export function toPage(raw, opts = {}) {
       runs: runs.filter(kept).map((s) => ({ label: s.label, logo: logoOf(s.tool) || 'claude-code', tool: s.tool || 'Claude Code', state: String(s.state || 'started').toLowerCase(), by: /^person$/i.test(s.by || '') ? 'you' : 'runner', when: stamp(s.updated), result: s.result, url: s.link })),
       ...(meet ? { meet: { title: meet.title, day: keyOf(meet.start), s: hasTime(meet.start) ? minOfDay(meet.start) : null, e: meet.end && hasTime(meet.end) && keyOf(meet.end) === keyOf(meet.start) ? minOfDay(meet.end) : null, url: meet.link } } : {}),
       ...(t.outcome ? { outcome: t.outcome } : {}), ...(CLOSED.has(t.status ? STATE_OF[t.status.toLowerCase()] : '') && t.doneAt ? { closedAt: stamp(t.doneAt) } : {}),
-      links: linksOf(t.links), slot, ...(snoozed ? { snz: { day: keyOf(t.snoozeUntil), min: minOfDay(t.snoozeUntil) } } : {}),
+      links: linksOf(t.links), slot, ...(t.blockId || t.blockUrl ? { block: { id: t.blockId || null, url: t.blockUrl || null } } : {}), ...(snoozed ? { snz: { day: keyOf(t.snoozeUntil), min: minOfDay(t.snoozeUntil) } } : {}),
       ...(t.state === 'flight' && mineRun ? { flightBy: 'you' } : {}),
       n: { url: t.url, status: t.status, locked: t.locked, wake: t.wake, side: t.side },
       // what the pup brings (main.js, fetched): when the record got it and from which tool, its latest activity and that
@@ -475,7 +475,10 @@ export function toPage(raw, opts = {}) {
 
   // The calendar: fifteen working days; meetings by the minute (not declined, not all day), all-day ones by title, and
   // the person's focus blocks (Kind = Focus) on their own: they are time kept for work, never a meeting.
-  const cal = calendar.filter((m) => !/^declined$/i.test(m.rsvp || ''));
+  // A time the person blocked from the page (Block this time) comes back from their calendar as a focus block: it is
+  // the to-do's own time, drawn as the to-do, so the event that is one open to-do's block is not drawn again.
+  const blocked = new Set(todos.filter((t) => !CLOSED.has(t.state) && t.blockId).map((t) => t.blockId));
+  const cal = calendar.filter((m) => !/^declined$/i.test(m.rsvp || '') && !(m.eventId && blocked.has(m.eventId)));
   const meetings = cal.filter((m) => !m.focus || m.allDay || !hasTime(m.start)), focus = cal.filter((m) => m.focus && !m.allDay && hasTime(m.start));
   const allDayMeetings = [], timedMeetingsByDay = new Map(), focusByDay = new Map();
   for (const m of meetings) {
@@ -622,6 +625,11 @@ export function toWrites(before, after, ctx) {
       if (a.slot?.set) { setDate(props, 'Plan start', isoAt(a.slot.day, a.slot.s)); setDate(props, 'Plan end', isoAt(a.slot.day, a.slot.e)); props['Plan set by'] = 'Person'; locks.push('Plan'); what.push(`Planned ${a.slot.day}`); }
       else { setDate(props, 'Plan start', null); setDate(props, 'Plan end', null); props['Plan set by'] = null; what.push('Unplanned'); }
     }
+    // a time put in the person's calendar from the page (Block this time), or let go when the time moves
+    if (!a.block !== !b.block || (a.block?.id ?? null) !== (b.block?.id ?? null) || (a.block?.url ?? null) !== (b.block?.url ?? null)) {
+      props['Calendar block ID'] = a.block ? a.block.id || 'unknown' : null; props['Calendar block URL'] = a.block?.url || null;
+      what.push(a.block ? `Blocked ${a.slot ? `${a.slot.day} ${hhmm(a.slot.s)}–${hhmm(a.slot.e)}` : 'its time'} in Google Calendar from the page` : 'Calendar block let go (the event stays in the calendar)');
+    }
     if ((a.day || null) !== (b.day || null)) { setDate(props, 'Do on', a.day || null, { time: false }); locks.push('Do on'); if (!what.some((w) => w.startsWith('Planned'))) what.push(a.day ? `Moved to ${a.day}` : 'No day'); }
     // 6. edits to priority, area, type, due day, estimate
     const edit = (field, va, vb, value) => { if ((va ?? null) !== (vb ?? null)) { props[field] = value; locks.push(field); what.push(`Changed ${field.toLowerCase()}`); } };
@@ -643,6 +651,7 @@ export function toWrites(before, after, ctx) {
   }
   return ops;
 }
+const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 function dates(map) { const p = {}; for (const [k, v] of Object.entries(map)) setDate(p, k, v); return p; }
 /** A write to another row that only means something while that row is as the page left it (`need`: property → value,
  * null for empty). The source reads the row first, and leaves it alone when it has moved on. */

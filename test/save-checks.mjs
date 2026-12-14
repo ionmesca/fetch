@@ -36,13 +36,13 @@ function meaning(h, id, preps = []) {
   const T = h.tables(), r = rowOf(h, id) || {};
   return JSON.stringify({
     status: r.Status, done: !!r['date:Done at:start'], snooze: r['date:Snooze until:start'] || null, waitingOn: r['Waiting on'] || null,
-    plan: r['date:Plan start:start'] || null, doOn: r['date:Do on:start'] || null,
+    plan: r['date:Plan start:start'] || null, doOn: r['date:Do on:start'] || null, block: r['Calendar block ID'] || null,
     preps: preps.map((p) => T.prepared.find((x) => pageId(x.url) === p)?.State ?? null),
     sessions: mine(h, id).filter((x) => x.State !== 'Failed').map((x) => x.State),
   });
 }
 /** What the screen shows of a to-do: a closed one by being closed, an open one by its state, day, plan and start. */
-const shown = (t) => (!t ? 'none' : t.done || t.gone ? JSON.stringify({ closed: t.done ? 'done' : 'not mine' }) : JSON.stringify({ state: t.state, snz: t.snz || null, flightBy: t.flightBy || null, waitingOn: t.waitingOn || null, day: t.day || null, slot: t.slot?.set ? [t.slot.day, t.slot.s, t.slot.e] : null, start: t.start?.kind || null, prep: t.start?.prep || null }));
+const shown = (t) => (!t ? 'none' : t.done || t.gone ? JSON.stringify({ closed: t.done ? 'done' : 'not mine' }) : JSON.stringify({ state: t.state, snz: t.snz || null, flightBy: t.flightBy || null, waitingOn: t.waitingOn || null, day: t.day || null, slot: t.slot?.set ? [t.slot.day, t.slot.s, t.slot.e] : null, block: t.block?.id || null, start: t.start?.kind || null, prep: t.start?.prep || null }));
 /** A to-do on the page now: open, or closed and still held (D.ended). */
 const onScreen = (h, id) => h.item(id) || h.current.ended?.find((x) => x.id === id);
 /** What a fresh read of Notion would give the page now. */
@@ -61,7 +61,7 @@ const sent = (x) => edit.sent(x), start = (x) => edit.started(x), done = (x) => 
 const plain = (x) => x.state === 'todo' && !x.start.prep && !x.slot && !x.snz && !x.done;
 const message = (x) => x.start.kind === 'message' && x.state !== 'waiting';
 const brief = (x) => x.state === 'todo' && x.start.copy && x.start.prep && x.start.kind !== 'message';
-const slot = { day: '2026-12-07', s: 600, e: 660 };
+const slot = { day: '2026-12-07', s: 600, e: 660 }, BLOCK = { id: 'ev-made-1', url: 'https://calendar.google.com/calendar/event?eid=made-1' };
 const one = (items, id) => items.find((x) => x.id === id);
 // main.js makes a change to a to-do's standing through change() (h.change: what it was is kept for Put back), and a
 // plan, a kept suggestion and Put back straight on the to-dos (h.changeAll). "Move 2 to a day" has no control on the
@@ -77,6 +77,8 @@ const ACTIONS = [
   { name: 'Move 2 to a day (bulk)', pick: plain, two: true, act: (h, t, c, u) => h.changeAll((items) => { for (const id of [t.id, u.id]) one(items, id).day = '2026-12-08'; }) },
   { name: 'Keep 2 suggestions (bulk plan)', pick: plain, two: true, act: (h, t, c, u) => h.changeAll((items) => { for (const id of [t.id, u.id]) edit.plan(one(items, id), slot, TODAY); }) },
   { name: 'Plan a time', pick: plain, act: (h, t) => h.changeAll((items) => edit.plan(one(items, t.id), slot, TODAY)) },
+  // Block this time: the event is made first (no Notion write), then the change that records it on the to-do
+  { name: 'Block this time', pick: plain, act: (h, t) => h.change(t.id, (x) => edit.blocked(x, slot, BLOCK, TODAY)) },
   { name: 'Reopen', pick: plain, setup: (h, t) => h.change(t.id, done), act: (h, t) => h.changeAll((items) => edit.putBack(one(items, t.id))) },
 ];
 const A = Object.fromEntries(ACTIONS.map((a) => [a.name, a]));
@@ -134,6 +136,7 @@ const SPEC = {
   'Move 2 to a day (bulk)': { writes: ['todo', 'event', 'todo', 'event'], props: { 'date:Do on:start': '2026-12-08' }, locks: ['Do on'], record: (b) => ({ ...b, doOn: '2026-12-08' }) },
   'Keep 2 suggestions (bulk plan)': { writes: ['todo', 'event', 'todo', 'event'], props: { 'Plan set by': 'Person', 'date:Do on:start': '2026-12-07' }, locks: ['Plan', 'Do on'], record: (b) => ({ ...b, plan: PLANNED, doOn: '2026-12-07' }) },
   'Plan a time': { writes: ['todo', 'event'], props: { 'Plan set by': 'Person', 'date:Plan start:start': PLANNED, 'date:Do on:start': '2026-12-07' }, locks: ['Plan', 'Do on'], record: (b) => ({ ...b, plan: PLANNED, doOn: '2026-12-07' }) },
+  'Block this time': { writes: ['todo', 'event'], props: { 'Plan set by': 'Person', 'date:Plan start:start': PLANNED, 'Calendar block ID': BLOCK.id, 'Calendar block URL': BLOCK.url }, locks: ['Plan', 'Do on'], record: (b) => ({ ...b, plan: PLANNED, doOn: '2026-12-07', block: BLOCK.id }) },
   Reopen: { writes: ['todo', 'event'], props: { Status: 'Not started', 'date:Done at:start': null }, locks: ['Status'], record: (b, t, o) => o },
 };
 /** What a write is, by where it lands. */

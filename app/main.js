@@ -36,7 +36,7 @@ function setDB(next) {
   for (let i = 0; i < DB.items.length; i++) { const t = DB.items[i]; itemsById.set(t.id, t); itemIndex.set(t.id, i); }
 }
 const VIEWS = [['work', 'Work'], ['calendar', 'Plan ahead'], ['progress', 'Track progress']];
-const S = { navShut: SRC.pref('navShut') !== false, view: 'work', now: SRC.now(), page: 0, detail: false, chunk: null, cur: null, sel: null, area: null, group: 'focus', more: {}, open: {}, kids: {}, shut: { done: true, snz: true, ...(SRC.pref('shut') || {}) }, copied: {}, poolBy: 'area', range: '7', calDay: 0, calPool: false, meeting: null,
+const S = { navShut: SRC.pref('navShut') !== false, view: 'work', now: SRC.now(), page: 0, detail: false, chunk: null, cur: null, sel: null, area: null, group: 'focus', more: {}, open: {}, kids: {}, shut: { done: true, snz: true, ...(SRC.pref('shut') || {}) }, copied: {}, blocking: {}, sure: null, poolBy: 'area', range: '7', calDay: 0, calPool: false, meeting: null,
   // set as the page runs: the screen (phone, listW), what was fetched and the look it is counted from (fetched, took,
   // fromKept, bounce, landed), the pup's mood, the source's status, where focus goes back to (origin), the walk's card
   // held through a read (keep), a grouping the person chose (groupChosen, poolByChosen), No time yet's order (poolOrder)
@@ -243,7 +243,17 @@ const out = (label, url, variant = 'secondary') => `<a class="k-button" data-var
 function planned(t) {
   const sl = slotOf(t);
   const label = sl ? `${sl.day === D.today ? 'Today' : dayShort(sl.day)} · ${hm(sl.s)} · ${span(sl.e - sl.s)}` : 'Plan';
-  return `<button type="button" class="k-button" data-variant="ghost" data-size="s" aria-haspopup="dialog" data-do="plan" data-id="${esc(t.id)}">${icon('calendar')}${label}${icon('chevron-down')}</button>`;
+  return `<button type="button" class="k-button" data-variant="ghost" data-size="s" aria-haspopup="dialog" data-do="plan" data-id="${esc(t.id)}">${icon('calendar')}${label}${icon('chevron-down')}</button>${blockBtn(t)}`;
+}
+/** Whether a to-do's time can go in the owner's calendar: it has one, still ahead, and it is not there yet. */
+const canBlock = (t) => { const sl = slotOf(t); return !!SRC.block && live(t) && !t.block && !!sl && (sl.day > D.today || (sl.day === D.today && sl.e > S.now)); };
+/** Beside the plan: Block this time, which puts the time in the owner's Google Calendar after a second press; once it
+ * is there, the way to it. */
+function blockBtn(t) {
+  if (t.block && live(t)) return t.block.url ? outBtn('In Google Calendar', t.block.url, { mark: tool('google-calendar') }) : `<span class="blocked">${tool('google-calendar') || icon('calendar-check')}In Google Calendar</span>`;
+  if (!canBlock(t)) return '';
+  const busy = S.blocking[t.id], sure = S.sure === t.id;
+  return `<button type="button" class="k-button" data-variant="${sure ? 'primary' : 'ghost'}" data-size="s" data-do="block" data-id="${esc(t.id)}"${busy ? ' disabled' : ''} aria-label="${sure ? 'Confirm: put this time in your Google Calendar as busy focus time' : busy ? 'Blocking this time in Google Calendar' : 'Block this time in your Google Calendar'}">${icon('calendar-plus')}${busy ? 'Blocking…' : sure ? 'Confirm in Google Calendar' : 'Block this time'}</button>`;
 }
 
 const handle = (cls = 'grab') => `<div class="${cls}" data-grab aria-hidden="true"><i></i></div>`;
@@ -384,8 +394,10 @@ planner.addEventListener('change', e => {
   if (name === 'start') planResult();
   else drawPlan(name);
 });
+/** Said when a time that is in the owner's calendar moves: the event does not move with it. */
+const stays = (t) => (t?.block ? '. Its Google Calendar event stays where it was: move it there' : '');
 function clearPlan(id) {
-  changes.change('Back to no time', db => edit.unplan(db.items[itemIndex.get(id)]), { ids: [id] });
+  changes.change(`Back to no time${stays(item(id))}`, db => edit.unplan(db.items[itemIndex.get(id)]), { ids: [id] });
 }
 planner.addEventListener('click', e => {
   const b = e.target.closest('button');
@@ -415,7 +427,7 @@ planner.addEventListener('click', e => {
     planner.close();
     const end = start + length;
     if (t.slot?.set && t.slot.day === day && t.slot.s === start && t.slot.e === end) return;
-    changes.change(`Planned ${day === D.today ? 'today' : dayShort(day)}, ${hm(start)}–${hm(end)}`, db => edit.plan(db.items[itemIndex.get(id)], { day, s: start, e: end }, D.today), { ids: [id] });
+    changes.change(`Planned ${day === D.today ? 'today' : dayShort(day)}, ${hm(start)}–${hm(end)}${stays(t)}`, db => edit.plan(db.items[itemIndex.get(id)], { day, s: start, e: end }, D.today), { ids: [id] });
   }
   focusSoon('#card [data-do=plan]');
 });
@@ -3260,6 +3272,24 @@ async function saveDraft(id) {
   if (r.ok) S.copied[id] = `${key}\n${to}`; // Mark sent, for the words saved, there
   renderFree();
 }
+/** Block this time: the to-do's time (the owner's, or the one suggested) as a busy focus-time event in the owner's
+ * Google Calendar, titled after it. The first press asks for a second within a few seconds (S.sure holds the to-do's
+ * id) and gives that button focus; the second makes the event, once. Made, the time is the owner's and the event is
+ * kept on the to-do, so it is not offered again; the calendar's next read shows it as the to-do, not as a second block.
+ * Not made, the page says why and nothing changes; when the answer did not come, it says to look in the calendar first. */
+let unsure = 0;
+async function blockNow(id) {
+  const t = item(id), sl = t && slotOf(t);
+  if (!sl || !canBlock(t) || S.blocking[id]) return;
+  if (S.sure !== id) { S.sure = id; render(); clearTimeout(unsure); unsure = setTimeout(() => { if (S.sure === id) { S.sure = null; render(); } }, 5000); focusSoon(`[data-do="block"][data-id="${CSS.escape(id)}"]`); return; }
+  clearTimeout(unsure); S.sure = null;
+  const slot = { day: sl.day, s: sl.s, e: sl.e };
+  S.blocking[id] = true; render();
+  const r = await SRC.block(slot, { title: t.title, link: t.notion });
+  delete S.blocking[id];
+  if (!r.ok) { render(); toast(`${r.title}. ${r.text}`, { tone: 'error', duration: r.uncertain ? Infinity : undefined }); return; }
+  change(id, `In Google Calendar, ${slot.day === D.today ? 'today' : dayShort(slot.day)} ${hm(slot.s)}–${hm(slot.e)}, as busy.`, (x) => edit.blocked(x, slot, r, D.today), 'success');
+}
 const RUN = {
   // a view chosen from inside the key (Every part) puts the key away, so it never covers the view it opened
   view: (a) => { peek(false); if (a === 'work') S.group = lists.work.first; if (a === 'calendar') S.poolBy = lists.pool.first; Object.assign(S, { view: a, page: 0, calDay: 0, calPool: false, area: null, chunk: null, sel: null, cur: null, fetched: false, meeting: null }); PANE = {}; if (!$('keys').hidden) showKey(false); render(); scrollTo(0, 0); $('view').scrollTop = 0; },
@@ -3364,6 +3394,7 @@ const RUN = {
   // a conflict is settled on the draft the card shows, and only while it still shows it
   useLatest: (a, id) => { const t = item(id), e = edOf(t); if (!e || e.status !== 'conflict') return; ED.delete(e.prep); t.start.text = e.latest; render(); focusCard(id); },
   keepMine: (a, id) => { const e = edOf(item(id)); if (!e || e.status !== 'conflict') return; Object.assign(e, { base: e.latest, status: 'dirty', latest: null }); render(); saveEdit(e.prep); focusCard(id); },
+  block: (a, id) => blockNow(id),
   kids: (a, id) => { S.kids[id] = !S.kids[id]; render(); },
   onToday: (a, id) => { const t = item(id); if (!t || !canPick(t)) return; const card = !!document.activeElement?.closest?.('#card'); HAND = [...todayIds().filter((x) => x !== id), id]; PICK.add(id); keepToday(); toast('On today, last in your order'); render(); todayFocus(id, card ? '#card [data-do="offToday"]' : `[data-menu="order:${CSS.escape(id)}"]`); },
   offToday: (a, id) => { const card = !!document.activeElement?.closest?.('#card'); PICK.delete(id); HAND = HAND.filter((x) => x !== id); keepToday(); render(); todayFocus(id, card ? '#card [data-do="onToday"]' : `.row-t[data-id="${CSS.escape(id)}"]`); },
@@ -3429,7 +3460,7 @@ document.addEventListener('pointermove', (e) => {
 const endGrip = () => {
   if (!grip) return; const g = grip; grip = null; gripEnded = Date.now();
   const t = item(g.id); // a read may have taken it away, or closed it, while its edge was held
-  if (g.e !== g.from && t && live(t)) changes.change(`${span(g.e - g.s)} now, until ${hm(g.e)}`, (db) => edit.stretch(db.items[itemIndex.get(g.id)], g), { ids: [g.id] }); else render();
+  if (g.e !== g.from && t && live(t)) changes.change(`${span(g.e - g.s)} now, until ${hm(g.e)}${stays(t)}`, (db) => edit.stretch(db.items[itemIndex.get(g.id)], g), { ids: [g.id] }); else render();
 };
 document.addEventListener('pointerup', endGrip); document.addEventListener('pointercancel', endGrip);
 
@@ -3553,7 +3584,7 @@ document.addEventListener('drop', (e) => {
   if (!z.dataset.drop) return clearPlan(id);
   const cur = slotOf(t), len = cur ? cur.e - cur.s : lenOf(t), box = z.getBoundingClientRect(), px = box.height / (H1 - H0);
   const s = Math.max(H0 * 60, Math.min(Math.round((((e.clientY - box.top) / px) * 60 + H0 * 60 - len / 2) / 15) * 15, H1 * 60 - len)), day = DAYS.find((x) => x.key === z.dataset.drop);
-  changes.change(`Planned ${day.key === D.today ? 'today' : day.short}, ${hm(s)}`, (db) => edit.plan(db.items[itemIndex.get(id)], { day: day.key, s, e: s + len }, D.today), { ids: [id] });
+  changes.change(`Planned ${day.key === D.today ? 'today' : day.short}, ${hm(s)}${stays(item(id))}`, (db) => edit.plan(db.items[itemIndex.get(id)], { day: day.key, s, e: s + len }, D.today), { ids: [id] });
 });
 // The host owns the viewport. A software keyboard can shorten only the visual
 // viewport. Let Search and Snooze use that rectangle, without following a pinch.
