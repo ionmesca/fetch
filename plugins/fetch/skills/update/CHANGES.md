@@ -934,6 +934,9 @@ Check every open to-do from Step 1 against Step 2's signals by rules 1 to 9, and
    - How many pieces of own work were logged, how many closed to-dos were rated or re-rated for `Impact` (with how many unrated remain in the 14-day window), and, when any were, how many to-dos were filed to a project.
 ````
 
+### 10-30 · page · Fetch again checks a Notion link even when only its destination changed. Meeting notes and activity can open links returned as mentions.
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+
 ## Version 9 (draft, alpha)
 
 ### 9-1 · record · Adds Send to to your drafts, so the page knows where a Slack or Gmail message goes
