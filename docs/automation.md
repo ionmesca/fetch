@@ -39,16 +39,19 @@ It writes to the six Notion databases only. Every other source is read-only to i
   only when none does, never creating an area or option), keeps open rows' `Area sticker` matching `Settings`, and lists
   the lead person first in `People` (who asked, or whom the work is for or handed to) so Work's Person view groups under
   them.
-- **Projects when a to-do plainly belongs.** When `projects:` in `Settings` is empty it skips project filing at no cost.
-  Otherwise it decides from what the row and run's reads already hold whether the work plainly moves one project in
-  `Settings` forward. Signals are weighed from strongest to weakest as evidence, never as triggers on their own: the
-  project named as what the work is for (mere mentions and source links do not count), its own ticket project, ticket
-  id, repository or channel (shared places decide nothing alone), a sound `Part of` or `Follows` link, and what the
-  to-do is about against `covers` (generic words only in the same sense). Stronger evidence wins; when belonging is not
-  plain or two projects have evidence of the same strength, `Project` stays empty (there is no `Other`). Whenever the
-  project's own name (or a `covers` alias) is not in `Title`, it adds `Project: <name>, <reason>` to `Field reasons`.
-  `Project kind` travels with `Project` and needs no lock of its own; it never creates a project, never changes a locked
-  or already-set `Project`, and leaves rows whose project has left `projects:` untouched.
+- **Projects it most likely belongs to.** When `projects:` in `Settings` is empty it skips project filing at no cost.
+  Otherwise it decides from what the row and run's reads already hold, filing each to-do under the one project in
+  `Settings` it most likely belongs to on the balance of everything it can read, the way a colleague sorting a pile
+  would. It weighs every sign together, stronger over weaker: the project named as what the work is for, its own ticket
+  project, ticket id, repository or channel, a `Part of` or `Follows` link to a to-do in the project whose work it
+  continues, and what the to-do is about against `covers`. A shared repository, team key or channel and a mere mention
+  (a marketing piece about a feature, a meeting link, a sample doc) never decide on their own, though they count with a
+  second sign. `Project` stays empty only when nothing really fits or two tie (there is no `Other`). Whenever the
+  project's name (or an alias in `covers`) is not in `Title`, it writes `Project: <name>, <reason>` in `Field reasons`
+  so you can check and correct it. `Project kind` travels with `Project` and needs no lock of its own; it never creates
+  a project, never changes a `Project` set or locked by you or one that has left `projects:`, and revises or clears its
+  own unlocked filing only when new evidence in a later run plainly points elsewhere (writing `Project: none, <reason>`
+  when cleared so later runs skip it without new evidence).
 - **Private matters stay in their source.** Hiring, HR, health, performance and passwords go into no to-do, draft or meeting prep.
 
 ## The seven steps
@@ -60,8 +63,8 @@ It writes to the six Notion databases only. Every other source is read-only to i
    per past working day.
 4. **Reconcile existing to-dos:** wake snoozes, return replies, mark what now waits, close finished work, rate and re-rate `Impact`, refresh
    linked tickets and pull requests, re-check priority, move suggested slots off meetings, fill missing sizing and
-   (when `projects:` is non-empty, up to 20 open or 14-day done rows per run) empty unlocked `Project`, and reopen
-   what did not hold.
+   (when `projects:` is non-empty, up to 20 open or 14-day done rows per run) empty unlocked `Project` (revising its
+   own filings only on new evidence), and reopen what did not hold.
 5. **Triage new items:** deduplicate, create new to-dos with state, sizing, area, project and dates, link or create meeting prep
    to-dos (only when you owe work), log work you finished unasked, and sync the personal Sheet.
 6. **Prepare drafts:** check live state to retire stale drafts and keep at most one ready draft per kind per to-do,
