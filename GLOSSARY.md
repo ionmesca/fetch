@@ -386,6 +386,28 @@ _Avoid_: destination, recipient
 The newest source activity a **draft** reflects; newer activity makes the draft stale.
 _Avoid_: revision, etag
 
+**Route**:
+Where a Reply, **Nudge** or Email **draft** goes, as the connector takes it: a Slack conversation (and thread), or
+email addresses and a subject (and, for a reply, the message answered). Written by the automation in `Send to` only
+from what the source says, and read strictly by the page; a route it refuses leaves the draft Copy only. Not the
+**target**, which is the link to the source.
+_Avoid_: destination, send target, send-to address
+
+**Outside**:
+A **route** that leaves the owner's organisation: an address on another or a personal mail domain, or a Slack
+conversation shared with another organisation. Unknown counts as outside.
+_Avoid_: external, foreign
+
+**Save draft**:
+The owner's press that puts a message **draft** in their own Slack or Gmail drafts, privately, by its **route**. It is
+not sending: the owner sends it there. The page never sends.
+_Avoid_: send, send now, deliver, push
+
+**Changed elsewhere**:
+A **draft** whose words Notion holds differently from those the owner's edit started from (the automation rewrote it,
+or another device saved it). Nothing is written; the owner chooses Use latest or Keep mine.
+_Avoid_: conflict (in the page's words), merge
+
 ### Agent sessions, events, meetings, roll-ups
 
 **Agent session**:

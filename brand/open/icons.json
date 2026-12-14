@@ -31,6 +31,7 @@
   "folder": "folder",
   "globe": "globe",
   "grip": "dots-six-vertical",
+  "hash": "hash",
   "headphones": "headphones",
   "image": "image",
   "inbox": "tray",
@@ -46,7 +47,6 @@
   "moon": "moon",
   "mug-hot": "coffee",
   "note-pencil": "note-pencil",
-  "paper-plane-tilt": "paper-plane-tilt",
   "pen": "pen",
   "pen-nib": "pen-nib",
   "play": "play",
@@ -64,6 +64,7 @@
   "thumbtack": "push-pin",
   "undo": "arrow-u-up-left",
   "user-xmark": "user-minus",
+  "users": "users",
   "wave-pulse": "pulse",
   "xmark": "x"
 }

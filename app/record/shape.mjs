@@ -41,7 +41,7 @@
 import { DAY_END, DAY_START, addDays, at, dIdx, dayLabel, hasTime, isWorkday, keyOf, longestFree, minOfDay, now, stamp, tm, todayKey, weekday, workdays } from '../days.mjs';
 import { ago, whereShort } from '../text.mjs';
 import { movedOf } from '../progress.mjs';
-import { mailOf, sendTarget } from './send.mjs';
+import { routeOf } from './send.mjs';
 
 const PAGE = 50;
 /** A data source's collection:// URL, from its id or its URL. */
@@ -146,7 +146,7 @@ const valid = (v) => { const s = iso(v); return s && /^\d{4}-\d{2}-\d{2}/.test(s
 const date = (row, name) => valid(row[`date:${name}:start`] ?? row[name]);
 const num = (v) => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Number(v));
 /** A link is followed only when it is https (values from the record are data, never trusted markup). */
-const https = (u) => (/^https:\/\//i.test(String(u || '').trim()) ? String(u).trim() : null);
+export const https = (u) => (/^https:\/\//i.test(String(u || '').trim()) ? String(u).trim() : null);
 /** The last row of a text list: one item per line, or per semicolon when it is all on one line. */
 const lines = (v) => String(v || '').split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
 const semis = (v) => String(v || '').split(/;|\r?\n/).map((x) => x.replace(/^[-•*]\s*/, '').trim()).filter(Boolean);
@@ -214,7 +214,7 @@ function todoOf(r) {
     came: valid(r.createdTime) || date(r, 'Created at'), // when the row was written: `Created at` is the source's time, which can be days before
   };
 }
-const preparedOf = (r) => ({ id: pageId(r.url), url: r.url, headline: txt(r.Headline), todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), text: txt(r.Text) || '', to: txt(r.To), where: txt(r.Where), target: https(r['Target URL']), sendTo: txt(r['Send to']), state: txt(r.State), made: date(r, 'Made at'), expires: date(r, 'Expires at') });
+const preparedOf = (r) => ({ id: pageId(r.url), url: r.url, headline: txt(r.Headline), todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), text: r.Text == null ? '' : String(r.Text), to: txt(r.To), where: txt(r.Where), target: https(r['Target URL']), sendTo: txt(r['Send to']), state: txt(r.State), made: date(r, 'Made at'), expires: date(r, 'Expires at') });
 const sessionOf = (r) => ({ id: pageId(r.url), url: r.url, label: txt(r.Label) || 'Agent session', todo: list(r['To-do']).map(pageId)[0] || null, tool: txt(r.Tool), link: https(r.Link), state: txt(r.State), by: txt(r['Started by']), updated: date(r, 'Updated at'), result: txt(r.Result) });
 const eventOf = (r) => ({ id: pageId(r.url), what: txt(r.What) || '', todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), who: txt(r.Who), where: txt(r.Where), tool: txt(r.Tool), url: https(r['userDefined:URL'] ?? r.URL), when: date(r, 'When'), wrote: valid(r.createdTime) || date(r, 'When') });
 const meetingOf = (r) => ({ id: pageId(r.url), title: txt(r.Title) || 'Busy', focus: /^focus$/i.test(txt(r.Kind) || ''), start: date(r, 'Start'), end: date(r, 'End'), allDay: yes(r['All day']), rsvp: txt(r.RSVP), attendees: list(r.Attendees), prep: txt(r.Prep), link: https(r['Meeting URL']) });
@@ -282,16 +282,16 @@ function dueOf(k, t0) {
 const dayName = (k, t0) => (k === t0 ? 'Today' : dIdx(k) === 1 ? 'Tomorrow' : dayLabel(k));
 
 /** What the person would start with, prepared ahead, from the record's Prepared rows: a message (`Reply`, `Nudge`,
- * `Email`), with where it can be sent or saved as a draft from the page (`send`, send.mjs) when the row says, or a sheet (`Brief`, `Prep`, `Decision`) to copy, each with its own copy button (`act`). A brief is started
+ * `Email`), with its route when the row has a valid one (`route`, send.mjs: where Save draft puts it), or a sheet (`Brief`, `Prep`, `Decision`) to copy, each with its own copy button (`act`). A brief is started
  * in an agent once copied (`then`); a prep or a decision sheet is copied and read. */
 const COPY = { brief: 'Copy brief', prep: 'Copy prep', decision: 'Copy decision' };
 function startOf(t, { msg, sheet }, who) {
   if (msg) {
     const nudge = /^nudge$/i.test(msg.kind), email = /^email$/i.test(msg.kind), word = nudge ? 'nudge' : email ? 'email' : 'reply';
     const to = who(msg.to) || msg.to || 'them', where = msg.where || (email ? 'email' : 'Slack');
-    // an email, whichever its kind and client: its kind, `Send to` naming one, or where it goes saying so
-    const mail = mailOf(msg.sendTo), isMail = email || !!mail || /\b(e-?mail|gmail|outlook|inbox)\b/i.test(msg.where || '');
-    return { kind: 'message', word, label: `${nudge ? 'Nudge' : email ? 'Email' : 'Reply'} to ${to} in ${where}`, text: msg.text, act: `Copy ${word}`, then: 'Mark sent', where, to, nudge, url: msg.target, prep: msg.id, mail, send: sendTarget(msg.sendTo, msg.target, { email: isMail }) };
+    // where it goes (send.mjs): a route the page can save a draft by, or show; a refused one leaves it Copy only
+    const { route = null } = routeOf(msg.sendTo, msg.kind, msg.target);
+    return { kind: 'message', word, label: `${nudge ? 'Nudge' : email ? 'Email' : 'Reply'} to ${to} in ${where}`, text: msg.text, act: `Copy ${word}`, then: 'Mark sent', where, to, nudge, url: msg.target, prep: msg.id, route };
   }
   const k = sheet ? String(sheet.kind).toLowerCase() : null;
   const s = sheet ? { copy: sheet.text, sheet: k, prep: sheet.id, to: k === 'brief' ? sheet.to || null : who(sheet.to) || sheet.to || null, where: sheet.where || null, url: sheet.target } : {};
@@ -489,7 +489,7 @@ export function toPage(raw, opts = {}) {
   const meetingDrafts = new Map();
   for (const p of prepared) {
     const t = byId.get(p.todo);
-    if (!t || CLOSED.has(t.state) || p.kind !== 'Prep' || !p.text || !/^Meeting /i.test(p.where || '')) continue;
+    if (!t || CLOSED.has(t.state) || p.kind !== 'Prep' || !p.text.trim() || !/^Meeting /i.test(p.where || '')) continue;
     const m = meetingFor(t, p);
     if (m && !meetingDrafts.has(m.id)) meetingDrafts.set(m.id, p);
   }
@@ -599,7 +599,7 @@ export function toWrites(before, after, ctx) {
     const prepB = b.start?.prep, prepA = a.start?.prep;
     const P = ctx.ds?.prepared, S = ctx.ds?.sessions;
     // a draft is marked used only while it still holds the words the person copied (`copied`: the source compares them)
-    if (sent && prepB) { own.push({ ...when(update(prepB, { State: 'Used', ...dates({ 'Used at': nowIso }) }, a.id, [], P), { State: 'Ready' }), copied: b.start.text ?? '', copyOf: 'draft' }); what.push(a.sentVia ? `Sent to ${b.start.to} in ${a.sentVia} from the page` : `Marked sent to ${b.start.to}`); }
+    if (sent && prepB) { own.push({ ...when(update(prepB, { State: 'Used', ...dates({ 'Used at': nowIso }) }, a.id, [], P), { State: 'Ready' }), copied: b.start.text ?? '', copyOf: 'draft' }); what.push(`Marked sent to ${b.start.to}`); }
     else if (unsent && prepA) { own.push(when(update(prepA, { State: 'Ready', ...dates({ 'Used at': null }) }, a.id, [], P), { State: 'Used' })); what.push('Marked not sent'); }
     if (a.start?.dismissed && !b.start?.dismissed && prepA) { own.push(when(update(prepA, { State: 'Dismissed' }, a.id, [], P), { State: 'Ready' })); what.push('Dismissed a draft'); }
     else if (b.start?.dismissed && !a.start?.dismissed && prepA) { own.push(when(update(prepA, { State: 'Ready' }, a.id, [], P), { State: 'Dismissed' })); what.push('Brought a draft back'); }
@@ -650,6 +650,28 @@ const when = (op, need) => ({ ...op, need });
 function update(page, properties, todo, locks = [], ds) { return { tool: 'notion-update-page', todo, locks, ...(ds ? { ds } : {}), input: { page_id: page, command: 'update_properties', properties, allow_async: false } }; }
 /** The write that keeps the person's own words in a draft, edited on the page (Prepared.Text, the page's to write when refined). */
 export const editText = (prep, text) => update(prep, { Text: text });
+const ESCAPED = /[!-/:-@[-`{-~]/; // ASCII punctuation: what a backslash in Notion's markdown escapes
+// Markdown that may be formatting rather than the characters themselves: bold or italics (* _), code (`), a link ([ ]),
+// and, when two or more stand unescaped, strikethrough (~) and an equation ($). A fetch escapes each that is a
+// character, so one left bare says the words carry rich text, whose plain words the markdown does not give for sure.
+const FORMAT = /[*_`[\]]/, PAIRED = /[~$]/;
+/** A text property as a fetch gives it (Notion's markdown: special characters escaped, a new line as <br />) back to
+ * the words; null when it holds markdown this page cannot read back for sure: a backslash before anything else, a tag
+ * other than <br />, or formatting (FORMAT, PAIRED). Never a guess at what rich text says. */
+export function textOf(v) {
+  const s = String(v ?? '');
+  let out = '';
+  const bare = {};
+  for (let i = 0; i < s.length;) {
+    const c = s[i];
+    if (c === '\\') { const n = s[i + 1]; if (n == null || !ESCAPED.test(n)) return null; out += n; i += 2; continue; }
+    if (c === '<') { const m = /^<br\s*\/?>/.exec(s.slice(i)); if (!m) return null; out += '\n'; i += m[0].length; continue; }
+    if (FORMAT.test(c)) return null;
+    if (PAIRED.test(c) && (bare[c] = (bare[c] || 0) + 1) > 1) return null;
+    out += c; i++;
+  }
+  return out;
+}
 /** The write that clears a to-do's Wake reason once the person has seen it back. */
 export const clearWake = (item, nowIso) => update(item.n?.url || item.notion, { 'Wake reason': null, ...dates({ 'Last updated': nowIso }) }, item.id);
 

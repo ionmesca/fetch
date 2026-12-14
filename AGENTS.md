@@ -54,7 +54,7 @@ Node 24 or later and pnpm. Run `npx playwright install chromium` once.
 **Change how the page looks or behaves.** Read [docs/design.md](docs/design.md) and [docs/kit.md](docs/kit.md). Edit
 `app/` or `pup/marks.html`, `pup/scenes.html` and `pup/stickers/` (never `pup/scene-defs.gen.mjs` or `app/folders.gen.mjs`, which are generated on every build).
 Run `pnpm check`, then inspect `shots/polish/` and, for the phone, `node checks/phone-board.mjs` (and `--dark`) for a
-contact sheet in `shots/phone/`. Check the phone whenever a change touches All work or a walk. A change to an opened to-do: `node checks/detail-shots.mjs` (with `--dark`, `--phone`) pictures every kind in `shots/detail/`. A change reaches people
+contact sheet in `shots/phone/`. Check the phone whenever a change touches All work or a walk. A change to an opened to-do: `node checks/detail-shots.mjs` (with `--dark`, `--phone`) pictures every kind in `shots/detail/`. A change to a prepared card: `node checks/prepared-shots.mjs` (with `--dark`, `--phone`) pictures every kind and state, with a contact sheet at `shots/prepared/index.html`. A change reaches people
 through a release (below): new set-ups publish the rebuilt files, and existing pages take them as a `CHANGES.md` entry
 with `**Files:**` through `/fetch:update`.
 
@@ -139,8 +139,10 @@ checkout.
   and `scripts/vendor-kit.mjs --verify`.
 - **Nothing is sent for anyone.** The scheduled agent and every test write to Notion only: no chat message, email,
   ticket edit, calendar change or push notification. Tests that need a real record use a throwaway one. The page
-  sends a prepared message, or saves it to the person's drafts, only on the person's own press of Send now (confirmed)
-  or Save draft, through their own connector ([ADR 0015](docs/adr/0015-the-page-sends-on-the-owners-press.md)).
+  never sends either: on the person's own press of Save draft it may put a prepared message in their own Slack or
+  Gmail drafts, a private draft in their own account, which is not sending
+  ([ADR 0016](docs/adr/0016-the-page-saves-drafts-on-the-owners-press.md)). Checks use the stand-in's Slack and Gmail,
+  which keep and send nothing.
 - **Keep the legacy names.** `TODAY_CONFIG_START` / `TODAY_CONFIG_END`, the ids `today-config` and `today-people`, the
   file `today-people.js`, the stored keys (`today-read-day`, `today-private`, the artifact database doc `today`), and
   the `Today` hub / `Today — Work Sync` task names live in people's published pages, hubs and stored state. Renaming
