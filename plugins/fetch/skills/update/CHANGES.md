@@ -18,6 +18,11 @@ A `record` change gives the property, option or view to add in place of the two 
 
 A `page` change to the app itself gives `**Files:**` in place of the two texts: the app's files to publish again from this plugin's own copy (`setup`'s `assets/fetch-page/`, refreshed with `SHA256SUMS` by `pnpm build` in a local clone), checked against their hashes, under the same names. The three app files (`app.css`, `app.js`, `kit-assets.js`) always travel together as one bundle; `today-people.js` is published only when a taken entry names it, and the person's own `index.html`, which holds their settings, stays as it is. A `**Then:**` line after the files is one more step, done right after the files are published.
 
+## Version 10 (draft, alpha)
+
+### 10-1 · page · In Plan ahead, press any meeting, focus block or all-day entry to open it beside the week (on a phone, as a sheet), in the same panel a to-do opens in: its time, how you answered, who is in it and who organised it, its prep with Mark read, the to-dos linked to it, and Open meeting and Open notes when the record has them
+**Files:** `app.css`, `app.js`
+
 ## Version 9 (draft, alpha)
 
 ### 9-1 · record · Adds Send to to your drafts, so the page knows where a Slack or Gmail message goes
@@ -44,9 +49,6 @@ Save draft and the top line from the route read `Send to`, which only drafts mad
 
 ### 9-4 · page · A failed read's message offers Retry and Dismiss, and goes away by itself once Notion answers again. Every other error message offers Dismiss too
 **Files:** `app.js`
-
-### 9-5 · page · In Plan ahead, press any meeting, focus block or all-day entry to open it beside the week (on a phone, as a sheet), in the same panel a to-do opens in: its time, how you answered, who is in it and who organised it, its prep with Mark read, the to-dos linked to it, and Open meeting and Open notes when the record has them
-**Files:** `app.css`, `app.js`
 
 ## Version 8 (draft, alpha)
 
