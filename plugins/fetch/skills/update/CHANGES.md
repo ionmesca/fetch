@@ -395,6 +395,93 @@ Do not rewrite the person's `types:` block in `Settings` by pair; Step 8's revie
 1. Append one heartbeat row to `Events`: `Kind = Automation run`, `Who = Automation`, `Tool = Notion`, `When` = the current time from a real clock if this session has one (such as a shell `date` call), else the newest timestamp the session or a tool gave in this run (never a future event and never a guessed time), `Action ID = run-<YYYY-MM-DDTHH:MM>-heartbeat`, and `What` = the counts, then ` · `, then the coverage line, on one line:
 ````
 
+### 8-23 · record · Adds Project and Project kind to your To-dos, and Project to Person-locked fields, so to-dos can belong to named projects and your edits stay yours
+Add two Text (`RICH_TEXT`) properties to the To-dos database: `Project` and `Project kind`. Add the option `Project` (default colour) to the `Person-locked fields` multi-select on the To-dos database (list every existing option too in `ALTER COLUMN … SET MULTI_SELECT(…)`, because options left out are deleted). Existing to-dos keep both text fields empty.
+
+### 8-24 · automation · Files matching to-dos to named projects from Settings by rule (never by a guess), backfills open and 14-day done rows up to 20 per run, and reports how many were filed
+**Needs:** 8-18, 8-20, 8-23
+Adds `projects: []` to both the task's and the hub's `Settings` (skip pair 1 if `projects:` is already present). Once taken, ask once, briefly, whether the person works towards named projects that end (epics, goals, roadmap items, launches) and wants Track progress to group under them (default: none — keep `projects: []`). If they name any, put each `{ name, kind, covers }` line under `projects:` in both the task's and the hub's `Settings`; on no or `skip`, keep `projects: []` and move on (the automation skips project filing at no cost when `projects:` is empty).
+**Before:**
+````
+options:
+  first_run_lookback_hours: 48
+````
+**After:**
+````
+projects: []                            # Optional: named projects with an end (kind is free text: Epic, Goal, Roadmap item, Project)
+#   - { name: "Table component", kind: "Epic", covers: "table redesign, data grid, Linear project Table, org/ui-kit" }
+#   - { name: "Site relaunch", kind: "Roadmap item", covers: "marketing site, new homepage, org/site" }
+
+options:
+  first_run_lookback_hours: 48
+````
+**Before:**
+````
+- **Size every open to-do.** Every created or updated open to-do carries `Priority`, `Estimate` (minutes), `Effort` (`Light` or `Deep`), `Who can do it` (`Me`, `Delegate`, or `Agent`), `Area`, `Area sticker`, `Type`, `Origin`, `Source`, and `Field reasons` explaining non-obvious agent choices (priority, estimate, urgent, status).
+````
+**After:**
+````
+- **Size every open to-do.** Every created or updated open to-do carries `Priority`, `Estimate` (minutes), `Effort` (`Light` or `Deep`), `Who can do it` (`Me`, `Delegate`, or `Agent`), `Area`, `Area sticker`, `Type`, `Origin`, `Source`, and `Field reasons` explaining non-obvious agent choices (priority, estimate, urgent, status).
+- **File to a project by rule, never by a guess.** When `projects:` in **Settings** is empty or absent, skip all project filing and touch neither `Project` nor `Project kind`. Otherwise, each to-do belongs to at most one project from `projects:` (a project may span areas). From what the row and this run's reads already hold (no extra pass over sources), set `Project` only when one of these holds, in this order: (1) the to-do's `Title`, its source or its first link names the project or something its `covers` names; (2) its ticket belongs to the ticket project (or its pull request to the repository) its `covers` names; (3) it follows or is part of a to-do (`Follows`, `Part of`) that carries that project. Otherwise leave `Project` empty; an empty `Project` is normal and right. Never create a project and never write a name not in `projects:`. Whenever you set `Project`, set `Project kind` to that project's `kind` from **Settings** (empty if absent); `Project kind` follows `Project` and needs no lock of its own. Never change a locked `Project`, and leave rows whose `Project` has left `projects:` as they are.
+````
+**Before:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Meeting`, `Related work`, and `Links`, plus `Outcome`, `Done at`, `Impact`, and `Field reasons` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**After:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Project`, `Project kind`, `Source`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Meeting`, `Part of`, `Follows`, `Related work`, and `Links`, plus `Outcome`, `Done at`, `Impact`, and `Field reasons` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**Before:**
+````
+Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to 9, then every to-do closed in the last 14 days against rules 10 and 11 and (for any merged pull request the person wrote) rule 6, honoring `Person-locked fields` on every write:
+````
+**After:**
+````
+Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to 9, then every to-do closed in the last 14 days against rules 10 and 11, (for any merged pull request the person wrote) rule 6, and (when `projects:` is non-empty and `Status = Done`) rule 9's project filing, honoring `Person-locked fields` on every write:
+````
+**Before:**
+````
+9. **Fill missing sizing:** if an existing open to-do lacks `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Type` or `Origin`, fill the missing unlocked fields (choosing `Area` and `Type` by `covers` in **Settings** — or name when absent, `Other` for `Area` only when none fits; never creating an area, type or option) and record the reasoning in `Field reasons`. When an open to-do's unlocked `Area sticker` differs from its `Area`'s sticker in **Settings**, rewrite `Area sticker` to match **Settings**. Give an open to-do with a `Due` whose unlocked `Do on` is empty, or whose `Due` changed, a `Do on` by Step 5's dating rule. Sizing fills, sticker matches and priority changes are recorded in `Field reasons` only; they are not material changes and get no `Events` row.
+````
+**After:**
+````
+9. **Fill missing sizing:** if an existing open to-do lacks `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Type` or `Origin`, fill the missing unlocked fields (choosing `Area` and `Type` by `covers` in **Settings** — or name when absent, `Other` for `Area` only when none fits; never creating an area, type or option) and record the reasoning in `Field reasons` (keeping existing lines). When an open to-do's unlocked `Area sticker` differs from its `Area`'s sticker in **Settings**, rewrite `Area sticker` to match **Settings**. When `projects:` in **Settings** is non-empty, apply **File to a project by rule, never by a guess** to every open to-do and every `Status = Done` to-do from the last 14 days whose unlocked `Project` is empty (at most 20 existing rows filed to a project per run, newest `Done at` or `Last updated` first, so later runs pick up the rest); when a row's `Project` is in `projects:` and its `Project kind` differs from **Settings**, rewrite `Project kind` to match. Give an open to-do with a `Due` whose unlocked `Do on` is empty, or whose `Due` changed, a `Do on` by Step 5's dating rule. Sizing fills, project fills, sticker matches and priority changes are recorded in `Field reasons` only; they are not material changes and get no `Events` row.
+````
+**Before:**
+````
+**Done when:** every open to-do has been checked against rules 1 to 9 and every to-do closed in the last 14 days against rules 10 and 11, every open to-do with `Related work` lines that are all `done` is closed or has a `Next step` that names what remains, every reopened to-do is `In flight` with an empty `Done at` and a `Reopened:` `Status change` row, no woken to-do keeps `Snooze until` or `State before snooze`, every ticket and pull request an open to-do depends on, and every merged pull request the person wrote that belongs to an open or `Done` to-do, is a `Related work` line with today's state and none is left in `Links`, no field listed in `Person-locked fields` changed (the three exceptions in the operating rules aside), no `Maybe` to-do is `High` for a deadline alone, every open to-do with a `Due` has a `Do on` unless the person locked it empty, every to-do the run closed has a `Done at` taken from its source and an `Impact` with its reason in `Field reasons`, no `Done at` or `Last updated` in the window is a bare date, and each material change has one `Events` row.
+````
+**After:**
+````
+**Done when:** every open to-do has been checked against rules 1 to 9 and every to-do closed in the last 14 days against rules 10 and 11 (plus rule 9's project filing on `Done` rows when `projects:` is non-empty), every open to-do with `Related work` lines that are all `done` is closed or has a `Next step` that names what remains, every reopened to-do is `In flight` with an empty `Done at` and a `Reopened:` `Status change` row, no woken to-do keeps `Snooze until` or `State before snooze`, every ticket and pull request an open to-do depends on, and every merged pull request the person wrote that belongs to an open or `Done` to-do, is a `Related work` line with today's state and none is left in `Links`, no field listed in `Person-locked fields` changed (the three exceptions in the operating rules aside), no `Maybe` to-do is `High` for a deadline alone, every open to-do with a `Due` has a `Do on` unless the person locked it empty, every to-do the run closed has a `Done at` taken from its source and an `Impact` with its reason in `Field reasons`, no `Done at` or `Last updated` in the window is a bare date, and each material change has one `Events` row.
+````
+**Before:**
+````
+   - Set `Title` (the action first, 40 characters or fewer), `Area` from **Settings** (the area whose `covers` fits — or name if `covers` is absent — and `Other` only when none does; never create an area or an option) and that area's `Area sticker` from **Settings**, `Type` from **Settings** (the type whose `covers` fits — its name when it has none; never a type or option not in **Settings**), `Origin` (`Asked` when someone asked or it came from a meeting; `Self-started` when the person took it up unasked), `Source`, `Sources`, `People`, `People IDs`, `Related work` (one line per ticket or pull request it depends on, with its live state), `Links` (everything else), `Created at = now`, `Last updated = now`, `External key`, and `Field reasons`.
+````
+**After:**
+````
+   - Set `Title` (the action first, 40 characters or fewer), `Area` from **Settings** (the area whose `covers` fits — or name if `covers` is absent — and `Other` only when none does; never create an area or an option) and that area's `Area sticker` from **Settings**, `Type` from **Settings** (the type whose `covers` fits — its name when it has none; never a type or option not in **Settings**), `Project` and `Project kind` by **File to a project by rule, never by a guess** (skipped when `projects:` is empty), `Origin` (`Asked` when someone asked or it came from a meeting; `Self-started` when the person took it up unasked), `Source`, `Sources`, `People`, `People IDs`, `Related work` (one line per ticket or pull request it depends on, with its live state), `Links` (everything else), `Created at = now`, `Last updated = now`, `External key`, and `Field reasons`.
+````
+**Before:**
+````
+6. **Log what the person finished:** take each piece of work Step 2 shows the person finished since `since`: their own message that they shipped, published, fixed, sent, reviewed, approved or decided something (work an agent did at their request in a channel included), a ticket they own or created that reached done, a pull request they wrote or approved that merged. Work that belongs to an open or `Done` to-do is handled there by Step 4 rules 5 and 6 (including a merged pull request the person wrote, without creating a second to-do). Only when finished work belongs to no to-do and `options.log_own_work` is `true`, create one to-do with `Status = Done`, `Done at` and `Created at` the time the source shows, `Origin = Self-started` (`Asked` when it answered a request), `Outcome`, `Context`, `Type`, `Area`, `Area sticker`, `Impact` by **Rate impact by what changed for others**, `Source`, `External key`, any ticket or pull request in `Related work` and other permalinks in `Links`, and a `Source activity` row with `Who = person.name`. Everything done on one deliverable goes into one to-do. A direct ask the person settled with their reply counts, however short the reply: the test is that the asker needs nothing more from them. A decision that settles something counts too; skip chatter, acknowledgements and opinions that settle nothing.
+````
+**After:**
+````
+6. **Log what the person finished:** take each piece of work Step 2 shows the person finished since `since`: their own message that they shipped, published, fixed, sent, reviewed, approved or decided something (work an agent did at their request in a channel included), a ticket they own or created that reached done, a pull request they wrote or approved that merged. Work that belongs to an open or `Done` to-do is handled there by Step 4 rules 5 and 6 (including a merged pull request the person wrote, without creating a second to-do). Only when finished work belongs to no to-do and `options.log_own_work` is `true`, create one to-do with `Status = Done`, `Done at` and `Created at` the time the source shows, `Origin = Self-started` (`Asked` when it answered a request), `Outcome`, `Context`, `Type`, `Area`, `Area sticker`, `Project` and `Project kind` by **File to a project by rule, never by a guess**, `Impact` by **Rate impact by what changed for others**, `Source`, `External key`, any ticket or pull request in `Related work` and other permalinks in `Links`, and a `Source activity` row with `Who = person.name`. Everything done on one deliverable goes into one to-do. A direct ask the person settled with their reply counts, however short the reply: the test is that the asker needs nothing more from them. A decision that settles something counts too; skip chatter, acknowledgements and opinions that settle nothing.
+````
+**Before:**
+````
+   - How many closed to-dos had `Impact` rated or re-rated (and how many unrated remain in the 14-day window, if any).
+````
+**After:**
+````
+   - How many closed to-dos had `Impact` rated or re-rated (and how many unrated remain in the 14-day window, if any).
+   - How many to-dos were filed to a project this run, when any.
+````
+
 ## Version 7 (draft, alpha)
 
 ### 7-1 · record · Adds Impact to your to-dos, so Track progress can weigh what you finished by how much it mattered

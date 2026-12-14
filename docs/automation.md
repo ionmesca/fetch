@@ -39,6 +39,11 @@ It writes to the six Notion databases only. Every other source is read-only to i
   only when none does, never creating an area or option), keeps open rows' `Area sticker` matching `Settings`, and lists
   the lead person first in `People` (who asked, or whom the work is for or handed to) so Work's Person view groups under
   them.
+- **Projects by rule, never by a guess.** When `projects:` in `Settings` is empty it skips project filing at no cost.
+  Otherwise it sets `Project` (and `Project kind`, which travels with it and needs no lock of its own) only when the
+  title, source or first link, the ticket project or repository, or a `Follows` / `Part of` link matches a project in
+  `Settings`, leaving unmatched rows empty. It never creates a project, never changes a locked `Project`, and leaves
+  rows whose project has left `projects:` untouched.
 - **Private matters stay in their source.** Hiring, HR, health, performance and passwords go into no to-do, draft or meeting prep.
 
 ## The seven steps
@@ -49,9 +54,10 @@ It writes to the six Notion databases only. Every other source is read-only to i
 3. **Sync meetings and the daily roll-up:** upsert the calendar window into `Meetings` (marking focus blocks `Kind = Focus`), and finalise one roll-up row
    per past working day.
 4. **Reconcile existing to-dos:** wake snoozes, return replies, mark what now waits, close finished work, rate and re-rate `Impact`, refresh
-   linked tickets and pull requests, re-check priority, move suggested slots off meetings, fill missing sizing, reopen
+   linked tickets and pull requests, re-check priority, move suggested slots off meetings, fill missing sizing and
+   (when `projects:` is non-empty, up to 20 open or 14-day done rows per run) empty unlocked `Project`, and reopen
    what did not hold.
-5. **Triage new items:** deduplicate, create new to-dos with state, sizing, area and dates, link or create meeting prep
+5. **Triage new items:** deduplicate, create new to-dos with state, sizing, area, project and dates, link or create meeting prep
    to-dos (only when you owe work), log work you finished unasked, and sync the personal Sheet.
 6. **Prepare drafts:** check live state to retire stale drafts and keep at most one ready draft per kind per to-do,
    write `Brief`, `Decision`, `Prep` (meetings, reviews, reading, catch-up), `Reply`, `Nudge`, and `Email` drafts with
@@ -118,6 +124,7 @@ hub page. `/fetch:setup update` changes both together.
 | `sources.other` | `[]` | Any other connected tool (Jira, Microsoft Teams, Outlook, Granola, etc.), each with `name`, `kind`, `scope` and read-only `read` instruction |
 | `areas` | four examples | Your areas of work (what the work is for, never a kind of work), each with a drawable sticker from `area-pictures.md` and a `covers` line; `Other` last |
 | `types` | eight defaults | The allowed `Type` options |
+| `projects` | `[]` | Optional list of named projects with an end (`name`, `kind`, `covers`); empty skips project filing |
 | `options.first_run_lookback_hours` | `48` | How far back a first run reads |
 | `options.prepare_drafts` | `true` | Step 6 on or off |
 | `options.draft_tone` | `""` | Optional tone guidance for `Prepared` drafts |
