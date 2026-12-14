@@ -18,6 +18,45 @@ A `record` change gives the property, option or view to add in place of the two 
 
 A `page` change to the app itself gives `**Files:**` in place of the two texts: the app's files to publish again from this plugin's own copy (`setup`'s `assets/fetch-page/`, refreshed with `SHA256SUMS` by `pnpm build` in a local clone), checked against their hashes, under the same names. The three app files (`app.css`, `app.js`, `kit-assets.js`) always travel together as one bundle; `today-people.js` is published only when a taken entry names it, and the person's own `index.html`, which holds their settings, stays as it is. A `**Then:**` line after the files is one more step, done right after the files are published.
 
+## Version 9 (draft, alpha)
+
+### 9-1 · record · Adds Send to to your drafts, so the page knows where a Slack or Gmail message goes
+Add the Text (`RICH_TEXT`) property `Send to` to the Prepared database. Existing drafts keep it empty.
+
+### 9-2 · automation · Writes where each Slack or email message goes (Send to), only from what the source says, and whether it leaves your organisation, so you can save it as a draft from the page
+**Needs:** 9-1
+**Before:**
+````
+4. **Set required fields and log:** for each new `Prepared` row, set `Headline` (why it matters now), `To-do`, `Kind`, `Text`, `Made at = now`, `Expires at`, `State = Ready`, `To` (canonical recipient name, `person.name` for self-directed prep, or agent target such as `Claude Code`), `Where` (exact destination: `#channel-name`, `DM Maya Chen`, `Thread in #channel-name`, `Comment on PROJ-42`, `Meeting "<title>"`, `PR #42`, `Doc "<title>"`, `Personal Gmail`, or the agent name for a `Brief`; never only the tool, such as `Slack`, `GitHub`, or `Jira`), `Target URL` (bare `https://` permalink of the message, thread, meeting, PR, ticket, or doc it answers or prepares for), and `Source version`. Append a `Draft ready` row in `Events` with `Target URL` as its `URL`.
+````
+**After:**
+````
+4. **Set required fields and log:** for each new `Prepared` row, set `Headline` (why it matters now), `To-do`, `Kind`, `Text`, `Made at = now`, `Expires at`, `State = Ready`, `To` (canonical recipient name, `person.name` for self-directed prep, or agent target such as `Claude Code`), `Where` (exact destination: `#channel-name`, `DM Maya Chen`, `Thread in #channel-name`, `Comment on PROJ-42`, `Meeting "<title>"`, `PR #42`, `Doc "<title>"`, `Personal Gmail`, or the agent name for a `Brief`; never only the tool, such as `Slack`, `GitHub`, or `Jira`), `Target URL` (bare `https://` permalink of the message, thread, meeting, PR, ticket, or doc it answers or prepares for), `Send to` (5, below), and `Source version`. Append a `Draft ready` row in `Events` with `Target URL` as its `URL`.
+
+5. **Route each message (`Send to`):** on each new `Reply`, `Nudge` or `Email`, write `Send to` as one JSON object, only from ids, addresses and subjects you read in the source. Leave `Send to` empty when any of them is missing, and whenever a routing choice is not certain from the source: who it goes to (more than one person or address it could be), reply or reply-all, a post in the channel or an answer in the thread. Slack: `{"via":"slack","conversation":"<C…, D… or G… id>","kind":"dm|group|private|public","mode":"post|thread","root":"<thread ts>","outside":false,"name":"<#channel or person>"}`, with `mode` `thread` and `root` (the thread's ts, `1700000000.000100`) only for an answer in a thread, and for a DM its conversation id (`D…`), never a user id; when `Target URL` is a Slack permalink, `conversation` is its channel and, for a thread, `root` is its thread. Gmail: `{"via":"gmail","mode":"new|reply","to":["…"],"cc":["…"],"subject":"…","message":"<message id>","thread":"<thread id>","outside":true}`, with `message` (the message it answers) and `thread` only for a reply, whose `subject` is the thread's own. Another email client: `{"via":"outlook","to":["…"],"subject":"…","outside":true}` (`"via":"email"` when the client is unknown). Write only the keys its mode needs (`root` only for a thread, `message` and `thread` only for a reply, `cc` only with a Cc, `name` optional), each as text except `outside`, which is `true` or `false` (never in quotes), and `to` and `cc`, which are lists of addresses: the page refuses any other key or type. Set `outside` to `true` when any address is not on `person.email`'s domain or is a personal mail domain (such as gmail.com or outlook.com), when the Slack conversation is shared with another organisation (Slack Connect), and whenever you cannot classify who would read it; `false` only when you know every reader is inside. The person saves it as a draft from the Fetch page: you never send a message or save a draft.
+````
+
+### 9-3 · page · Each prepared card says where it goes on top (a link to the thread, email or meeting) and has one main action. Edit a message's words where you read them: a pause keeps them in Notion exactly as typed, and when the draft changed while you edited you choose your edit or the new version. Save draft puts a Slack or Gmail message in your own drafts there, never sending it; an email shows its subject, and a message leaving your organisation says Outside
+**Needs:** 9-1
+Save draft and the top line from the route read `Send to`, which only drafts made after the automation change 9-2 carry; older drafts keep Copy, with their top line from where they go. Editing works on every message draft.
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+**Then:** read the page's declaration (`read_declaration`) and, keeping the rest as it is, add the person's Slack connector with its draft tool only and their Gmail connector with its draft tool only, and only the connectors the person has and wants; never add a send tool. Name each server as this session's connectors list it, and each draft tool by the one of its two spellings that connector lists (without the `mcp__…__` part): Slack's `slack_send_message_draft` or `send_message_draft`, Gmail's `create_draft` or `gmail_create_draft`. The page calls a draft tool by either spelling and by no other name. Tell the person that Claude asks once, on the first Save draft, before the page may use each, and that the page never sends. Without a connector, its drafts keep Copy only.
+
+### 9-5 · page · Search becomes Quick action (⌘K), and adds a to-do too: type it as you would say it, like "Send the deck by Friday", and the first row offers "Add to-do: Send the deck", with the day it read beside it. "by", "due" or "before" a day sets its due day, a day alone at the start or end ("tomorrow", "Mon", "on 3 Jan") the day to do it. Enter adds it: it shows at once and says "Saved" once Notion holds it. N, or the + on the phone's bar, opens Quick action ready to add
+**Files:** `app.css`, `app.js`
+
+### 9-6 · automation · Treats a to-do you added on the page as your own: keeps its title, days and key, fills what it lacks (priority, estimate, area and the rest) and never creates a second to-do for the same work
+**Needs:** 9-5
+**Before:**
+````
+- **Write idempotently.** Match existing to-dos by `External key` (or unambiguous thread/ticket link), meetings by `Event ID`, and daily roll-ups by `Day`. Give every `Events` row a deterministic `Action ID` (`run-<YYYY-MM-DDTHH:MM>-<todo-id-or-run>-<kind>`, with the run's start time in `person.timezone`) so a retried run never creates duplicates.
+````
+**After:**
+````
+- **Write idempotently.** Match existing to-dos by `External key` (or unambiguous thread/ticket link), meetings by `Event ID`, and daily roll-ups by `Day`. Give every `Events` row a deterministic `Action ID` (`run-<YYYY-MM-DDTHH:MM>-<todo-id-or-run>-<kind>`, with the run's start time in `person.timezone`) so a retried run never creates duplicates.
+- **A to-do added on the page is the person's own.** A row whose `External key` starts `fetch:` is one the person typed on the page (`Origin = Self-started`, `Source = Manual`), with no source behind it. Keep its `Title`, `Due`, `Do on`, `Origin`, `Source` and `External key` as written, fill what it lacks by Step 4 rule 9, and never create a second to-do for the same work: a signal about it extends this row (Step 5, point 1).
+````
+
 ## Version 8 (draft, alpha)
 
 ### 8-1 · record · Adds Prep to your Meetings, so Calendar can show context-only meeting prep without creating a to-do
@@ -485,43 +524,6 @@ Inspect every open to-do from Step 1 against Step 2 signals and apply rules 1 to
 ````
    - How many closed to-dos had `Impact` rated or re-rated (and how many unrated remain in the 14-day window, if any).
    - How many to-dos were filed to a project this run, when any.
-````
-
-### 8-25 · record · Adds Send to to your drafts, so the page knows where a Slack or Gmail message goes
-Add the Text (`RICH_TEXT`) property `Send to` to the Prepared database. Existing drafts keep it empty.
-
-### 8-26 · automation · Writes where each Slack or email message goes (Send to), only from what the source says, and whether it leaves your organisation, so you can save it as a draft from the page
-**Needs:** 8-25
-**Before:**
-````
-4. **Set required fields and log:** for each new `Prepared` row, set `Headline` (why it matters now), `To-do`, `Kind`, `Text`, `Made at = now`, `Expires at`, `State = Ready`, `To` (canonical recipient name, `person.name` for self-directed prep, or agent target such as `Claude Code`), `Where` (exact destination: `#channel-name`, `DM Maya Chen`, `Thread in #channel-name`, `Comment on PROJ-42`, `Meeting "<title>"`, `PR #42`, `Doc "<title>"`, `Personal Gmail`, or the agent name for a `Brief`; never only the tool, such as `Slack`, `GitHub`, or `Jira`), `Target URL` (bare `https://` permalink of the message, thread, meeting, PR, ticket, or doc it answers or prepares for), and `Source version`. Append a `Draft ready` row in `Events` with `Target URL` as its `URL`.
-````
-**After:**
-````
-4. **Set required fields and log:** for each new `Prepared` row, set `Headline` (why it matters now), `To-do`, `Kind`, `Text`, `Made at = now`, `Expires at`, `State = Ready`, `To` (canonical recipient name, `person.name` for self-directed prep, or agent target such as `Claude Code`), `Where` (exact destination: `#channel-name`, `DM Maya Chen`, `Thread in #channel-name`, `Comment on PROJ-42`, `Meeting "<title>"`, `PR #42`, `Doc "<title>"`, `Personal Gmail`, or the agent name for a `Brief`; never only the tool, such as `Slack`, `GitHub`, or `Jira`), `Target URL` (bare `https://` permalink of the message, thread, meeting, PR, ticket, or doc it answers or prepares for), `Send to` (5, below), and `Source version`. Append a `Draft ready` row in `Events` with `Target URL` as its `URL`.
-
-5. **Route each message (`Send to`):** on each new `Reply`, `Nudge` or `Email`, write `Send to` as one JSON object, only from ids, addresses and subjects you read in the source. Leave `Send to` empty when any of them is missing, and whenever a routing choice is not certain from the source: who it goes to (more than one person or address it could be), reply or reply-all, a post in the channel or an answer in the thread. Slack: `{"via":"slack","conversation":"<C…, D… or G… id>","kind":"dm|group|private|public","mode":"post|thread","root":"<thread ts>","outside":false,"name":"<#channel or person>"}`, with `mode` `thread` and `root` (the thread's ts, `1700000000.000100`) only for an answer in a thread, and for a DM its conversation id (`D…`), never a user id; when `Target URL` is a Slack permalink, `conversation` is its channel and, for a thread, `root` is its thread. Gmail: `{"via":"gmail","mode":"new|reply","to":["…"],"cc":["…"],"subject":"…","message":"<message id>","thread":"<thread id>","outside":true}`, with `message` (the message it answers) and `thread` only for a reply, whose `subject` is the thread's own. Another email client: `{"via":"outlook","to":["…"],"subject":"…","outside":true}` (`"via":"email"` when the client is unknown). Write only the keys its mode needs (`root` only for a thread, `message` and `thread` only for a reply, `cc` only with a Cc, `name` optional), each as text except `outside`, which is `true` or `false` (never in quotes), and `to` and `cc`, which are lists of addresses: the page refuses any other key or type. Set `outside` to `true` when any address is not on `person.email`'s domain or is a personal mail domain (such as gmail.com or outlook.com), when the Slack conversation is shared with another organisation (Slack Connect), and whenever you cannot classify who would read it; `false` only when you know every reader is inside. The person saves it as a draft from the Fetch page: you never send a message or save a draft.
-````
-
-### 8-27 · page · Each prepared card says where it goes on top (a link to the thread, email or meeting) and has one main action. Edit a message's words where you read them: a pause keeps them in Notion exactly as typed, and when the draft changed elsewhere you choose yours or the latest. Save draft puts a Slack or Gmail message in your own drafts there, never sending it; an email shows its subject, and a message leaving your organisation says Outside
-**Needs:** 8-25
-Save draft and the top line from the route read `Send to`, which only drafts made after the automation change 8-26 carry; older drafts keep Copy, with their top line from where they go. Editing works on every message draft.
-**Files:** `app.css`, `app.js`, `kit-assets.js`
-**Then:** read the page's declaration (`read_declaration`) and, keeping the rest as it is, add the person's Slack connector with its draft tool only and their Gmail connector with its draft tool only, and only the connectors the person has and wants; never add a send tool. Name each server as this session's connectors list it, and each draft tool by the one of its two spellings that connector lists (without the `mcp__…__` part): Slack's `slack_send_message_draft` or `send_message_draft`, Gmail's `create_draft` or `gmail_create_draft`. The page calls a draft tool by either spelling and by no other name. Tell the person that Claude asks once, on the first Save draft, before the page may use each, and that the page never sends. Without a connector, its drafts keep Copy only.
-
-### 8-29 · page · Search becomes Quick action (⌘K), and adds a to-do too: type it as you would say it, like "Send the deck by Friday", and the first row offers "Add to-do: Send the deck", with the day it read beside it. "by", "due" or "before" a day sets its due day, a day alone at the start or end ("tomorrow", "Mon", "on 3 Jan") the day to do it. Enter adds it: it shows at once and says "Saved" once Notion holds it. N, or the + on the phone's bar, opens Quick action ready to add
-**Files:** `app.css`, `app.js`
-
-### 8-30 · automation · Treats a to-do you added on the page as your own: keeps its title, days and key, fills what it lacks (priority, estimate, area and the rest) and never creates a second to-do for the same work
-**Needs:** 8-29
-**Before:**
-````
-- **Write idempotently.** Match existing to-dos by `External key` (or unambiguous thread/ticket link), meetings by `Event ID`, and daily roll-ups by `Day`. Give every `Events` row a deterministic `Action ID` (`run-<YYYY-MM-DDTHH:MM>-<todo-id-or-run>-<kind>`, with the run's start time in `person.timezone`) so a retried run never creates duplicates.
-````
-**After:**
-````
-- **Write idempotently.** Match existing to-dos by `External key` (or unambiguous thread/ticket link), meetings by `Event ID`, and daily roll-ups by `Day`. Give every `Events` row a deterministic `Action ID` (`run-<YYYY-MM-DDTHH:MM>-<todo-id-or-run>-<kind>`, with the run's start time in `person.timezone`) so a retried run never creates duplicates.
-- **A to-do added on the page is the person's own.** A row whose `External key` starts `fetch:` is one the person typed on the page (`Origin = Self-started`, `Source = Manual`), with no source behind it. Keep its `Title`, `Due`, `Do on`, `Origin`, `Source` and `External key` as written, fill what it lacks by Step 4 rule 9, and never create a second to-do for the same work: a signal about it extends this row (Step 5, point 1).
 ````
 
 ## Version 7 (draft, alpha)
