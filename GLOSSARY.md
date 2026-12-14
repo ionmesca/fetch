@@ -448,6 +448,11 @@ A focus-time event, or one the owner made with no other attendees that is not a 
 work, stored with the **meetings** as `Kind = Focus`. It takes no meeting time, moves no slot and gets no prep.
 _Avoid_: focus meeting, busy block, focus time (for the stored row)
 
+**Counted meeting**:
+A timed **meeting** that is not a **focus block**, accepted, tentative or unanswered: it blocks time, counts in meeting
+minutes, pushes suggested slots aside and can get **prep**. A **day marker** is never one.
+_Avoid_: real meeting, busy meeting
+
 **Daily roll-up**:
 One permanent summary per past working day: done, came in, open at close, meeting minutes, by **area**, **type**,
 **entry source** and **origin**.
