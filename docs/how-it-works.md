@@ -53,6 +53,8 @@ today. Type to find a to-do, including finished work, or pick a person to go thr
   and length together. Tap a crossed-out time to see what’s there.
 - **Track progress** shows what got done and for whom, what came in and what is stuck over a range you choose.
   Point at or tap a folder, a sticker or a day for its card. Every to-do named there opens in Work.
+  Press an area's name to open it beside the report: its finished to-dos under the project each belongs to, and
+  the tickets, pull requests and documents they link to.
 
 Point at a Work group's heading and press **Go through** to start a walk through its remaining actions (on a phone
 it is always there). The heading shows the group count.
@@ -72,7 +74,7 @@ change does not land, it reads what Notion holds, shows that, and offers Retry.
 - It can mark a to-do done, not mine, sent or started, set its status, snooze it, plan it into the day, and copy a
   draft or an agent brief.
 - It cannot send anything. Drafts and briefs are copied and sent, or pasted into an agent, by you.
-- It has no control yet for priority, area, type, due day or estimate. Change those in Notion, and add the field to
+- It has no control yet for priority, area, type, project, due day or estimate. Change those in Notion, and add the field to
   the row's `Person-locked fields` so later runs keep it.
 - The page reads Notion when you open it, return to the tab and every five minutes while it’s visible.
   Press the fetched time or choose Fetch again in Search to read sooner. Try again appears if the read failed.

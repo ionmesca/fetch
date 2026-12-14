@@ -1590,7 +1590,7 @@ function drawerHTML(P) {
     meta: `<span class="todo-m"><span class="dr-face">${facesOf(x.people || [], 1)}</span><span title="${esc(x[other] || none)}">${mark(x[other] || '')}</span><span>${esc(dayOn(x.day))}</span></span>`,
   });
   const high = list.filter(highImpact).length, moved = list.find(x => x.moved)?.moved;
-  const sum = `<div class="dr-summary"><h3 class="sec-l">Completed to-dos <span class="soft">${num(list.length)}</span></h3>${high ? `<span>${drawn('star')}${num(high)} high impact</span>` : ''}</div>`;
+  const sum = `<div class="dr-summary"><h3 class="sec-l">Completed to-dos <span class="soft">${num(list.length)}</span></h3>${high ? `<span>${num(high)} high impact</span>` : ''}</div>`; // in words: the star itself stands only on the to-do it belongs to
   // an area's to-dos stand under the project each belongs to (its heading opens the project), what has none last
   const sets = new Map(); if (by === 'area') for (const x of list) { const k = x.project || ''; if (!sets.has(k)) sets.set(k, []); sets.get(k).push(x); }
   const grouped = [...sets.keys()].some(Boolean), tight = list.length > FOLD;
@@ -1599,15 +1599,14 @@ function drawerHTML(P) {
     lead: `<span class="dr-st">${doneMark()}</span>`,
     meta: `<span class="todo-m" data-star><span class="dr-high"${highImpact(x) ? ` role="img" aria-label="High impact" title="High impact">${drawn('star')}` : '>'}</span><span class="dr-face">${facesOf(x.people || [], 1)}</span><span title="${esc(x[other] || none)}">${mark(x[other] || '')}</span><span>${esc(dayOn(x.day))}</span></span>`,
   });
-  const under = (rows, name) => {
-    const cut = tight && rows.length > 4 ? S.more.pn && !name ? rows.length : 3 : rows.length, rest = rows.length - cut;
-    return `<ul class="todo-ls" role="list">${rows.slice(0, cut).map((x) => `<li>${branch(x)}</li>`).join('')}${rest > 0 ? `<li class="dr-rest">${name ? ghost(`${num(rest)} more`, 'prproject', { arg: name }) : ghost(`Show ${num(rest)} more`, 'more', { arg: 'pn' })}</li>` : ''}</ul>`;
-  };
   const groupsHTML = [...sets].sort((p, q) => !p[0] - !q[0] || q[1].length - p[1].length).map(([name, rows]) => {
     const important = rows.filter(highImpact).length, kind = rows[0].projectKind, shut = !!S.pr.shut?.[name];
+    const cut = tight && rows.length > 4 ? S.more.pn && !name ? rows.length : 3 : rows.length, rest = rows.length - cut;
     const fold = `<button type="button" class="kb" data-do="prfold" data-arg="${esc(name)}" aria-expanded="${!shut}" aria-label="${todoCount(rows.length)}" title="${shut ? 'Show' : 'Hide'} the to-dos">${num(rows.length)}${icon('chevron-down')}</button>`;
-    const high = important ? `<span class="dr-high" title="High impact">${drawn('star')}${num(important)}</span>` : '';
-    return `<div class="dr-group">${name ? `<div class="proj-h"><button type="button" class="proj-o" data-do="prproject" data-arg="${esc(name)}"><b>${esc(name)}</b>${kind ? `<span class="k-chip">${esc(kind)}</span>` : ''}</button>${fold}<span class="grow"></span>${high}${iconBtn(`Open ${name}`, 'prproject', '', icon('chevron-right'), { arg: name })}</div>` : `<div class="proj-h"><span class="proj-o"><b>No project</b></span>${fold}<span class="grow"></span>${high}</div>`}${shut ? '' : under(rows, name)}</div>`;
+    // said on the heading only while some of its to-dos are out of sight: a to-do in view wears its own star
+    const high = important && (shut || rest > 0) ? `<span class="dr-high">${num(important)} high impact</span>` : '';
+    const under = shut ? '' : `<ul class="todo-ls" role="list">${rows.slice(0, cut).map((x) => `<li>${branch(x)}</li>`).join('')}${rest > 0 ? `<li class="dr-rest">${name ? ghost(`${num(rest)} more`, 'prproject', { arg: name }) : ghost(`Show ${num(rest)} more`, 'more', { arg: 'pn' })}</li>` : ''}</ul>`;
+    return `<div class="dr-group">${name ? `<div class="proj-h"><button type="button" class="proj-o" data-do="prproject" data-arg="${esc(name)}"><b>${esc(name)}</b>${kind ? `<span class="k-chip">${esc(kind)}</span>` : ''}</button>${fold}<span class="grow"></span>${high}${iconBtn(`Open ${name}`, 'prproject', '', icon('chevron-right'), { arg: name })}</div>` : `<div class="proj-h"><span class="proj-o"><b>No project</b></span>${fold}<span class="grow"></span>${high}</div>`}${under}</div>`;
   }).join('');
   const head = by === 'type' ? typeMark(key) : by === 'project' ? sticker(a.area) : sticker(key);
   const back = by === 'project' && S.pr.from ? `<p class="dr-back">${ghost(`← ${S.pr.from.key || 'No area'}`, 'prback')}</p>` : '';

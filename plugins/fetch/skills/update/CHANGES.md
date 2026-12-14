@@ -395,6 +395,9 @@ Do not rewrite the person's `types:` block in `Settings` by pair; Step 8's revie
 1. Append one heartbeat row to `Events`: `Kind = Automation run`, `Who = Automation`, `Tool = Notion`, `When` = the current time from a real clock if this session has one (such as a shell `date` call), else the newest timestamp the session or a tool gave in this run (never a future event and never a guessed time), `Action ID = run-<YYYY-MM-DDTHH:MM>-heartbeat`, and `What` = the counts, then ` · `, then the coverage line, on one line:
 ````
 
+### 8-22 · page · In Track progress, pressing an area opens it beside the report: its finished to-dos under the project each belongs to, then the tickets, pull requests and documents they link to. Each day on the shelf stacks its stickers by impact, the high ones on green, and the cards for focused and scattered days say what makes a day focused
+**Files:** `app.css`, `app.js`
+
 ### 8-23 · record · Adds Project and Project kind to your To-dos, and Project to Person-locked fields, so to-dos can belong to named projects and your edits stay yours
 Add two Text (`RICH_TEXT`) properties to the To-dos database: `Project` and `Project kind`. Add the option `Project` (default colour) to the `Person-locked fields` multi-select on the To-dos database (list every existing option too in `ALTER COLUMN … SET MULTI_SELECT(…)`, because options left out are deleted). Existing to-dos keep both text fields empty.
 

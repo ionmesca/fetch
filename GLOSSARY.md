@@ -209,7 +209,7 @@ _Avoid_: pin, override, freeze, manual flag
 **Area**:
 One of the owner's few named fields of work — what the work is for, never a kind of work. Each carries one **area
 sticker** and a `covers` line in **settings** naming what belongs in it; `Other` stays last for one-offs.
-_Avoid_: project, domain, category, tag, workstream
+_Avoid_: project (a **project** ends and sits inside areas), domain, category, tag, workstream
 
 **Area sticker**:
 The single emoji the **record** keeps for an **area**, chosen from the drawn folder pictures in `area-pictures.md` so
@@ -220,7 +220,18 @@ _Avoid_: emoji, icon, badge; never the **ball** or the **fetched** groups' marks
 **Type**:
 What kind of work a **to-do** is (deep work, review, decision, communication, meeting prep, planning, admin,
 automation), orthogonal to **area** — the same type appears in every area. The owner may tailor the list.
-_Avoid_: kind (kept for **draft kind**, event kind and meeting kind), category, label
+_Avoid_: kind (kept for **draft kind**, event kind, meeting kind and **project kind**), category, label
+
+**Project**:
+Something named that the owner works towards and that ends: an epic, a goal, a roadmap item, a launch. A **to-do**
+belongs to one project or none; a project may span **areas**. The list is `projects:` in **settings**, each with a
+`covers` line; the **automation** files a to-do when it plainly belongs and leaves it empty otherwise.
+_Avoid_: effort (taken by the `Effort` field), epic (one kind of project), initiative, workstream, tag
+
+**Project kind**:
+What sort of thing a **project** is, in the owner's words (Epic, Goal, Roadmap item, Project). A label only; it
+travels with the project on each **to-do** so the **page** can show it.
+_Avoid_: type (a **type** is a kind of work), category
 
 **Impact**:
 How much a finished **to-do** mattered, estimated by what changed for others (not size or hours): High, Medium or Low,

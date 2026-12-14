@@ -255,12 +255,22 @@ say, the page says so or leaves the part out.
    place: who said it, where and when, their words, the to-do and the way to the message. Without evidence the claim
    is the count ("16 done in 7 areas"). Under it the areas of what was done are folders, each as big as its share,
    with the faces of the people on its to-dos (never the owner). More than six areas show three and a chip for the
-   rest. Nothing done: the pup asleep and one line. A folder opened by its name is part of the page's flow, so what
-   is under it moves down: a row of the rack, or for the spotlight's own folder a block after the spotlight and
-   before its message. On a sheet under 400 px every folder's count and chevron go under its name, so the row's
-   labels share their lines.
-2. **The shelf.** Every done to-do is a sticker (its area's folder, a paw with no area, a star when it mattered) in a
-   column for its day and a band for its impact; what has no rating is its own band, Not rated. Under a working day
+   rest. Nothing done: the pup asleep and one line. A folder opened by its name is the panel beside the report, in
+   the same card, with Work's separator between them (drag it, or use the arrow keys; the width is kept); on a phone
+   it is a sheet from the foot over a scrim. The panel reads top to bottom: the area; **Completed to-dos** with how
+   many had high impact; then **Related work & links**. In an area the to-dos stand under the project each belongs
+   to (`Project` and `Project kind` on the row), drawn as a to-do's related work is in Work: the project's name and
+   kind, its count (a press folds it), and each to-do on a branch with its done mark and a star when it had high
+   impact; what has no project comes last, and an area with no projects is one plain list. A project's name opens
+   the project: its own to-dos, whatever their area, and what they point at, with the way back. Past ten to-dos a
+   project shows three and the rest open it, and a pill for each kind of work filters the list. **Related work &
+   links** lists once everything those to-dos point at (tickets and pull requests, then links), in Work's rows;
+   past five, a pill for each tool counts them. On a sheet under 400 px every folder's count and chevron go under
+   its name, so the row's labels share their lines.
+2. **The shelf.** Every done to-do is a sticker (its area's folder, a paw with no area, a star when it mattered) in
+   one stack for its day, from the line up by impact: the high ones on a green plate, the medium on a grey plate, the
+   low faint with no plate, what has no rating greyed. A sticker keeps its area's colour, so a day spread over many
+   areas shows as many colours. The key under the shelf draws the same three. Under a working day
    the record holds meetings for, a dot: green when focused (a free stretch of two hours or more, at most two switches
    between areas), an amber ring when scattered. 14 days are two shelves of a week; 5 weeks are a row a week, a bar in
    the areas' colours. The shelf's rule is `shelfFit` in `app/signals.mjs`: a sticker is 44 px, smaller as the tallest
@@ -316,7 +326,7 @@ sheet scroll to make it. Every to-do a card, an opened folder or the message nam
 Work: its title has two lines to say which it is, and on a phone its day goes under it. A finish the page knows only
 from the record of what was done (up to five weeks back) opens in Work too, as what was recorded: its day, area and
 outcome, with nothing to change. A grouped card of open to-dos names their state with the app's mark. No card opens
-another card. An area's name under its folder opens the folder in place, under its own row. Escape puts away the card, then
+another card. An area's name under its folder opens the folder in the panel beside the report. The card of the focused and scattered days says the rule. Escape puts away the card, then
 whatever is open.
 
 A day's card is its picture: five of its stickers in a row, each a link and each with the mark of the tool it was
