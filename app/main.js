@@ -1474,7 +1474,7 @@ function progress() {
 const ROVE = 'data-rove';
 const markAttrs = (first) => ` data-mark tabindex="${first ? 0 : -1}"`;
 /* What is open on the page besides a card: one area's folder, the spotlight's message, the areas past the first few. */
-S.pr = { folder: null, by: 'area', pick: null, from: null, proof: false, more: false };
+S.pr = { folder: null, by: 'area', pick: null, tool: null, from: null, proof: false, more: false };
 
 /* ----- the page's small pieces ----- */
 /** A reward's picture (a level's, a badge's): the set's drawing for it (pup/stickers/, drawn into the page's styles by
@@ -1559,19 +1559,19 @@ function separator(name) {
 const highImpact = (x) => x.impact === 'high';
 const todoCount = (n) => `${num(n)} to-do${n === 1 ? '' : 's'}`;
 
-/** Count links in the same list that supplies the disclosure and its source to-dos. */
-function outputs(list) {
-  const links = list.flatMap(x => [
-    ...(x.prs || []).map(p => ({ x, kind: 'pr', url: p.url, label: prName(p) })),
-    ...(x.made || []).map(m => ({ ...m, x })),
-  ]);
-  if (!links.length) return '';
-  const groups = [['pr', 'pull request'], ['doc', 'document'], ['design', 'design file'], ['video', 'video']];
-  return `<section class="dr-made"><h3 class="dr-h">What you made</h3>${groups.map(([kind, label]) => {
-    const items = links.filter(m => m.kind === kind);
-    if (!items.length) return '';
-    return `<details class="dr-output"><summary>${icon('chevron-right')}<b>${num(items.length)}</b> ${label}${items.length === 1 ? '' : 's'}</summary>${items.map(m => `<div class="dr-source"><a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${esc(m.label || label)}</a>${todoLink(m.x)}</div>`).join('')}</details>`;
-  }).join('')}</section>`;
+/** What the to-dos in the panel point at, drawn as Work draws a to-do's Related work & links: one row each, its
+ * tool's mark first. Past five, a pill for each tool (they count the pull requests, the documents) and the first eight. */
+const CAP = 8, FOLD = CAP + 2, PILLS_FROM = 6; // a list folds to its first eight only when it holds more than ten
+const folded = (rows, key) => rows.slice(0, S.more[key] || (rows.length > FOLD ? CAP : rows.length));
+function pointsHTML(list) {
+  const seen = new Set(), all = list.flatMap((x) => x.links || []).filter((l) => !seen.has(l.url) && seen.add(l.url));
+  if (!all.length) return '';
+  const by = new Map(); for (const l of all) { const k = l.logo || ''; if (!by.has(k)) by.set(k, []); by.get(k).push(l); }
+  const tools = [...by].sort((p, q) => !p[0] - !q[0] || q[1].length - p[1].length), pick = S.pr.tool != null && by.has(S.pr.tool) ? S.pr.tool : null;
+  const pill = (k, label, n, on, first) => `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="prtool" data-arg="${esc(k)}"${markAttrs(first)} aria-pressed="${on}">${label}<span class="soft">${num(n)}</span></button>`;
+  const pills = all.length >= PILLS_FROM && tools.length > 1 ? `<div class="pills" data-rove role="group" aria-label="Tool">${pill('*', 'All', all.length, pick == null, true)}${tools.map(([k, l]) => pill(k, `${toolOr(k)}${esc(k ? toolTitle(k) : 'Other')}`, l.length, pick === k, false)).join('')}</div>` : '';
+  const rows = pick == null ? all : by.get(pick), shown = folded(rows, 'pl'), left = rows.length - shown.length;
+  return `<section class="sec dr-points"><h3 class="sec-l">Related work &amp; links <span class="soft">${num(all.length)}</span></h3>${pills}<ul class="rels" role="list">${shown.map((l) => relRow(toolOr(l.logo), l.label, null, l.url)).join('')}</ul>${left > 0 ? `<p class="op-more">${ghost(`Show ${num(left)} more`, 'more', { arg: 'pl' })}</p>` : ''}</section>`;
 }
 function drawerHTML(P) {
   const by = S.pr.by, key = S.pr.folder; if (key == null) return '';
@@ -1581,23 +1581,23 @@ function drawerHTML(P) {
   // the other way of splitting it: the largest first, what has none last
   const parts = new Map(); for (const x of a.done) { const k = x[other] || ''; if (!parts.has(k)) parts.set(k, []); parts.get(k).push(x); }
   const groups = [...parts].sort((p, q) => !p[0] - !q[0] || q[1].length - p[1].length), pick = S.pr.pick != null && parts.has(S.pr.pick) ? S.pr.pick : null;
-  const list = pick == null ? a.done.slice() : parts.get(pick), shown = list.sort((a, b) => highImpact(b) - highImpact(a)).slice(0, S.more.pf || 30), left = list.length - shown.length;
+  const list = pick == null ? a.done.slice() : parts.get(pick), shown = folded(list.sort((a, b) => highImpact(b) - highImpact(a)), 'pf'), left = list.length - shown.length;
   const pill = (k, label, n, on, first) => `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="prpick" data-arg="${esc(k)}"${markAttrs(first)} aria-pressed="${on}">${label}<span class="soft">${num(n)}</span></button>`;
-  const pills = groups.length > 1 ? `<div class="pills" data-rove role="group" aria-label="${other === 'type' ? 'Kind of work' : 'Area'}">${pill('*', 'All', a.done.length, pick == null, true)}${groups.map(([k, l]) => pill(k, `${mark(k)}${esc(k || none)}`, l.length, pick === k, false)).join('')}</div>` : '';
+  const pills = groups.length > 1 && a.done.length > FOLD ? `<div class="pills" data-rove role="group" aria-label="${other === 'type' ? 'Kind of work' : 'Area'}">${pill('*', 'All', a.done.length, pick == null, true)}${groups.map(([k, l]) => pill(k, `${mark(k)}${esc(k || none)}`, l.length, pick === k, false)).join('')}</div>` : '';
   const row = (x) => todoLink(x, {
     lead: `<span class="imp-g" title="${esc(x.impact ? x.impact + ' impact' : 'Not rated')}"${highImpact(x) ? ' data-imp="high" aria-label="High impact"' : ''}>${tile(x)}</span>`,
     meta: `<span class="todo-m"><span class="dr-face">${facesOf(x.people || [], 1)}</span><span title="${esc(x[other] || none)}">${mark(x[other] || '')}</span><span>${esc(dayOn(x.day))}</span></span>`,
   });
   const high = list.filter(highImpact).length, moved = list.find(x => x.moved)?.moved;
-  const sum = `<div class="dr-summary"><h3 class="dr-h">${todoCount(list.length)} completed</h3>${high ? `<span>${drawn('star')}${num(high)} high impact</span>` : ''}</div>`;
+  const sum = `<div class="dr-summary"><h3 class="sec-l">Completed to-dos <span class="soft">${num(list.length)}</span></h3>${high ? `<span>${drawn('star')}${num(high)} high impact</span>` : ''}</div>`;
   const inArea = by === 'area' ? P.projects.map(r => ({ ...r, here: r.done.filter(x => (x.area || '') === key) })).filter(r => r.here.length) : [];
-  const projects = inArea.length ? `<section class="dr-sec"><h3 class="dr-h">Projects</h3>${inArea.map(r => {
+  const projects = inArea.length ? `<section class="sec dr-sec"><h3 class="sec-l">Projects <span class="soft">${num(inArea.length)}</span></h3>${inArea.map(r => {
     const important = r.here.filter(highImpact).length;
     return `<button type="button" class="proj-l" data-do="prproject" data-arg="${esc(r.name)}"><span class="proj-n"><b>${esc(r.name)}</b>${r.kind ? `<span class="k-chip">${esc(r.kind)}</span>` : ''}</span>${important ? `<span class="dr-high" title="High impact">${drawn('star')}${num(important)}</span>` : ''}<span class="soft">${todoCount(r.here.length)}</span>${icon('chevron-right')}</button>`;
   }).join('')}</section>` : '';
   const head = by === 'type' ? typeMark(key) : by === 'project' ? sticker(a.area) : sticker(key);
   const back = by === 'project' && S.pr.from ? `<p class="dr-back">${ghost(`← ${S.pr.from.key || 'No area'}`, 'prback')}</p>` : '';
-  return `<aside class="drawer" id="pr-folder" data-kind="${by === 'type' ? 'type' : 'folder'}" data-pane="drawer:${esc(by)}:${esc(key)}" role="region" aria-label="${esc(name)}, opened" style="${by === 'type' ? '' : inkOf(by === 'project' ? a.area : key)}"><div class="op-h">${head}<b>${esc(name)}</b>${by === 'project' && a.kind ? `<span class="k-chip">${esc(a.kind)}</span>` : ''}${iconBtn('Close', 'prshut', '', icon('xmark'))}</div>${back}${projects}${pills}${outputs(list)}${shown.length ? sum : ''}${shown.length ? `<ul class="todo-ls" role="list">${shown.map((x) => `<li>${row(x)}</li>`).join('')}</ul>` : '<p class="soft">No completions</p>'}${left > 0 ? `<p class="op-more">${ghost(`Show ${num(left)} more`, 'more', { arg: 'pf' })}</p>` : ''}${moved ? `<p class="dr-moved">${esc(moved.headline)}</p>` : ''}${pick == null && open && key && by !== 'project' ? `<p class="op-more">${ghost(`See ${num(open)} open in Work`, 'go', { arg: `${by}:${key}` })}</p>` : ''}</aside>`;
+  return `<aside class="drawer" id="pr-folder" data-kind="${by === 'type' ? 'type' : 'folder'}" data-pane="drawer:${esc(by)}:${esc(key)}" role="region" aria-label="${esc(name)}, opened" style="${by === 'type' ? '' : inkOf(by === 'project' ? a.area : key)}"><div class="op-h">${head}<b>${esc(name)}</b>${by === 'project' && a.kind ? `<span class="k-chip">${esc(a.kind)}</span>` : ''}${iconBtn('Close', 'prshut', '', icon('xmark'))}</div>${back}${projects}<section class="sec dr-todos">${sum}${pills}${shown.length ? `<ul class="todo-ls" role="list">${shown.map((x) => `<li>${row(x)}</li>`).join('')}</ul>` : '<p class="soft">No completions</p>'}${left > 0 ? `<p class="op-more">${ghost(`Show ${num(left)} more`, 'more', { arg: 'pf' })}</p>` : ''}</section>${pointsHTML(a.done)}${moved ? `<p class="dr-moved">${esc(moved.headline)}</p>` : ''}${pick == null && open && key && by !== 'project' ? `<p class="op-more">${ghost(`See ${num(open)} open in Work`, 'go', { arg: `${by}:${key}` })}</p>` : ''}</aside>`;
 }
 /** The message behind the spotlight: who said it, where and when, their words, the to-do it was about and the way to
  * the message itself. All of it is the record's (shape.mjs, `moved`). */
@@ -1973,7 +1973,7 @@ function drawer(by, key) {
   const source = same && S.pr.from ? S.pr.from : { by, key };
   const id = CSS.escape(source.key), selector = source.by === 'type' ? `[data-card="type:${id}"]` : `.pk-name[data-arg="${id}"]`;
   const top = document.querySelector(selector)?.getBoundingClientRect().top;
-  Object.assign(S.pr, { folder: same ? null : key, by, pick: null, from: null }); delete S.more.pf; hideCard(); render();
+  Object.assign(S.pr, { folder: same ? null : key, by, pick: null, tool: null, from: null }); delete S.more.pf; delete S.more.pl; hideCard(); render();
   const el = $('pr-folder'), anchor = document.querySelector(selector), sheet = anchor?.closest('.prog');
   if (sheet && top != null) {
     const box = sheet.getBoundingClientRect(), r = anchor.getBoundingClientRect();
@@ -2961,7 +2961,7 @@ const RUN = {
   togroup: (a) => { glance(false); S.fetched = false; S.shut[a] = false; render(); document.querySelector(`ui-collapsible[data-fold="shut"][data-key="${CSS.escape(a)}"]`)?.closest('.band')?.scrollIntoView({ block: 'start' }); if (keyed()) focusSoon(`.bh-fold[data-arg="${CSS.escape(a)}"]`); },
   poolgroup: a => { S.poolByChosen = true; S.poolBy = a; render(); },
   range: (a) => {
-    if (RANGES[a] && a !== S.range) { S.range = a; S.pr = { folder: null, by: 'area', pick: null, from: null, proof: false, more: false }; delete S.more.pf; prTop = 0; SRC.setPref('range', a); setRange(); }
+    if (RANGES[a] && a !== S.range) { S.range = a; S.pr = { folder: null, by: 'area', pick: null, tool: null, from: null, proof: false, more: false }; delete S.more.pf; delete S.more.pl; prTop = 0; SRC.setPref('range', a); setRange(); }
     render(); if (keyed()) focusSoon('[data-menu="ranges"]');
   },
   week: (a) => {
@@ -2992,10 +2992,11 @@ const RUN = {
   // under the claim, the areas past the first few in the rack. A press from the keyboard takes focus into what opened.
   prfolder: (a) => drawer('area', a),
   prtype: (a) => drawer('type', a),
-  prproject: (a) => { const from = { by: S.pr.by, key: S.pr.folder }; Object.assign(S.pr, { folder: a, by: 'project', pick: null, from }); delete S.more.pf; render(); if (keyed()) focusSoon('#pr-folder .dr-back .k-button'); },
-  prback: () => { const f = S.pr.from; if (!f) return; Object.assign(S.pr, { folder: f.key, by: f.by, pick: null, from: null }); delete S.more.pf; render(); if (keyed()) focusSoon('#pr-folder .proj-l'); },
+  prproject: (a) => { const from = { by: S.pr.by, key: S.pr.folder }; Object.assign(S.pr, { folder: a, by: 'project', pick: null, from }); delete S.more.pf; delete S.more.pl; render(); if (keyed()) focusSoon('#pr-folder .dr-back .k-button'); },
+  prback: () => { const f = S.pr.from; if (!f) return; Object.assign(S.pr, { folder: f.key, by: f.by, pick: null, tool: null, from: null }); delete S.more.pf; delete S.more.pl; render(); if (keyed()) focusSoon('#pr-folder .proj-l'); },
   prshut: () => drawer(S.pr.by, S.pr.folder),
-  prpick: (a) => { S.pr.pick = a === '*' ? null : a; delete S.more.pf; delete PANE[`drawer:${S.pr.by}:${S.pr.folder}`]; render(); if (keyed()) focusSoon('#pr-folder .pills [aria-pressed="true"]'); },
+  prtool: (a) => { S.pr.tool = a === '*' ? null : a; delete S.more.pl; render(); if (keyed()) focusSoon('#pr-folder .dr-points .pills [aria-pressed="true"]'); },
+  prpick: (a) => { S.pr.pick = a === '*' ? null : a; delete S.more.pf; delete S.more.pl; delete PANE[`drawer:${S.pr.by}:${S.pr.folder}`]; render(); if (keyed()) focusSoon('#pr-folder .dr-todos .pills [aria-pressed="true"]'); },
   prproof: () => { S.pr.proof = !S.pr.proof; render(); unfold('pr-proof'); if (keyed()) focusSoon(S.pr.proof ? '#pr-proof .k-button' : '[data-do="prproof"][aria-controls]'); },
   prmore: () => { S.pr.more = !S.pr.more; if (!S.pr.more) S.pr.folder = null; render(); if (keyed()) focusSoon('[data-do="prmore"]'); },
   area: (a) => { Object.assign(S, { view: 'work', area: a, chunk: null, sel: null, cur: null, fetched: false, group: lists.work.first }); render(); scrollTo(0, 0); $('view').scrollTop = 0; },

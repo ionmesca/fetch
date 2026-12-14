@@ -125,13 +125,24 @@ export function fixtures(now, { person = 'Robin Example', missed = false, data }
     '3-0': (day, who) => `Moved: ${who.split(' ')[0]} updated 3 sites after your reply. | ${who} | ${day} | "Your reply settled which logo to use. I’ve shipped it on all 3 sites." | https://example.slack.com/archives/C0/p4102`,
     '2-2': () => 'Moved: The palette was picked | Juno Brandt | soon | no words | example.com',
   };
+  // Stand-in only, ?data=lot: a heavy fortnight. Up to fourteen done a day, most of it in one area with six projects
+  // (one with a long name), and tickets, pull requests, documents and design files on most to-dos.
+  const lot = data === 'lot';
+  if (lot) PROJECTS['Design system'] = [['Table component', 'Epic'], ['Calmer tokens', 'Goal'], ['Move every table in the dashboard to the new component and retire the old one', 'Epic'], ['Dark theme', 'Roadmap item'], ['Icon refresh', 'Project'], ['Accessible forms', 'Goal']];
+  const VERBS = ['Ship', 'Review', 'Fix', 'Write up', 'Decide', 'Tidy', 'Test', 'Document', 'Rework', 'Check', 'Draft', 'Close out'];
+  const NOUNS = ['the button states', 'the date picker', 'the tooltip delay', 'the chip sizes', 'the colour tokens', 'the table header', 'the empty states', 'the focus ring', 'the form errors', 'the icon grid', 'the dark surfaces', 'the menu spacing', 'the loading rows'];
+  const lotTitle = (n) => `${VERBS[n % VERBS.length]} ${NOUNS[(n * 5 + Math.floor(n / VERBS.length)) % NOUNS.length]}`;
+  const lotRelated = (n) => [n % 2 ? `pr | #${200 + n} ${lotTitle(n).replace(/^\S+ the /, '')} | done | https://github.com/example/kit/pull/${200 + n}` : '', n % 3 === 0 ? `ticket | PUP-${500 + n} ${lotTitle(n)} | done | https://linear.app/example/issue/PUP-${500 + n}` : ''].filter(Boolean).join('\n') || null;
+  const lotLinks = (n) => [n % 4 === 1 ? `Notes on ${lotTitle(n).replace(/^\S+ /, '')} | https://www.notion.so/example/notes-${n}` : '', n % 7 === 2 ? `Frames for ${lotTitle(n).replace(/^\S+ /, '')} | https://www.figma.com/design/example-${n}` : '', n % 19 === 3 ? `Walkthrough | https://www.loom.com/share/example-${n}` : ''].filter(Boolean).join('\n') || null;
+  let lotN = 0;
   for (let back = 0; back < 10; back++) {
-    const k = wd(-back), many = back === 2 ? 5 : back === 0 ? 2 : 3;
+    const k = wd(-back), many = lot ? [9, 14, 6, 11, 4, 12, 7, 8, 5, 10][back] : back === 2 ? 5 : back === 0 ? 2 : 3;
     for (let i = 0; i < many; i++) {
       const created = back > 6 && i === 0 ? iso(wd(-back - 9), 9) : i === 1 ? iso(k, 8) : iso(wd(-back - 2), 9);
       // who each was with: one or two people on most, nobody on every third (Juno is on open work only: the search
       // checks count the matches for her name)
       const people = i % 3 === 2 ? [] : [WITH[(back * 2 + i) % WITH.length], ...(i === 0 && back % 2 ? [WITH[(back + 3) % WITH.length]] : [])];
+      if (lot) { const n = lotN++, area = i % 3 ? 'Design system' : areas[(back + i) % areas.length]; todo(lotTitle(n), { status: 'Done', doneAt: iso(k, 9 + (i % 9)), created, people, area, project: n % 4 === 3 ? null : (PROJECTS[area] || [])[(n * 5 + 2) % (PROJECTS[area] || [1]).length] || null, type: types[(back * 2 + i) % types.length], outcome: i % 2 ? OUTCOMES[(back + i) % OUTCOMES.length] : null, origin: i % 3 ? 'Asked' : 'Self-started', source: ['Slack', 'Notion', 'Linear', 'GitHub', 'Calendar'][(back + i) % 5], related: lotRelated(n), links: lotLinks(n), reasons: MOVED[`${back}-${i}`]?.(k, people[0] || WITH[0]) }); continue; }
       todo(DONE[(back * 3 + i) % DONE.length], { status: 'Done', doneAt: iso(k, back === 0 ? 8 : 11 + i), created, people, reasons: MOVED[`${back}-${i}`]?.(k, people[0]), closedBy: back === 0 ? iso(k, 7, 55) : null, area: areas[(back + i) % areas.length], project: projectFor(areas[(back + i) % areas.length], back + i * 2), type: types[(back * 2 + i) % types.length], outcome: i % 2 ? OUTCOMES[(back + i) % OUTCOMES.length] : back === 0 && i === 0 ? OUTCOMES[0] : null, trail: back === 0 && i === 0 ? [['GitHub', 'Merged the fix and published the library.', 4, 'Mo Varga']] : undefined, origin: i % 3 ? 'Asked' : 'Self-started', source: ['Slack', 'Notion', 'Linear', 'GitHub', 'Calendar'][(back + i) % 5], related: i === 0 && back < 6 ? [`pr | A made-up pull request | done | https://github.com/example/app/pull/${40 + back}`, ...(back === 1 ? ['pr | Its follow-up | done | https://github.com/example/plugins/pull/7'] : []), ...(back === 2 ? ['pr | Still in review | flight | https://github.com/example/app/pull/99'] : [])].join('\n') : null });
     }
   }

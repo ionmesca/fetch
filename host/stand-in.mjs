@@ -125,7 +125,7 @@ const TOOLS = { 'query-data-sources': query, 'notion-update-page': update, 'noti
 // The connector's call cache (mcp.d.ts, CallToolOptions): an answer asked for with `cache` is kept, and answered again
 // without a call while it is younger than `staleTime`, marked with when it was stored; `refresh` always calls. Kept
 // for the tab (sessionStorage), so a reload is a second visit.
-const CASE = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('data');
+const CASE = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('data') || document.querySelector('meta[name="fetch-case"]')?.content || null; // the meta: a copy of the page that opens on one case, where the address can carry no ?data
 const CACHE = 'today-stub-cache' + (CASE || '');
 const cached = (() => { try { return new Map(JSON.parse(sessionStorage.getItem(CACHE) || '[]')); } catch { return new Map(); } })();
 const mcp = Object.freeze({

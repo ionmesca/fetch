@@ -495,7 +495,10 @@ ui-popover-content.options[data-options="impact"]{padding:var(--ls-space-m);gap:
 .impact-row{display:grid;grid-template-columns:auto 8ch 1fr;gap:var(--ls-space-s)}
 .impact-row span:first-child{display:flex;gap:var(--ls-space-xxs);align-items:center;block-size:var(--ls-leading-s)}
 .impact-row i{inline-size:var(--ls-space-s);block-size:var(--ls-space-s);border-radius:var(--ls-radius-full);box-shadow:inset 0 0 0 var(--ls-border-s) var(--ls-neutral-7)}
-.impact-row i[data-imp="high"]{box-shadow:none}
+.impact-row i[data-imp]{box-shadow:none}
+.impact-row i[data-imp="high"]{background:var(--ls-success)}
+.impact-row i[data-imp="medium"]{background:color-mix(in srgb,var(--ls-success) 50%,var(--ls-neutral-1))}
+.impact-row i[data-imp="low"]{background:var(--ls-neutral-6)}
 .options p{margin:0;color:var(--ls-neutral-9)}
 @media (min-width:641px) and (max-width:900px){
   .vh.merged{gap:var(--ls-space-xs)}
@@ -879,30 +882,19 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 @media (min-width:641px) and (max-width:960px){
   .report[data-open]>.prog{display:none}
 }
-.drawer{--pad:var(--ls-space-l);min-inline-size:0;display:flex;flex-direction:column;gap:var(--ls-space-l);padding:0 var(--pad) var(--pad);overflow-y:auto;overscroll-behavior:contain;font-variant-numeric:tabular-nums}
+.drawer{--pad:var(--ls-space-l);min-inline-size:0;display:flex;flex-direction:column;gap:var(--ls-space-xl);padding:0 var(--pad) var(--pad);overflow-y:auto;overscroll-behavior:contain;font-variant-numeric:tabular-nums}
 .drawer>*{flex:none}
 .drawer>.op-h{padding-block-start:var(--pad);font-size:var(--ls-text-l);line-height:var(--ls-leading-l)}
 .drawer .op-h .k-chip{font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs)}
-.dr-sec{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--ls-space-xxs)}
-.dr-h{margin:0;font-size:var(--ls-text-m);font-weight:var(--ls-weight-heavy)}
-.dr-summary,.dr-summary span,.dr-high{display:flex;align-items:center;gap:var(--ls-space-xxs)}
+.drawer .sec{gap:var(--ls-space-xs)}
+.drawer .sec>.pills{margin-block-end:var(--ls-space-xxs)}
+.dr-summary,.dr-summary>span,.dr-high{display:flex;align-items:center;gap:var(--ls-space-xxs)}
 .dr-summary{justify-content:space-between;flex-wrap:wrap}
-.dr-summary span,.dr-high,.dr-moved{margin:0;font-size:var(--ls-text-s);color:var(--ls-neutral-9)}
-.dr-moved{margin-block-start:calc(-1 * var(--ls-space-m))}
-.dr-back{margin:calc(-1 * var(--ls-space-m)) 0 0 calc(-1 * var(--ls-space-m))}
+.dr-summary>span,.dr-high,.dr-moved{margin:0;font-size:var(--ls-text-s);color:var(--ls-neutral-9)}
+.dr-moved{margin-block-start:calc(-1 * var(--ls-space-l))}
+.dr-back{margin:calc(-1 * var(--ls-space-l)) 0 0 calc(-1 * var(--ls-space-m))}
 .imp-g{display:inline-flex;font-size:var(--ls-text-m);padding:var(--ls-space-xxs)}
 .imp-g[data-imp="high"]{border-radius:var(--ls-radius-m);background:color-mix(in srgb,var(--ls-success) 22%,var(--ls-neutral-1));box-shadow:inset 0 calc(-1 * var(--ls-space-xxs)) 0 var(--ls-success)}
-.dr-made{display:flex;flex-wrap:wrap;column-gap:var(--ls-space-m);row-gap:var(--ls-space-xxs)}
-.dr-made h3,.dr-output[open]{flex-basis:100%}
-.dr-output{min-inline-size:0}
-.dr-output summary{display:flex;align-items:center;gap:var(--ls-space-xs);min-block-size:var(--ls-space-xl);cursor:pointer;border-radius:var(--ls-radius-m)}
-.dr-output summary::-webkit-details-marker{display:none}
-.dr-output summary:hover{background:var(--ls-quiet)}
-.dr-output[open] summary .ico{rotate:90deg}
-.dr-source{padding:var(--ls-space-xs) var(--ls-space-l);overflow-wrap:anywhere}
-.dr-source a{color:inherit;text-decoration:underline}
-.drawer .dr-source .todo-l{font-size:var(--ls-text-xs);color:var(--ls-neutral-9);min-block-size:0}
-.drawer .dr-source .todo-t{white-space:normal}
 .proj-l,.drawer .todo-l{display:flex;align-items:center;gap:var(--ls-space-xs);inline-size:calc(100% + 2 * var(--ls-space-xs));margin-inline:calc(-1 * var(--ls-space-xs));min-block-size:calc(var(--ls-space-xl) + var(--ls-space-s));padding:var(--ls-space-xs);border:0;border-radius:var(--ls-radius-m);background:none;color:var(--ls-neutral-10);font:inherit;text-align:start;cursor:pointer}
 .proj-l:is(:hover,:focus-visible),.drawer .todo-l:is(:hover,:focus-visible){background:var(--ls-quiet)}
 .drawer .todo-l .faces-n{display:none}
@@ -911,7 +903,7 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .proj-l>.ico{color:var(--ls-neutral-8)}
 .drawer .pills{flex-wrap:wrap;overflow:visible}
 .drawer .pills .k-button{gap:var(--ls-space-xxs)}
-.drawer .todo-ls{grid-template-columns:minmax(0,1fr);gap:0;list-style:none;margin:calc(-1 * var(--ls-space-s)) 0 0;padding:0}
+.drawer .todo-ls{grid-template-columns:minmax(0,1fr);gap:0;list-style:none;margin:0;padding:0}
 .drawer .todo-t{display:block;white-space:nowrap;text-overflow:ellipsis}
 .drawer .todo-m{display:grid;grid-template-columns:1.5em 1.2em 5.5em;text-align:end;white-space:nowrap}
 .drawer .todo-m .type-m,.drawer .todo-m .area-m{display:inline-flex}
@@ -963,7 +955,7 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
    medium, then the low ones faint, then what is not rated. The height of a stack is the day's count. */
 .shelf[data-stack] .sh-stack{flex:1 1 auto;display:flex;flex-direction:column-reverse;gap:var(--ls-space-xxs);min-block-size:calc(3 * (var(--cell) + var(--ls-space-xs)));padding-block-start:var(--ls-space-m)}
 .shelf[data-stack] .sh-tier,.prog .shelf[data-stack] .sh-tier{block-size:auto;padding-block:0;border:0;gap:var(--ls-space-xxs) 0}
-.shelf[data-stack] .sh-tier[data-imp="high"]{align-self:center;inline-size:min(calc(100% - var(--ls-space-xs)),calc(var(--k) * (var(--cell) + var(--ls-space-m))));padding-block:var(--ls-space-xxs) var(--ls-space-xs);border-radius:var(--ls-radius-m) var(--ls-radius-m) 0 0;background:color-mix(in srgb,var(--ls-success) 20%,var(--ls-neutral-1));box-shadow:inset 0 calc(-1 * var(--ls-space-xxs)) 0 var(--ls-success)}
+.shelf[data-stack] .sh-tier[data-imp="high"]{align-self:center;box-sizing:border-box;inline-size:min(calc(100% - var(--ls-space-s)),calc(var(--k) * (var(--cell) + var(--ls-space-m))));padding-inline:0;padding-block:var(--ls-space-xxs) var(--ls-space-xs);border-radius:var(--ls-radius-m) var(--ls-radius-m) 0 0;background:color-mix(in srgb,var(--ls-success) 20%,var(--ls-neutral-1));box-shadow:inset 0 calc(-1 * var(--ls-space-xxs)) 0 var(--ls-success)}
 .shelf[data-stack] .sh-tier[data-imp="low"] .tile{opacity:.5}
 .shelf[data-stack] .sh-tier[data-imp="none"] .tile{opacity:.55;filter:grayscale(.6)}
 .imp-key{display:inline-flex;align-items:center;gap:var(--ls-space-s)}
