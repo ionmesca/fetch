@@ -180,17 +180,21 @@ const oneMark = (s) => { const first = SEG.segment(String(s || '').trim())[Symbo
  * carry; with no open row carrying one, the one most of its rows carry. Of two as common, the one on the row changed
  * last (`Last updated`, else when it was created). An area whose rows carry none has null: the page then goes by
  * the area's name (sets.mjs, folderOf), the one place words become pictures.
+ *
+ * An area's team (`Area team`, text beside `Area` on every row, as the sticker is) is read by the same rule, `field`
+ * 'team': a team belongs to the area, so rows that disagree, or that were written before the record had the property,
+ * are one area with one team. A record with no such property gives every area null.
  */
-function areaStickers(rows) {
+function areaValues(rows, field = 'sticker') {
   const byArea = new Map(), when = (t) => Date.parse(t.updated || t.created || '') || 0, latest = (list) => list.reduce((a, b) => (when(b) > when(a) ? b : a));
   for (const t of rows) if (t.area) { let list = byArea.get(t.area); if (!list) byArea.set(t.area, list = []); list.push(t); }
   const common = (list) => {
-    const groups = new Map(); for (const t of list) groups.set(t.sticker, [...(groups.get(t.sticker) || []), t]);
+    const groups = new Map(); for (const t of list) groups.set(t[field], [...(groups.get(t[field]) || []), t]);
     return [...groups].sort(([x, a], [y, b]) => b.length - a.length || when(latest(b)) - when(latest(a)) || (x < y ? -1 : 1))[0][0];
   };
   const out = {};
   for (const [area, list] of byArea) {
-    const marked = list.filter((t) => t.sticker), open = marked.filter((t) => !CLOSED.has(t.state));
+    const marked = list.filter((t) => t[field]), open = marked.filter((t) => !CLOSED.has(t.state));
     out[area] = marked.length ? common(open.length ? open : marked) : null;
   }
   return out;
@@ -205,7 +209,7 @@ function todoOf(r) {
     id: pageId(r.url), url: https(r.url) || r.url || null, title: txt(r.Title) || 'Untitled', status, state: STATE_OF[String(status || '').toLowerCase()] || 'todo',
     priority: txt(r.Priority), urgent: yes(r.Urgent), urgentReason: txt(r['Urgent reason']), due: keyOf(date(r, 'Due')), doOn: keyOf(date(r, 'Do on')),
     planStart: date(r, 'Plan start'), planEnd: date(r, 'Plan end'), planBy: txt(r['Plan set by']), blockId: txt(r['Calendar block ID']), blockUrl: calendarLink(r['Calendar block URL']) ? r['Calendar block URL'] : null, estimate: num(r.Estimate),
-    area: txt(r.Area), sticker: oneMark(txt(r['Area sticker'])), type: txt(r.Type), project: txt(r.Project), projectKind: txt(r['Project kind']), impact: impactOf(r.Impact), side: txt(r.Side), origin: txt(r.Origin), source: txt(r.Source),
+    area: txt(r.Area), sticker: oneMark(txt(r['Area sticker'])), team: txt(r['Area team']), type: txt(r.Type), project: txt(r.Project), projectKind: txt(r['Project kind']), impact: impactOf(r.Impact), side: txt(r.Side), origin: txt(r.Origin), source: txt(r.Source),
     people: list(r.People), waitingOn: txt(r['Waiting on']), waitingSince: date(r, 'Waiting since'),
     snoozeUntil: date(r, 'Snooze until'), stateBefore: txt(r['State before snooze']), wake: txt(r['Wake reason']),
     next: txt(r['Next step']), context: txt(r.Context), decided: semis(r.Decided), open: semis(r['Still open']), outcome: txt(r.Outcome),
@@ -555,12 +559,16 @@ export function toPage(raw, opts = {}) {
   const named = new Set([...items.flatMap((t) => [...t.people, t.start.to]), ...closed.flatMap((x) => [...x.people, x.moved?.who])].filter(Boolean));
   const mine = person && directory[first(person)] ? first(person) : person; // the person's own key in the directory: their picture is theirs too
   const people = Object.fromEntries([...named, mine].filter((n) => directory[n]).map((n) => [n, directory[n]]));
-  const areas = areaStickers([...todos, ...past]); // an area only earlier done work is in keeps its sticker too
+  const areas = areaValues([...todos, ...past]); // an area only earlier done work is in keeps its sticker too
+  // A to-do's team is its area's (ADR 0018): read for the area whole, then put on each to-do, open, closed and done
+  // earlier, so Work groups by it and Track progress draws it. No area, no team.
+  const teams = areaValues([...todos, ...past], 'team');
+  for (const x of [...items, ...ended, ...closed]) x.team = (x.area && teams[x.area]) || null;
   const readAt = opts.readAt || nowAt.toISOString();
   const run = runOf(raw.runs || []);
   return {
     today: t0, dateLine: dayLabel(t0), now: nowAt.getHours() * 60 + nowAt.getMinutes(), asOf: `${dayLabel(keyOf(readAt))}, ${tm(readAt)}`,
-    items, ended, days: everyDay.slice(0, 5), done, ahead: everyDay.slice(5), readTo, closed, met, people, areas, run, me: mine || null,
+    items, ended, days: everyDay.slice(0, 5), done, ahead: everyDay.slice(5), readTo, closed, met, people, areas, teams, run, me: mine || null,
   };
 }
 

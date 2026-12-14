@@ -3,21 +3,22 @@
 //   palette            eight pairs of paper and ink; the papers also fill the ready stickers (pup/stickers/ready-*.svg)
 //   folderOf(area, s)  the folder an area wears: the picture its record sticker names (s, one emoji), else a word in
 //                      its name, else the plain folder or a stable pick among the neutral pictures
-//   folder(i, label, look)  one of the 72 folders with a picture or the 8 plain ones, as markup; `look` 'plain' leaves
-//                      its motif out
-//   jacket(i)          the same folder standing open, large: { back, front }, a slip of paper's place between them
+//   folder(i, label, look, cut)  one of the 72 folders with a picture or the 8 plain ones, as markup; `look` 'plain'
+//                      leaves its motif out; `cut` (a team's colour cut) stands in the motif's place
+//   jacket(i, cut)     the same folder standing open, large: { back, front }, a slip of paper's place between them
 //   pairOf(i), nameOf(i)  a folder's pair of colours (its place in the palette), and its picture's name
 //   PICTURES, PLAIN_STICKERS, NEUTRAL, PLAIN  each picture's gloss and stickers, the stickers of the plain folder, the
 //                      pictures a pick by chance may land on, and the plain folder's first number
-//   folderSet(own), OWN, OWN_PICTURES  the same five functions for a build whose edition brings pictures of its own
-//                      (appended from OWN on, never picked by chance), and this build's
+//   folderSet(own, teams), OWN, OWN_PICTURES  the same five functions for a build whose edition brings pictures of its
+//                      own (appended from OWN on, never picked by chance) and teams, and this build's
+//   OWN_TEAMS, teamKey(name)  the teams this build's edition brings, and a team's name as teams are matched
 //   doodle(name)       a person's drawing, one of 24, picked from the name; nothing about a person is read from it
 //   doodlePaper(name)  the paper behind that drawing: the person's colour where a person is drawn as one
 //   hash(name, exact)  the stable number those picks are made from; with `exact`, of words as written
-// Pure: no DOM, nothing read but the build's list of an edition's pictures (./folders.gen.mjs, empty in the open
-// build). A name is a seed only, so two people may share a drawing.
+// Pure: no DOM, nothing read but the build's lists of an edition's pictures and teams (./folders.gen.mjs, both empty
+// in the open build). A name is a seed only, so two people may share a drawing.
 
-import { EDITION_FOLDERS } from './folders.gen.mjs';
+import { EDITION_FOLDERS, EDITION_TEAMS } from './folders.gen.mjs';
 
 export const palette = [
   ['Iris', '#CDC4F6', '#55447F'], ['Apricot', '#FFC69D', '#90461F'], ['Sky', '#A9D6FA', '#255883'], ['Mint', '#A5E1C5', '#24634D'],
@@ -184,34 +185,57 @@ function byWords(words) {
 export const NEUTRAL = ['Blocks', 'Compass', 'Sun', 'Wave', 'Pine', 'Flower', 'Peaks', 'Layers', 'Flag', 'Pin', 'Lamp', 'Star', 'Gem', 'Target'];
 /** The first number of an edition's own pictures: after the pictures here and the plain folders. */
 export const OWN = PLAIN + palette.length;
+/** A team's name as teams are matched: the record's `Area team` is text anyone may write, so case, accents and
+ * marks are set aside ("Night Owls", "night-owls" and "NIGHT OWLS" are one team). */
+export const teamKey = (name) => String(name || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** A team's colour cut as the page will draw it: an SVG image's data address and nothing else, since it is written
+ * into markup. The build makes it from checked shapes (build/folders.mjs, editionTeams). */
+const CUT = /^data:image\/svg\+xml,[A-Za-z0-9%.,;:!*'()~_-]+$/;
 /**
- * The folders of one build: the pictures here, the plain folder, and after them the pictures an edition brings
- * (`own`: the brand adapter's `folders`, checked by the build, build/folders.mjs, [{ name, d, words, emoji, gloss,
- * pair }]). Its pictures are appended, so every folder here keeps its number, and none of them is ever picked by
- * chance: an edition's picture is worn only by an area whose sticker is one of its `emoji` or whose name holds one of
- * its `words` (whole, a plural counts). Those come before everything here, so an area named for a team wears the
- * team's picture whatever its sticker or the other words of its name. Its colour is the pair it names (`pair`, 0 to
- * 7), else a stable pick from its name.
- *   folderOf(area, sticker)  the folder an area wears, as its number: 0 to PLAIN - 1 a picture (MOTIF_NAMES), PLAIN to
- *                            PLAIN + 7 the plain folder in one of the eight colours, OWN and up an edition's picture.
- *                            In order: an edition's picture, by its sticker then by a word of its name; the picture
- *                            its sticker names; else the one a word in its name names; else the plain folder, for a
- *                            sticker the page cannot draw (a person chose it: no other picture is put in its place)
- *                            and for a name that says "the rest" (Other, Misc, General); else a stable pick from its
- *                            name among the neutral pictures
- *   folder(i, label, look)   a folder by its number, as markup; `look` 'plain' leaves its motif out
- *   jacket(i)                the same folder standing open, large: its back with the tab, and its front pocket with the
- *                            motif, as two drawings, so a slip of paper can stand between them (Track progress's
- *                            spotlight: the message a piece of work drew)
+ * The folders of one build: the pictures here, the plain folder, and after them what an edition brings: its own
+ * pictures (`own`: the brand adapter's `folders`, checked by the build, build/folders.mjs, [{ name, d, words, emoji,
+ * gloss, pair }]) and its teams (`teams`: the adapter's `teams`, checked there too, [{ name, cut, folder }]).
+ *
+ * An edition's own pictures are appended, so every folder here keeps its number, and none of them is ever picked by
+ * chance: one is worn only by an area whose sticker is one of its `emoji` or whose name holds one of its `words`
+ * (whole, a plural counts). Those come before everything here, so an area named for a team wears the team's picture
+ * whatever its sticker or the other words of its name. Its colour is the pair it names (`pair`, 0 to 7), else a
+ * stable pick from its name.
+ *
+ * A team is a name, a colour cut and a folder picture. An area that has one of the edition's teams (the record's
+ * `Area team`, read by shape.mjs; matched by teamKey) wears the team's folder picture, before anything else: `folder`
+ * names one of the pictures here (the page draws its own), or is { d }, one path on the 24 grid. The area keeps its
+ * colour: the pair the folder it would wear without a team has. So two areas of one team stay apart by colour, and a
+ * team changes no area's colour. A team's folders follow the edition's own pictures, eight to a team, one in each pair.
+ *   folderOf(area, sticker, team)  the folder an area wears, as its number: 0 to PLAIN - 1 a picture (MOTIF_NAMES),
+ *                            PLAIN to PLAIN + 7 the plain folder in one of the eight colours, OWN and up an edition's
+ *                            picture, then its teams'. In order: its team's picture; an edition's picture, by its
+ *                            sticker then by a word of its name; the picture its sticker names; else the one a word in
+ *                            its name names; else the plain folder, for a sticker the page cannot draw (a person chose
+ *                            it: no other picture is put in its place) and for a name that says "the rest" (Other,
+ *                            Misc, General); else a stable pick from its name among the neutral pictures
+ *   folder(i, label, look, cut)  a folder by its number, as markup; `look` 'plain' leaves its motif out. With `cut`
+ *                            (cutOf's answer) the team's colour cut stands in the motif's place, a square 21 wide at
+ *                            9.5, 10 of the 40 drawing: a little high, clear of the faces that stand at a large
+ *                            folder's foot (page.css draws it smaller and higher on a small one)
+ *   jacket(i, cut)           the same folder standing open, large: its back with the tab, and its front pocket with the
+ *                            motif (or `cut`, a square 70 wide at 75, 55 of the 220 by 160 drawing), as two drawings,
+ *                            so a slip of paper can stand between them (Track progress's spotlight: the message a
+ *                            piece of work drew)
  *   pairOf(i), nameOf(i)     a folder's pair of colours, as its place in the palette; its picture's name
+ *   cutOf(team)              a team's colour cut, as an image's address; '' for no team and for one the edition did
+ *                            not bring
+ *   teams                    how many teams the edition brings
  */
-export function folderSet(own = []) {
+export function folderSet(own = [], teams = []) {
   const mine = own.map((x) => ({ ...x, pair: Number.isInteger(x.pair) ? x.pair % palette.length : hash(x.name) % palette.length }));
   const stickers = new Map(mine.flatMap((x, n) => (x.emoji || []).map((e) => [bare(e), OWN + n]))), words = new Map(mine.flatMap((x, n) => (x.words || []).map((w) => [w, OWN + n])));
-  const pairOf = (i) => (i >= OWN ? mine[i - OWN]?.pair ?? 0 : i % palette.length);
-  const motifOf = (i) => (i >= OWN ? mine[i - OWN]?.d : MOTIFS[MOTIF_NAMES[i]]) || '';
-  const nameOf = (i) => (i >= OWN ? mine[i - OWN]?.name : i >= PLAIN ? 'Plain' : MOTIF_NAMES[i]);
-  function folderOf(area, sticker = '') {
+  const crew = teams.filter((t) => teamKey(t?.name)), TEAM = OWN + mine.length, byTeam = new Map(crew.map((t, n) => [teamKey(t.name), n])), teamAt = (i) => crew[Math.floor((i - TEAM) / palette.length)];
+  const pairOf = (i) => (i >= TEAM ? (i - TEAM) % palette.length : i >= OWN ? mine[i - OWN]?.pair ?? 0 : i % palette.length);
+  const teamMotif = (f) => (typeof f === 'string' ? MOTIFS[f] : f?.d);
+  const motifOf = (i) => (i >= TEAM ? teamMotif(teamAt(i)?.folder) : i >= OWN ? mine[i - OWN]?.d : MOTIFS[MOTIF_NAMES[i]]) || '';
+  const nameOf = (i) => (i >= TEAM ? teamAt(i)?.name : i >= OWN ? mine[i - OWN]?.name : i >= PLAIN ? 'Plain' : MOTIF_NAMES[i]);
+  function without(area, sticker) {
     const s = bare(sticker), named = wordsOf(area);
     const team = stickers.get(s) ?? named.map((w) => words.get(w) ?? words.get(singular(w))).find((i) => i != null);
     if (team != null) return team;
@@ -222,20 +246,26 @@ export function folderSet(own = []) {
     if (s || (named.some((w) => REST.has(w)) && named.every((w) => REST.has(w) || FILLER.has(w)))) return PLAIN + hash(area) % palette.length;
     return MOTIF_NAMES.indexOf(NEUTRAL[hash(area) % NEUTRAL.length]);
   }
-  function folder(i, label = '', look = '') {
-    const [, paper, ink] = palette[pairOf(i)], motif = look === 'plain' ? '' : motifOf(i);
-    return `<svg class="folder" viewBox="0 0 40 40"${label ? ` role="img" aria-label="${label}"` : ' aria-hidden="true"'} fill="${paper}" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9Q2 5 6 5H13Q14 5 15 6L18 9H34Q38 9 38 13V31Q38 35 34 35H6Q2 35 2 31Z" stroke-width="1.7"/>${motif ? `<path d="${motif}" fill="none" transform="translate(9.8 12) scale(.85)" stroke-width="2.65"/>` : ''}</svg>`;
+  function folderOf(area, sticker = '', team = '') {
+    const base = without(area, sticker), n = team ? byTeam.get(teamKey(team)) : undefined;
+    return n != null && teamMotif(crew[n].folder) ? TEAM + n * palette.length + pairOf(base) : base;
   }
-  function jacket(i) {
-    const [, paper, ink] = palette[pairOf(i)], motif = motifOf(i), svg = (cls, d) => `<svg class="${cls}" viewBox="0 0 220 160" aria-hidden="true" fill="${paper}" stroke="${ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-    return { paper, ink, back: svg('jacket-b', '<path d="M2 14Q2 3 14 3H73Q79 3 84 9L93 20H207Q218 20 218 32V145Q218 157 204 157H16Q2 157 2 145Z"/>'), front: svg('jacket-f', `<path d="M2 55Q2 42 13 42H207Q218 42 218 55V145Q218 157 204 157H16Q2 157 2 145Z"/>${motif ? `<path d="${motif}" fill="none" transform="translate(73 63) scale(2.7)" stroke-width="1.8"/>` : ''}`) };
+  const cutOf = (team) => { const c = team ? crew[byTeam.get(teamKey(team))]?.cut : ''; return typeof c === 'string' && CUT.test(c) ? c : ''; };
+  function folder(i, label = '', look = '', cut = '') {
+    const [, paper, ink] = palette[pairOf(i)], motif = look === 'plain' || cut ? '' : motifOf(i);
+    return `<svg class="folder" viewBox="0 0 40 40"${label ? ` role="img" aria-label="${label}"` : ' aria-hidden="true"'} fill="${paper}" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9Q2 5 6 5H13Q14 5 15 6L18 9H34Q38 9 38 13V31Q38 35 34 35H6Q2 35 2 31Z" stroke-width="1.7"/>${motif ? `<path d="${motif}" fill="none" transform="translate(9.8 12) scale(.85)" stroke-width="2.65"/>` : ''}${cut ? `<image class="cut" href="${cut}" x="9.5" y="10" width="21" height="21"/>` : ''}</svg>`;
   }
-  return { folderOf, folder, jacket, pairOf, nameOf };
+  function jacket(i, cut = '') {
+    const [, paper, ink] = palette[pairOf(i)], motif = cut ? '' : motifOf(i), svg = (cls, d) => `<svg class="${cls}" viewBox="0 0 220 160" aria-hidden="true" fill="${paper}" stroke="${ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+    return { paper, ink, back: svg('jacket-b', '<path d="M2 14Q2 3 14 3H73Q79 3 84 9L93 20H207Q218 20 218 32V145Q218 157 204 157H16Q2 157 2 145Z"/>'), front: svg('jacket-f', `<path d="M2 55Q2 42 13 42H207Q218 42 218 55V145Q218 157 204 157H16Q2 157 2 145Z"/>${motif ? `<path d="${motif}" fill="none" transform="translate(73 63) scale(2.7)" stroke-width="1.8"/>` : ''}${cut ? `<image class="cut" href="${cut}" x="75" y="55" width="70" height="70"/>` : ''}`) };
+  }
+  return { folderOf, folder, jacket, pairOf, nameOf, cutOf, teams: crew.length };
 }
-/** This build's folders: with the pictures its edition brings (./folders.gen.mjs, written by build/page.mjs; the open
- * build has none). */
-export const OWN_PICTURES = EDITION_FOLDERS;
-export const { folderOf, folder, jacket, pairOf, nameOf } = folderSet(EDITION_FOLDERS);
+/** This build's folders: with the pictures and the teams its edition brings (./folders.gen.mjs, written by
+ * build/page.mjs; the open build has neither). The page draws from a set of its own, made when it starts (main.js),
+ * so a stand-in can bring made-up teams to the same build. */
+export const OWN_PICTURES = EDITION_FOLDERS, OWN_TEAMS = EDITION_TEAMS;
+export const { folderOf, folder, jacket, pairOf, nameOf } = folderSet(EDITION_FOLDERS, EDITION_TEAMS);
 
 /* ---------- doodles: 24 drawn people on a 48 grid, cropped to their circle by the page's styles ---------- */
 const INK = '#20283C', CREAM = '#FFFCF1', GOLD = '#FFD878';

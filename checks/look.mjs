@@ -5,6 +5,8 @@
 // Screenshots go to shots/polish/ (git-ignored). Each line printed is
 // one check: "ok" or "FAIL". The last line lists any error the page logged. The command fails on any FAIL or error.
 import { chromium } from '@playwright/test';
+import { folderSet, teamKey } from '../app/sets.mjs';
+import { AREA_TEAMS, TEAMS } from '../host/teams.mjs';
 const dark = process.argv.includes('--dark'), width = Number(process.argv.find((a) => a.startsWith('--width='))?.slice(8) || 1440);
 const file = process.argv.find((x) => x.startsWith('--file='))?.slice(7); // another build of the same page, e.g. ../dist/fetch-stand-in/index.html
 const here = (p) => new URL(p, import.meta.url).pathname, tag = `${file ? 'file-' : ''}${dark ? 'dark' : 'light'}-${width}`;
@@ -1318,6 +1320,158 @@ for (const [name, time] of [['Saturday', '2026-12-05T10:40:00+01:00'], ['Sunday'
     await help.locator('[data-options=impact] p').textContent() === 'Fetch estimates how far the result travels. Hours don’t count.');
   await help.screenshot({ path: here(`../shots/polish/impact-help-${tag}.png`) });
   await help.close();
+}
+/* Teams. An edition brings teams: a name, a colour cut and a folder picture each (brand/index.mjs, `teams`). The open
+   edition brings none, and neither does the stand-in unless its address asks: ?teams brings five made-up ones
+   (host/teams.mjs) over a record whose rows carry `Area team`; ?teams=record is that record with no teams brought (the
+   open edition, once records have the property); ?teams=brought is the teams over a record without it. In a context
+   of its own: the list controls are kept with the page's preferences. */
+{
+  const own = await browser.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, colorScheme: dark ? 'dark' : 'light', timezoneId: 'Europe/Berlin', locale: 'en-GB', hasTouch: phone });
+  const open = async (query, name) => {
+    const t = await own.newPage(); t.on('pageerror', (e) => errs.push(`${name}: ${e.message}`)); t.on('console', (m) => { if (m.type() === 'error') errs.push(`${name}: ${m.text()}`); });
+    await t.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
+    await t.goto(`file://${here(file || '../dist/fetch-stand-in.html')}${query}`);
+    await t.waitForSelector('.bands .row', { timeout: 15e3 }); await t.waitForTimeout(700);
+    return t;
+  };
+  const toProgress = async (t) => { if (phone) await t.locator('.views .nav-i[data-arg="progress"]').click(); else await t.keyboard.press('3'); await t.waitForTimeout(1200); };
+  const toWorkOf = async (t) => { if (phone) await t.locator('.views .nav-i[data-arg="work"]').click(); else await t.keyboard.press('1'); await t.waitForTimeout(500); };
+  const menu = async (t) => { await t.locator('[data-menu=controls]').click(); await t.waitForTimeout(350); };
+  const shut = async (t) => { await t.keyboard.press('Escape'); await t.waitForTimeout(350); };
+  const offered = (t) => t.locator('.pill-rows .pref').evaluateAll((els) => els.map((e) => `${e.dataset.key}${e.querySelector('input').checked ? '+' : ''}`).join(' '));
+  const openWith = (t) => t.locator('[data-choice=first] input').evaluateAll((els) => els.map((e) => e.value).join(' '));
+  const pillsOf = async (t) => (await t.locator('.pills[aria-label="Group by"]').first().locator('button').allTextContents()).join('|');
+  /** Every folder Track progress and Work draw, as markup, and what there is of teams on the page. */
+  const drawn = (t) => t.evaluate(() => ({ folders: [...document.querySelectorAll('#view svg.folder, #view .jacket svg')].map((f) => f.outerHTML), cuts: document.querySelectorAll('.cut-m, image.cut').length, teams: JSON.parse(document.getElementById('today-data').textContent).teams }));
+  const set = folderSet([], TEAMS), known = (area) => !!set.cutOf(AREA_TEAMS[area]), lineOf = (area, team) => set.folder(set.folderOf(area, '', team)).match(/<path d="([^"]+)" fill="none"/)[1];
+  const NONE = 'focus+ person+ area+ priority+ type state';
+
+  /* without teams: the open edition, over a record with the property and over one without it */
+  const plain = await open('', 'no teams'), onRecord = await open('?teams=record', 'teams=record');
+  for (const t of [plain, onRecord]) { await menu(t); }
+  say('no teams brought: the list controls offer Focus, Person, Area, Priority, Work type and Status, and no Team, on a record with `Area team` as on one without',
+    await offered(plain) === NONE && await offered(onRecord) === NONE && await openWith(plain) === 'focus person area priority' && await openWith(onRecord) === 'focus person area priority' && await pillsOf(plain) === 'Focus|Person|Area|Priority' && await pillsOf(onRecord) === 'Focus|Person|Area|Priority');
+  for (const t of [plain, onRecord]) { await shut(t); await toProgress(t); }
+  const was = await drawn(plain), still = await drawn(onRecord);
+  say('no teams brought: a record with `Area team` draws every folder as one without it does, and no cut anywhere',
+    was.folders.length > 40 && was.folders.join() === still.folders.join() && was.cuts === 0 && still.cuts === 0 && Object.values(was.teams).every((x) => x === null) && still.teams.Website === 'Paper Boats' && still.teams.Other === null);
+  await plain.close(); await onRecord.close();
+
+  /* teams brought to a record without the property: Team is offered, and everything is No team */
+  const bare = await open('?teams=brought', 'teams=brought');
+  await menu(bare);
+  const bareOffer = await offered(bare);
+  await bare.locator('[data-pill="team"]').click(); await shut(bare);
+  await bare.locator('[data-do=group][data-arg="team"]').click(); await bare.waitForTimeout(500);
+  const bareHeads = await bare.locator('.bands > .band .bh-fold .bh-n').allTextContents(), bareOpen = Number((await bare.locator('.set-count').first().textContent()).replace(/\D/g, ''));
+  await toProgress(bare);
+  const bareDrawn = await drawn(bare);
+  say('teams brought to a record with no `Area team`: Team is offered, Work by Team is one group, No team, and no folder changes',
+    bareOffer === 'focus+ person+ area+ priority+ team type state' && bareHeads.join('|') === 'No team' && bareOpen > 20 && bareDrawn.cuts === 0 && bareDrawn.folders.join() === was.folders.join());
+  await bare.evaluate(() => localStorage.clear()); // the next page starts from the list controls as they are before anyone ticks Team
+  await bare.close();
+
+  /* teams brought, over a record that names them */
+  const t = await open('?teams', 'teams');
+  await menu(t);
+  const first = { offer: await offered(t), with: await openWith(t), pills: await pillsOf(t) };
+  await t.locator('[data-pill="team"]').click(); await t.waitForTimeout(350);
+  say('teams brought: Team is offered under Show as pills right after Priority, off until it is ticked; ticked, it is a pill and a choice of Open with',
+    first.offer === 'focus+ person+ area+ priority+ team type state' && first.with === 'focus person area priority' && first.pills === 'Focus|Person|Area|Priority' &&
+    await offered(t) === 'focus+ person+ area+ priority+ team+ type state' && await openWith(t) === 'focus person area priority team' && await pillsOf(t) === 'Focus|Person|Area|Priority|Team');
+  // its grip, by the keyboard: up a place and back, the keyboard staying on it
+  const grip = t.locator('.pref[data-key=team] .reorder');
+  await grip.press('ArrowUp'); await t.waitForTimeout(250);
+  const moved = await pillsOf(t), held = await grip.evaluate((b) => b === document.activeElement && b.getAttribute('aria-label') === 'Move Team'), told = await t.locator('.settings [role=status]').textContent();
+  await grip.press('ArrowDown'); await t.waitForTimeout(250);
+  say('teams brought: Team moves by its grip like any other pill, by the keyboard too', moved === 'Focus|Person|Area|Team|Priority' && held && told === 'Team, 4 of 7' && await pillsOf(t) === 'Focus|Person|Area|Priority|Team');
+  // Open with Team: kept, and the next opening of the page starts grouped by Team
+  await t.locator('[data-choice=first] input[value=team]').check({ force: true }); await t.waitForTimeout(250);
+  await shut(t);
+  const back = phone || await t.evaluate(() => document.activeElement?.matches('[data-menu=controls]'));
+  await t.reload(); await t.waitForSelector('.bands .row', { timeout: 15e3 }); await t.waitForTimeout(700);
+  const heads = () => t.locator('.bands > .band .bh-fold').evaluateAll((els) => els.map((e) => { const m = e.querySelector('.cut-m'), i = m?.querySelector('img'), r = m?.getBoundingClientRect(), b = e.getBoundingClientRect();
+    return { label: e.querySelector('.bh-n').textContent, n: Number(e.querySelector('.soft').textContent), cut: !!i && i.complete && i.naturalWidth > 0 && i.src.startsWith('data:image/svg+xml,'), box: m ? [m.offsetWidth, m.offsetHeight] : null, deco: !!m && m.getAttribute('aria-hidden') === 'true' && i.alt === '', off: r ? Math.abs((r.top + r.height / 2) - (b.top + b.height / 2)) : 0, key: i ? getComputedStyle(i).filter : '', h: e.offsetHeight }; }));
+  const byTeam = await heads(), openCount = Number((await t.locator('.set-count').first().textContent()).replace(/\D/g, ''));
+  say('teams brought: closing the controls gives the keyboard back to their button, and Open with Team opens the page grouped by Team', back && await t.locator('[data-do=group][data-arg="team"]').getAttribute('aria-pressed') === 'true' && byTeam.length > 3);
+  const named = byTeam.filter((g) => g.label !== 'No team'), want = new Set(Object.values(AREA_TEAMS));
+  say('Work by Team: a group a team as the record names it, the largest first, No team last, and the groups add up to the open count',
+    named.length === want.size && named.every((g) => want.has(g.label)) && byTeam.at(-1).label === 'No team' && byTeam.at(-1).n > 0 && named.every((g, i) => !i || named[i - 1].n >= g.n) && byTeam.reduce((n, g) => n + g.n, 0) === openCount && openCount > 20);
+  say('Work by Team: each team the edition brings wears its colour cut where a person\'s face would be, 24 px, centred, a picture only beside the name; a team it does not bring has none',
+    byTeam.filter((g) => g.cut).length === TEAMS.length && byTeam.every((g) => g.cut === TEAMS.some((x) => x.name === g.label)) && byTeam.filter((g) => g.cut).every((g) => g.box[0] === 24 && g.box[1] === 24 && g.deco && g.off <= 0.5) && !byTeam.find((g) => g.label === 'Welcome Crew').cut);
+  say(`Work by Team: ${dark ? 'on the dark page a thin light line goes round a cut' : 'on the light page a cut has no line round it'}`, byTeam.filter((g) => g.cut).every((g) => (dark ? /drop-shadow/.test(g.key) : g.key === 'none')));
+  await t.screenshot({ path: here(`../shots/polish/teams-work-${tag}.png`) });
+  // by the keyboard: End reaches the Team pill among the pills, and the heading is no taller than an area's
+  await t.locator('[data-do=group][data-arg="area"]').click(); await t.waitForTimeout(450);
+  const areaHead = await t.locator('.bands > .band .bh-fold').first().evaluate((e) => e.offsetHeight);
+  const areaLine = await t.locator('.bands > .band .bh-fold', { hasText: 'Design system' }).first().locator('svg.folder path').nth(1).getAttribute('d'), areaCuts = await t.locator('.bands image.cut, .bands .cut-m').count();
+  await t.locator('[data-do=group][data-arg="focus"]').focus(); await t.keyboard.press('End'); await t.keyboard.press('Enter'); await t.waitForTimeout(450);
+  say('Work by Team: the Team pill is reached and pressed by the keyboard, which stays on it, and its headings are the height of an area\'s',
+    await t.evaluate(() => document.activeElement?.matches('[data-do=group][data-arg="team"][aria-pressed="true"]')) && (await heads()).every((g) => g.h === areaHead) && areaHead > 20);
+  say('Work by Area: an area that has a team wears the team\'s folder picture, a line drawing, and no cut', areaLine === lineOf('Design system', 'Lighthouse') && areaLine === TEAMS[0].folder.d && areaCuts === 0);
+  // the title's card counts by team, each line its cut
+  if (!phone) {
+    await t.locator('.glance-trigger').hover(); await t.waitForTimeout(500);
+    say('Work by Team: the title\'s card says "by team" and each team\'s line carries its cut', /by team$/.test(await t.locator('#glance strong').textContent()) && await t.locator('#glance .stats-key .cut-m img').count() === TEAMS.length && await t.locator('#glance .stats-key > *').count() === byTeam.length);
+    await t.mouse.move(width - 4, 500); await t.waitForTimeout(300);
+  }
+  // unticked while in use: Work falls back to the first pill
+  await menu(t); await t.locator('[data-pill="team"]').click(); await t.waitForTimeout(350);
+  const fell = await pillsOf(t) === 'Focus|Person|Area|Priority' && await t.locator('[data-do=group][data-arg="focus"]').getAttribute('aria-pressed') === 'true' && await openWith(t) === 'focus person area priority';
+  await t.locator('[data-pill="team"]').click(); await shut(t);
+  say('Work by Team: unticked while in use, Work falls back to the first pill', fell);
+
+  /* Track progress: the colour cut on the big folders at the top, by their place; the line picture on every other */
+  await toProgress(t);
+  const pockets = (p) => p.locator('.pocket').evaluateAll((els) => els.map((e) => { const big = e.hasAttribute('data-big'), f = e.querySelector(big ? 'svg.jacket-f' : 'svg.folder'), c = f?.querySelector('image.cut'), box = e.querySelector(big ? '.jacket' : '.art-f');
+    let at = null;
+    if (c) { const n = (k) => Number(c.getAttribute(k)), m = getComputedStyle(c).transform, v = m === 'none' ? [1, 0, 0, 1, 0, 0] : m.match(/-?[\d.]+(e-?\d+)?/g).map(Number); at = [v[0] * n('x') + v[4], v[3] * n('y') + v[5], v[0] * n('width'), v[3] * n('height')].map((x) => Math.round(x * 10) / 10); }
+    const cr = c?.getBoundingClientRect(), fr = e.querySelector('.faces')?.getBoundingClientRect();
+    return { area: e.querySelector('.pk-name b').textContent, big, w: box ? box.offsetWidth : 0, at, href: c?.getAttribute('href') || '', key: c ? getComputedStyle(c).filter : '', paths: f ? f.querySelectorAll('path').length : 0, covered: cr && fr ? Math.max(0, cr.bottom - fr.top) / cr.height : 0, said: e.querySelector('.pk-art').getAttribute('aria-label') }; }));
+  const right = (x) => (x.big ? x.at.join() === '75,55,70,70' : x.w >= 48 ? x.at.join() === '9.5,10,21,21' : x.at.join() === '12,9.6,16,16');
+  const top = await pockets(t), teamed = top.filter((x) => known(x.area)), rest = top.filter((x) => !known(x.area));
+  say('Track progress: every folder at the top whose area has a team wears the team\'s colour cut in its picture\'s place, the spotlight\'s too; the others keep their picture',
+    teamed.length >= 5 && rest.length >= 1 && top.some((x) => x.big && known(x.area)) && teamed.every((x) => x.href === set.cutOf(AREA_TEAMS[x.area]) && x.paths === 1 && right(x) && x.key === 'none') && rest.every((x) => !x.at) && top.find((x) => x.area === 'Feedback').paths === 2);
+  say('Track progress: a folder with a cut says its team when the area is not named as it',
+    teamed.every((x) => (teamKey(x.area) === teamKey(AREA_TEAMS[x.area]) ? !/ team,/.test(x.said) : x.said.startsWith(`${x.area}, ${AREA_TEAMS[x.area]} team, `))) && teamed.some((x) => / team,/.test(x.said)) && teamed.some((x) => !/ team,/.test(x.said)) && rest.every((x) => !/ team,/.test(x.said)));
+  const lower = await t.evaluate(() => { const out = { cuts: 0, shelf: [], wings: {} };
+    out.cuts = [...document.querySelectorAll('#view image.cut')].filter((c) => !c.closest('.pocket')).length;
+    out.shelf = [...document.querySelectorAll('.pg-wins svg.folder')].map((f) => f.querySelectorAll('path')[1]?.getAttribute('d') || '');
+    for (const r of document.querySelectorAll('.wing:first-of-type .wg-row')) { const f = r.querySelector('.wg-pivot svg.folder'); if (f) out.wings[r.querySelector('.wg-name').textContent] = [f.querySelectorAll('path')[1]?.getAttribute('d') || '', f.getAttribute('fill')]; }
+    return out; });
+  say('Track progress: every other folder of a team\'s area wears the team\'s line picture, in the area\'s own colour, and no cut: the shelf, done against open',
+    lower.cuts === 0 && lower.shelf.length > 10 && lower.shelf.filter((d) => d === TEAMS[0].folder.d).length > 2 && Object.keys(AREA_TEAMS).filter(known).every((a) => lower.wings[a]?.[0] === lineOf(a, AREA_TEAMS[a])) &&
+    lower.wings['Design system'][0] === lower.wings.Dashboard[0] && lower.wings['Design system'][1] !== lower.wings.Dashboard[1] && lower.wings.Feedback[0] !== '' && !TEAMS.some((x) => lineOf('Feedback', x.name) === lower.wings.Feedback[0] && x.name !== 'Hiring'));
+  await t.screenshot({ path: here(`../shots/polish/teams-progress-${tag}.png`) });
+  // the headline: the cut before each area it names that has a team, on the line of its name
+  const claim = await t.locator('#pg-compare .claim').evaluate((h) => ({ text: h.textContent, cuts: [...h.querySelectorAll('.cut-m')].map((m) => { const i = m.querySelector('img'), keep = m.closest('.cut-keep'); return { alt: i.alt, ok: i.complete && i.naturalWidth > 0, hidden: m.hasAttribute('aria-hidden'), lines: keep ? keep.getClientRects().length : 0, lead: keep?.firstElementChild === m && keep.textContent.length > 0, h: m.offsetHeight, line: parseFloat(getComputedStyle(h).lineHeight), size: parseFloat(getComputedStyle(h).fontSize), next: m.nextSibling?.textContent || '' }; }) }));
+  say('Track progress: the headline carries the colour cut before each area it names that has a team, once, on the line of the name, and its words are unchanged',
+    claim.text === 'Most done in Design system, most open in Website' && claim.cuts.length === 2 && claim.cuts.map((c) => c.alt).join('|') === 'Lighthouse team|Paper Boats team' && claim.cuts.every((c) => c.ok && !c.hidden && c.lines === 1 && c.lead && c.h < c.size && c.h <= c.line) && 'Design system'.startsWith(claim.cuts[0].next) && 'Website'.startsWith(claim.cuts[1].next));
+  // the panel an area's name opens: the cut beside the name at its head
+  const head = async (area) => {
+    await t.locator('.pk-name', { hasText: area }).first().click(); await t.waitForTimeout(600);
+    const got = await t.locator('#pr-folder .op-h').evaluate((h) => { const m = h.querySelector('.cut-m'), i = m?.querySelector('img'), b = h.querySelector('b'), f = h.querySelector('.art-f'); return { name: b.textContent, order: [...h.children].map((c) => c.className.split(' ')[0] || c.tagName.toLowerCase()).join(' '), cut: !!i && i.complete && i.naturalWidth > 0, alt: i?.alt ?? null, hidden: m?.getAttribute('aria-hidden') ?? null, size: m ? [m.offsetWidth, m.offsetHeight] : null, folder: f ? f.offsetWidth : 0, images: h.querySelectorAll('image').length, line: f?.querySelectorAll('svg.folder path').length, off: m ? Math.abs((m.getBoundingClientRect().top + m.offsetHeight / 2) - (b.getBoundingClientRect().top + b.offsetHeight / 2)) : 0 }; });
+    await t.locator('#pr-folder [data-do=prshut]').click(); await t.waitForTimeout(450);
+    return got;
+  };
+  const dash = await head('Dashboard'), hiring = await head('Hiring'), feedback = await head('Feedback');
+  say('Track progress: the panel an area opens carries its team\'s cut after the name at its head, once, smaller than the folder, the folder keeping its line picture; it says the team unless the area is named as it',
+    dash.name === 'Dashboard' && dash.order.startsWith('art-f b cut-m') && dash.cut && dash.alt === 'Lighthouse team' && dash.hidden === null && dash.size[0] === dash.size[1] && dash.size[0] < dash.folder && dash.images === 0 && dash.line === 2 && dash.off <= 3 &&
+    hiring.cut && hiring.alt === '' && hiring.hidden === 'true' && feedback.name === 'Feedback' && !feedback.cut && feedback.size === null);
+  await t.close();
+
+  /* a heavy fortnight: on a phone the row's small folders are laid out under 48 px, and still wear the cut, by their
+     place: smaller and higher, clear of the faces at their foot */
+  const lot = await open('?data=lot&teams', 'teams, a heavy fortnight');
+  await toProgress(lot);
+  if (await lot.locator('[data-do=prmore]').count()) { await lot.locator('[data-do=prmore]').click(); await lot.waitForTimeout(450); }
+  const row = (await pockets(lot)).filter((x) => known(x.area) && !x.big), small = row.filter((x) => x.w < 48);
+  say(`Track progress, a heavy fortnight: every folder of the top row wears its cut whatever its size${phone ? ', and one under 48 px wears it smaller and higher, the faces covering under a third of it' : ''}`,
+    row.length >= 4 && row.every((x) => x.paths === 1 && right(x)) && (phone ? small.length > 0 && small.every((x) => x.covered < 1 / 3) : small.length === 0));
+  await lot.screenshot({ path: here(`../shots/polish/teams-progress-lot-${tag}.png`) });
+  await lot.close();
+  await own.close();
 }
 console.log(errs.length ? `ERRORS\n${[...new Set(errs)].join('\n')}` : 'no errors logged');
 await browser.close();

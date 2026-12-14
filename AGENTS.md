@@ -29,7 +29,7 @@ below change Fetch's shared repository and template for everyone.**
 | Fonts, icons, colours, tool marks | `brand/` (the brand seam; `brand/open/` is the only adapter here) | inside the built page |
 | The design kit | `vendor/kit/`, copied by `scripts/vendor-kit.mjs`; `VENDOR.json` and `vendor/kit.patch` record every local change | inside the built page |
 | The open-source guard | `scripts/check-open.mjs` (licensed names, private strings, absolute paths, live IDs in tracked files) | the first step of `pnpm check` |
-| The stand-in for Claude's artifact runtime | `host/` (an invented record in `host/fixtures.mjs`) | the browser checks and the demo, never a person's page |
+| The stand-in for Claude's artifact runtime | `host/` (an invented record in `host/fixtures.mjs`, made-up teams in `host/teams.mjs`) | the browser checks and the demo, never a person's page |
 
 ## Build and check
 
@@ -114,8 +114,8 @@ and checks the copies' hashes first.
 **Change the brand.** Edit `brand/open/`. Everything there must be openly licensed and named in [NOTICE](NOTICE). A
 build with another brand points `FETCH_BRAND` at an adapter module outside this repository; the interface is at the top
 of `brand/index.mjs`, with what an edition may also change (the pup's drawings, extra CSS, folder pictures for its
-own areas, the colleague directory through `FETCH_PEOPLE`) and why it builds in a copy of the repository, never in a
-checkout.
+own areas, its teams, the colleague directory through `FETCH_PEOPLE`) and why it builds in a copy of the repository,
+never in a checkout. The open edition brings no teams; to see or check them, open the stand-in with `?teams`.
 
 ## Rules that hold (must never break)
 

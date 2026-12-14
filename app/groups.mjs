@@ -17,9 +17,11 @@
 //   personKey(t, known)      the Person group that takes a to-do: whom it waits on, else the first of its people
 //   byDay(today, slotOf)     the order of a day, as a comparator
 //   groupsOf(list, { which, by, order, today, slotOf, people })  the list as groups, each { id, key, by, label, items,
-//                            missing }, in the grouping's order; by Person a group's id is its person's name
+//                            missing }, in the grouping's order; by Person a group's id is its person's name, by Team
+//                            its team's
 //   scopeOf(items, f, fetched, area)  the to-dos Work lists: what was fetched, or the open ones (of one area)
-//   LISTS, listControls(which, saved)  the list controls as stored, made whole
+//   LISTS, listControls(which, saved, { team })  the list controls as stored, made whole; `team`: whether Team is
+//                            a choice (only where the edition brings teams)
 //   oldFolds(stored, items)  the folds an earlier page stored, as the groups they meant
 
 import { workdayFrom } from './days.mjs';
@@ -59,7 +61,9 @@ export function readyOf(t) {
 
 /* ---------- grouping ---------- */
 export const PRI = { high: 'High', medium: 'Medium', low: 'Low' };
-export const GROUPS = { focus: 'Focus', person: 'Person', area: 'Area', priority: 'Priority', type: 'Work type', state: 'Status' };
+/** The groupings' names, in the order the list controls offer them. Team is a choice only where the edition brings
+ * teams (listControls); a to-do's team is its area's, as the record names it (shape.mjs). */
+export const GROUPS = { focus: 'Focus', person: 'Person', area: 'Area', priority: 'Priority', team: 'Team', type: 'Work type', state: 'Status' };
 export const FOCUS = { due: 'Late or due today', ready: 'Ready or planned today', flight: 'In flight', todo: 'Up next', waiting: 'Waiting on others', maybe: 'Maybe' };
 /** In a band, the order of a day: Late, then Due today, then on today, then the rest. Inside each, what has a time in
  * Calendar comes by that time, ahead of what has none; then high priority; then as they came. `slotOf(t)` is the
@@ -111,7 +115,8 @@ export function personKey(t, known = []) {
  * A list as groups, by the grouping `by` (a key of GROUPS): the live to-dos of `list`, each in one group. Person
  * groups a to-do under one person alone (personKey); who else is on it shows in the opened to-do. `which` ('work' or 'pool', No time yet) goes into each group's
  * key, under which its fold is remembered; `order` is the list controls' order inside a group. Focus, Status and
- * Priority keep their own order of groups; the others put the largest first and what has no value last. In Focus,
+ * Priority keep their own order of groups; the others put the largest first and what has no value last (No area, No
+ * team, Just me). In Focus,
  * `picked` (a Set of ids) is what the person put on today by hand, and `hand` (ids) their own order of today.
  */
 export function groupsOf(list, { which = 'work', by, order = 'smart', today, slotOf, people = [], picked, hand = [] }) {
@@ -149,15 +154,20 @@ export function scopeOf(items, f, fetched, area) {
 export const LISTS = { work: ['focus', 'person', 'area', 'priority'], pool: ['area', 'state', 'type'] };
 /** A list's controls from what is stored (page preferences, `workList` and `poolList`), made whole: unknown groupings
  * dropped, the pills in their stored order (the defaults when none is left), the grouping to open with among them,
- * every choice once in the sequence, the order inside a group, and whether Work shows the latest activity. */
-export function listControls(which, stored) {
+ * every choice once in the sequence, the order inside a group, and whether Work shows the latest activity.
+ * `team`: whether Work may group by Team, which only a page whose edition brings teams offers. Without it Team is no
+ * choice: a stored pill for it is dropped, as an unknown grouping is. While the stored sequence has never held it
+ * (until the person moves a pill or ticks one), Team is offered right after Priority, wherever the person moved
+ * Priority, and is off until they tick it. */
+export function listControls(which, stored, { team = false } = {}) {
   const initial = LISTS[which], saved = stored || {};
-  const choices = which === 'work' ? Object.keys(GROUPS) : initial;
+  const choices = which === 'work' ? Object.keys(GROUPS).filter(k => k !== 'team' || team) : initial;
   const kept = Array.isArray(saved.pills) ? [...new Set(saved.pills.filter(k => choices.includes(k)))] : [];
   const pills = kept.length ? kept : [...initial];
   const first = pills.includes(saved.first) ? saved.first : pills[0];
   const savedOrder = Array.isArray(saved.sequence) ? saved.sequence : pills;
   const sequence = [...new Set([...savedOrder.filter(k => choices.includes(k)), ...choices])];
+  if (which === 'work' && team && !savedOrder.includes('team')) { sequence.splice(sequence.indexOf('team'), 1); sequence.splice(sequence.indexOf('priority') + 1, 0, 'team'); }
   return { pills, sequence, first, order: saved.order === 'priority' ? 'priority' : 'smart', activity: !!saved.activity };
 }
 
