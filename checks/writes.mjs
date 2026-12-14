@@ -788,16 +788,16 @@ const focusOn = (q) => q.evaluate(() => { const a = document.activeElement; retu
   const peek = await fresh(), p = (await dataOf(peek.q)).days[0].meetings.find((m) => m.prep).prep; await peek.c.close();
   const { q, c } = await fresh({ seed: { prepRead: { [`${p.id}/${p.day}/${hash(p.text)}`]: '2026-12-03T10:00:00.000Z' } } });
   await q.locator('.nav-i', { hasText: 'Plan ahead' }).click(); await q.waitForTimeout(150);
-  const block = q.locator(`.prep-open[data-arg="${p.id}"]`), pressed = () => q.locator('.cal-prep [data-do="readprep"]').getAttribute('aria-pressed');
+  const block = q.locator(`.entry-open[data-arg="${p.id}:${p.day}"]`), pressed = () => q.locator('#entry [data-do="readprep"]').getAttribute('aria-pressed');
   const kept = /, read$/.test(await block.getAttribute('aria-label'));
   await block.click(); await q.waitForTimeout(200);
   const shown = await pressed();
-  await q.locator('.cal-prep [data-do="readprep"]').click(); await q.waitForTimeout(200); const unread = await pressed();
-  await q.locator('.cal-prep [data-do="readprep"]').click(); await q.waitForTimeout(200); const again = await pressed();
+  await q.locator('#entry [data-do="readprep"]').click(); await q.waitForTimeout(200); const unread = await pressed();
+  await q.locator('#entry [data-do="readprep"]').click(); await q.waitForTimeout(200); const again = await pressed();
   say('review before version 8, 11: a prep marked read on an earlier page is still read, and can be marked unread and read again', kept && shown === 'true' && unread === 'false' && again === 'true', `${kept} ${shown} ${unread} ${again}`);
   await q.evaluate((id) => { const m = Object.values(window.__notionRows)[4].find((r) => r.url.endsWith(id)); m.Prep = m.Prep.toUpperCase(); }, p.id);
   await tick(q, 21e3); await readIn(q);
-  say('… and a prep whose capitals alone changed since is to be read again', (await pressed()) === 'false' && /[A-Z]{4}/.test(await q.locator('.cal-prep .draft').textContent()), await pressed());
+  say('… and a prep whose capitals alone changed since is to be read again', (await pressed()) === 'false' && /[A-Z]{4}/.test(await q.locator('#entry .draft').textContent()), await pressed());
   await c.close();
 }
 /* 15. a read's redraw gives the keyboard its place back: a pill, a card's action, a row, and the row beside one the read took */

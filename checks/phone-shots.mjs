@@ -9,7 +9,7 @@ const errs = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('con
 await page.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
 await page.goto(`file://${here('../dist/fetch-stand-in.html')}`);
 const w = (ms = 400) => page.waitForTimeout(ms), shot = async (n) => { await w(); await page.screenshot({ path: here(`../shots/phone/${n}-${tag}.png`) }); console.log('shot', n); };
-await page.waitForSelector('.k-empty-big, .bands', { timeout: 15e3 }); await shot('0-reading');
+await page.waitForSelector('.k-empty-big:visible, .bands:visible', { timeout: 15e3 }); await shot('0-reading');
 const WALK = '[data-do=walkband][data-arg="work:focus:ready"]';
 await page.waitForSelector(WALK, { timeout: 15e3 }); await w(600); await shot('1-work');
 await page.locator(WALK).tap(); await w(600); await shot('2-walk');
@@ -45,8 +45,11 @@ await page.locator('.leaf').first().tap(); await shot('j-progress-page-tapped');
 check('a tap on a calendar page shows its to-do as a link', (await page.locator('#pcard .todo-l').count()) === 1);
 await page.locator('.pg-old .claim').tap(); await w(200);
 await page.locator('.views .nav-i[data-arg="calendar"]').tap(); await w(500); await shot('k-calendar');
-await page.locator('.cal-days .col').first().locator('.blk[data-kind="meeting"]').first().tap(); await shot('l-calendar-meeting-tapped');
-check('a tap on a meeting shows its time and its name', /^\d+:\d\d–\d+:\d\d \S/.test(await page.locator('#tip-text').textContent()) && await page.locator('#tip-text').isVisible());
+{ const blk = page.locator('.cal-days .col').first().locator('.blk[data-kind="meeting"]').first(), name = await blk.locator('.blk-n').textContent();
+  await blk.tap(); await w(700); await shot('l-calendar-meeting-tapped');
+  check('a tap on a meeting opens it in the sheet a to-do opens in, with its name and time', await page.locator('#entry.panel[role="dialog"]').isVisible() && (await page.locator('#entry-title').textContent()) === name && /\d+:\d\d–\d+:\d\d/.test(await page.locator('#entry .meta').first().textContent()) && await page.locator('#entry .grab').count() === 1);
+  await page.locator('#entry [data-do="close"]').tap(); await w(700);
+  check('… and Close puts the sheet away', !await page.locator('#entry').count() && !await page.locator('.scrim').count()); }
 await page.locator('[data-menu=dates]').tap(); await page.locator('.cal-day').nth(1).tap(); await w(700); await shot('m-calendar-next-day');
 { const i = await page.locator('.cal-days .col').evaluateAll((cols) => cols.findIndex((c) => c.querySelector('.blk[data-kind="todo"]'))); await page.locator('[data-menu=dates]').tap(); await page.locator('.cal-day').nth(Math.max(0, i)).tap(); await w(700);
   await page.locator('.cal-days .col').nth(Math.max(0, i)).locator('.blk[data-kind="todo"]').first().tap(); await w(700); await shot('n-calendar-sheet'); }

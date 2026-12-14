@@ -217,7 +217,7 @@ function todoOf(r) {
 const preparedOf = (r) => ({ id: pageId(r.url), url: r.url, headline: txt(r.Headline), todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), text: r.Text == null ? '' : String(r.Text), to: txt(r.To), where: txt(r.Where), target: https(r['Target URL']), sendTo: txt(r['Send to']), state: txt(r.State), made: date(r, 'Made at'), expires: date(r, 'Expires at') });
 const sessionOf = (r) => ({ id: pageId(r.url), url: r.url, label: txt(r.Label) || 'Agent session', todo: list(r['To-do']).map(pageId)[0] || null, tool: txt(r.Tool), link: https(r.Link), state: txt(r.State), by: txt(r['Started by']), updated: date(r, 'Updated at'), result: txt(r.Result) });
 const eventOf = (r) => ({ id: pageId(r.url), what: txt(r.What) || '', todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), who: txt(r.Who), where: txt(r.Where), tool: txt(r.Tool), url: https(r['userDefined:URL'] ?? r.URL), when: date(r, 'When'), wrote: valid(r.createdTime) || date(r, 'When') });
-const meetingOf = (r) => ({ id: pageId(r.url), title: txt(r.Title) || 'Busy', focus: /^focus$/i.test(txt(r.Kind) || ''), start: date(r, 'Start'), end: date(r, 'End'), allDay: yes(r['All day']), rsvp: txt(r.RSVP), attendees: list(r.Attendees), prep: txt(r.Prep), link: https(r['Meeting URL']) });
+const meetingOf = (r) => ({ id: pageId(r.url), title: txt(r.Title) || 'Busy', focus: /^focus$/i.test(txt(r.Kind) || ''), start: date(r, 'Start'), end: date(r, 'End'), allDay: yes(r['All day']), rsvp: txt(r.RSVP), attendees: list(r.Attendees), organizer: txt(r.Organizer), recurring: yes(r.Recurring), prep: txt(r.Prep), link: https(r['Meeting URL']), notes: https(r['Notes URL']) });
 
 /* ---------- the page's data from the record ---------- */
 /** The automation's newest run, from its heartbeat row (automation-work-template.md, Step 7): when it ran, when the
@@ -478,11 +478,17 @@ export function toPage(raw, opts = {}) {
   const cal = calendar.filter((m) => !/^declined$/i.test(m.rsvp || ''));
   const meetings = cal.filter((m) => !m.focus || m.allDay || !hasTime(m.start)), focus = cal.filter((m) => m.focus && !m.allDay && hasTime(m.start));
   const allDayMeetings = [], timedMeetingsByDay = new Map(), focusByDay = new Map();
-  for (const m of meetings) {
-    if (m.allDay || !hasTime(m.start)) allDayMeetings.push({ title: m.title, a: keyOf(m.start), b: m.end ? keyOf(m.end) : keyOf(m.start) });
-    else { const k = keyOf(m.start); let arr = timedMeetingsByDay.get(k); if (!arr) { arr = []; timedMeetingsByDay.set(k, arr); } arr.push(m); }
+  const visibleDays = workdays(15);
+  for (const m of [...meetings, ...focus]) {
+    const a = keyOf(m.start), b = m.end ? keyOf(m.end) : a;
+    if (m.allDay || !hasTime(m.start)) { allDayMeetings.push({ m, title: m.title, a, b }); continue; }
+    const index = m.focus ? focusByDay : timedMeetingsByDay;
+    for (let k = a < addDays(t0, -13) ? addDays(t0, -13) : a; k <= b && k <= visibleDays.at(-1); k = addDays(k, 1)) {
+      if (k !== a && k === b && !minOfDay(m.end)) break;
+      if (!index.has(k)) index.set(k, []);
+      index.get(k).push(m);
+    }
   }
-  for (const m of focus) { const k = keyOf(m.start); let arr = focusByDay.get(k); if (!arr) { arr = []; focusByDay.set(k, arr); } arr.push(m); }
   // Read a meeting's own prep or the live draft on its linked to-do. A review of an unrelated
   // document can also have Kind = Prep, so only use drafts addressed to the meeting. A to-do linked to several
   // meetings gives its draft to the one the draft is for (meetingFor), never to them all.
@@ -496,19 +502,32 @@ export function toPage(raw, opts = {}) {
   // A prep's connections: the open to-dos linked to its meeting (`todos`), the one its draft is on first.
   const todosByMeeting = new Map();
   for (const t of todos) if (!CLOSED.has(t.state)) for (const id of t.meeting) { let arr = todosByMeeting.get(id); if (!arr) { arr = []; todosByMeeting.set(id, arr); } arr.push(t.id); }
+  /** A calendar entry as its panel shows it, on day `k`: what the record holds for it, each part only when it is there. `todos`:
+   * the open to-dos linked to it, the one its prep draft is on first. `organizer`: true when it is the person's own. */
+  const calEntryOf = (m, k) => {
+    const draft = meetingDrafts.get(m.id);
+    const fromDay = keyOf(m.start), all = m.allDay || !hasTime(m.start);
+    const end = m.end && keyOf(m.end), toDay = all && end > fromDay ? addDays(end, -1) : end || fromDay;
+    const url = !m.focus || /^https:\/\/calendar\.google\.com\/calendar\/(?:u\/\d+\/)?(?:event\?[^#]*\beid=.+|r\/event\/[^/?#]+)/i.test(m.link) ? m.link : null;
+    return { id: m.id, day: k, fromDay, toDay, from: all ? null : tm(m.start), until: !all && m.end ? tm(m.end) : null, title: m.title, kind: m.focus ? 'focus' : 'meeting', rsvp: m.rsvp || null, recurring: m.recurring, url, notes: m.notes,
+      people: m.attendees.filter(notMe).map(who), organizer: m.organizer ? (notMe(m.organizer) ? who(m.organizer) : true) : null,
+      todos: [...new Set([draft?.todo, ...(todosByMeeting.get(m.id) || EMPTY)].filter(Boolean))] };
+  };
   const block = (k) => (m) => {
-    const s = minOfDay(m.start), e = m.end && keyOf(m.end) === k ? minOfDay(m.end) : m.end ? 24 * 60 : s + 30;
-    const b = { s, e: Math.max(e, s + 15), at: tm(m.start), title: m.title };
+    const s = keyOf(m.start) === k ? minOfDay(m.start) : 0, e = m.end && keyOf(m.end) === k ? minOfDay(m.end) : m.end ? 24 * 60 : s + 30;
+    const b = { s, e, at: keyOf(m.start) === k ? tm(m.start) : '00:00', title: m.title, cal: m.id ? calEntryOf(m, k) : null };
     const draft = meetingDrafts.get(m.id), text = draft?.text || m.prep;
     if (text && m.id && !m.focus && m.end && new Date(m.end) > nowAt) {
-      b.prep = { id: m.id, day: k, text, url: m.link, people: m.attendees.filter(notMe).map(who), draft: draft?.id, todo: draft?.todo, todos: [...new Set([draft?.todo, ...(todosByMeeting.get(m.id) || EMPTY)].filter(Boolean))] };
+      b.prep = { id: m.id, day: k, text, url: m.link, people: b.cal.people, draft: draft?.id, todo: draft?.todo, todos: b.cal.todos };
     }
     return b;
   };
-  const everyDay = workdays(15).map((k) => ({
+  const everyDay = visibleDays.map((k) => ({
     key: k, label: dayName(k, t0), short: dayLabel(k),
     // an all-day meeting covers its first day up to, not including, its end day (as calendars write it)
     allDay: allDayMeetings.filter(({ a, b }) => k === a || (a < k && k < b)).map((m) => m.title),
+    // the same, each with its panel's details (calEntryOf), at the same place in the list
+    allDayEntries: allDayMeetings.filter(({ a, b }) => k === a || (a < k && k < b)).map(({ m }) => (m.id ? { ...calEntryOf(m, k), allDay: true } : null)),
     meetings: (timedMeetingsByDay.get(k) || EMPTY).map(block(k)).sort((a, b) => a.s - b.s),
     focus: (focusByDay.get(k) || EMPTY).map(block(k)).sort((a, b) => a.s - b.s),
   }));
