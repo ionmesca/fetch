@@ -669,6 +669,23 @@ for (const sq of SEQ) {
   const kept = JSON.parse(storage.get(store) || '{}');
   ok('list controls changed before the owner is known: kept on this device once they are, beside the other list’s stored ones', kept.workList?.first === 'area' && kept.poolList?.first === 'type' && h.src.pref('workList')?.first === 'area' && h.src.pref('poolList')?.first === 'type', JSON.stringify(kept));
 }
+/* ---------- a draft's words, edited on the page ---------- */
+{ // Edited, then marked sent before Notion's lists show the edit: the draft is used, holding the words the person wrote
+  const h = await harness(), t = h.current.items.find((x) => x.start.kind === 'message' && x.start.prep && !x.done);
+  const prep = t.start.prep, edited = `${t.start.text} Thanks!`;
+  const said = h.src.edit(prep, edited); h.item(t.id).start.text = edited; await h.tick(3000); const r1 = await said;
+  const row = () => h.tables().prepared.find((r) => pageId(r.url) === pageId(prep));
+  ok('edit: a draft edited on the page is written to its Prepared row', r1?.ok === true && row()?.Text === edited, JSON.stringify(r1));
+  h.change(t.id, (x) => { const s = x.start; x.state = 'waiting'; x.waitingOn = s.to; x.start = { kind: 'do', label: 'Waiting for', text: `${s.to} to answer`, act: 'They replied' }; });
+  await h.tick(MIN);
+  ok('edit: marked sent seconds later, while the lists still show the old words, the draft is used', row()?.State === 'Used' && row()?.Text === edited, `state ${row()?.State}`);
+}
+{ // A draft that is no longer ready in Notion takes no edit
+  const h = await harness(), t = h.current.items.find((x) => x.start.kind === 'message' && x.start.prep && !x.done), prep = t.start.prep;
+  const row = h.tables().prepared.find((r) => pageId(r.url) === pageId(prep)); row.State = 'Expired';
+  const said = h.src.edit(prep, 'New words'); await h.tick(3000); const r = await said;
+  ok('edit: a draft expired in Notion is not written over, and the page says so', r?.ok === false && row.Text !== 'New words', JSON.stringify(r));
+}
 
 /* ---------- part 3: every change that writes more than one row, against each failure ---------- */
 const rows = [];

@@ -326,6 +326,15 @@ test('3. marked sent: Waiting on whom since now, the draft used; dismissing a dr
   assert.equal(dis.State, 'Dismissed');
 });
 
+test('3b. sent from the page: the draft used, and its Events line says it was sent there, not only marked', () => {
+  const j = byTitle('Answer Juno about the chart colours');
+  assert.deepEqual(j.start.send, { via: 'slack', channel: 'CEXAMPLE01', thread: '1700000000.000100' });
+  assert.equal(byTitle('Nudge Sam about the hiring brief').start.send, null, 'no Send to and no Slack permalink: copy only');
+  const { ops } = change(j.title, (x) => { const s = x.start; x.state = 'waiting'; x.waitingOn = s.to; x.sentVia = 'Slack'; x.start = { kind: 'do', label: 'Waiting for', text: `${s.to} to answer`, act: 'They replied' }; });
+  assert.equal(props(ops)[1].State, 'Used');
+  assert.match(JSON.stringify(ops.at(-1).input), /Sent to Juno in Slack from the page/);
+});
+
 test('4. marked started: In flight, and a Sessions row started by the person', () => {
   const { ops, t } = change('Audit the spacing tokens', (x) => { x.state = 'flight'; x.flightBy = 'you'; x.acted = 'Started · in flight'; });
   assert.equal(props(ops)[0].Status, 'In flight');

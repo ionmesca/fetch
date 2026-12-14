@@ -162,7 +162,9 @@ reads top to bottom as the story so far (the Briefing, chosen on 12 Dec 2026 fro
 - **Decided** and **Still open** show the record's own words when supplied.
 - **What is ready** has its own copy button. Replies and nudges begin with a kit sticker sentence
   (`k-sentence`) naming the recipient and destination. Messages offer Copy reply, Copy nudge or Copy email,
-  then Mark sent. A brief offers Copy brief and Mark started. Prep for a meeting, review or reading offers Copy prep.
+  then Mark sent. A message's words are edited where they are read, with no box and no shift, and a pause in typing
+  keeps them in Notion. With a destination a message also offers Send now, which asks once more before it sends, and
+  Save draft, which puts it in the person's Slack or Gmail drafts. A brief offers Copy brief and Mark started. Prep for a meeting, review or reading offers Copy prep.
   Meeting prep names the meeting, time and link. A prep reads as a brief wherever it is printed (its to-do, its
   meeting's panel in Plan ahead, a phone's day): its headings, `Label | https://…` references as one group of link rows
   with each tool's mark, an address alone as a shortened link, `- ` lines as a list, anything else as written. Under a

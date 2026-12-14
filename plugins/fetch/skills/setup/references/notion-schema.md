@@ -81,17 +81,18 @@ One row per to-do. Subtasks (`Parts`) and follow-ups (`Follows`) are rows in thi
 
 ## 2. Prepared
 
-One row per draft or preparation prepared ahead for the person. Copying a draft is never sending it; the person marks a row `Used` after sending or starting.
+One row per draft or preparation prepared ahead for the person. Copying a draft is never sending it; the person marks a row `Used` after sending or starting. The page can send a message, or save it to the person's Slack or Gmail drafts, only when the person presses Send now (and confirms) or Save draft; the automation never sends.
 
 | Property | Notion type | Allowed values / format | Written by | Needed on page for |
 | --- | --- | --- | --- | --- |
 | `Headline` | Title | One-line summary of why this draft matters now | Automation | Prepared block header |
 | `To-do` | Relation | Row in `To-dos` | Automation | Attaching the prepared block to its to-do |
-| `Kind` | Select | `Reply`, `Nudge`, `Email`, `Brief`, `Prep`, `Decision` | Automation | Chooses prepared block layout and button label (`Copy reply`, `Copy nudge`, `Copy email`, `Copy brief`, `Copy prep`, `Copy decision`) |
+| `Kind` | Select | `Reply`, `Nudge`, `Email`, `Brief`, `Prep`, `Decision` | Automation | Chooses prepared block layout and button label (`Copy reply`, `Copy nudge`, `Copy email`, `Copy brief`, `Copy prep`, `Copy decision`; a message with a destination also gets Send now and Save draft) |
 | `Text` | Text | Exact copy-ready body (message, email body, self-contained agent brief, decision sheet, or prep sheet for a meeting, review, or reading) | Automation, Page (when refined) | Prepared block content and clipboard copy |
 | `To` | Text | Recipient name, the person's own name (for self-directed prep), or agent target (e.g. `Maya Chen`, `Claude Code`) | Automation | Prepared sentence ("Reply to Maya Chen in #project-alpha") |
 | `Where` | Text | Exact destination: the channel, the person, the meeting/PR/doc, or the agent (e.g. `#project-alpha`, `DM Sam Patel`, `Thread in #project-alpha`, `Meeting "Weekly sync"`, `PR #42`, `Personal Gmail`; for a `Brief`, the agent that runs it, such as `Claude Code`); never only the tool, such as `Slack`. Required | Automation | Prepared sentence and destination icon |
 | `Target URL` | URL | Bare `https://` permalink to the Slack message or thread, email, meeting, PR, ticket or doc the draft answers or prepares for. Required on every draft | Automation | "Open thread" / "Open" button |
+| `Send to` | Text | Where the page's Send now and Save draft put a `Reply`, `Nudge` or `Email`, in a form the connector takes: `slack \| <channel or DM id> \| <thread ts>` (thread ts only when it answers in a thread; for a DM the person's user id) or `gmail \| <address>, <address> \| <subject> \| <message id it answers>` (message id only for a reply). Empty when the destination is not Slack or Gmail or its ids are not known; a Slack draft without it is sent to the thread of its Slack `Target URL` | Automation | Send now and Save draft buttons (only with a destination) |
 | `Source version` | Text | Timestamp or ID of the newest source message/update this draft reflects | Automation | Detecting stale drafts when the source moves on; avoiding redrafting dismissed items |
 | `State` | Select | `Ready`, `Used`, `Dismissed`, `Expired` | Automation (`Ready`, `Expired`), Page (`Used`, `Dismissed`) | Only `Ready` rows count as live prepared work |
 | `Made at` | Date (with time) | ISO 8601 datetime | Automation | Ordering and catch-up staleness check |

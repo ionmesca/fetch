@@ -13,3 +13,5 @@ feature.
 
 - The rule is in the automation's instructions only. Set-up does not yet ask for the connectors' send tools to be
   turned off, so a run could still send if it disobeyed; enforcing the rule is open.
+- The page may send a prepared message on the person's own press ([0015](0015-the-page-sends-on-the-owners-press.md)); the
+  automation still never does.
