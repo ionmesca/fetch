@@ -39,11 +39,14 @@ It writes to the six Notion databases only. Every other source is read-only to i
   only when none does, never creating an area or option), keeps open rows' `Area sticker` matching `Settings`, and lists
   the lead person first in `People` (who asked, or whom the work is for or handed to) so Work's Person view groups under
   them.
-- **Projects by rule, never by a guess.** When `projects:` in `Settings` is empty it skips project filing at no cost.
-  Otherwise it sets `Project` (and `Project kind`, which travels with it and needs no lock of its own) only when the
-  title, source or first link, the ticket project or repository, or a `Follows` / `Part of` link matches a project in
-  `Settings`, leaving unmatched rows empty. It never creates a project, never changes a locked `Project`, and leaves
-  rows whose project has left `projects:` untouched.
+- **Projects when a to-do plainly belongs.** When `projects:` in `Settings` is empty it skips project filing at no cost.
+  Otherwise it decides from what the row and run's reads already hold whether the work plainly moves one project in
+  `Settings` forward (weighing named matches, ticket project or repository, and `Follows` / `Part of` links first, then
+  what the to-do is about against `covers`), leaving `Project` empty when it is not plain or two projects fit equally
+  (there is no `Other` for projects). Whenever it files without the project being named outright, it adds
+  `Project: <name>, <reason>` to `Field reasons`. `Project kind` travels with `Project` and needs no lock of its own; it
+  never creates a project, never changes a locked or already-set `Project`, and leaves rows whose project has left
+  `projects:` untouched.
 - **Private matters stay in their source.** Hiring, HR, health, performance and passwords go into no to-do, draft or meeting prep.
 
 ## The seven steps

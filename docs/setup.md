@@ -51,7 +51,8 @@ Once the repository is public, `/plugin marketplace add <owner>/<repo>` will wor
      are connected and the area library (or an edition's organisation library when present), each with a drawable
      sticker from `area-pictures.md` and a one-line `covers` note, never named for a kind of work.
    - Projects (optional, default none): asks once whether you work towards named projects that end (epics, goals,
-     roadmap items, launches) and takes each project's name, kind and `covers`, or leaves `projects: []`.
+     roadmap items, launches) and takes each project's name, kind and `covers` (what work belongs in it), or leaves
+     `projects: []`.
    - Schedule and drafts: you choose how often the automation runs (default weekdays twice a day, drafts on; once a day
      is a fine choice and costs less). The minute is spread by the length of your name so that many people's runs start
      at different minutes: `Maya Chen` gets 07:38 and 17:38 (or 07:38 once a day).
