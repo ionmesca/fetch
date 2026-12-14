@@ -1433,7 +1433,7 @@ function renderWork(side) {
     S.phone ? '' : `<div class="nothing">${sideMoment(f, bands)}</div>`;
   return `<div class="k-card sheet listwrap"${t || past ? ' data-open' : ''}${S.listW ? ` style="--list:${S.listW}px"` : ''}>
     <div class="work-column">${list}</div>
-    <div class="split-h" role="separator" aria-orientation="vertical" aria-label="Width of the list" aria-valuemin="30" aria-valuemax="64" aria-valuenow="55" tabindex="0" title="Drag to resize. Double-click to reset."></div>${detail}</div>`;
+    ${separator('list')}${detail}</div>`;
 }
 
 /* ---------- Track progress: one long sheet under the range switch, nine parts one under the other. Each part
@@ -1553,17 +1553,26 @@ function pocket(a, { first = false, at = 0, top = 1, lead = null } = {}) {
   }
   return `<li class="pocket"${lead ? ' data-big' : ''}${open ? ' data-open' : ''} style="--o6:${Math.floor(at / 6)};--o3:${Math.floor(at / 3)};${inkOf(a.area)}"><button type="button" class="pk-art"${cardAttrs(`folder:${a.area}`, said, first)}>${art}${facesOf(a.people)}</button><button type="button" class="pk-name" data-do="prfolder" data-arg="${esc(a.area)}" aria-expanded="${open}" aria-controls="pr-folder" aria-label="${esc(name)}, ${num(n)} done. ${open ? 'Close' : 'Open'} the folder"><b>${esc(name)}</b><span class="pk-n"><span class="soft">${num(n)}</span>${caret}</span></button></li>`;
 }
-/** How much of a list changed things for others, as its stickers in one row: the high ones first, standing on a
- * green base, then the medium, then the low ones faint, then what is not rated in outline. The same reading as a bar,
- * made of the to-dos themselves. Nothing is rated here: it is the to-dos' own Impact, counted. */
-function impactRow(list, compact = false) {
-  const by = (k) => list.filter((x) => (x.impact || 'none') === k), n = { high: by('high').length, medium: by('medium').length, low: by('low').length, none: by('none').length };
-  const said = [n.high && `${num(n.high)} high`, n.medium && `${num(n.medium)} medium`, n.low && `${num(n.low)} low`, n.none && `${num(n.none)} not rated`].filter(Boolean).join(', ');
-  const part = (k, cap = 8) => (n[k] ? `<span class="imp-g" data-imp="${k}">${by(k).slice(0, cap).map(tile).join('')}${n[k] > cap ? `<small>+${num(n[k] - cap)}</small>` : ''}</span>` : '');
-  const marks = compact ? part('high', 2) : Object.keys(n).map((k) => part(k)).join('');
-  return `<span class="imp-st" role="img" aria-label="${esc(said)} impact" title="${esc(said)}">${marks}</span>`;
+function separator(name) {
+  return `<div class="split-h" role="separator" aria-orientation="vertical" aria-label="Width of the ${name}" aria-valuemin="30" aria-valuemax="64" aria-valuenow="55" tabindex="0" title="Drag to resize. Double-click to reset."></div>`;
 }
-/** Totals describe the whole selection. Filters narrow only the links to Work. */
+const highImpact = (x) => x.impact === 'high';
+const todoCount = (n) => `${num(n)} to-do${n === 1 ? '' : 's'}`;
+
+/** Count links in the same list that supplies the disclosure and its source to-dos. */
+function outputs(list) {
+  const links = list.flatMap(x => [
+    ...(x.prs || []).map(p => ({ x, kind: 'pr', url: p.url, label: prName(p) })),
+    ...(x.made || []).map(m => ({ ...m, x })),
+  ]);
+  if (!links.length) return '';
+  const groups = [['pr', 'pull request'], ['doc', 'document'], ['design', 'design file'], ['video', 'video']];
+  return `<section class="dr-made"><h3 class="dr-h">What you made</h3>${groups.map(([kind, label]) => {
+    const items = links.filter(m => m.kind === kind);
+    if (!items.length) return '';
+    return `<details class="dr-output"><summary>${icon('chevron-right')}<b>${num(items.length)}</b> ${label}${items.length === 1 ? '' : 's'}</summary>${items.map(m => `<div class="dr-source"><a href="${esc(m.url)}" target="_blank" rel="noopener noreferrer">${esc(m.label || label)}</a>${todoLink(m.x)}</div>`).join('')}</details>`;
+  }).join('')}</section>`;
+}
 function drawerHTML(P) {
   const by = S.pr.by, key = S.pr.folder; if (key == null) return '';
   const a = by === 'type' ? P.mix.type.find((r) => r.label === key) : by === 'project' ? P.projects.find((r) => r.name === key) : P.areas.find((x) => (x.area || '') === key); if (!a) return '';
@@ -1572,23 +1581,23 @@ function drawerHTML(P) {
   // the other way of splitting it: the largest first, what has none last
   const parts = new Map(); for (const x of a.done) { const k = x[other] || ''; if (!parts.has(k)) parts.set(k, []); parts.get(k).push(x); }
   const groups = [...parts].sort((p, q) => !p[0] - !q[0] || q[1].length - p[1].length), pick = S.pr.pick != null && parts.has(S.pr.pick) ? S.pr.pick : null;
-  const list = pick == null ? groups.flatMap(([, l]) => l) : parts.get(pick), shown = list.slice(0, S.more.pf || 30), left = list.length - shown.length;
+  const list = pick == null ? a.done.slice() : parts.get(pick), shown = list.sort((a, b) => highImpact(b) - highImpact(a)).slice(0, S.more.pf || 30), left = list.length - shown.length;
   const pill = (k, label, n, on, first) => `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="prpick" data-arg="${esc(k)}"${markAttrs(first)} aria-pressed="${on}">${label}<span class="soft">${num(n)}</span></button>`;
   const pills = groups.length > 1 ? `<div class="pills" data-rove role="group" aria-label="${other === 'type' ? 'Kind of work' : 'Area'}">${pill('*', 'All', a.done.length, pick == null, true)}${groups.map(([k, l]) => pill(k, `${mark(k)}${esc(k || none)}`, l.length, pick === k, false)).join('')}</div>` : '';
   const row = (x) => todoLink(x, {
-    lead: `<span class="dr-face">${x.people?.length ? facesOf(x.people, 1) : tile(x)}</span>`,
-    meta: `<span class="todo-m"><span>${x.impact === 'high' ? drawn('star') : ''}</span><span title="${esc(x[other] || none)}">${mark(x[other] || '')}</span><span>${esc(dayOn(x.day))}</span></span>`,
+    lead: `<span class="imp-g" title="${esc(x.impact ? x.impact + ' impact' : 'Not rated')}"${highImpact(x) ? ' data-imp="high" aria-label="High impact"' : ''}>${tile(x)}</span>`,
+    meta: `<span class="todo-m"><span class="dr-face">${facesOf(x.people || [], 1)}</span><span title="${esc(x[other] || none)}">${mark(x[other] || '')}</span><span>${esc(dayOn(x.day))}</span></span>`,
   });
-  const made = a.done.flatMap((x) => x.made || []), count = (kind) => made.filter((m) => m.kind === kind).length;
-  const figures = [['Done', a.done.length], ['PRs', a.done.flatMap((x) => x.prs || []).length], ['Docs', count('doc')], ['Designs', count('design')], ['Videos', count('video')]];
-  const moved = a.done.find((x) => x.moved)?.moved;
-  const sum = `<div class="dr-summary"><dl>${figures.filter(([, n]) => n).map(([label, n]) => `<div><dt>${label}</dt><dd>${num(n)}</dd></div>`).join('')}</dl>${impactRow(a.done)}${moved ? `<p class="dr-moved">${drawn('star')}${esc(moved.headline)}</p>` : ''}</div>`;
-  // an area's projects: each a line with how much of it mattered, opening the project in the same drawer
-  const inArea = by === 'area' ? P.projects.map((r) => ({ ...r, here: r.done.filter((x) => (x.area || '') === key) })).filter((r) => r.here.length) : [];
-  const projects = inArea.length ? `<div class="dr-sec"><p class="dr-h">Projects</p>${inArea.map((r) => `<button type="button" class="proj-l" data-do="prproject" data-arg="${esc(r.name)}"><span class="proj-n"><b>${esc(r.name)}</b>${r.kind ? `<span class="k-chip">${esc(r.kind)}</span>` : ''}</span>${impactRow(r.here, true)}<span class="soft">${num(r.here.length)}</span>${icon('chevron-right')}</button>`).join('')}</div>` : '';
+  const high = list.filter(highImpact).length, moved = list.find(x => x.moved)?.moved;
+  const sum = `<div class="dr-summary"><h3 class="dr-h">${todoCount(list.length)} completed</h3>${high ? `<span>${drawn('star')}${num(high)} high impact</span>` : ''}</div>`;
+  const inArea = by === 'area' ? P.projects.map(r => ({ ...r, here: r.done.filter(x => (x.area || '') === key) })).filter(r => r.here.length) : [];
+  const projects = inArea.length ? `<section class="dr-sec"><h3 class="dr-h">Projects</h3>${inArea.map(r => {
+    const important = r.here.filter(highImpact).length;
+    return `<button type="button" class="proj-l" data-do="prproject" data-arg="${esc(r.name)}"><span class="proj-n"><b>${esc(r.name)}</b>${r.kind ? `<span class="k-chip">${esc(r.kind)}</span>` : ''}</span>${important ? `<span class="dr-high" title="High impact">${drawn('star')}${num(important)}</span>` : ''}<span class="soft">${todoCount(r.here.length)}</span>${icon('chevron-right')}</button>`;
+  }).join('')}</section>` : '';
   const head = by === 'type' ? typeMark(key) : by === 'project' ? sticker(a.area) : sticker(key);
   const back = by === 'project' && S.pr.from ? `<p class="dr-back">${ghost(`← ${S.pr.from.key || 'No area'}`, 'prback')}</p>` : '';
-  return `<aside class="drawer" id="pr-folder" data-kind="${by === 'type' ? 'type' : 'folder'}" data-pane="drawer:${esc(by)}:${esc(key)}" role="region" aria-label="${esc(name)}, opened" style="${by === 'type' ? '' : inkOf(by === 'project' ? a.area : key)}"><div class="op-h">${head}<b>${esc(name)}</b>${by === 'project' && a.kind ? `<span class="k-chip">${esc(a.kind)}</span>` : ''}${iconBtn('Close', 'prshut', '', icon('xmark'))}</div>${back}${sum}${projects}${pills}${shown.length ? `<ul class="todo-ls" role="list">${shown.map((x) => `<li>${row(x)}</li>`).join('')}</ul>` : '<p class="soft">No completions</p>'}${left > 0 ? `<p class="op-more">${ghost(`Show ${num(left)} more`, 'more', { arg: 'pf' })}</p>` : ''}${open && key && by !== 'project' ? `<p class="op-more">${ghost(`See ${num(open)} open in Work`, 'go', { arg: `${by}:${key}` })}</p>` : ''}</aside>`;
+  return `<aside class="drawer" id="pr-folder" data-kind="${by === 'type' ? 'type' : 'folder'}" data-pane="drawer:${esc(by)}:${esc(key)}" role="region" aria-label="${esc(name)}, opened" style="${by === 'type' ? '' : inkOf(by === 'project' ? a.area : key)}"><div class="op-h">${head}<b>${esc(name)}</b>${by === 'project' && a.kind ? `<span class="k-chip">${esc(a.kind)}</span>` : ''}${iconBtn('Close', 'prshut', '', icon('xmark'))}</div>${back}${projects}${pills}${outputs(list)}${shown.length ? sum : ''}${shown.length ? `<ul class="todo-ls" role="list">${shown.map((x) => `<li>${row(x)}</li>`).join('')}</ul>` : '<p class="soft">No completions</p>'}${left > 0 ? `<p class="op-more">${ghost(`Show ${num(left)} more`, 'more', { arg: 'pf' })}</p>` : ''}${moved ? `<p class="dr-moved">${esc(moved.headline)}</p>` : ''}${pick == null && open && key && by !== 'project' ? `<p class="op-more">${ghost(`See ${num(open)} open in Work`, 'go', { arg: `${by}:${key}` })}</p>` : ''}</aside>`;
 }
 /** The message behind the spotlight: who said it, where and when, their words, the to-do it was about and the way to
  * the message itself. All of it is the record's (shape.mjs, `moved`). */
@@ -1970,7 +1979,9 @@ function drawer(by, key) {
   if (sheet && top != null) {
     const box = sheet.getBoundingClientRect(), r = anchor.getBoundingClientRect();
     const bottom = S.phone ? (el || document.querySelector('.tray'))?.getBoundingClientRect().top ?? box.bottom : box.bottom;
-    sheet.scrollTop += r.top - Math.max(box.top + 8, Math.min(top, bottom - r.height - 12));
+    const art = anchor.closest('.pocket')?.querySelector('.pk-art');
+    const start = art?.getBoundingClientRect().top ?? r.top;
+    sheet.scrollTop += r.top - Math.max(box.top + 8, Math.min(Math.max(top, box.top + r.top - start + 8), bottom - r.height - 12));
   }
   if (el && !was && S.phone && !keyed()) {
     const ms = duration('large');
@@ -1989,7 +2000,7 @@ function unfold(id) {
 /** Before the record has a single day: one place for the whole page, no pictures of nothing and no counts from before. */
 const firstDay = () => `<div class="pr-first">${empty('peek', 'Fetch starts counting today', 'Finish a to-do and it lands here as a sticker.', { cls: 'win-empty', small: true, actions: walkToday() })}</div>`;
 function renderProgress() {
-  prBack = !document.querySelector('.sheet.prog'); // drawn after another view (read before anything is written)
+  prBack = !document.querySelector('.prog'); // drawn after another view (read before anything is written)
   const P = PG = progress(), n = P.done.length;
   if (S.pr.folder != null && !(S.pr.by === 'type' ? P.mix.type.some((r) => r.label === S.pr.folder && r.done.length) : S.pr.by === 'project' ? P.projects.some((r) => r.name === S.pr.folder) : P.areas.some((a) => (a.area || '') === S.pr.folder))) S.pr.folder = null;
   if (!P.spot) S.pr.proof = false;
@@ -2001,8 +2012,9 @@ function renderProgress() {
   // comparison until there is an earlier day to compare with.
   if (!P.start || (P.opening && !n)) return `${head}<div class="k-card sheet prog" data-pane="progress">${firstDay()}</div>`;
   const wins = n ? winsHTML(P) + awardsHTML(P) + speedHTML(P) : '';
-  return `${head}
-<div class="k-card sheet prog" data-pane="progress">${heroHTML(P)}${wins}${P.opening ? '' : compareHTML(P) + arriveHTML(P) + (P.pile.from < P.pile.points.length - 1 ? pileHTML(P) : '') + boardHTML(P) + oldHTML(P)}</div>${drawerHTML(P)}`;
+  const panel = drawerHTML(P);
+  return `${head}<div class="k-card sheet listwrap report"${panel ? ' data-open' : ''}${S.listW ? ` style="--list:${S.listW}px"` : ''}>
+<div class="prog" data-pane="progress">${heroHTML(P)}${wins}${P.opening ? '' : compareHTML(P) + arriveHTML(P) + (P.pile.from < P.pile.points.length - 1 ? pileHTML(P) : '') + boardHTML(P) + oldHTML(P)}</div>${panel ? separator('report') + (S.phone ? '<div class="scrim" data-do="prshut" aria-hidden="true"></div>' : '') + panel : ''}</div>`;
 }
 /* The view's one moment, after it is drawn: a sticker lands only the first time it is seen, ever (the stickers seen
    and each range's level are kept with the person's settings, `winSeen`), so opening the page again moves nothing.
@@ -2020,7 +2032,7 @@ function keptWin() { if (winSeen) return; const k = SRC.pref('winSeen'); winSeen
 function lateWin() { const k = SRC.pref('winSeen'); if (!winSeen || !k) return; for (const key of k.keys || []) winSeen.add(key); winLevel = { ...(k.levels || {}), ...winLevel }; }
 const LAND = 22, LAND_MAX = 240, OVERLAP = 80; // between two stickers landing, the most the landing waits for the last, and how far the medal's tip starts before the last settles
 function afterProgress() {
-  if (prBack) { prBack = false; const sheet = document.querySelector('.sheet.prog'); if (sheet && prTop) sheet.scrollTop = prTop; }
+  if (prBack) { prBack = false; const sheet = document.querySelector('.prog'); if (sheet && prTop) sheet.scrollTop = prTop; }
   // a card that was up when the page was drawn again finds its object again, or goes
   if (cardFor) { const again = document.querySelector(`.prog [data-card="${CSS.escape(cardFor.dataset.card)}"]`); if (again) showCard(again, cardPinned); else hideCard(); }
   keptWin();
