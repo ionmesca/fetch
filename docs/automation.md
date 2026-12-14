@@ -41,12 +41,14 @@ It writes to the six Notion databases only. Every other source is read-only to i
   them.
 - **Projects when a to-do plainly belongs.** When `projects:` in `Settings` is empty it skips project filing at no cost.
   Otherwise it decides from what the row and run's reads already hold whether the work plainly moves one project in
-  `Settings` forward (weighing named matches, ticket project or repository, and `Follows` / `Part of` links first, then
-  what the to-do is about against `covers`), leaving `Project` empty when it is not plain or two projects fit equally
-  (there is no `Other` for projects). Whenever it files without the project being named outright, it adds
-  `Project: <name>, <reason>` to `Field reasons`. `Project kind` travels with `Project` and needs no lock of its own; it
-  never creates a project, never changes a locked or already-set `Project`, and leaves rows whose project has left
-  `projects:` untouched.
+  `Settings` forward. Signals are weighed from strongest to weakest as evidence, never as triggers on their own: the
+  project named as what the work is for (mere mentions and source links do not count), its own ticket project, ticket
+  id, repository or channel (shared places decide nothing alone), a sound `Part of` or `Follows` link, and what the
+  to-do is about against `covers` (generic words only in the same sense). Stronger evidence wins; when belonging is not
+  plain or two projects have evidence of the same strength, `Project` stays empty (there is no `Other`). Whenever the
+  project's own name (or a `covers` alias) is not in `Title`, it adds `Project: <name>, <reason>` to `Field reasons`.
+  `Project kind` travels with `Project` and needs no lock of its own; it never creates a project, never changes a locked
+  or already-set `Project`, and leaves rows whose project has left `projects:` untouched.
 - **Private matters stay in their source.** Hiring, HR, health, performance and passwords go into no to-do, draft or meeting prep.
 
 ## The seven steps
