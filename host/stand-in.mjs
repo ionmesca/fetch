@@ -16,6 +16,10 @@
 //                                                     is not in what a query returns until ms after (default 60 s)
 //   window.__notionPropLag = [min, max]               a change to a row's properties shows in what a query returns
 //                                                     only after this long (default 15 to 20 s)
+//   window.__notionHubLag = ms                        an edit to the hub page's text shows in a fetch of the hub only
+//                                                     ms after (default 2 s; not measured on a real hub, OPEN.md)
+//   window.__notionHub                                the hub page: { url, md } now (a check may change md, playing
+//                                                     the owner editing it in Notion)
 //   row.__trash = true                                that row is in Notion's trash: no query returns it, and fetch
 //                                                     answers it marked deleted
 //   window.__notionMarkdown = 'bare' | 'escaped'      how a fetch writes $ ~ _ * that are the characters themselves:
@@ -29,13 +33,13 @@
 // playing another writer) lags the same way as one the page makes.
 //   window.__dbSeed = { <path>: doc }, __dbGetDelay   (set before the page loads) the private state's documents, and
 //                                                     how long reading one takes
-import { fixtures } from './fixtures.mjs';
+import { fixtures, hubOf } from './fixtures.mjs';
 import { actionQuery, answer, dsUrl, inputOf, keyQuery, pageId, queries, rowQuery } from '../app/record/shape.mjs';
 import { todayKey } from '../app/days.mjs';
 
 const KEYS = ['todos', 'prepared', 'sessions', 'events', 'meetings', 'rollup'];
 // the record the stand-in answers from, set by standIn(config): its data sources, its tables, every call
-let N = {}, table = {}, calls = [];
+let N = {}, table = {}, calls = [], hub = null;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const fail = (code, message = code) => Object.assign(new Error(message), { code, retryable: false });
 let made = 0;
@@ -94,8 +98,25 @@ function query(input) {
 /** A property as the SQL mode reads it back: relations and multi-selects are JSON text, and a time keeps no seconds
  * (Notion stores 03:15:11.876 as 03:15, as a write to the real record showed on 8 Dec). */
 const stored = (v, k = '') => (Array.isArray(v) ? JSON.stringify(v) : /^date:.*:start$/.test(k) && typeof v === 'string' && v.length > 10 ? `${new Date(Math.floor(Date.parse(v) / 60e3) * 60e3).toISOString().slice(0, 16)}:00.000Z` : v);
+/* ---------- the hub page: its text keeps its versions too ---------- */
+const hubLag = () => window.__notionHubLag ?? 2e3;
+/** The hub's text as a fetch sees it now: the newest version old enough to show. */
+const hubSeen = () => [...hub.versions].reverse().find((v) => v.at <= Date.now())?.md ?? hub.versions[0].md;
+/** An edit to the hub's text, as the connector's update_content makes it: each old_str must be in the page once. */
+function updateHub(input) {
+  if (input.command !== 'update_content') throw fail('tool_error', 'Only update_content on this page');
+  let md = hub.md;
+  for (const u of input.content_updates || []) {
+    const n = md.split(u.old_str).length - 1;
+    if (n !== 1) throw fail('tool_error', n ? `old_str is in the page ${n} times` : `old_str not found in the page: ${String(u.old_str).slice(0, 40)}`);
+    md = md.replace(u.old_str, () => u.new_str);
+  }
+  hub.md = md;
+  return { page_id: pageId(hub.url) };
+}
 function update(input) {
   const id = pageId(input.page_id);
+  if (hub && id === pageId(hub.url)) return updateHub(input);
   const row = Object.values(table).flat().find((r) => pageId(r.url) === id);
   if (!row) throw fail('tool_error', `Could not find page ${input.page_id}`);
   if (input.command !== 'update_properties') throw fail('tool_error', 'Only update_properties');
@@ -122,6 +143,9 @@ const markdown = (v) => String(v).replace(ESCAPES[window.__notionMarkdown] || /[
  * relation as an array, an empty value left out, and when the page was last edited, to the minute (as Notion's API
  * gives a page's last_edited_time). It sees a row as it is now, a new one too (unlike SQL: __notionLag). */
 function fetchPage(input) {
+  if (hub && pageId(input?.id) === pageId(hub.url)) return { metadata: { type: 'page' }, title: 'Fetch', url: hub.url, text: `Here is the result of "fetch" for the Page with URL ${hub.url}:\n<page url="${hub.url}">\n<ancestor-path>\n</ancestor-path>\n<properties>\n{"title":"Fetch"}\n</properties>\n<content>\n${hubSeen()}\n</content>\n</page>` };
+  const ds = String(input?.id || '');
+  if (ds.startsWith('collection://') && table[ds]) return { metadata: { type: 'data_source' }, url: ds, text: `Here is the result of "fetch" for the Data Source with URL ${ds}:\n<data-source url="${ds}">\n<parent-page url="${hub?.url || ''}" title="Fetch"></parent-page>\n<data-source-state>\n{}\n</data-source-state>\n</data-source>` };
   const id = pageId(input?.id), row = Object.values(table).flat().find((r) => pageId(r.url) === id);
   if (!row) throw Object.assign(new Error(`Could not find page with ID: ${input?.id}. Check that you have access.`), { code: 'object_not_found', retryable: false });
   const props = {};
@@ -226,6 +250,9 @@ export function standIn(config) {
     });
   }
   table = Object.fromEntries(KEYS.map((k) => [dsUrl(N[`${k}DsId`]), tableOf(raw[k] || [])]));
+  const h = hubOf({ person: config.personName, notion: N });
+  hub = window.__notionHub = { url: h.url, versions: [{ md: h.md, at: 0 }] };
+  Object.defineProperty(hub, 'md', { get: () => hub.versions.at(-1).md, set: (md) => hub.versions.push({ md, at: Date.now() + hubLag() }) });
   calls = (window.__notionCalls = []);
   window.__notionRows = table;
   return Object.freeze({ use: async (name) => { await wait(5); return { mcp, db, user }[name] ?? null; } });

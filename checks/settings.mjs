@@ -1,0 +1,134 @@
+// SETTINGS. The Settings view over the stand-in's hub page (host/fixtures.mjs, hubOf), driven by hand: it opens from the
+// sidebar and from ⌘K, shows the owner's Settings, and a change made on it is saved to the hub as an exact text edit
+// that keeps the block's comments, says Saved only once the hub shows it (the stand-in's hub lag), and has Undo.
+// Changing the working hours moves Plan ahead's hours. Screenshots: shots/settings/ (light, dark, phone).
+//   node build/page.mjs --stub && node checks/settings.mjs
+// Each line printed is one check: "ok" or "FAIL"; the command fails on any FAIL or any error the page logs. Each case is
+// a `check(name, async () => { ... })` block on a page of its own, run side by side (checks/cases.mjs); the page's clock
+// is Playwright's, paused, and moved on by the check (`pass` in checks/settle.mjs), never by real time.
+import { mkdirSync } from 'node:fs';
+import { chromium } from '@playwright/test';
+import { cases } from './cases.mjs';
+import { installClock, pass } from './settle.mjs';
+const here = (p) => new URL(p, import.meta.url).pathname;
+const SHOTS = here('../shots/settings/');
+mkdirSync(SHOTS, { recursive: true });
+const browser = await chromium.launch();
+const { say, check, run, fails, listen, errors } = cases(); // each case's lines print together (cases.mjs)
+async function open(opts) {
+  const ctx = await browser.newContext({ timezoneId: 'Europe/Berlin', locale: 'en-GB', ...opts });
+  const page = await ctx.newPage();
+  const errs = listen(page);
+  await installClock(page, { time: new Date('2026-12-04T09:40:00+01:00') });
+  await page.goto(`file://${here('../dist/fetch-stand-in.html')}`);
+  for (let i = 0; i < 30 && !(await page.$('#today-data')); i++) await pass(page, 1000);
+  return { ctx, page, errs };
+}
+let page; // the page of the first case, which the helpers just below work on
+const w = (ms = 350) => pass(page, ms);
+const hubMd = () => page.evaluate(() => window.__notionHub.md);
+const writes = (from) => page.evaluate((n) => window.__notionCalls.slice(n).filter((c) => c.tool === 'notion-update-page'), from);
+const mark = () => page.evaluate(() => window.__notionCalls.length);
+const said = (group) => page.locator(`section[aria-labelledby="set-h-${group}"] .sg-say`).textContent().catch(() => '');
+/** Waits (on the page's clock) until the group's line says it is saved, up to `ms`. */
+async function savedWithin(group, ms) {
+  for (let t = 0; t < ms; t += 500) { await page.clock.runFor(500); await w(30); if (/Saved in Notion/.test(await said(group))) return true; }
+  return false;
+}
+/* the Settings view, from the sidebar through ⌘K, on one page */
+check('the Settings view: opened, changed, saved to the hub, undone, refused and retried, and the working hours', async () => {
+  const o = await open({ viewport: { width: 1440, height: 900 } }), { ctx, errs } = o; page = o.page;
+  await page.evaluate(() => { window.__notionHubLag = 3e3; });
+
+  /* 1. it opens from the sidebar, read from the hub */
+  await page.locator('.nav-i[data-arg=settings]').click(); await w(600);
+  say('the sidebar opens Settings', await page.locator('#view h1').textContent() === 'Settings');
+  say('it read the hub page', await page.evaluate(() => window.__notionCalls.some((c) => c.tool === 'fetch' && window.__notionHub.url.endsWith(c.input.id))));
+  say('it shows the working hours', /09:00 to 18:00/.test(await page.locator('[data-row=hours]').textContent()));
+  say('what Fetch keeps is folded, with who keeps it', await page.locator('.sg-fold').count() === 5 && !(await page.locator('.sg-fold ui-collapsible-panel').count()) && /Fetch keeps this up to date/.test(await page.locator('.sg-fold').first().textContent()));
+  say('projects cannot be changed', !(await page.locator('[data-arg^="project"]').count()));
+  await page.screenshot({ path: `${SHOTS}light.png` });
+
+  /* 2. an option: the nudge after 3 working days; Saved only once the hub shows it, comments kept */
+  let from = await mark();
+  await page.locator('[data-do=setedit][data-arg="opt:nudge_after_working_days"]').click(); await w();
+  await page.locator('[data-form="opt:nudge_after_working_days"] input').fill('3');
+  await page.keyboard.press('Enter'); await w(200);
+  say('the save shows while it runs', /Saving|Saved/.test(await said('options')));
+  say('not Saved before the hub shows it', !/Saved/.test(await said('options')));
+  say('Saved once the hub shows it', await savedWithin('options', 30e3));
+  let sent = await writes(from);
+  say('one exact text edit to the hub', sent.length === 1 && sent[0].input.command === 'update_content' && sent[0].input.content_updates.length === 1 && /nudge_after_working_days: 3/.test(sent[0].input.content_updates[0].new_str), JSON.stringify(sent.map((c) => c.input)));
+  say('the hub holds it, its comment kept', /nudge_after_working_days: 3\s+# Working days|nudge_after_working_days: 3\n/.test(await hubMd()) && (await hubMd()).includes('# Records what the person finished unasked'));
+  say('the page shows it', /3 working days/.test(await page.locator('[data-row="opt:nudge_after_working_days"]').textContent()));
+
+  /* 3. Undo puts back what the hub held */
+  from = await mark();
+  await page.evaluate(() => [...document.querySelectorAll('ui-toast button')].filter((b) => /Undo/.test(b.textContent)).at(-1)?.click());
+  say('Undo saved', await savedWithin('options', 30e3));
+  say('Undo put back 2', /nudge_after_working_days: 2\b/.test(await hubMd()));
+
+  /* 4. a rule: added, then changed */
+  from = await mark();
+  await page.locator('[data-do=setedit][data-arg="rule:new"]').click(); await w();
+  await page.locator('[data-form="rule:new"] textarea').fill('Reviews from the brand team are High impact.');
+  await page.locator('[data-do=setsave][data-arg="rule:new"]').click();
+  say('the new rule is saved', await savedWithin('rules', 30e3));
+  say('the hub lists it under own_rules', /own_rules:[^\n]*\n(\s+- .*\n){1}\s+- "Reviews from the brand team are High impact\."/.test(await hubMd()));
+  await page.locator('[data-do=setedit][data-arg="rule:1"]').click(); await w();
+  await page.locator('[data-form="rule:1"] textarea').fill('Reviews from the brand team are High impact, all week.');
+  await page.locator('[data-do=setsave][data-arg="rule:1"]').click();
+  say('the changed rule is saved', await savedWithin('rules', 30e3));
+  say('the hub holds the change, once', (await hubMd()).split('brand team').length === 2 && (await hubMd()).includes('all week.'));
+
+  /* 5. a source turned on */
+  await page.locator('[data-set-switch="sources.github.enabled"]').click();
+  say('the switch is saved', await savedWithin('sources', 30e3));
+  say('the hub has GitHub on, its comment untouched', /github:\n\s+enabled: true\n/.test(await hubMd()) && (await hubMd()).includes('enabled: false                      # Leave false unless'));
+  say('a source not set up cannot be turned on', await page.locator('[data-set-switch="sources.transcripts.enabled"][disabled]').count() === 1);
+
+  /* 6. a write Notion refuses: not saved, told so, Retry saves it */
+  await page.evaluate(() => { window.__notionFail = { tool: 'notion-update-page', code: 'upstream_error' }; });
+  await page.locator('[data-do=setedit][data-arg="opt:draft_tone"]').click(); await w();
+  await page.locator('[data-form="opt:draft_tone"] input').fill('warm and short');
+  await page.keyboard.press('Enter');
+  for (let i = 0; i < 20 && !/Not saved/.test(await said('options')); i++) { await page.clock.runFor(1e3); await w(30); }
+  say('a refused write says Not saved', /Not saved in Notion/.test(await said('options')) && !(await hubMd()).includes('warm and short'));
+  await page.locator('[data-do=setretry][data-arg=options]').click();
+  say('Retry saves it', await savedWithin('options', 30e3) && (await hubMd()).includes('draft_tone: "warm and short"'));
+
+  /* 7. working hours move Plan ahead */
+  await page.locator('[data-do=setedit][data-arg=hours]').click(); await w();
+  await page.locator('[data-form=hours] [data-field=start]').fill('07:00');
+  await page.locator('[data-form=hours] [data-field=end]').fill('16:00');
+  await page.keyboard.press('Enter');
+  say('the hours are saved', await savedWithin('you', 30e3) && /working_hours: "07:00-16:00"/.test(await hubMd()));
+  await page.locator('.nav-i[data-arg=calendar]').click(); await w(600);
+  say('Plan ahead starts an hour before the new working day', (await page.locator('.cal .hours span').first().textContent()) === '6:00');
+
+  /* 8. ⌘K goes to Settings */
+  await page.keyboard.press('Meta+k'); await w();
+  await page.locator('[value="view:settings"]').first().click(); await w(600);
+  say('⌘K opens Settings', await page.locator('#view h1').textContent() === 'Settings');
+  await page.locator('.sg-fold ui-collapsible-trigger button').first().click(); await w();
+  say('a fold opens', await page.locator('.sg-fold ui-collapsible-panel').count() === 1);
+  say('nothing logged an error', !errs.length, errs.join(' | '));
+  await ctx.close();
+});
+
+/* the look: dark and phone */
+for (const [name, opts] of [['dark', { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' }], ['phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) check(`the look: ${name}`, async () => {
+  const o = await open(opts);
+  if (name === 'phone') { await o.page.locator('.tray-search').click(); await pass(o.page, 400); await o.page.locator('[value="view:settings"]').first().click(); }
+  else await o.page.locator('.nav-i[data-arg=settings]').click();
+  await pass(o.page, 800);
+  say(`${name}: Settings shows`, await o.page.locator('.sg-r').count() > 10);
+  await o.page.screenshot({ path: `${SHOTS}${name}.png` });
+  say(`${name}: nothing logged an error`, !o.errs.length, o.errs.join(' | '));
+  await o.ctx.close();
+});
+await run();
+const logged = errors();
+console.log(logged.length ? `ERRORS\n${[...new Set(logged)].join('\n')}` : 'no errors logged');
+await browser.close();
+process.exit(fails() || logged.length ? 1 : 0);

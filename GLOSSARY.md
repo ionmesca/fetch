@@ -37,8 +37,9 @@ _Avoid_: marker, fingerprint
 
 **Settings**:
 The owner's saved choices that the **automation** and an **update** both read: who they are, where the **record** is,
-which **sources** are on, their **areas** and **types**, options and set-up facts. One block, kept identical on the
-**hub** and in the **automation**.
+which **sources** are on, their **areas** and **types**, options and set-up facts. One block, on the **hub** and in
+the **automation**. The hub's is the live one: the owner changes it there (on the page's Settings view or in
+Notion), each run reads it first, and an **update** keeps the automation's copy in step with it (adr/0018).
 _Avoid_: config, page config, preferences
 
 **Page preferences**:

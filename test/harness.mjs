@@ -10,6 +10,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { webcrypto } from 'node:crypto';
 import { merge, remember } from '../app/changes.mjs';
+import { HUB_URL } from '../host/fixtures.mjs';
 
 process.env.TZ = 'Europe/Berlin';
 export const ROOT = process.env.FETCH_ROOT ? resolve(process.env.FETCH_ROOT) : resolve(dirname(new URL(import.meta.url).pathname), '..');
@@ -41,15 +42,17 @@ export const dsOf = (key) => `collection://00000000-0000-4000-8000-00000000000${
  *   noList: the runtime has no listTools at all; send: the page config's `send`
  *   listing(server, all): listTools in place of the default (`all()` gives the default's answer); it may throw, as a
  *   listing that does not answer does, or answer differently from one call to the next
+ *   hub: the config names the hub page (hubPageUrl), as a page set up since the link was kept does; without it the
+ *   page finds the hub above the to-dos' database
  */
 const APPS = { Slack: ['slack_send_message_draft'], Gmail: ['create_draft'] };
-export async function harness({ intercept, prefixed = false, unlisted = false, db = null, storage = null, early = null, apps = APPS, noList = false, send = null, listing = null } = {}) {
+export async function harness({ intercept, prefixed = false, unlisted = false, db = null, storage = null, early = null, apps = APPS, noList = false, send = null, listing = null, hub = false } = {}) {
   let time = Date.parse('2026-12-04T08:40:00Z'), serial = 0;
   const tasks = new Map(), logs = [], adopts = [], statuses = [];
   const later = (fn, ms = 0, ...args) => { const id = ++serial; tasks.set(id, { fn: () => fn(...args), at: time + (Number(ms) || 0) }); return id; };
   class ClockDate extends Date { constructor(...a) { super(...(a.length ? a : [time])); } static now() { return time; } }
   class CE extends Event { constructor(type, opts = {}) { super(type); this.detail = opts.detail; } }
-  const cfg = { personName: 'Robin Example', notion: Object.fromEntries(DS.map((k) => [`${k}DsId`, dsOf(k)])), ...(send ? { send } : {}) };
+  const cfg = { personName: 'Robin Example', notion: { ...Object.fromEntries(DS.map((k) => [`${k}DsId`, dsOf(k)])), ...(hub ? { hubPageUrl: HUB_URL } : {}) }, ...(send ? { send } : {}) };
   const elements = {};
   const doc = Object.assign(new EventTarget(), { getElementById: (id) => elements[id], createElement: () => ({}), body: { append(el) { elements[el.id] = el; } }, hidden: false });
   const win = new EventTarget();

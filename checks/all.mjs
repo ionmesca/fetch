@@ -14,9 +14,9 @@ const only = arg('only') || '';
 const verbose = hasFlag('verbose') || process.env.FETCH_VERBOSE === '1';
 const keepShots = hasFlag('shots') || process.env.FETCH_SHOTS === '1';
 
-// Weighted slot allocation across the 8 runs so concurrent Chromium pages never exceed `budget`:
+// Weighted slot allocation across the 9 runs so concurrent Chromium pages never exceed `budget`:
 // on a 10-core Mac (budget 10): writes (2) + desktop (2) + dark (2) + 390 (1) + 390 dark (1) + 320 (1) + split (1) = 10;
-// those 7 start at t=0 and the short one (capture) takes the first free slot; on a 2-core runner (budget 2): 1 slot per run, 2 runs side by side.
+// those 7 start at t=0 and the short ones (settings, capture) take the first free slots; on a 2-core runner (budget 2): 1 slot per run, 2 runs side by side.
 const bigSlots = Math.min(budget, budget >= 10 ? 2 : 1);
 const smallSlots = 1;
 
@@ -31,6 +31,7 @@ const ALL_RUNS = [
   { label: 'look phone 390 dark', args: ['look.mjs', '--width=390', '--dark'], slots: smallSlots, isLook: true },
   { label: 'look phone 320', args: ['look.mjs', '--width=320'], slots: smallSlots, isLook: true },
   { label: 'look split', args: ['look.mjs', '--file=../dist/fetch-stand-in/index.html', '--mode=split'], slots: 1, isLook: true },
+  { label: 'settings', args: ['settings.mjs'], slots: smallSlots, isLook: false },
   { label: 'capture', args: ['capture.mjs'], slots: smallSlots, isLook: false },
 ];
 

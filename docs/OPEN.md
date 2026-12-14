@@ -42,6 +42,11 @@ known, and what would close it. Decisions already taken are in [adr/](adr/); how
     never says "Showing your last visit", it does not, and the fallback would be a copy kept in the browser.
 15. **A first-time set-up with the hash-checked publish, on another account.** The publish-and-check steps have run on
     throwaway pages and in updates; a whole first-time set-up with them has not.
+43. **The Settings view's writes on a real hub.** The page changes the hub's `Settings` block with `notion-update-page`
+    (`update_content`, exact old → new text) and reads it back with `fetch` (adr/0019). Neither the command's shape nor
+    how a fetched hub gives its code block (escaping, fences) has been tried on a real hub, and how soon a fetch shows
+    an edit is guessed (the stand-in waits 2 seconds). Close by changing an option and a rule on a real hub from the
+    page, and checking the block, its comments and the next run's heartbeat.
 
 ## Unmeasured
 

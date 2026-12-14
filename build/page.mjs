@@ -24,6 +24,7 @@ import { transform } from 'esbuild';
 import brand from '../brand/index.mjs';
 import { pack } from '../vendor/kit/lib/pack.mjs';
 import { pup } from '../pup/pup.mjs';
+import { HUB_URL } from '../host/fixtures.mjs';
 import { directory } from './people.mjs';
 import { editionFolders, editionTeams, foldersModule } from './folders.mjs';
 
@@ -106,7 +107,7 @@ if (process.argv.includes('--template')) { // the page with every slot left open
 
 if (process.argv.includes('--stub')) {
   const fake = (n) => `collection://00000000-0000-4000-8000-00000000000${n}`;
-  const stub = await page({ ...configOf({ personName: 'Robin Example', timezone: 'Europe/Berlin', workingHours: '09:00-18:00', hubPageUrl: 'https://www.notion.so/0', ...Object.fromEntries(KEYS.slice(1).map((k, i) => [k, fake(i + 1)])) }) }, '../host/stand-in-entry.mjs', 'Fetch Stand-in');
+  const stub = await page({ ...configOf({ personName: 'Robin Example', timezone: 'Europe/Berlin', workingHours: '09:00-18:00', hubPageUrl: HUB_URL, ...Object.fromEntries(KEYS.slice(1).map((k, i) => [k, fake(i + 1)])) }) }, '../host/stand-in-entry.mjs', 'Fetch Stand-in');
   writeFileSync(here('../dist/fetch-stand-in.html'), stub.html);
   console.log(writeSplit('../dist/fetch-stand-in/', stub.fragment, (x) => `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>\n${x}</body></html>`), '· the split page over the stand-in, for look.mjs --file');
   console.log('dist/fetch-stand-in.html · over the stand-in for Notion');
