@@ -42,7 +42,7 @@ export async function openStandIn(browser, {
   const ctx = await browser.newContext(contextOptions({ width, dark, touch, mobile, dpr, clipboard }));
   const page = await ctx.newPage();
   const pageErrs = listen ? listen(page, tag) : [];
-  await installClock(page, { time: time instanceof Date ? time : new Date(time) }, { poll });
+  await installClock(page, time ? { time: time instanceof Date ? time : new Date(time) } : {}, { poll });
   if (seed || dbDelay) {
     await page.addInitScript(([d, s]) => {
       if (d) window.__dbGetDelay = d;
