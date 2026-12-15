@@ -18,17 +18,21 @@ The hub's block is the live `Settings`. Two writers may change it, each its own 
   writes there, it never changes the owner's fields above. (This change does not yet make the run write; the page
   shows these fields as kept by Fetch and offers no control for them.)
 
-Each run starts by fetching the hub and reading its block. Where it parses, it is `Settings` for that run, except
-`notion`, `setup` and `person.timezone`, and any group the hub's block lacks, which come from the task's copy:
-`notion` and `setup` say where the record and the task are, and a run must not lose its record because a hub edit
-broke them; the time zone is also in the page's config and the task's schedule, which only `/fetch:setup` changes.
-Where `hub_page_url` is empty, the hub cannot be read or its block does not parse, the run uses the task's copy and
-says so in its heartbeat (`settings (hub not read, task copy used)` under errors, counted like a source's), so the
-page shows that Settings were not fully read (shape.mjs reads the errors part).
+Each run starts by fetching the hub (if `hub_page_url` is empty, by finding the page that holds the `To-dos`
+database) and reading its block. Where it parses, it is `Settings` for that run, except `notion`, `setup` and
+`person.timezone`, and any group the hub's block lacks, which come from the task's copy: `notion` and `setup` say where
+the record and the task are, and a run must not lose its record because a hub edit broke them; the time zone is also in
+the page's config and the task's schedule, which only `/fetch:setup` changes. If the hub cannot be found or fetched or
+its block does not parse, the run tries once more; if that fails too, it uses the task's copy for everything else
+(names, time zone, where the record is), reads no outside source in that run, still does the work that needs only the
+record, and says so in its heartbeat (`settings (hub not read, sources skipped)` under errors, counted like a source's),
+so the page shows that Settings were not read (shape.mjs reads the errors part). Without the owner's current Settings,
+a run reads no outside source because the task's older copy can still show a source as enabled after the owner turned
+it off on the hub.
 
 `/fetch:update` and `/fetch:setup` keep both copies; when they differ outside `notion`, `setup` and the time zone,
-the hub's value wins, since that is where the owner changed it (unless the hub's block does not parse). The task's copy stays as the fallback and as what a new task starts
-from.
+the hub's value wins, since that is where the owner changed it (unless the hub's block does not parse). The task's copy
+stays as the fallback for everything except outside sources and as what a new task starts from.
 
 The page writes the hub the way it writes the record (adr/0010, Notion is the truth): it reads the block just before
 the write, works the edit out on what Notion holds, writes it as exact old → new text with `notion-update-page`
@@ -50,6 +54,9 @@ the write, works the edit out on what Notion holds, writes it as exact old → n
 - A run reads one page more (the hub), a single `fetch`.
 - The two copies can drift between updates; the run never uses a stale task copy while the hub reads, and an update
   brings the task's copy back in step with the hub.
+- When the hub cannot be read after a retry, the run skips every outside source (preventing a read of a source the owner
+  turned off), still runs record-only work from Notion, and flags `settings (hub not read, sources skipped)` so the page
+  shows Settings were not read.
 - Time zone stays read-only on the page, and the run keeps the task's: the page's config and the task's schedule hold
   it too, and only `/fetch:setup` changes all three.
 - How `update_content` and a fetched hub's code block behave on a real hub is not yet proved (OPEN.md).
