@@ -106,7 +106,8 @@ Quick action finds and adds. Open it with ⌘K or Quick action in the sidebar (t
 "Find a to-do or a view, or type one to add…" ("Find or add a to-do…" on a phone). **Go to** gives Work, Plan ahead and Track progress a live hint and keys
 1, 2 and 3. **Next today** lists up to three remaining actions in Smart order. Walk through today starts with
 that same list and continues through the rest of Today. Fetch again refreshes the page from the record.
-The theme action names the other theme. Undo explains when there is nothing to undo.
+The theme action names the other theme. Undo takes back the latest change, as the toast's Undo does, and explains when
+there is nothing to undo.
 
 Typing brings in the full index. A to-do carries its state, ready sticker and timing when available. Matching
 also looks at people, area, work type and state. **Go through** beside a person opens the remaining actions
@@ -159,7 +160,7 @@ aside for the detail, then the grid does too at 1,100 px and below. Closing rest
 
 Plan ahead draws meetings grey and the person's focus blocks (`Meetings.Kind = Focus`: focus-time events and events they
 made alone) in a calm teal beside the to-dos that share their time. A focus block is never a meeting: it frees the day
-for Track progress's focused days and takes suggested slots. Each day shows its planned count. The bar shows the share of the working day (the owner's working hours in Settings) taken by meetings. The hours drawn run from an hour before the working day to an hour after it, or to the last meeting's end.
+for Track progress's focused days and takes suggested slots. Each day shows its planned count. The bar shows the share of the working day (the owner's working hours in Settings) taken by meetings. The hours drawn run from an hour before the working day to an hour after it, and further either way for anything scheduled on the days shown (a meeting, a focus block, a to-do with a time). Suggested times and free time stay within the working hours.
 Hover or tap for minutes and the planned count. An unread day says Not read yet. Every earlier Done row opens,
 with a read-only summary when the full to-do has left the two-week window. A day with many meetings at the
 same time can grow wider, with sideways scrolling inside Plan ahead.
@@ -295,11 +296,31 @@ From the sidebar's foot (a gear above the sidebar toggle) and ⌘K's Go to; on a
   date") and Schedule and version ("Lives in your scheduled task; /fetch:update changes it"). Nothing in them changes
   here: the more Fetch keeps itself, the less the owner sets up.
 
-A switch saves as it moves; a form saves on Save or Enter (Shift+Enter for a new line in a rule), Escape puts it away.
-Each save follows Notion is the truth: the group says Saving, then Saved in Notion. The next run uses it, only once
-the hub holds it, with Undo in the toast; a write refused or unanswered says Not saved with what the hub holds and
-Retry. A change the owner made in Notion meanwhile is kept; an edit that no longer fits (a rule removed there) says so.
-If the hub or its block cannot be read, the card says why and offers Try again. Open in Notion opens the hub.
+A switch saves as it moves. A form saves on Save, or on Enter in a one-line field; in a rule's words Enter makes a new
+line, as in a message's. On a button Enter presses that button. Escape puts the form away. After Save, Cancel or Remove
+the focus is on the field's Change (Add a rule when the rule is new or gone).
+
+- **While it saves**, the control shows the value being saved and its own row says Saving to Notion. Once the hub holds
+  it, the page's toast names the field and what follows, once: "Working hours saved. The next run uses them.", "GitHub
+  turned off from the next run."
+- **What stopped it** is said beside the control, in plain words. A form opens again with the person's words in it; a
+  switch goes back to what Notion holds and offers Retry. When the person has left Settings, a toast says which field
+  was not saved, with Open Settings.
+- **Somebody else's change is kept.** An edit carries the value the person saw. Where the hub holds neither that nor
+  what they want, nothing is written: the form says what Notion holds now ("This changed in Notion to 7 working days in
+  the meantime. Nothing was saved. Save again to use yours instead."), so saving again is their choice. A rule changed
+  or removed there can be added as a new one.
+- **What is typed stays** through another save, a read of the hub and a redraw, with its focus and caret, and when the
+  person goes to another view and back. Only the rows that changed are drawn again. A rule is known by its words, never
+  by its place.
+- **Undo is the page's one Undo.** The toast, ⌘Z and Quick action take back the same latest change, a to-do's or a
+  setting's. A setting has Undo only when this page wrote it. It puts back what was replaced, and only while the hub
+  still holds the page's value; otherwise it says what Notion holds and changes nothing.
+
+Settings written by hand may have another shape: a text where a list belongs shows as that text, and the rest shows as
+always. If the hub or its block cannot be read, the card says why and offers Try again. With an earlier read to show,
+the card says when that was and nothing can be changed until a read works. Open in Notion opens the hub, and is there
+whenever the page knows where the hub is.
 
 ## The phone
 

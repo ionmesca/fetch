@@ -1165,7 +1165,7 @@ for (const mode of ['fail', 'hang', 'late']) {
 /* ---------- the hub's Settings (app/record/hub.mjs): read, and one edit saved against each failure ---------- */
 {
   const said = (out) => (s) => out.push(s);
-  const nudge = (v) => ({ kind: 'set', path: ['options', 'nudge_after_working_days'], value: v });
+  const nudge = (v, was) => ({ kind: 'set', path: ['options', 'nudge_after_working_days'], value: v, was });
   const count = (md, str) => md.split(str).length - 1;
   // a page set up before its config kept the hub's link finds the hub above the to-dos' database
   const old = await harness();
@@ -1202,6 +1202,35 @@ for (const mode of ['fail', 'hang', 'late']) {
     ok(`Settings, write ${mode === 'fail' ? 'refused' : 'hung'}: not saved, told so with what the hub holds, and a Retry`, last?.phase === 'open' && typeof last.retry === 'function' && last.now?.data?.options?.nudge_after_working_days === 2 && !/nudge_after_working_days: 5/.test(md()), JSON.stringify(out.map((s) => s.phase)));
     f.disarm(); last.retry(); await f.tick(2 * MIN);
     ok(`Settings, write ${mode === 'fail' ? 'refused' : 'hung'}: Retry reads, writes, and says saved with the edit there once`, out.at(-1)?.phase === 'saved' && count(md(), 'nudge_after_working_days: 5') === 1, JSON.stringify(out.map((s) => s.phase)));
+  }
+  // another editor of the hub: their value is kept, and only what this page wrote can be undone
+  const put = (w, from, to) => { w.__notionHub.md = w.__notionHub.md.replace(from, () => to); };
+  const held = (w) => /nudge_after_working_days: (.*)/.exec(w.__notionHub.md)[1], sent = (x) => x.calls().filter((c) => c.tool === 'notion-update-page').length;
+  {
+    const r = await harness({ hub: true }); r.win.__notionHubLag = 0; r.win.__notionDelay = { 'notion-update-page': 1500 };
+    out = []; r.src.settings.save(nudge(3, 2), said(out)); await r.tick(500); put(r.win, 'nudge_after_working_days: 2', 'nudge_after_working_days: 20'); await r.tick(60e3);
+    ok('Settings, 2 becomes 20 in Notion while 3 is on its way: 20 stays whole, and the page is told', held(r.win) === '20' && out.at(-1)?.phase === 'moot' && out.at(-1).why === 'changed' && out.at(-1).held === 20, `${held(r.win)} ${JSON.stringify(out.map((s) => s.phase))}`);
+    out = []; let n = sent(r); r.src.settings.save(nudge(3, 2), said(out)); await r.tick(60e3);
+    ok('Settings, a value changed since the page read it: nothing is sent', held(r.win) === '20' && sent(r) === n && out.at(-1)?.held === 20, held(r.win));
+    out = []; r.src.settings.save(nudge(20, 2), said(out)); await r.tick(60e3);
+    ok('Settings, the hub holds the wanted value already: saved, nothing sent, nothing to undo', out.at(-1)?.phase === 'saved' && out.at(-1).undo === null && sent(r) === n);
+    out = []; r.src.settings.save(nudge(4, 20), said(out)); await r.tick(60e3); const undo = out.at(-1)?.undo;
+    ok('Settings, a save gives the Undo of what it replaced', undo?.value === 20 && undo.was === 4, JSON.stringify(undo));
+    put(r.win, 'nudge_after_working_days: 4', 'nudge_after_working_days: 9'); out = []; n = sent(r); if (undo) r.src.settings.save(undo, said(out)); await r.tick(60e3);
+    ok('Settings, Undo after somebody changed it again: theirs stays, nothing sent', held(r.win) === '9' && sent(r) === n && out.at(-1)?.phase === 'moot', held(r.win));
+    const same = { kind: 'item', path: ['options', 'own_rules'], match: null, to: 'Both wrote this.' };
+    r.win.__notionHub.md = r.win.__notionHub.md.replace(/(own_rules:.*\n)/, '$1    - "Both wrote this."\n');
+    out = []; n = sent(r); r.src.settings.save(same, said(out)); await r.tick(60e3);
+    ok('Settings, a rule somebody else added first: not written, and not this page’s to undo', out.at(-1)?.phase === 'saved' && out.at(-1).undo === null && sent(r) === n);
+  }
+  { // an empty value; then a block that stops reading
+    const r = await harness({ hub: true }); r.win.__notionHubLag = 0; r.win.__notionHub.md = r.win.__notionHub.md.replace(/draft_tone: "[^"]*"/, 'draft_tone:');
+    out = []; r.src.settings.save({ kind: 'set', path: ['options', 'draft_tone'], value: 'short', was: null }, said(out)); await r.tick(60e3);
+    ok('Settings, an empty value filled: the block still reads', out.at(-1)?.phase === 'saved' && out.at(-1).now.data.options.draft_tone === 'short', r.win.__notionHub.md.match(/.*draft_tone.*/)[0]);
+    put(r.win, '"short"', '"short'); let e = null; r.src.settings.read().catch((x) => { e = x; }); await r.tick(5e3);
+    ok('Settings, a block that cannot be read: said in plain words, the hub’s link still known', /could not be read/.test(e?.title) && /fetch:setup/.test(e?.text) && /^https:\/\/www\.notion\.so\//.test(r.src.settings.url?.()), e?.title);
+    r.win.__notionFail = { tool: 'fetch', code: 'needs_reauth' }; e = null; r.src.settings.read().catch((x) => { e = x; }); await r.tick(5e3);
+    ok('Settings, a connector that refuses: said in plain words, with what fixes it', e?.title === 'Reconnect Notion' && /Connectors/.test(e.text), e?.title);
   }
 }
 
