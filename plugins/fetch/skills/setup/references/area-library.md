@@ -10,6 +10,7 @@ The area model and starter fields for `setup`, `update` and `change-areas.md`.
 4. **The ladder.** An area is ongoing and says what the work is for; subjects nest from a team's field of work down to a product area inside it. Take each area from the lowest ongoing rung holding three or more of the person's to-dos in the window (at first set-up, where there are no to-dos yet, count the threads and meetings of the last two weeks on the subject instead): the field where they do a little across it, the product area where one part is a real share. Something with an end is a project and goes in `projects:`, not as its own area. Five to eight areas plus `Other` (always last, `📁`, `covers: "one-offs that fit nowhere else"`).
 5. **Where names come from, in order.** The person's own words for the subject first; then the organisation's list (`area-library-company.md`, when an edition puts one beside this file) or the starter table below, only when the to-dos are plainly about that thing.
 6. **Who changes what.** The scheduled agent files `Area` and `Type` by `covers` and never adds either. Areas change only through `update` Step 8 and [change-areas.md](./change-areas.md), on the person's yes.
+7. **Optional team.** An area in `Settings` may also carry an optional `team` key, such as `team: "Harbour"`, naming the team that area belongs to. Teams only appear on the page in an edition that brings them, and the `team` value must match the edition's team name; leave it out when an area has no team or the edition brings none.
 
 ## Starter fields
 

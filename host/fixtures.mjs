@@ -3,6 +3,7 @@
 // real working week, so the page's browser checks (checks/look.mjs) meet what a real record holds: a
 // full day with more prepared than fits, a week of meetings, two weeks of done work, every state and every awkward row.
 import { addDays, at, keyOf, workdayFrom } from '../app/days.mjs';
+import { AREA_TEAMS } from './teams.mjs';
 
 const hex = (n, kind) => `${kind.toString(16).padStart(2, '0')}${String(n).padStart(6, '0')}`.padEnd(32, '0');
 const url = (n, kind) => `https://www.notion.so/${hex(n, kind)}`;
@@ -17,8 +18,11 @@ const PEOPLE = ['Mo Varga', 'Juno Brandt', 'Lea Okafor', 'Sam Ito', 'Noor Haddad
 const LINK = { Slack: (k) => `https://example.slack.com/archives/C0/p${k}`, Linear: (k) => `https://linear.app/example/issue/PUP-${k}`, GitHub: (k) => `https://github.com/example/kit/pull/${k}`, Notion: (k) => `https://www.notion.so/example/note-${k}`, Figma: (k) => `https://www.figma.com/design/example-${k}`, Gmail: (k) => `https://mail.google.com/mail/u/0/#inbox/${k}`, Clippings: (k) => `https://clippings.example.com/c/${k}`, 'Personal Sheet': (k) => `https://docs.google.com/spreadsheets/d/example/edit#row=${k}` };
 
 /** The record as it stands at `now` (a Date): rows for each of the six databases. `missed`: this morning's run could
- * not read every Slack channel, and its heartbeat says so. */
-export function fixtures(now, { person = 'Robin Example', missed = false, data } = {}) {
+ * not read every Slack channel, and its heartbeat says so. `teams`: the rows carry `Area team` beside `Area`
+ * (host/teams.mjs, AREA_TEAMS), as a record does once its automation writes it; without it no row has the property,
+ * as in a record made before it. Every fourth row leaves the team empty, as rows do that the automation has not
+ * written since the record gained the property: the page reads a team for the area whole. */
+export function fixtures(now, { person = 'Robin Example', missed = false, data, teams = false } = {}) {
   const today = keyOf(now);
   /** The working day n working days from today (n < 0: before). */
   const wd = (n) => { let k = today, left = Math.abs(n); const step = n < 0 ? -1 : 1; while (left > 0) { k = addDays(k, step); const w = at(k, 12).getDay(); if (w !== 0 && w !== 6) left--; } return k; };
@@ -33,7 +37,7 @@ export function fixtures(now, { person = 'Robin Example', missed = false, data }
       url: url(id, 1), createdTime: wrote.replace('T', ' ').replace(/\.\d+Z$/, 'Z'), Title: title, Status: o.status || 'Not started', Priority: o.pri || 'Medium', Urgent: o.urgent ? '__YES__' : '__NO__', 'Urgent reason': typeof o.urgent === 'string' ? o.urgent : null,
       ...date('Due', o.due, false), ...date('Do on', o.doOn, false), ...date('Plan start', o.plan?.[0]), ...date('Plan end', o.plan?.[1]), 'Plan set by': o.plan ? 'Person' : null,
       'Calendar block ID': o.block?.id || null, 'Calendar block URL': o.block?.url || null,
-      Estimate: o.est ?? 45, Effort: o.effort || 'Light', 'Who can do it': o.who || 'Me', Area: o.area === undefined ? 'Design system' : o.area, 'Area sticker': o.area ? AREAS[o.area] || null : null,
+      Estimate: o.est ?? 45, Effort: o.effort || 'Light', 'Who can do it': o.who || 'Me', Area: o.area === undefined ? 'Design system' : o.area, 'Area sticker': o.area ? AREAS[o.area] || null : null, ...(teams ? { 'Area team': (id % 4 && o.area && AREA_TEAMS[o.area]) || null } : {}),
       Type: o.type === undefined ? 'Design' : o.type, Project: o.project?.[0] || null, 'Project kind': o.project?.[1] || null, Impact: o.impact !== undefined ? o.impact : impactOf(o.type === undefined ? 'Design' : o.type), Side: o.side || 'Work', Origin: o.origin || 'Asked', Source: o.source || 'Slack', Sources: J([o.source || 'Slack']),
       People: J(o.people || []), 'People IDs': null, 'Waiting on': o.waitingOn || null, ...date('Waiting since', o.waitingOn ? hoursAgo(50) : null),
       ...date('Snooze until', o.snooze), 'State before snooze': o.snooze ? 'Not started' : null, 'Wake reason': o.wake || null,
