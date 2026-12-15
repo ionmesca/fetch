@@ -380,7 +380,7 @@ test('3c. a time blocked in Google Calendar from the page: kept on the to-do, th
 });
 
 test('4. marked started: In flight, and a Sessions row started by the person', () => {
-  const { ops, t } = change('Audit the spacing tokens', (x) => { x.state = 'flight'; x.flightBy = 'you'; x.acted = 'Started · in flight'; });
+  const { ops, t } = change('Audit the spacing tokens', (x) => { x.state = 'flight'; x.flightBy = 'you'; x.startedIn = 'Claude Code'; x.acted = 'Started · in flight'; });
   assert.equal(props(ops)[0].Status, 'In flight');
   const s = ops.find((o) => o.input.parent?.data_source_id === 'se-ds');
   assert.equal(s.key, `session:${t.id}`);
@@ -388,6 +388,10 @@ test('4. marked started: In flight, and a Sessions row started by the person', (
   assert.match(aid, /^page-id-\d+$/, 'a session carries its own Action ID, to be found by it');
   assert.notEqual(aid, ops.find((o) => o.event).input.pages[0].properties['Action ID']);
   assert.deepEqual(rest, { Label: t.title, 'To-do': [t.n.url], Tool: 'Claude Code', State: 'Started', 'Started by': 'Person', 'date:Updated at:start': CTX.nowIso, 'date:Updated at:is_datetime': 1 });
+  for (const [where, tool] of [[null, 'Other'], ['Cursor', 'Cursor'], ['the runner', 'Other']]) {
+    const s2 = change('Audit the spacing tokens', (x) => { x.state = 'flight'; x.flightBy = 'you'; x.startedIn = where; }).ops.find((o) => o.input.parent?.data_source_id === 'se-ds');
+    assert.equal(s2.input.pages[0].properties.Tool, tool, 'a tool the page was not told, or the record does not list, is Other');
+  }
   const undo = toWrites(clone(D.items).map((x) => (x.id === t.id ? t : x)), clone(D.items), { ...CTX, session: () => 'session-page' });
   assert.deepEqual([undo[1].input.page_id, undo[1].input.properties.State], ['session-page', 'Failed']);
 });

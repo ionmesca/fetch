@@ -133,7 +133,7 @@ check('the desktop: the N key, the add row as it is typed, what one Enter sends'
 check('a save Notion refuses: not shown as saved, then Retry adds it once', async () => {
   const { q, c } = await fresh();
   const T = 'Book the invented venue';
-  await q.evaluate(() => { window.__notionFail = { tool: 'notion-create-pages', code: 'upstream_error' }; });
+  await q.evaluate(() => { window.__notionFail = { tool: 'notion-create-pages', code: 'tool_error' }; });
   const from = await mark(q);
   await q.keyboard.press('n'); await pass(q, 150);
   await q.keyboard.type(`${T} on Mon`); await pass(q, 150); await q.keyboard.press('Enter');
@@ -230,6 +230,74 @@ check('desktop dark: Quick action in the dark theme', async () => {
   await q.keyboard.press('n'); await q.keyboard.type('Send the invented deck by Friday'); await pass(q, 200);
   say('desktop dark: Quick action opens in the dark theme, the add row first', (await open(q)) && (await q.evaluate(() => document.documentElement.dataset.theme)) === 'dark' && (await list(q))[0]?.value?.startsWith('add:'));
   await shot(q, 'desktop-dark');
+  await c.close();
+});
+/* while Notion is making the row: what the page alone holds (on today, a walk) follows the to-do to its own id, and what
+   would be written to the row (a suggested time kept, a drag) waits for it */
+const slow = (q) => q.evaluate(() => { window.__notionDelay = { 'notion-create-pages': 9000 }; });
+const addSlow = async (q, words) => { await slow(q); await q.keyboard.press('n'); await pass(q, 200); await q.keyboard.type(words); await pass(q, 150); await q.keyboard.press('Enter'); await pass(q, 400); };
+const landed = (q) => until(q, async () => (await toasts(q)).some((t) => t.includes('Saved to Notion')), 60e3);
+check('while a to-do is being added: today, a walk and Keep', async () => {
+  let { q, c } = await fresh();
+  await addSlow(q, 'Make the invented poster');
+  say('adding by key leaves the keyboard on the new to-do’s title', (await q.evaluate(() => document.activeElement?.id)) === 'card-title', await q.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)));
+  await q.locator('#card [data-do="onToday"], .row[aria-current] [data-do="onToday"]').first().click(); await pass(q, 300);
+  const before = (await landed(q), await rowsNamed(q, 'Make the invented poster'));
+  say('put on today while it is being added, it is still on today once saved', before.length === 1 && !before[0].adding && await q.evaluate((id) => !!document.querySelector(`[data-do="offToday"][data-id="${id}"]`), before[0].id), JSON.stringify(before));
+  await c.close();
+  ({ q, c } = await fresh());
+  await addSlow(q, 'Walk the invented dog');
+  await q.locator('#card [data-do="onToday"], .row[aria-current] [data-do="onToday"]').first().click(); await pass(q, 300);
+  await q.keyboard.press('Escape'); await pass(q, 200);
+  const key = await q.evaluate(() => { const row = [...document.querySelectorAll('.row')].find((r) => /Walk the invented dog/.test(r.textContent)); return row.closest('.band')?.querySelector('[data-do="walkband"]')?.dataset.arg; });
+  await q.evaluate((k) => document.querySelector(`[data-do="walkband"][data-arg="${CSS.escape(k)}"]`).click(), key); await pass(q, 400);
+  const size = () => q.evaluate(() => document.querySelectorAll('.walk [data-do="jump"]').length), n = await size();
+  await landed(q);
+  say('a walk begun while it is being added keeps it once saved', n > 0 && (await size()) === n && /Walk the invented dog/.test(await q.locator('.walk').innerText()), `${n} then ${await size()}`);
+  await c.close();
+  ({ q, c } = await fresh());
+  await q.keyboard.press('2'); await pass(q, 400);
+  const keep = () => q.evaluate(() => document.querySelector('[data-do="keep"]')?.textContent.trim() || ''), had = await keep();
+  await addSlow(q, 'Draw the invented map today');
+  const id = (await itemsNamed(q, 'Draw the invented map'))[0]?.id || await q.evaluate(() => document.querySelector('#card [data-snooze-for]')?.dataset.snoozeFor);
+  say('Plan ahead: a to-do being added is not counted by Keep and cannot be dragged', (await keep()) === had && !(await q.evaluate((id) => !!document.querySelector(`[data-drag="${CSS.escape(id)}"], [data-grip="${CSS.escape(id)}"]`), id)), `${had} then ${await keep()}`);
+  await landed(q);
+  say('… and once saved it can be', await q.evaluate(() => [...document.querySelectorAll('[data-drag]')].some((el) => /Draw the invented map/.test(el.textContent))));
+  await c.close();
+});
+check('the phone: + keeps the line already typed, a long title fits, and the keyboard over a sheet', async () => {
+  const { q, c } = await fresh({ viewport: { width: 320, height: 568 }, touch: true });
+  await q.locator('.tray-search').tap(); await pass(q, 400);
+  await q.locator('#cmdk-input').fill('Audit the invented tokens'); await pass(q, 250);
+  await q.locator('.tray-add').tap(); await pass(q, 300);
+  const first = (await list(q))[0];
+  say('+ pressed over a line already typed keeps it, adding it first', (await q.locator('#cmdk-input').inputValue()) === 'Audit the invented tokens' && first?.value === 'add:Audit the invented tokens' && first.lit && await open(q), JSON.stringify(first));
+  await slow(q);
+  await q.locator('#cmdk-input').fill(`Review ${'the invented quarterly plan '.repeat(40)}`); await pass(q, 250);
+  await q.locator('#command ui-command-item[value^="add:"]').tap(); await pass(q, 700);
+  const said = await q.evaluate(() => { const r = document.querySelector('ui-toast').getBoundingClientRect(); return { top: r.top, height: r.height, text: document.querySelector('ui-toast').textContent.trim().length }; });
+  say('a very long title is cut in the message that it is being added, which stays on the screen', said.top >= 0 && said.height < 120, JSON.stringify(said));
+  await landed(q);
+  // a keyboard on a phone's width: Quick action over the sheet takes the keys, and Tab reaches the draft
+  await q.keyboard.press('n'); await pass(q, 300); await q.keyboard.type('Over the sheet'); await pass(q, 200);
+  say('N over an open sheet: Quick action takes what is typed', (await q.locator('#cmdk-input').inputValue()) === 'Over the sheet' && !(await q.evaluate(() => !!document.getElementById('cmdk').closest('[inert]'))));
+  await shut(q); await pass(q, 300); await q.keyboard.press('Escape'); await pass(q, 800);
+  const msg = (await data(q)).items.find((t) => t.start?.kind === 'message' && t.start.prep);
+  await q.evaluate((id) => document.querySelector(`.row-t[data-id="${id}"]`).click(), msg.id); await pass(q, 700);
+  const met = [];
+  for (let i = 0; i < 24; i++) { await q.keyboard.press('Tab'); met.push(await q.evaluate(() => document.activeElement?.className || document.activeElement?.tagName)); }
+  say('Tab in a phone’s sheet reaches the draft', met.some((x) => /draft-t/.test(x)), met.join(' '));
+  await c.close();
+});
+check('Undo by key puts the keyboard back on the to-do', async () => {
+  const { q, c } = await fresh();
+  for (const view of ['1', '2']) {
+    await q.keyboard.press(view); await pass(q, 400);
+    const id = await q.evaluate(() => { const b = document.querySelector('#view :is(.row,.blk,.poolrow) button.st'); b.focus(); return b.dataset.id; });
+    await q.keyboard.press('Space'); await pass(q, 400);
+    await q.keyboard.press('Control+z'); await pass(q, 500);
+    say(`view ${view}: ticked by key, then undone by key, focus is on its title again`, await q.evaluate((id) => document.activeElement?.dataset.id === id, id), await q.evaluate(() => document.activeElement?.outerHTML.slice(0, 120)));
+  }
   await c.close();
 });
 await run();

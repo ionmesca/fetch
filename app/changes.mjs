@@ -27,7 +27,7 @@
  * an Undo never reaches back past the line it is on (a message sent and since answered stays sent). */
 export function remember(x) {
   if (x.was && (x.acted || x.snz || x.done || x.gone)) return;
-  x.was = { state: x.state, waitingOn: x.waitingOn, waitingSince: x.waitingSince, start: x.start, ready: x.ready, day: x.day, slot: x.slot, flightBy: x.flightBy ?? null };
+  x.was = { state: x.state, waitingOn: x.waitingOn, waitingSince: x.waitingSince, start: x.start, ready: x.ready, day: x.day, slot: x.slot, flightBy: x.flightBy ?? null, startedIn: x.startedIn ?? null };
 }
 export function done(x, at = Date.now()) { x.done = 'Done'; x.doneAt = at; }
 export function notMine(x) { x.gone = true; }
@@ -36,7 +36,8 @@ export function sent(x, at = new Date().toISOString()) {
   const s = x.start;
   x.state = 'waiting'; x.waitingOn = s.to; x.waitingSince = at; x.acted = `Sent · waiting on ${s.to}`; x.start = { kind: 'do', label: 'Waiting for', text: `${s.to} to answer`, act: 'They replied' };
 }
-export function started(x) { x.state = 'flight'; x.flightBy = 'you'; x.acted = 'Started · in flight'; }
+/** `where`: the tool it was started in, when the page knows (it opened it, or the brief names it). */
+export function started(x, where = null) { x.state = 'flight'; x.flightBy = 'you'; x.startedIn = where; x.acted = 'Started · in flight'; }
 /** A state from the menu wakes the to-do and drops its line; only Waiting keeps whom it waits on, from now. */
 export function setState(x, state, at = new Date().toISOString()) {
   if (x.start.ask) mine(x); // choosing an open state answers “Is this yours?” too

@@ -253,6 +253,8 @@ const linksOf = rows => rows.map(line => {
 const KID_STATE = { todo: 'todo', flight: 'flight', waiting: 'waiting', done: 'done' };
 /** A session's State (notion-schema.md, Sessions) as the mark the page has for it: running, it needs you, finished;
  * one that failed is open again. */
+/** The tools a session can name (Sessions' Tool, notion-setup.md); any other, or one not known, is Other. */
+const TOOLS = ['Claude Code', 'Claude', 'Cursor'];
 const RUN_STATE = { started: 'flight', running: 'flight', 'needs you': 'waiting', finished: 'done', failed: 'todo' };
 /** The pull requests a to-do shipped: its Related work lines of kind `pr` that are done and have a link. */
 const shippedOf = (rows) => relatedOf(rows).filter((k) => k.kind === 'pr' && k.state === 'done' && k.url).map(({ label, url }) => ({ label, url }));
@@ -454,7 +456,7 @@ export function toPage(raw, opts = {}) {
       seen: t.created ? keyOf(t.created) : null, origin: t.origin ? t.origin.toLowerCase() : null, source: t.source ? t.source.split(/[ :(]/)[0].toLowerCase() : null,
       notion: https(t.url), kids: kidsOf(t), trail: trail.map(({ at: _, ...x }) => x),
       // every session in the order it was last updated, as the record holds it: the detail shows the newest as it stands
-      runs: runs.filter(kept).map((s) => ({ label: s.label, logo: logoOf(s.tool) || 'claude-code', tool: s.tool || 'Claude Code', state: String(s.state || 'started').toLowerCase(), by: /^person$/i.test(s.by || '') ? 'you' : 'runner', when: stamp(s.updated), result: s.result, url: s.link })),
+      runs: runs.filter(kept).map((s) => ({ label: s.label, logo: logoOf(s.tool) || (s.tool ? null : 'claude-code'), tool: /^other$/i.test(s.tool || '') ? 'An agent' : s.tool || 'Claude Code', state: String(s.state || 'started').toLowerCase(), by: /^person$/i.test(s.by || '') ? 'you' : 'runner', when: stamp(s.updated), result: s.result, url: s.link })),
       ...(meet ? { meet: { title: meet.title, day: keyOf(meet.start), s: hasTime(meet.start) ? minOfDay(meet.start) : null, e: meet.end && hasTime(meet.end) && keyOf(meet.end) === keyOf(meet.start) ? minOfDay(meet.end) : null, url: meet.link } } : {}),
       ...(t.outcome ? { outcome: t.outcome } : {}), ...(CLOSED.has(t.status ? STATE_OF[t.status.toLowerCase()] : '') && t.doneAt ? { closedAt: stamp(t.doneAt) } : {}),
       ...(/^manual$/i.test(t.source || '') && t.created ? { typed: { at: t.created, when: stamp(t.created) } } : {}), // the person added it, and when
@@ -669,7 +671,7 @@ export function toWrites(before, after, ctx) {
     // the brief it started from is used; a prep or decision sheet stays ready to read
     const brief = a.start?.kind !== 'message' && (a.start?.sheet ?? 'brief') === 'brief' ? a.start?.prep : null;
     if (a.flightBy && !b.flightBy) {
-      own.push({ tool: 'notion-create-pages', todo: a.id, key: `session:${a.id}`, input: { parent: { data_source_id: ctx.ds.sessions }, pages: [{ properties: { Label: a.title, 'Action ID': `page-${ctx.uid()}`, 'To-do': [page], Tool: 'Claude Code', State: 'Started', 'Started by': 'Person', ...dates({ 'Updated at': nowIso }) } }], allow_async: false } });
+      own.push({ tool: 'notion-create-pages', todo: a.id, key: `session:${a.id}`, input: { parent: { data_source_id: ctx.ds.sessions }, pages: [{ properties: { Label: a.title, 'Action ID': `page-${ctx.uid()}`, 'To-do': [page], Tool: TOOLS.includes(a.startedIn) ? a.startedIn : 'Other', State: 'Started', 'Started by': 'Person', ...dates({ 'Updated at': nowIso }) } }], allow_async: false } });
       if (brief) own.push({ ...when(update(brief, { State: 'Used', ...dates({ 'Used at': nowIso }) }, a.id, [], P), { State: 'Ready' }), ...(b.start?.copy != null ? { copied: b.start.copy, copyOf: 'brief' } : {}) });
       what.push('Marked started');
     } else if (b.flightBy && !a.flightBy) {

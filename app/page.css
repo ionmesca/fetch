@@ -1548,7 +1548,9 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .bands .row{align-items:center;gap:var(--ls-space-s);min-block-size:var(--bar);padding:var(--ls-space-xs) var(--ls-space-m);border-radius:0}
   :is(.state-tools,.poolrow,.blk) button.st::before{inset:calc(-1 * var(--ls-space-s))}
   :is(.state-tools,.poolrow) button.st::before{inset-inline-end:calc(-1 * var(--ls-space-xs))}
-  .blk button.st::before{inset-inline:calc(-1 * var(--ls-space-xs)) calc(-1 * var(--ls-space-xxs))}
+  /* on the grid, the block's start for its whole height (the block cuts what is past it) */
+  .blk:has(>button.st){gap:var(--ls-space-s)}
+  .blk button.st::before{inset-block:calc(-1 * var(--h) * var(--hrs));inset-inline:calc(-1 * var(--ls-space-xs)) calc(-1 * var(--ls-space-s))}
   .bands .row button.st::before{inset:calc(-1 * var(--ls-space-m))}
   .row .row-a,.row-acts,.kb,.row-m:empty,.row-due:empty{display:none}
   .row-due{inline-size:auto}

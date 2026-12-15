@@ -101,6 +101,7 @@
 // and a write that answers late, after the page has read it as missing, can still land.
 import { blocked } from '../changes.mjs';
 import { at, todayKey } from '../days.mjs';
+import { clip } from '../text.mjs';
 import { VIA, draftCall, draftNames, routeOf } from './send.mjs';
 import { zoneOf, blockCall, eventOf, acceptsBlock, matchesBlock } from './calendar.mjs';
 import { STATUS, actionQuery, addTodo, clearWake, editText, dsId, https, inputOf, iso, keyQuery, list, lostLink, mendLinks, multi, pageId, queries, rowQuery, statusOf, textOf, toPage, toWrites } from './shape.mjs';
@@ -129,8 +130,8 @@ const SETTLE = { update: 30e3 };
 // permission. A to-do is then added again only if the person says so; a session or a line, on Retry (two sessions with
 // one Action ID are shown as one). AGAIN: how often the page looks until then.
 const LOOK = 90e3, LAND = 130e3, AGAIN = 30e3;
-// The errors that say a call did not run, or ran and failed. Any other that comes after the page stopped waiting (the
-// runtime's own time limit comes as `upstream_error`) says nothing of whether the write landed.
+// The errors that say a call did not run, or ran and failed. Any other (a lost connection, or the runtime's own time
+// limit, comes as `upstream_error`) says nothing of whether the write landed, however soon it comes.
 const SAID = ['tool_error', 'needs_reauth', 'approval_required', 'consent_required', 'server_not_connected', 'server_not_found', 'selection_required', 'not_in_manifest', 'blocked_by_policy', 'bad_request'];
 const SHOW = 15e3; // how often a cancel waits for a session the page created to show in Notion's reads
 const MADE = { check: 3 * 60e3, drop: 15 * 60e3 }; // a row the page created and no read has returned: read it by id; let it go
@@ -509,11 +510,16 @@ const ctx = () => ({
 });
 /** Every Notion id in a value, in order. */
 const idsIn = (v) => [...String(JSON.stringify(v) ?? '').matchAll(/(?<![0-9a-f])(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{32})(?![0-9a-f])/gi)].map((m) => pageId(m[0]));
-/** The id of the row the connector just created from `input`, wherever its answer puts it: the first that is not one the
- * page sent (the data source, the row's key, a to-do it is for). Null: the answer names no page, so it proves nothing. */
+/** The id of the row the connector just created from `input`: the page its answer gives (`pages`, or the page itself),
+ * by that page's own `id` or `url`. Null: the answer gives no page, or one the page itself sent (the data source, a
+ * to-do it is for), so it proves nothing. No other id in an answer is read: a request or a parent has one too. */
 function createdId(res, input) {
-  const p = payloadOf(res), sent = idsIn(input);
-  return idsIn(Array.isArray(p.pages) ? p.pages : p).find((id) => !sent.includes(id)) || null;
+  let p = payloadOf(res);
+  if (res?.payload == null && typeof res?.content?.[0]?.text === 'string') { try { p = JSON.parse(res.content[0].text) || {}; } catch { p = {}; } }
+  const pages = Array.isArray(p.pages) ? p.pages : [p.page ?? (p.object === 'page' ? p : null)];
+  if (pages.length !== 1) return null;
+  const [made] = pages, id = pageId(made?.id) || pageId(made?.url);
+  return id && !idsIn(input).includes(id) ? id : null;
 }
 /** A row as Notion's SQL returns it, from the properties a write sent: relations and multi-selects are JSON text. */
 const asRow = (id, props) => ({ url: `https://www.notion.so/${id}`, ...Object.fromEntries(Object.entries(props).map(([k, v]) => [k, Array.isArray(v) ? JSON.stringify(v) : v])) });
@@ -695,7 +701,7 @@ async function drive(u) {
       if (t && !createdId(res, input)) throw Object.assign(new Error('Notion’s answer named no page'), { code: 'timeout', uncertain: true });
     } catch (e) {
       console.warn('Today: save failed', p.op.tool, e?.code, e?.message);
-      if (t && !e?.uncertain) t.over = Date.now();
+      if (t && SAID.includes(e?.code)) t.over = Date.now();
       Object.assign(p, { state: 'sent', at: Date.now(), late: !!e?.uncertain });
       return halt(u, e);
     }
@@ -835,7 +841,7 @@ const missingCalendarLink = u => u.calendarLink && u.parts.some(p => p.op.main &
 /** A part failed: the change stops, and the page checks what Notion holds. */
 function halt(u, e) {
   u.err = e; u.phase = 'checking';
-  if (!missingCalendarLink(u)) app.status({ kind: 'note', id: say(u), title: u.fresh ? `Notion did not answer when “${u.item.title}” was added. Checking whether Notion took it…` : looking(u) ? 'Notion did not answer for all of this change. Checking whether Notion took it…' : 'Notion did not take all of this change. Checking what it holds…' });
+  if (!missingCalendarLink(u)) app.status({ kind: 'note', id: say(u), title: u.fresh ? `Notion did not answer when “${clip(u.item.title, 60)}” was added. Checking whether Notion took it…` : looking(u) ? 'Notion did not answer for all of this change. Checking whether Notion took it…' : 'Notion did not take all of this change. Checking what it holds…' });
   // a to-do being added is looked for until it can be told; of any other change the page shows what Notion holds after one look
   if (u.fresh) seek(u, () => (u.parts[0].state === 'done' ? saved(u) : unfinished(u)));
   else settle(u, async () => { if (await check(u)) await saved(u); else unfinished(u); });
@@ -849,7 +855,7 @@ function unknown(u, p, e) {
 /** What is said of a to-do being added that Notion does not show: not there, not known, or (never answered) the person's
  * to decide. */
 function notAdded(u) {
-  const [p] = u.parts, name = `“${u.item.title}”`;
+  const [p] = u.parts, name = `“${clip(u.item.title, 60)}”`;
   if (!absent(p)) return { title: `The page could not check whether ${name} is in Notion. Retry checks again.`, retry: () => retry(u) };
   if (refused(p)) return { title: `${name} is not in Notion: ${trouble(u.err).title.toLowerCase()}. Retry adds it.`, retry: () => retry(u) };
   return { title: `${name} is not in Notion yet, but it may still arrive. If you add it again, it could be there twice.`, label: 'Add again', retry: () => retry(u, true) };

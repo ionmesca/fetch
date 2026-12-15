@@ -4,6 +4,7 @@
 //   webUrl(u)       an address the page may open (http or https), or null
 //   bareUrl(found)  an address found in running words, without the sentence's own full stop or bracket
 //   shortUrl(u)     a bare address short enough to read
+//   clip(s, max)    words cut to a length, never inside a character the reader sees as one
 // Pure (no DOM); test/text.test.mjs checks them in Node. (The trail helpers moved from the first version's
 // src/lists.mjs; the rest of that module served the first version only and stayed behind.)
 import { dIdx, dayLabel, hasTime, keyOf, now, todayKey } from './days.mjs';
@@ -81,4 +82,12 @@ export function briefOf(text) {
     }
     return { head, body };
   });
+}
+/** The first `max` characters of some words, with … when there were more. A character is one the reader sees: an emoji
+ * joined from several is kept or left out whole. */
+const LETTERS = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+export function clip(s, max) {
+  let out = '', n = 0;
+  for (const { segment } of LETTERS.segment(String(s))) { if (n++ === max) return `${out.trimEnd()}…`; out += segment; }
+  return out;
 }

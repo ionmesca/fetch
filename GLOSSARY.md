@@ -530,7 +530,8 @@ activity opening the **events** between them.
 _Avoid_: trail, timeline, history
 
 **Start in agent**:
-The **detail**'s action that copies a **to-do** for an agent when no **brief** is ready, then marks it started.
+The **detail**'s action that opens a new Claude Code session with a **to-do**, or its **brief**, typed in for the person to
+send, and marks it started. **Copy prompt**, beside it, copies the same words for any other agent.
 _Avoid_: hand off, launch, Claude Code (the button wears the Claude mark)
 
 **List controls**:

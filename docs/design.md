@@ -150,7 +150,8 @@ with a hint ("like “Send the deck by Friday”"), and it stays first as the li
   the next one. Days count from today in the person's time zone (the config's).
 - A line with only a day adds nothing: its add row is off and says what to add.
 - Enter on the add row saves it as one new to-do (Not started, Self-started, Source Manual, its days locked as the
-  person's). Quick action closes, and the to-do shows at once, opened beside the list (on a phone, in its sheet),
+  person's). While Notion makes its row it can be put on today and walked through; what would be written to the row (a
+  suggested time kept, a drag, a tick) waits. Quick action closes, and the to-do shows at once, opened beside the list (on a phone, in its sheet),
   "Adding to Notion…" on its row, and the toast says "Saved to Notion" only once Notion holds it. Until then nothing
   else can be done to it, and the page says why.
 - Added from Plan ahead, it opens there, on the right as any to-do does (on a phone, in the same sheet). From anywhere
@@ -284,12 +285,14 @@ reads top to bottom as the story so far (the Briefing, chosen on 12 Dec 2026 fro
 - **A bar at its foot:** Snooze (Wake now on a snoozed one), Start in agent with the Claude mark, Copy prompt beside it, and Mark done at its end; on a maybe, Not mine and It's mine; on a
   closed one, Put back.
 
-**Start in agent** opens a new Claude Code session with the to-do typed in: its title, next step, the ask and the last two
-messages, links and its page in Notion. Claude sends nothing until the person does. The to-do is in flight from the press, with Undo. The
-page cannot know who has Claude Code, so **Copy prompt** is always beside it, with the same words whole, for any agent. An
-address over 2,000 characters does not open in every browser: a long to-do ends at the last paragraph that fits and says
-where the rest is. Its words travel in that address, so they are in the browser's history too. A brief offers Start in
-agent beside Copy brief. Every way out of the page is a pressed link: a window opened by script is refused in most viewers.
+**Start in agent** opens a new Claude Code session with the to-do typed in: one line that asks the agent to check before it
+sends anything, then the title, next step, the ask and the last two messages (each quoted, as background), links and its page in
+Notion. Claude sends nothing until the person does. The to-do is in flight once the page is seen to give way to Claude, with Undo.
+A page that stays in view may have opened nothing, so it marks nothing and offers Mark started. The page cannot know who has
+Claude Code, so **Copy prompt** is always beside it, with the same words whole, for any agent, and the draft of a message,
+said to be unsent. An address over 2,000 characters does not open in every browser: a long to-do ends at the last paragraph
+that fits and says where the rest is. Its words travel in that address, so they are in the browser's history too, and a draft is
+left out of it. A brief offers Start in agent beside Copy brief. Every way out of the page is a pressed link: a window opened by script is refused in most viewers.
 
 Only what the record holds is shown: nothing is summarised or previewed. `node checks/detail-shots.mjs` (`--dark`,
 `--phone`) pictures every kind in `shots/detail/`, with a contact sheet of each set.

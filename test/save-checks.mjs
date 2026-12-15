@@ -1194,6 +1194,17 @@ for (const [what, plan, want] of [
   const r = await lateAdd((w) => (w === 1 ? { answers: 100, with: { payload: { parent: { data_source_id: dsOf('todos').slice('collection://'.length) } } } } : undefined), { press: false });
   ok('Adding a to-do, an answer with the data source’s id alone: that is no page, so never Saved', r.honest && !r.saved && r.rows === 0, lateWhy(r));
 }
+for (const [what, payload] of [
+  ['a request id alone', { request_id: '12345678-9999-4444-8444-555555555555' }],
+  ['a page with no id of its own, under its parent', { object: 'page', parent: { database_id: '12345678-9999-4444-8444-555555555555' } }],
+]) { // an id in an answer is the new page's only where the answer gives a page
+  const r = await lateAdd((w) => (w === 1 ? { answers: 100, with: { payload } } : undefined), { press: false });
+  ok(`Adding a to-do, an answer with ${what}: that is no page, so never Saved`, r.honest && !r.saved && r.rows === 0, lateWhy(r));
+}
+{ // a lost connection is no refusal, however soon it comes: the row may still land
+  const r = await lateAdd((w) => (w === 1 ? { lands: 50e3, answers: 100, error: 'upstream_error' } : undefined));
+  ok('Adding a to-do, the connection lost at once and the row landing 50 s later, Retry pressed the moment it is offered: one create, one row, then Saved', r.once && r.sent === 1, lateWhy(r));
+}
 { // the page gave up and left the choice to the person, who chose nothing; then the answer came
   const r = await lateAdd((w) => (w === 1 ? { lands: 5.5 * MIN, answers: 5.5 * MIN + 1000 } : undefined), { press: false });
   ok('Adding a to-do, answered after the page gave up: the late answer settles it, Saved and on screen under its own id, with one create', r.once && r.sent === 1 && r.said.some((x) => x.s.kind === 'error' && x.at < 5 * MIN), lateWhy(r));
