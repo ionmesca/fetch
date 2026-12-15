@@ -37,5 +37,6 @@ Confirm Linear teams and assignee, GitHub username and repositories, or work Gma
 ## Other tools
 
 For each other chosen connector, inspect the available read tools, agree on scope and run a test read.
-Set `sources.other` entries with `name`, `kind` (chat, calendar, mail, tickets, code, notes or other),
-`scope` and a brief read-only `read` instruction using the actual tools. Include the name in Phase 2's options.
+Set `sources.other` entries with `name`, `enabled: true`, a `summary` of a few words for the page (such as
+"Your pending tasks"), `kind` (chat, calendar, mail, tickets, code, notes or other), `scope` and a brief read-only
+`read` instruction using the actual tools. Include the name in Phase 2's options.

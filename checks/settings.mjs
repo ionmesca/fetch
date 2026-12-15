@@ -85,7 +85,7 @@ check('the Settings view: opened, changed, saved to the hub, undone, refused and
   await page.locator('[data-set-switch="sources.github.enabled"]').click();
   say('the switch is saved', await savedWithin('sources', 30e3));
   say('the hub has GitHub on, its comment untouched', /github:\n\s+enabled: true\n/.test(await hubMd()) && (await hubMd()).includes('enabled: false                      # Leave false unless'));
-  say('a source not set up cannot be turned on', await page.locator('[data-set-switch="sources.transcripts.enabled"][disabled]').count() === 1);
+  say('a source not set up cannot be turned on', await page.locator('[data-set-switch="sources.personal_sheet.enabled"][disabled]').count() === 1);
 
   /* 6. a write Notion refuses: not saved, told so, Retry saves it */
   await page.evaluate(() => { window.__notionFail = { tool: 'notion-update-page', code: 'upstream_error' }; });
@@ -112,6 +112,40 @@ check('the Settings view: opened, changed, saved to the hub, undone, refused and
   say('⌘K opens Settings', await page.locator('#view h1').textContent() === 'Settings');
   await page.locator('.sg-fold ui-collapsible-trigger button').first().click(); await w();
   say('a fold opens', await page.locator('.sg-fold ui-collapsible-panel').count() === 1);
+  say('nothing logged an error', !errs.length, errs.join(' | '));
+  await ctx.close();
+});
+
+/* every source alike: another connected tool (sources.other) is a row with a short line and a switch, saved as one line */
+check('another connected tool: a row like any source, switched off and back with Undo, one line in the hub', async () => {
+  const { ctx, errs, page: p } = await open({ viewport: { width: 1440, height: 900 } }); // its own page: the helpers above work on the first case's
+  const hub = () => p.evaluate(() => window.__notionHub.md), at = () => p.evaluate(() => window.__notionCalls.length);
+  const saidHere = () => p.locator('section[aria-labelledby="set-h-sources"] .sg-say').textContent().catch(() => '');
+  const saved = async () => { for (let t = 0; t < 30e3; t += 500) { await p.clock.runFor(500); await pass(p, 30); if (/Saved in Notion/.test(await saidHere())) return true; } return false; };
+  await p.evaluate(() => { window.__notionHubLag = 3e3; });
+  await p.locator('.nav-i[data-arg=settings]').click(); await pass(p, 600);
+  const rowText = (id) => p.locator(`[data-row="${id}"]`).innerText();
+  const figma = p.locator('[data-row="other-Figma"]'), board = p.locator('[data-row="other-Hiring board"]');
+  say('each other tool has a switch, on when its entry has no enabled', await figma.locator('ui-switch[data-set-match="Figma"]').count() === 1 && await board.locator('ui-switch[data-set-match="Hiring board"]').count() === 1 && await figma.locator('ui-switch[default-checked]').count() === 1);
+  const words = `${await rowText('other-Figma')}\n${await rowText('other-Hiring board')}`, all = await p.locator('section[aria-labelledby="set-h-sources"]').innerText();
+  say('no "Always read", and no kind', !/Always read/.test(all) && !/\bother\b|\btickets\b|\bnotes\b|·/.test(words), words);
+  say('the summary is the line', (await rowText('other-Hiring board')).includes('Your pending reviews') && !(await rowText('other-Hiring board')).includes('scorecards'));
+  const clamp = await figma.locator('.sg-what').evaluate((e) => ({ one: e.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(e).lineHeight), cut: e.scrollWidth > e.clientWidth, title: e.title }));
+  say('with no summary, the scope on one line, the whole of it on hover', clamp.one && clamp.cut && /newest first$/.test(clamp.title), JSON.stringify(clamp));
+  say('meeting notes say where they come from in words', (await rowText('src-transcripts')).includes('Notion AI meeting notes') && !(await rowText('src-transcripts')).includes('_'));
+
+  const was = await hub(), from = await at();
+  await board.locator('ui-switch').click();
+  say('switching it off is saved', await saved());
+  const sent = await p.evaluate((n) => window.__notionCalls.slice(n).filter((c) => c.tool === 'notion-update-page'), from), now = await hub();
+  const want = was.replace('      enabled: true                     # Written by set-up', '      enabled: false                    # Written by set-up');
+  say('one exact text edit: that entry’s enabled, nothing else', sent.length === 1 && want !== was && now === want, JSON.stringify(sent.map((c) => c.input.content_updates)));
+  say('the long scope and read text stay as they were', now.includes("candidates waiting on Robin's decision") && now.includes('Read comments since `since`.'));
+  say('the switch shows it off', await board.locator('ui-switch[default-checked]').count() === 0);
+  await p.evaluate(() => [...document.querySelectorAll('ui-toast button')].filter((b) => /Undo/.test(b.textContent)).at(-1)?.click());
+  say('Undo saved', await saved());
+  say('Undo puts back every byte of the hub', (await hub()) === was);
+  say('the switch shows it on again', await board.locator('ui-switch[default-checked]').count() === 1);
   say('nothing logged an error', !errs.length, errs.join(' | '));
   await ctx.close();
 });

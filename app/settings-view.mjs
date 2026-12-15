@@ -7,6 +7,10 @@ import { OPTIONS, SOURCES, hoursOf, hoursText } from './record/settings.mjs';
 
 const H = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const NEXT = 'The next run uses it.';
+/** Where meeting notes come from (sources.transcripts.kind), in words: the kinds the template names, else the value
+ * with its underscores as spaces; nothing for none. */
+const NOTES = { notion_ai_meeting_notes: 'Notion AI meeting notes', notion_database: 'A Notion database', google_drive: 'Google Drive' };
+export const notesFrom = (kind) => (!kind || kind === 'none' ? '' : NOTES[kind] || String(kind).replace(/_/g, ' '));
 /** The words for where a save stands, under its group. */
 function line(st) {
   if (!st) return '';
@@ -33,7 +37,7 @@ export function settingsHTML(st, h) {
   const editing = (key) => st.edit === key;
   const form = (key, fields, { remove = '' } = {}) => `<div class="sg-f" data-form="${H(key)}">${fields}<div class="sg-fa"><button type="button" class="k-button" data-variant="accent" data-size="s" data-do="setsave" data-arg="${H(key)}">Save</button>${ghost('Cancel', 'setcancel', key)}${remove}</div></div>`;
   const val = (v) => (v === '' || v == null ? '<span class="soft">Not set</span>' : H(v));
-  const sw = (on, key, label, off = false) => `<ui-switch class="k-switch" data-set-switch="${H(key)}" aria-label="${H(label)}"${on ? ' default-checked' : ''}${off ? ' disabled' : ''}><ui-switch-thumb></ui-switch-thumb></ui-switch>`;
+  const sw = (on, key, label, off = false, match = null) => `<ui-switch class="k-switch" data-set-switch="${H(key)}"${match == null ? '' : ` data-set-match="${H(match)}"`} aria-label="${H(label)}"${on ? ' default-checked' : ''}${off ? ' disabled' : ''}><ui-switch-thumb></ui-switch-thumb></ui-switch>`;
   const group = (id, title, note, body) => `<section class="sg-s" aria-labelledby="set-h-${id}"${busy(id) ? ' aria-busy="true"' : ''}><div class="sg-h"><h2 id="set-h-${id}">${title}</h2><p class="soft">${note}</p></div>${body}${line(st.saves[id] && { ...st.saves[id], group: id })}</section>`;
   const fold = (id, title, note, body) => `<ui-collapsible class="sg-fold" data-set-fold="${id}"${st.open[id] ? ' default-open' : ''}><ui-collapsible-trigger><button type="button"><span class="sg-ft">${H(title)}</span><span class="soft">${H(note)}</span>${h.icon('chevron-down')}</button></ui-collapsible-trigger>${st.open[id] ? `<ui-collapsible-panel>${body}</ui-collapsible-panel>` : ''}</ui-collapsible>`;
 
@@ -48,14 +52,20 @@ export function settingsHTML(st, h) {
     row('Time zone', val(p.timezone), { note: 'Your page keeps it too, so <code>/fetch:setup</code> changes both' }),
   ].join('')}</div>`);
 
-  /* Sources: each one on or off */
+  /* Sources: every tool one row, built-in or another connected tool (sources.other): its name, one short line of
+     what is read (cut to one line; the whole of it on hover) and a switch */
+  const what = (text, more = '') => `<span class="sg-src">${text ? `<span class="sg-what" title="${H(text)}">${H(text)}</span>` : ''}${more}</span>`;
   const tools = SOURCES.filter(([k]) => src[k]).map(([k, name, ready]) => {
     const s = src[k] || {}, on = s.enabled === true, can = on || ready(s);
-    const what = k === 'slack' ? [`${(s.channels || []).length + (s.review_channels || []).length + (s.maybe_channels || []).length} channels`, s.watch_dms_and_mentions ? 'DMs and mentions' : ''].filter(Boolean).join(', ')
-      : k === 'calendar' ? s.calendar_id : k === 'linear' ? (s.team_keys || []).join(', ') : k === 'github' ? [s.username, ...(s.repos || [])].filter(Boolean).join(', ') : k === 'transcripts' ? (s.kind === 'none' ? '' : s.kind) : k === 'personal_sheet' ? s.tasks_tab : '';
-    return row(name, `<span class="sg-src">${what && !/^</.test(what) ? H(what) : ''}${can ? '' : '<span class="soft">Set it up first with <code>/fetch:setup</code></span>'}</span>`, { act: sw(on, `sources.${k}.enabled`, `Read ${name}`, !can || busy('sources')), id: `src-${k}` });
+    const reads = k === 'slack' ? [`${(s.channels || []).length + (s.review_channels || []).length + (s.maybe_channels || []).length} channels`, s.watch_dms_and_mentions ? 'DMs and mentions' : ''].filter(Boolean).join(', ')
+      : k === 'calendar' ? s.calendar_id : k === 'linear' ? (s.team_keys || []).join(', ') : k === 'github' ? [s.username, ...(s.repos || [])].filter(Boolean).join(', ') : k === 'transcripts' ? notesFrom(s.kind) : k === 'personal_sheet' ? s.tasks_tab : '';
+    return row(name, what(reads && !/^</.test(reads) ? reads : '', can ? '' : '<span class="soft">Set it up first with <code>/fetch:setup</code></span>'), { act: sw(on, `sources.${k}.enabled`, `Read ${name}`, !can || busy('sources')), id: `src-${k}` });
   });
-  const other = (src.other || []).map((x) => row(x.name || 'Another tool', `<span class="sg-src">${H([x.kind, x.scope].filter(Boolean).join(' · '))}</span>`, { note: 'Always read', id: `other-${x.name}` }));
+  // on unless it says enabled: false (an entry written before it could be switched off has no `enabled`); found by its name
+  const other = (Array.isArray(src.other) ? src.other : []).filter((x) => x && typeof x === 'object').map((x) => {
+    const name = String(x.name || 'Another tool');
+    return row(name, what(String(x.summary || x.scope || '')), { act: sw(x.enabled !== false, 'sources.other.enabled', `Read ${name}`, !x.name || busy('sources'), x.name ? String(x.name) : null), id: `other-${name}` });
+  });
   const sources = group('sources', 'Sources', 'Where Fetch looks for your work. Turn one off to stop reading it.', `<div class="sg-rows">${[...tools, ...other].join('')}</div>`);
 
   /* Options */

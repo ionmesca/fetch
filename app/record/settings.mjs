@@ -15,7 +15,9 @@
 //   { kind: 'set', path: ['options', 'prepare_drafts'], value }       one value; a key the block lacks is added
 //   { kind: 'item', path: ['projects'], match: 'Name' | null, to: {…} | 'text' | null, patch: {…} }
 //       one item of a list, found by its name (an object's `name`, or a string itself): added (match null), changed
-//       (`patch`: these fields, the rest as the block holds them; or `to`: the whole item), or removed (to null)
+//       (`patch`: these fields, the rest as the block holds them; or `to`: the whole item), or removed (to null). An
+//       item written as a group of keys (sources.other's) takes `patch` only, on its own lines; a field `undefined`
+//       takes its key away
 
 /* ---------- the block on the hub page ---------- */
 const FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*([\w-]*)[^\n]*$/;
@@ -270,6 +272,10 @@ function itemAt(text, op) {
     to = { ...obj, ...op.patch };
     if (same(obj, to)) return { text };
   }
+  if (op.patch && n.t === 'list' && n.items[at].node.t === 'map') { // an item written as a group: only its own lines change
+    if ('name' in op.patch && op.patch.name !== nameOf(items[at])) return moot('a group is found by its name');
+    return patchGroup(text, op.path, at, op.patch);
+  }
   const name = nameOf(to), twin = to == null ? -1 : items.findIndex((x, i) => i !== at && nameOf(x) === name);
   if (op.match != null && at < 0) {
     if (to == null) return { text }; // already gone
@@ -279,6 +285,28 @@ function itemAt(text, op) {
   if (twin >= 0) return twin >= 0 && at < 0 && same(items[twin], to) ? { text } : moot('taken');
   const next = to == null ? items.filter((_, i) => i !== at) : at < 0 ? [...items, to] : items.map((x, i) => (i === at ? to : x));
   return listAt(text, op.path, next);
+}
+
+/** The item `at` of the block list at `path`, a group of keys (`- name: …` with keys under it), with each field of
+ * `patch` set on its own line: a key it lacks goes just under its first line, and a field `undefined` takes its key's
+ * line away (so Undo puts back a key the group never had). Every other line of the group stays as it was. */
+function patchGroup(text, path, at, patch) {
+  let t = text;
+  for (const [k, v] of Object.entries(patch)) {
+    if (v && typeof v === 'object') return moot('not a single value');
+    const lines = t.split('\n'), item = nodeAt(parse(t), path).items[at], e = item.node.entries.find((x) => x.key === k);
+    if (e) {
+      if (e.node.t !== 'val' || (e.node.value && typeof e.node.value === 'object')) return moot('not a single value');
+      if (v === undefined) { if (e.line === item.line) return moot('its first line'); lines.splice(e.line, 1); }
+      else if (same(e.node.value, v)) continue;
+      else lines[e.line] = put(lines[e.line], e.node.from, e.node.to, fmt(v));
+    } else if (v !== undefined) {
+      const first = lines[item.line], dash = scan(first).indent, col = dash + /^-\s*/.exec(first.slice(dash))[0].length;
+      lines.splice(item.line + 1, 0, `${' '.repeat(col)}${k}: ${fmt(v)}`);
+    } else continue;
+    t = lines.join('\n');
+  }
+  return { text: t };
 }
 
 /** The block with one edit made: { text }, or { moot: why } when the edit no longer fits what it holds. */
@@ -299,7 +327,7 @@ export function inverse(text, op) {
   const items = at(op.path) || [], cur = op.match == null ? null : items.find((x) => nameOf(x) === op.match) ?? null;
   if (op.match == null) return { kind: 'item', path: op.path, match: nameOf(op.to), to: null };
   if (op.to === null) return { kind: 'item', path: op.path, match: null, to: cur };
-  if (op.patch) return { kind: 'item', path: op.path, match: op.match, patch: Object.fromEntries(Object.keys(op.patch).map((k) => [k, cur && typeof cur === 'object' ? cur[k] ?? '' : ''])) };
+  if (op.patch) return { kind: 'item', path: op.path, match: op.match, patch: Object.fromEntries(Object.keys(op.patch).map((k) => [k, cur && typeof cur === 'object' ? (k in cur ? cur[k] : undefined) : ''])) };
   return { kind: 'item', path: op.path, match: nameOf(op.to), to: cur };
 }
 

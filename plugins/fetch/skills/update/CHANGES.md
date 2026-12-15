@@ -1104,6 +1104,57 @@ Add the Text (`RICH_TEXT`) property `Area team` to the To-dos database. Existing
 ### 10-30 · page · Fetch again checks a Notion link even when only its destination changed. Meeting notes and activity can open links returned as mentions.
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
+### 10-31 · automation · Lets you switch each other connected tool (under `sources.other`) off and on, like a built-in source: one switched off is not read and is no shortfall; one without `enabled` stays on
+**Needs:** 10-14, 10-15, 10-19
+**Before:**
+````
+Read each source with `enabled: true` in **Settings**, and every entry in `sources.other`, through readers where the session allows. There are two kinds of read, and a short gap since the last run shortens only the first:
+````
+**After:**
+````
+Read each source with `enabled: true` in **Settings**, and each `sources.other` entry whose `enabled` is not `false` (an entry without `enabled` is on), through readers where the session allows. A source switched off, built-in or in `sources.other`, is not read, is no shortfall and has no part in Step 7's coverage line. There are two kinds of read, and a short gap since the last run shortens only the first:
+````
+**Before:**
+````
+- **Other sources:** follow each `sources.other` entry's `read` over its `scope`, read-only and to its last page. `kind: calendar` reads the calendar window and syncs into `Meetings` in Step 3 by the same RSVP, day-marker and focus-block rules; `kind: tickets` and `code` read changes since `since` and refresh matching ticket-list items; `kind: chat`, `mail`, `notes` and `other` read new activity since `since`. Capture permalinks, exact timestamps, canonical names and a stable `External key` (`<tool>:<id>`, such as `jira:PROJ-42`).
+````
+**After:**
+````
+- **Other sources:** follow each enabled `sources.other` entry's `read` over its `scope`, read-only and to its last page. `kind: calendar` reads the calendar window and syncs into `Meetings` in Step 3 by the same RSVP, day-marker and focus-block rules; `kind: tickets` and `code` read changes since `since` and refresh matching ticket-list items; `kind: chat`, `mail`, `notes` and `other` read new activity since `since`. Capture permalinks, exact timestamps, canonical names and a stable `External key` (`<tool>:<id>`, such as `jira:PROJ-42`).
+````
+**Before:**
+````
+**Done when:** your tally shows every read this step names for an enabled source finished this run, or its error recorded: each Slack channel by its own search, the direct messages and group direct messages, every mention search (the person's ID, each name keyword, each user group), the person's own messages with the threads they lead to, the whole calendar window, every ticket-list and thread-list item, new meeting notes, Linear, GitHub, Work Gmail, the Personal Sheet, every `sources.other` entry and any other enabled source, and the team pulse on a week's first run. A read that was planned and not made counts as not read.
+````
+**After:**
+````
+**Done when:** your tally shows every read this step names for an enabled source finished this run, or its error recorded: each Slack channel by its own search, the direct messages and group direct messages, every mention search (the person's ID, each name keyword, each user group), the person's own messages with the threads they lead to, the whole calendar window, every ticket-list and thread-list item, new meeting notes, Linear, GitHub, Work Gmail, the Personal Sheet, every enabled `sources.other` entry and any other enabled source, and the team pulse on a week's first run. A read that was planned and not made counts as not read.
+````
+**Before:**
+````
+1. **With a calendar source** (`sources.calendar` or a `calendar` entry in `sources.other`), upsert every event from Step 2 into `Meetings` by `Event ID`, each day marker with `All day = true` and each event with its `Kind` (`Focus` for a focus block, `Meeting` otherwise); a marker whose invite the person accepts is stored again as the timed meeting it is. Update changed times, `Kind`, `RSVP` and attendees, attach a matching transcript's `Notes URL`, and set `Kind` on every row in the window that lacks it, even when nothing else changed. Trash rows for events cancelled or skipped by Step 2 (working location, out-of-office), or set `RSVP = Declined` when the connector cannot trash, so they stop blocking time. Without a calendar source, skip this point and write `Meeting minutes = 0` in `Daily Roll-up`.
+````
+**After:**
+````
+1. **With a calendar source** (`sources.calendar` or an enabled `calendar` entry in `sources.other`), upsert every event from Step 2 into `Meetings` by `Event ID`, each day marker with `All day = true` and each event with its `Kind` (`Focus` for a focus block, `Meeting` otherwise); a marker whose invite the person accepts is stored again as the timed meeting it is. Update changed times, `Kind`, `RSVP` and attendees, attach a matching transcript's `Notes URL`, and set `Kind` on every row in the window that lacks it, even when nothing else changed. Trash rows for events cancelled or skipped by Step 2 (working location, out-of-office), or set `RSVP = Declined` when the connector cannot trash, so they stop blocking time. Without a calendar source, skip this point and write `Meeting minutes = 0` in `Daily Roll-up`.
+````
+**Before:**
+````
+   - `<name> <items read>` for each `sources.other` entry, such as `jira 4/4 tickets`.
+````
+**After:**
+````
+   - `<name> <items read>` for each enabled `sources.other` entry, such as `jira 4/4 tickets`.
+````
+**Before:**
+````
+**Done when:** the heartbeat row is in `Events`, its coverage line shows every enabled source read in full (with Slack on, every channel `n/n` with `+ dms + mentions + own`; with a calendar on, its days running from `today - 14 days` to `today + 28 days`; every `sources.other` entry read; and both lists `n/n` against Step 1's lengths) or names each shortfall and cause under `errors`, and the report is printed. A shortfall without a named cause means the run is not done: go back to Step 2.
+````
+**After:**
+````
+**Done when:** the heartbeat row is in `Events`, its coverage line shows every enabled source read in full (with Slack on, every channel `n/n` with `+ dms + mentions + own`; with a calendar on, its days running from `today - 14 days` to `today + 28 days`; every enabled `sources.other` entry read; and both lists `n/n` against Step 1's lengths) or names each shortfall and cause under `errors`, and the report is printed. A shortfall without a named cause means the run is not done: go back to Step 2.
+````
+
 ### 10-32 · page · Tick an active to-do in Work, Plan ahead or a group to finish it. Undo brings it back. In an opened to-do, the square, title and plan line up on the left.
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
@@ -1112,6 +1163,10 @@ Add the Text (`RICH_TEXT`) property `Area team` to the To-dos database. Existing
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ### 10-34 · page · Start in agent opens Claude Code with the to-do typed in, for you to check and send. Once Claude has opened, the to-do is In flight, with Undo; if Fetch stays in view, choose Mark started. Copy prompt gives the words to any other agent, with your unsent draft when there is one. Open in Notion now works from the menu on the web too.
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+
+### 10-35 · page · Settings shows every source the same way: each other connected tool is a row with its name, one short line of what is read and a switch, like Slack or Linear, instead of its kind and "Always read". Meeting notes says what they come from in words (such as Notion AI meeting notes)
+**Needs:** 10-24, 10-31
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ## Version 9 (draft, alpha)

@@ -2745,9 +2745,11 @@ Object.assign(SETTINGS_RUN, {
 // A source or an option turned on or off is saved as it changes; the switch shows the change at once, and what Notion
 // holds once the save is over.
 $('view').addEventListener('checkedchange', (e) => {
-  const key = e.target.closest?.('[data-set-switch]')?.dataset.setSwitch;
+  const sw = e.target.closest?.('[data-set-switch]'), key = sw?.dataset.setSwitch;
   if (!key || S.view !== 'settings') return;
-  saveSetting(GROUP_OF(key), { kind: 'set', path: key.split('.'), value: !!e.detail.value });
+  // another connected tool (sources.other) is one item of a list, found by its name: only its `enabled` changes
+  const match = sw.dataset.setMatch, path = key.split('.');
+  saveSetting(GROUP_OF(key), match == null ? { kind: 'set', path, value: !!e.detail.value } : { kind: 'item', path: path.slice(0, -1), match, patch: { [path.at(-1)]: !!e.detail.value } });
 }, true);
 // A folded group opens or closes: the page keeps it, redraws, and gives the button focus again.
 $('view').addEventListener('openchange', (e) => {

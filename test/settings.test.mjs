@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { apply, blockOf, editsOf, holds, hoursOf, hoursText, inverse, read } from '../app/record/settings.mjs';
+import { notesFrom, settingsHTML } from '../app/settings-view.mjs';
 import { hubOf } from '../host/fixtures.mjs';
 
 const TEMPLATE = readFileSync(new URL('../plugins/fetch/skills/setup/references/automation-work-template.md', import.meta.url), 'utf8');
@@ -172,4 +173,54 @@ test('every editable field round-trips on the template’s own block', () => {
     assert.ok(holds(block(out), op), op.path.join('.'));
     assert.equal(written(out, inverse(block(md), op)), md, `${op.path.join('.')} undone`);
   }
+});
+
+test('another connected tool switched off and on: only its own enabled line, Undo puts back every byte', () => {
+  const path = ['sources', 'other'], t = block(HUB.md);
+  // an entry written before it could be switched off has no `enabled`: it is on, and switching it off adds one line
+  assert.equal(read(t).sources.other[0].enabled, undefined);
+  const off = { kind: 'item', path, match: 'Figma', patch: { enabled: false } };
+  const md = written(HUB.md, off), [gone, came] = diff(HUB.md, md);
+  assert.deepEqual([gone, came], [[], ['      enabled: false']]);
+  assert.match(md, /- name: "Figma"\n {6}enabled: false\n {6}kind: "notes"\n/);
+  assert.equal(read(block(md)).sources.other[1].enabled, true, 'the other entry is untouched');
+  assert.ok(holds(block(md), off));
+  assert.equal(written(md, inverse(t, off)), HUB.md, 'Undo takes the line away again');
+  // an entry set up with `enabled: true`: that line alone changes, its comment kept in its column
+  const off2 = { kind: 'item', path, match: 'Hiring board', patch: { enabled: false } };
+  const md2 = written(HUB.md, off2), [gone2, came2] = diff(HUB.md, md2);
+  assert.deepEqual(gone2, ['      enabled: true                     # Written by set-up; false switches it off']);
+  assert.deepEqual(came2, ['      enabled: false                    # Written by set-up; false switches it off']);
+  assert.equal(written(md2, inverse(t, off2)), HUB.md);
+  // the long scope and read text are never rewritten
+  for (const x of read(t).sources.other) { assert.ok(md.includes(x.scope) && md2.includes(x.scope)); assert.ok(md.includes(x.read)); }
+  // a tool that is gone, or renamed in Notion meanwhile, is moot, never added
+  assert.ok(apply(t, { kind: 'item', path, match: 'Gone', patch: { enabled: false } }).moot);
+});
+
+test('the Sources group draws every tool alike: a name, one short line, a switch', () => {
+  const data = read(block(HUB.md)), icon = () => '';
+  const html = settingsHTML({ phase: 'ready', hub: { url: 'https://example.com', data }, saves: {}, open: {}, edit: null }, { icon, folder: icon, typeMark: icon });
+  const sources = /<section[^>]*set-h-sources[\s\S]*?<\/section>/.exec(html)[0];
+  const rowOf = (id) => new RegExp(`<div class="sg-r" data-row="${id}">[\\s\\S]*?</ui-switch></div></div>`).exec(sources)?.[0] || '';
+  const figma = rowOf('other-Figma'), board = rowOf('other-Hiring board');
+  assert.ok(figma && board, 'each other tool is a row with a switch');
+  const words = sources.replace(/<[^>]*>/g, ' ');
+  assert.doesNotMatch(words, /Always read/);
+  assert.doesNotMatch(words, /\bother\b|tickets|·/, 'no kind is shown');
+  assert.match(figma, /data-set-switch="sources\.other\.enabled" data-set-match="Figma"[^>]*default-checked/, 'no enabled means on');
+  assert.match(board, /class="sg-what" title="Your pending reviews">Your pending reviews</, 'the summary is the line');
+  assert.match(figma, /class="sg-what" title="comments on files Robin owns[^"]*newest first">/, 'with no summary, the scope, its whole text in the title');
+  const off = structuredClone(data); off.sources.other[1].enabled = false;
+  const html2 = settingsHTML({ phase: 'ready', hub: { url: 'https://example.com', data: off }, saves: {}, open: {}, edit: null }, { icon, folder: icon, typeMark: icon });
+  assert.doesNotMatch(/data-set-match="Hiring board"[^>]*>/.exec(html2)[0], /default-checked/);
+  assert.match(sources, /data-row="src-transcripts"[\s\S]*?title="Notion AI meeting notes"/);
+});
+
+test('meeting notes say where they come from in words', () => {
+  assert.equal(notesFrom('notion_ai_meeting_notes'), 'Notion AI meeting notes');
+  assert.equal(notesFrom('notion_database'), 'A Notion database');
+  assert.equal(notesFrom('google_drive'), 'Google Drive');
+  assert.equal(notesFrom('a_new_kind'), 'a new kind');
+  assert.equal(notesFrom('none'), '');
 });

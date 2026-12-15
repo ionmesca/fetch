@@ -1326,6 +1326,17 @@ for (const [what, nth, of] of [['session', 2, (h, id) => mine(h, id).length], ['
     f.disarm(); last.retry(); await f.tick(2 * MIN);
     ok(`Settings, write ${mode === 'fail' ? 'refused' : 'hung'}: Retry reads, writes, and says saved with the edit there once`, out.at(-1)?.phase === 'saved' && count(md(), 'nudge_after_working_days: 5') === 1, JSON.stringify(out.map((s) => s.phase)));
   }
+  // another connected tool switched off (a key its group lacks, so a line added): a write that lands late and a Retry
+  // after a refused one each leave one `enabled: false` under it, and every other byte of the hub as it was
+  const figmaOff = { kind: 'item', path: ['sources', 'other'], match: 'Figma', patch: { enabled: false } };
+  for (const mode of ['late', 'fail']) {
+    const f = await harness({ hub: true }), was = f.win.__notionHub.md;
+    f.arm((w, tool) => (tool === 'notion-update-page' && w === 1 ? mode : undefined));
+    out = []; f.src.settings.save(figmaOff, said(out)); await f.tick(5 * MIN);
+    if (mode === 'fail') { f.disarm(); out.at(-1)?.retry?.(); await f.tick(2 * MIN); }
+    const md = f.win.__notionHub.md;
+    ok(`Settings, another tool switched off, write ${mode === 'late' ? 'late' : 'refused then retried'}: saved, its one enabled line added once, the rest as it was`, out.at(-1)?.phase === 'saved' && md === was.replace('    - name: "Figma"\n', '    - name: "Figma"\n      enabled: false\n'), JSON.stringify(out.map((s) => s.phase)));
+  }
 }
 
 /* ---------- part 3: every change that writes more than one row, against each failure ---------- */

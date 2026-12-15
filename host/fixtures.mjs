@@ -274,7 +274,7 @@ sources:
     key_people: ["Mo Varga", "Juno Brandt"]   # Kept by Fetch
   transcripts:
     enabled: false                      # Optional
-    kind: "none"                        # notion_ai_meeting_notes | notion_database | google_drive | none
+    kind: "notion_ai_meeting_notes"     # notion_ai_meeting_notes | notion_database | google_drive | none
     location_url: ""
   calendar:
     enabled: true                       # Optional; set true when Google Calendar is connected
@@ -297,8 +297,14 @@ sources:
   other:
     - name: "Figma"
       kind: "notes"
-      scope: "comments on files Robin owns or is mentioned in"
+      scope: "comments on files Robin owns or is mentioned in, the replies in those threads, and review requests on the kit's library pages, newest first"
       read: "Read comments since \`since\`."
+    - name: "Hiring board"
+      enabled: true                     # Written by set-up; false switches it off
+      summary: "Your pending reviews"
+      kind: "tickets"
+      scope: "Robin's own pending hiring tasks: scorecards and interview feedback due, and candidates waiting on Robin's decision"
+      read: "Read the pending tasks assigned to Robin and every candidate on the ticket list in full."
 
 areas:                                  # What the work is for
 ${Object.entries(AREAS).map(([name, sticker]) => `  - { name: "${name}", sticker: "${sticker}", covers: "work on ${name.toLowerCase()}" }`).join('\n')}
