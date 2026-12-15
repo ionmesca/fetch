@@ -63,8 +63,7 @@ sources:
   #     scope: "project PROJ, assigned to or mentioning Maya Chen"
   #     read: "Read issues updated since `since` and every Jira ticket on the ticket list in full."
 
-areas:                                  # What the work is for (never a kind of work): each with a sticker from area-pictures.md, what belongs in it, and an optional team
-#   - { name: "Billing", sticker: "💰", covers: "invoices, plans and renewals", team: "Harbour" }
+areas:                                  # What the work is for (never a kind of work): each with a sticker from area-pictures.md and what belongs in it
   - { name: "Product", sticker: "🧭", covers: "product direction, features, launches and customer feedback" }
   - { name: "Operations", sticker: "⚙️", covers: "process, tooling, vendors and day-to-day running" }
   - { name: "Team", sticker: "👥", covers: "hiring, onboarding, 1:1s and team health" }
