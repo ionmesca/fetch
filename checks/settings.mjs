@@ -157,8 +157,8 @@ check('Ashby, HiBob and HubSpot: rows like any source, HiBob switched off and ba
   await p.evaluate(() => { window.__notionHubLag = 3e3; });
   await p.locator('.nav-i[data-arg=settings]').click(); await pass(p, 600);
   const rowText = (id) => p.locator(`[data-row="${id}"]`).innerText();
-  say('Ashby reads your pending tasks, switched on', (await rowText('src-ashby')).includes('Your pending tasks') && await p.locator('[data-row="src-ashby"] ui-switch[default-checked]:not([disabled])').count() === 1);
-  say('HiBob says both parts', (await rowText('src-hibob')).includes('Your tasks · leadership names'));
+  say('Ashby is switched on', await p.locator('[data-row="src-ashby"] ui-switch[default-checked]:not([disabled])').count() === 1);
+  say('Ashby and HiBob show only their name and switch, no line', (await rowText('src-ashby')).trim() === 'Ashby' && (await rowText('src-hibob')).trim() === 'HiBob' && !(await p.locator('[data-row="src-ashby"] .sg-what, [data-row="src-hibob"] .sg-what, [data-row="src-hubspot"] .sg-what').count()));
   say('HubSpot, not set up, says so and cannot be turned on', /Set it up first with \/fetch:setup/.test(await rowText('src-hubspot')) && await p.locator('[data-set-switch="sources.hubspot.enabled"][disabled]').count() === 1);
   const order = await p.locator('section[aria-labelledby="set-h-sources"] .sg-r').evaluateAll((rows) => rows.map((r) => r.dataset.row));
   say('they come after the personal sheet and before other tools', order.indexOf('src-ashby') > order.indexOf('src-github') && order.indexOf('src-hubspot') < order.indexOf('other-Figma'), order.join());

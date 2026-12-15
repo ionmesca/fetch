@@ -234,14 +234,8 @@ test('Ashby, HiBob and HubSpot: the template writes each off, with its parts on'
   assert.deepEqual(src.hubspot, { enabled: false, deals: true });
 });
 
-test('Ashby, HiBob and HubSpot each say in a few words what is read, by the parts that are on', () => {
-  assert.equal(readsOf('ashby', { enabled: true }), 'Your pending tasks');
-  assert.equal(readsOf('hibob', { enabled: true, tasks: true, leadership: true }), 'Your tasks · leadership names');
-  assert.equal(readsOf('hibob', { enabled: true, tasks: true, leadership: false }), 'Your tasks');
-  assert.equal(readsOf('hibob', { enabled: true, tasks: false, leadership: true }), 'Leadership names');
-  assert.equal(readsOf('hibob', { enabled: true }), 'Your tasks · leadership names', 'a part with no value is on');
-  assert.equal(readsOf('hubspot', { enabled: true, deals: true }), 'Your tasks · deals you own');
-  assert.equal(readsOf('hubspot', { enabled: true, deals: false }), 'Your tasks');
+test('Ashby, HiBob and HubSpot have no line of their own, as Gmail has none', () => {
+  for (const k of ['ashby', 'hibob', 'hubspot', 'work_gmail']) assert.equal(readsOf(k, { enabled: true, tasks: true, leadership: true, deals: true }), '');
   assert.equal(readsOf('linear', { team_keys: ['PUP'] }), 'PUP', 'the other built-ins read as before');
 });
 
@@ -250,12 +244,10 @@ test('Ashby, HiBob and HubSpot rows: a switch once set-up wrote the group, else 
   const rowOf = (h, id) => new RegExp(`<div class="sg-r" data-row="${id}">[\\s\\S]*?</ui-switch></div></div>`).exec(h)?.[0] || '';
   const data = read(block(HUB.md)), page = html(data);
   const ashby = rowOf(page, 'src-ashby'), hibob = rowOf(page, 'src-hibob'), hubspot = rowOf(page, 'src-hubspot');
-  assert.match(ashby, /title="Your pending tasks"/);
+  for (const r of [ashby, hibob, hubspot]) assert.doesNotMatch(r, /class="sg-what"/, 'no line, only the name and the switch');
   assert.match(ashby, /data-set-switch="sources\.ashby\.enabled"[^>]*default-checked/, 'on, as the hub says');
   assert.doesNotMatch(ashby, /disabled|Set it up first/);
-  assert.match(hibob, /title="Your tasks · leadership names"/);
   // the hub has no hubspot group: shown all the same, and it cannot be turned on before set-up writes it
-  assert.match(hubspot, /title="Your tasks · deals you own"/);
   assert.match(hubspot, /Set it up first with <code>\/fetch:setup<\/code>/);
   assert.match(hubspot, /data-set-switch="sources\.hubspot\.enabled"[^>]*disabled/);
   assert.doesNotMatch(hubspot, /default-checked/);

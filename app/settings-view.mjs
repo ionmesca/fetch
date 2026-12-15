@@ -11,8 +11,8 @@ const NEXT = 'The next run uses it.';
  * with its underscores as spaces; nothing for none. */
 const NOTES = { notion_ai_meeting_notes: 'Notion AI meeting notes', notion_database: 'A Notion database', google_drive: 'Google Drive' };
 export const notesFrom = (kind) => (!kind || kind === 'none' ? '' : NOTES[kind] || String(kind).replace(/_/g, ' '));
-/** What a built-in source reads, in a few words (its row's line): Slack's channels, Linear's teams, Ashby's tasks; the
- * parts of HiBob and HubSpot that are on (a part is on unless it says false). */
+/** What a built-in source reads, in a few words (its row's line): Slack's channels, Linear's teams. Ashby, HiBob and
+ * HubSpot, like Gmail, have no line: their name and switch say it. */
 export function readsOf(k, s = {}) {
   if (k === 'slack') return [`${(s.channels || []).length + (s.review_channels || []).length + (s.maybe_channels || []).length} channels`, s.watch_dms_and_mentions ? 'DMs and mentions' : ''].filter(Boolean).join(', ');
   if (k === 'calendar') return s.calendar_id || '';
@@ -20,9 +20,7 @@ export function readsOf(k, s = {}) {
   if (k === 'github') return [s.username, ...(s.repos || [])].filter(Boolean).join(', ');
   if (k === 'transcripts') return notesFrom(s.kind);
   if (k === 'personal_sheet') return s.tasks_tab || '';
-  if (k === 'ashby') return 'Your pending tasks';
-  const parts = k === 'hibob' ? [s.tasks !== false && 'your tasks', s.leadership !== false && 'leadership names'] : k === 'hubspot' ? ['your tasks', s.deals !== false && 'deals you own'] : [];
-  return parts.filter(Boolean).join(' · ').replace(/^./, (c) => c.toUpperCase());
+  return '';
 }
 /** The words for where a save stands, under its group. */
 function line(st) {

@@ -1261,7 +1261,7 @@ Adds the `ashby`, `hibob` and `hubspot` groups under `sources` in both the task'
    - `ashby <read>/<listed> tasks`, `hibob <read>/<listed> tasks + <read>/<listed> leaders`, `hubspot <read>/<listed> tasks + <read>/<listed> deals`, each part only when on, `<listed>` the total the tool reports.
 ````
 
-### 10-38 · page · Settings lists Ashby, HiBob and HubSpot with the other sources, each with one short line of what is read (such as "Your tasks · deals you own") and a switch; one not set up yet says to run /fetch:setup. Key people notes when HiBob's leadership counts too
+### 10-38 · page · Settings lists Ashby, HiBob and HubSpot with the other sources, each with its name and a switch, as Gmail; one not set up yet says to run /fetch:setup. Key people notes when HiBob's leadership counts too
 **Needs:** 10-35
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
