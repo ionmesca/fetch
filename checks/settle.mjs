@@ -11,7 +11,7 @@ const POLL = 5 * 60e3; // the record's background re-read (app/record/index.mjs,
  * clock in order. */
 export async function installClock(q, opts = {}, { poll = false } = {}) {
   const time = opts.time ?? Date.now();
-  await q.clock.install({ ...opts, time });
+  // pauseAt installs the clock already paused in one step (install + pauseAt can race under load and fail with "Cannot fast-forward to the past").
   await q.clock.pauseAt(time);
   await q.addInitScript(([every, keepPoll]) => {
     if (!keepPoll) {

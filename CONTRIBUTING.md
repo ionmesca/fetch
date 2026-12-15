@@ -57,7 +57,7 @@ block beside the ones it belongs with (`checks/cases.mjs` runs them side by side
 `node checks/writes.mjs --only=<words of its name>` runs it alone (words no case's name holds fail the run).
 
 How long the browser runs take depends on the machine: the page budget is about one page per core. On a 10-core Mac
-they take about 25 seconds; on GitHub's runner (2 vCPU, a budget of 2) they run two at a time in about two minutes.
+they take about 25 seconds; on GitHub's runner (2 vCPU, a budget of 2) they run two at a time in about three and a half minutes.
 `checks/phone-shots.mjs` stays for manual contact sheets (`node checks/phone-board.mjs`).
 
 On every pull request, GitHub runs `pnpm check` and then compares the committed page files with the fresh build it
