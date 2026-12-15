@@ -958,7 +958,7 @@ Check every open to-do from Step 1 against Step 2's signals by rules 1 to 9, and
 ````
 
 ### 10-23 · automation · Reads your Settings from your hub page at the start of each run so changes take effect next run, and never reads an off source for anything; if the hub cannot be read, skips outside sources, runs record-only work and says so
-**Needs:** 5-6, 8-2, 10-11, 10-14, 10-15, 10-18
+**Needs:** 5-6, 8-2, 10-11, 10-13, 10-14, 10-15, 10-18
 **Before:**
 ````
 - **Write to Notion only.** Every change you make lands in the six databases; every other source is read-only to you. What needs sending becomes a draft in `Prepared`, and the person sends it. Send no push notification or other alert either: the person sees what is urgent on their Fetch page.
