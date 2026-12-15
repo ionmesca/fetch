@@ -1048,6 +1048,9 @@ areas:                                  # What the work is for (never a kind of 
 **Needs:** 10-27
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
+### 10-30 · page · Fetch again checks a Notion link even when only its destination changed. Meeting notes and activity can open links returned as mentions.
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+
 ## Version 9 (draft, alpha)
 
 ### 9-1 · record · Adds Send to to your drafts, so the page knows where a Slack or Gmail message goes
