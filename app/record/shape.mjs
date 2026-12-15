@@ -457,6 +457,7 @@ export function toPage(raw, opts = {}) {
       runs: runs.filter(kept).map((s) => ({ label: s.label, logo: logoOf(s.tool) || 'claude-code', tool: s.tool || 'Claude Code', state: String(s.state || 'started').toLowerCase(), by: /^person$/i.test(s.by || '') ? 'you' : 'runner', when: stamp(s.updated), result: s.result, url: s.link })),
       ...(meet ? { meet: { title: meet.title, day: keyOf(meet.start), s: hasTime(meet.start) ? minOfDay(meet.start) : null, e: meet.end && hasTime(meet.end) && keyOf(meet.end) === keyOf(meet.start) ? minOfDay(meet.end) : null, url: meet.link } } : {}),
       ...(t.outcome ? { outcome: t.outcome } : {}), ...(CLOSED.has(t.status ? STATE_OF[t.status.toLowerCase()] : '') && t.doneAt ? { closedAt: stamp(t.doneAt) } : {}),
+      ...(/^manual$/i.test(t.source || '') && t.created ? { typed: { at: t.created, when: stamp(t.created) } } : {}), // the person added it, and when
       links: linksOf(t.links), slot, ...(t.blockId || t.blockUrl ? { block: { id: t.blockId || null, url: t.blockUrl || null } } : {}), ...(snoozed ? { snz: { day: keyOf(t.snoozeUntil), min: minOfDay(t.snoozeUntil) } } : {}),
       ...(t.state === 'flight' && mineRun ? { flightBy: 'you' } : {}),
       n: { url: t.url, status: t.status, locked: t.locked, wake: t.wake, side: t.side },

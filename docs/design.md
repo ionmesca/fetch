@@ -139,7 +139,7 @@ A to-do is added in Quick action, in one line typed as it would be said: "Send t
 is offered as a to-do too: the row "Add to-do: Send the deck", with what was read said back beside it ("due Fri 11
 Dec · do on tomorrow", or "no day"). It leads the list when nothing else matches well (no to-do, person, view, area or
 action holds the words in its own name) and ends it otherwise, one up arrow from the first result. N anywhere the
-keyboard is free, and the + beside the phone's tray, open Quick action ready to add: its line empty, the add row first
+keyboard is free, Add a to-do at the top of the sidebar, and the + at the end of the phone's tray open Quick action ready to add: its line empty, the add row first
 with a hint ("like “Send the deck by Friday”"), and it stays first as the line is typed.
 
 - "by", "before" or "due" a day ("due Friday", "due by Friday", "due on Friday") sets **Due**; "on" alone and a day, or
@@ -275,6 +275,12 @@ reads top to bottom as the story so far (the Briefing, chosen on 12 Dec 2026 fro
   its row like any other, and offers Put back.
 - **Related work & links:** its parts, the tickets and pull requests it waits on (each with its state), earlier
   sessions, and its links, each a row with its tool's mark.
+- **On a phone** the latest word stands alone over what is ready. Everything said, and the related work and links, fold
+  under their names and counts below it. The views give way to the to-do's own bar, in the same place and shape: a
+  circle for Snooze (Wake now), the main action in the middle, and a circle for More (Start in agent, Block this time,
+  Not mine, Open in Notion). On a maybe, Not mine and It's mine share the middle.
+- **One the person added** says so, with the time, where its activity would start. Until the automation has run since,
+  the pup says that it fills in the rest on its next run.
 - **A bar at its foot:** Snooze (Wake now on a snoozed one), Start in agent with the Claude mark (copies the to-do for an
   agent when no brief is ready, then Mark started), and Mark done at its end; on a maybe, Not mine and It's mine; on a
   closed one, Put back.
@@ -310,14 +316,14 @@ show icons and keep their names for screen readers. Work’s yellow badge centre
 beside its name when open. On the icon it has a white ring in both themes. It matches the ball in Work
 across New, With news and Done for you. Opening the ball clears the badge and its spoken count.
 The filter keeps its count while you go through the delivery.
-Add a to-do (+) and Quick action (the magnifier) float in two circles beside the tray, the same height and material; both open Quick action, the + ready to add. A view's name with no room beside them (Track progress, on a phone under 400 px wide) is left to its icon. Under 336 px there is no room for the + circle: a to-do is added by typing it in Quick action there. Left and Right move between tabs, Home and End go to the ends.
+Quick action (the magnifier) floats in a circle at the tray's start and Add a to-do (+) in one at its end, the same height and material; both open Quick action, the + ready to add. A view's name with no room between them (Track progress under 390 px, every name under 336 px) is left to its icon, whose pill stays as wide as the other tabs. Left and Right move between tabs, Home and End go to the ends.
 The pill slides on a tap. Keyboard navigation and reduced motion switch instantly.
 
 Rows, hours, charts, walk cards and search results scroll under the tray, softening into the page colour.
-The last item scrolls clear of the tray and the home bar. Walk actions sit above the tray. A to-do sheet covers it.
+The last item scrolls clear of the tray and the home bar. An open to-do, alone or in a walk, covers the tray with its own bar.
 
 - **Work** puts the larger pup face, title, count, ball and sliders on one line. Tap the pup for the summary, the title
-  for area counts, or Quick action beside the tray for the theme switch. The pills scroll sideways. A to-do opens in a sheet that pulls down to close.
+  for area counts, or Quick action at the tray's start for the theme switch. The pills scroll sideways. A to-do opens in a sheet that pulls down to close.
   **Go through** opens a sheet with the group, position and arrows above the swipeable cards and actions at the foot.
 - **Track progress** scrolls under a fixed row with the title, range and dates. The same nine parts in one column,
   nothing folded: a claim over its picture, the folders three to a row, the two comparisons one under the other.

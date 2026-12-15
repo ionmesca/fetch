@@ -277,6 +277,8 @@ const blockWords = {
   exists: 'Already blocked · Refresh to see the event',
   closed: 'This to-do is closed · Refresh Fetch',
 };
+/** Whether a to-do's time can be blocked now and nothing about it is under way: what a phone's More offers. */
+const blockable = (t) => canBlock(t) && !SRC.pref('calendarAttempts')?.[t.id] && !S.blocking[t.id] && holdBlock?.snap.id !== t.id && !!SRC.calendarAccount();
 function blockBtn(t) {
   if (!live(t)) return '';
   const id = t.id, attempt = SRC.pref('calendarAttempts')?.[id], busy = S.blocking[id];
@@ -301,6 +303,7 @@ function blockBtn(t) {
   if (!canBlock(t)) return message ? line(message) : '';
   const account = SRC.calendarAccount();
   if (!account) return message ? line(message) : '';
+  if (S.phone) return message ? line(message) : ''; // the offer is under More (footPhone)
   return button('block', 'Block this time') + line(message || 'Availability as of the last run');
 }
 
@@ -521,7 +524,7 @@ function snooze(t) {
 /** A menu item's sign: every item of a menu starts with one, in a column of its own. */
 const mi = (sign) => `<span class="mi" aria-hidden="true">${sign}</span>`;
 /** A to-do's menu, behind its state: the other states, Not mine, and the to-do in Notion. */
-const menu = (t, trigger) => `<ui-menu data-for="${esc(t.id)}"><ui-menu-trigger>${trigger}</ui-menu-trigger><ui-menu-content class="k-menu" hidden>${['todo', 'flight', 'waiting'].filter((s) => s !== stateOf(t)).map((s) => `<ui-menu-item value="state:${s}">${mi(mark(s))}Set to ${NAME[s].toLowerCase()}</ui-menu-item>`).join('')}<ui-menu-item value="done">${mi(mark('done'))}Mark done</ui-menu-item><ui-menu-item value="gone">${mi(icon('user-xmark'))}Not mine</ui-menu-item>${t.notion ? `<ui-menu-item value="notion">${mi(tool('notion') || icon('arrow-up-right'))}Open in Notion</ui-menu-item>` : ''}</ui-menu-content></ui-menu>`;
+const menu = (t, trigger) => `<ui-menu data-for="${esc(t.id)}"><ui-menu-trigger>${trigger}</ui-menu-trigger><ui-menu-content class="k-menu" hidden>${['todo', 'flight', 'waiting'].filter((s) => s !== stateOf(t)).map((s) => `<ui-menu-item value="state:${s}">${mi(mark(s))}Set to ${NAME[s].toLowerCase()}</ui-menu-item>`).join('')}<ui-menu-item value="done">${mi(mark('done'))}Mark done</ui-menu-item>${S.phone ? '' : `<ui-menu-item value="gone">${mi(icon('user-xmark'))}Not mine</ui-menu-item>`}${t.notion && !S.phone ? `<ui-menu-item value="notion">${mi(tool('notion') || icon('arrow-up-right'))}Open in Notion</ui-menu-item>` : ''}</ui-menu-content></ui-menu>`;
 
 /* What a to-do's main button does: open its session, send its message, answer "is this yours", start its brief, copy
    its sheet, say they replied, or mark it done; a closed one, put back. */
@@ -566,10 +569,23 @@ const said = (x) => `<li class="ev">${speakerFace(x)}<div class="ev-b"><p class=
 /** Latest activity: the ask that started it and the latest word; Earlier activity opens the rest between them, in
  * the order it happened. */
 function activity(t) {
-  const all = t.trail || []; if (!all.length) return '';
+  const all = t.trail || [], added = t.typed ? addedLine(t) : ''; if (!all.length && !added) return '';
   const open = !!S.open[`e:${t.id}`], hidden = all.length - 2, shown = open || hidden < 1 ? all : [all[0], all[all.length - 1]];
   const toggle = hidden > 0 ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="fold" data-arg="e:${esc(t.id)}" aria-expanded="${open}">${open ? 'Hide earlier activity' : `Earlier activity (${num(hidden)})`}${icon('chevron-down')}</button>` : '';
-  return `<section class="sec"><div class="sec-h"><h3 class="sec-l">Latest activity</h3>${toggle}</div><ol class="feed" role="list">${shown.map(said).join('')}</ol></section>`;
+  return `<section class="sec"><div class="sec-h"><h3 class="sec-l">Latest activity</h3>${toggle}</div><ol class="feed" role="list">${added}${shown.map(said).join('')}</ol></section>`;
+}
+/** On a phone an open to-do shows the latest word alone, over what is ready to act on. Everything said, and what it
+ * points to, fold under their names and counts below it (foldPhone). */
+const latestPhone = (t) => { const all = t.trail || []; return all.length ? `<section class="sec" aria-label="Latest activity"><ol class="feed" role="list">${said(all[all.length - 1])}</ol></section>` : activity(t); };
+const foldPhone = (key, name, n, body) => `<section class="sec fold-s"><h3><button type="button" class="fold-b" data-do="fold" data-arg="${esc(key)}" aria-expanded="${!!S.open[key]}">${name}<span class="soft">${num(n)}</span>${icon('chevron-down')}</button></h3>${S.open[key] ? body : ''}</section>`;
+function restPhone(t) {
+  const all = t.trail || [], added = t.typed && all.length ? addedLine(t) : '', n = all.length + (added ? 1 : 0), rel = relatedRows(t);
+  return (n > 1 ? foldPhone(`e:${t.id}`, 'Activity', n, `<ol class="feed" role="list">${added}${all.map(said).join('')}</ol>`) : '') + (rel ? foldPhone(`r:${t.id}`, rel.head, rel.n, rel.list) : '');
+}
+/** A to-do the person typed: who added it and when, and, until the automation has run since, what comes next. */
+function addedLine(t) {
+  const waits = live(t) && !(D.run?.at && new Date(D.run.at) > new Date(t.typed.at));
+  return `<li class="ev">${face(D.me || 'You')}<div class="ev-b"><p class="ev-h"><b>You</b><span class="soft">added this</span><span class="ev-t">${esc(t.typed.when)}</span></p></div></li>${waits ? `<li class="ev"><span class="ev-a">${pup('pup')}</span><div class="ev-b"><p class="ev-h"><span class="soft">Fetch fills in the rest on its next run</span></p></div></li>` : ''}`;
 }
 /** Text the record holds, as paragraphs; a bare https URL in it is a link. A sheet's paragraph whose first line is a
  * short heading (Goal, Agenda) shows it as one. */
@@ -730,10 +746,14 @@ const relRow = (sign, label, state, url, full = '') => { const inner = `<span cl
 /** Related work (its parts, the tickets and pull requests it waits on, earlier agent sessions) and links, each a row
  * with its mark and, for work, its state. */
 function related(t) {
+  const r = relatedRows(t);
+  return r ? `<section class="sec"><h3 class="sec-l">${r.head} <span class="soft">${num(r.n)}</span></h3>${r.list}</section>` : '';
+}
+function relatedRows(t) {
   const runs = t.kids.filter((k) => k.kind === 'agent'), work = [...t.kids.filter((k) => k.kind !== 'agent'), ...runs.slice(0, -1)], n = work.length + t.links.length;
-  if (!n) return '';
+  if (!n) return null;
   const head = work.length && t.links.length ? 'Related work &amp; links' : work.length ? 'Related work' : 'Links';
-  return `<section class="sec"><h3 class="sec-l">${head} <span class="soft">${num(n)}</span></h3><ul class="rels" role="list">${work.map((k) => relRow(k.logo ? tool(k.logo) || mark(k.state) : mark(k.state), k.label, k.kind === 'part' || k.kind === 'follows' ? null : k.state, k.url)).join('')}${t.links.map((x) => relRow(toolOr(x.logo), x.label, null, x.url)).join('')}</ul></section>`;
+  return { head, n, list: `<ul class="rels" role="list">${work.map((k) => relRow(k.logo ? tool(k.logo) || mark(k.state) : mark(k.state), k.label, k.kind === 'part' || k.kind === 'follows' ? null : k.state, k.url)).join('')}${t.links.map((x) => relRow(toolOr(x.logo), x.label, null, x.url)).join('')}</ul>` };
 }
 /** The words to start an agent with, when no brief is ready: the to-do, its next step, what was said last, and where
  * its work is. Copy always takes the whole text, links and all. */
@@ -745,12 +765,25 @@ const agentable = (t) => live(t) && !t.start.ask && t.start.sheet !== 'brief' &&
  * It's mine; on a closed one, Put back. */
 function foot(t) {
   const id = t.id;
+  if (S.phone) return footPhone(t);
   if (t.done || t.gone) return `<div class="f-bar"><span class="grow"></span>${btn('Put back', 'revert', id, { variant: 'secondary', size: 's', ico: icon('arrow-left'), lead: true })}</div>`;
   const first = t.snz ? btn('Wake now', 'wake', id, { variant: 'ghost', size: 's', ico: icon('sun-bright') }) : snooze(t);
   if (t.start.ask && !t.snz) return `<div class="f-bar">${first}${btn('Not mine', 'gone', id, { variant: 'ghost', size: 's', ico: icon('user-xmark') })}<span class="grow"></span>${btn('It’s mine', 'mine', id, { variant: 'accent', size: 's', ico: icon('check'), lead: true })}</div>`;
   const started = S.copied[id] === `agent:${handoff(t)}`;
   const agent = agentable(t) ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="agent" data-id="${esc(id)}">${tool('claude')}<span class="swap"><span>${started ? 'Mark started' : 'Start in agent'}</span><span aria-hidden="true">${started ? 'Start in agent' : 'Mark started'}</span></span></button>` : '';
   return `<div class="f-bar">${first}${agent}<span class="grow"></span>${btn('Mark done', 'done', id, { variant: 'secondary', size: 's', ico: icon('check'), lead: live(t) && leadKind(t) === 'done' })}</div>`;
+}
+/** The same on a phone, where it stands in for the views while a to-do is open and has their shape: a circle (Snooze, or
+ * Wake now), the one main action in the middle, and a circle for the rest (More: Start in agent, Not mine, Notion). */
+function footPhone(t) {
+  const id = t.id, main = (label, verb, ico = '') => `<button type="button" class="act-main k-material-float" data-do="${verb}" data-id="${esc(id)}"${leadKind(t) === { revert: 'revert', mine: 'ask', done: 'done' }[verb] ? ' data-lead' : ''}>${ico}<span>${label}</span></button>`;
+  if (t.done || t.gone) return `<div class="f-bar acts">${main('Put back', 'revert', icon('arrow-left'))}</div>`;
+  const first = t.snz ? `<button type="button" class="act-o k-material-float" data-do="wake" data-id="${esc(id)}" aria-label="Wake now">${icon('sun-bright')}</button>`
+    : snooze(t).replace('class="k-button" data-variant="ghost" data-size="s" title="Snooze (S)"', 'class="act-o k-material-float" aria-label="Snooze"').replace('<span>Snooze</span>', '');
+  if (t.start.ask && !t.snz) return `<div class="f-bar acts">${first}${main('Not mine', 'gone')}${main('It’s mine', 'mine', icon('check'))}</div>`;
+  const started = S.copied[id] === `agent:${handoff(t)}`, row = (value, sign, label) => `<ui-menu-item value="${value}">${mi(sign)}${label}</ui-menu-item>`;
+  const rest = [agentable(t) && row('agent', tool('claude'), started ? 'Mark started' : 'Start in agent'), blockable(t) && row('block', icon('calendar'), 'Block this time'), row('gone', icon('user-xmark'), 'Not mine'), t.notion && row('notion', tool('notion') || icon('arrow-up-right'), 'Open in Notion')].filter(Boolean).join('');
+  return `<div class="f-bar acts">${first}${main('Mark done', 'done', icon('check'))}<ui-menu data-for="${esc(id)}" class="act-more"><ui-menu-trigger><button type="button" class="act-o k-material-float" aria-label="More actions">${icon('ellipsis')}</button></ui-menu-trigger><ui-menu-content class="k-menu" hidden>${rest}</ui-menu-content></ui-menu></div>`;
 }
 /** The side panel: the one frame anything opened beside Work or Plan ahead is drawn in, a to-do (card) or a calendar
  * entry (entryPanel). On a computer it stands beside the list or the grid; on a phone it is a sheet from the foot over
@@ -774,7 +807,7 @@ function card(t, { panel = false, track = false, archive = false } = {}) {
   const cur = !track || t.id === S.cur;
   const top = `<div class="f-top">${state}<span class="grow"></span></div>`;
   const story = archive ? `${meta({ ...t, people: [], done: true })}${t.outcome ? `<p class="ctx">${linked(t.outcome)}</p>` : ''}` :
-    `${meta(t)}${cue(t)}${activity(t)}${settled(t)}${result(t)}${session(t)}${ready(t)}${next(t)}${!(t.trail || []).length && t.ctx && !t.done && !t.gone ? `<p class="ctx">${linked(t.ctx)}</p>` : ''}${related(t)}`;
+    `${meta(t)}${cue(t)}${S.phone ? latestPhone(t) : activity(t)}${settled(t)}${result(t)}${session(t)}${ready(t)}${next(t)}${!(t.trail || []).length && t.ctx && !t.done && !t.gone ? `<p class="ctx">${linked(t.ctx)}</p>` : ''}${S.phone ? restPhone(t) : related(t)}`;
   const body = `${calendar ? `<div class="card-state">${state}</div>` : ''}<h2 class="f-title"${cur ? ' id="card-title"' : ''} tabindex="-1">${esc(t.title)}</h2>${story}`;
   if (panel) return sidePanel({ id: 'card', pane: `card:${t.id}`, title: 'card-title', lead: calendar ? '' : state, steps: true, body, foot: archive ? '' : foot(t) });
   if (track) return `<article class="focus k-card"${cur ? ' id="card" aria-current="true"' : ' inert'} data-card="${esc(t.id)}" aria-label="${esc(t.title)}">${top}<div class="f-body">${body}</div></article>`;
@@ -2370,7 +2403,7 @@ const rail = $('nav'), shell = rail.parentElement;
 // A modal owns its controls. Keep a single set of tab ids, in the frontmost phone view.
 const searchDialog = $('cmdk').querySelector('.k-dialog');
 function placeTray() {
-  const host = S.phone && (searchDialog.hidden ? $('view').querySelector('.walk') : searchDialog);
+  const host = S.phone && !searchDialog.hidden && searchDialog;
   if (host && rail.parentElement !== host) host.append(rail);
   else if (!host && rail.parentElement !== shell) shell.prepend(rail);
 }
@@ -2389,11 +2422,11 @@ function drawTray(tabs) {
   const key = el => el.matches('.ico') ? el.parentElement.dataset.arg : el.className;
   const before = ms && new Map([...rail.querySelectorAll(moving)].map(el => [key(el), el.getBoundingClientRect()]));
   rail.innerHTML = `<div class="tray">
+    <button type="button" class="tray-search k-material-float" data-do="search" aria-label="Quick action" aria-haspopup="dialog">${icon('magnifying-glass')}</button>
     <div class="views k-material-float" role="tablist" aria-label="Views">${tabs}</div>
     <button type="button" class="tray-add k-material-float" data-do="capture" aria-label="Add a to-do" aria-haspopup="dialog">${icon('plus')}</button>
-    <button type="button" class="tray-search k-material-float" data-do="search" aria-label="Quick action" aria-haspopup="dialog">${icon('magnifying-glass')}</button>
   </div>`;
-  // a view's name too long for the room beside Add a to-do and Quick action is left to its icon (the tab keeps its label)
+  // a view's name too long for the room between Quick action and Add a to-do is left to its icon (the tab keeps its label)
   const name = rail.querySelector('.views [aria-selected=true] .nav-l');
   if (name && name.scrollWidth > name.clientWidth + 1) name.classList.add('k-sr');
   if (!ms) return;
@@ -2455,7 +2488,7 @@ function renderNav() {
   let brandChanged = false;
   if (!desktopNavMounted || !$('nav').querySelector('.views')) {
     $('nav').innerHTML = `<div class="brand">${brandHtml}</div>
-<div class="nav-g find"><button type="button" class="nav-i search-f" data-do="search" aria-label="Quick action, Command K" aria-haspopup="dialog">${icon('magnifying-glass')}<span class="nav-l">Quick action</span><kbd>⌘K</kbd></button></div>
+<div class="nav-g find"><button type="button" class="nav-i" data-do="capture" aria-label="Add a to-do, N" aria-haspopup="dialog">${icon('plus')}<span class="nav-l">Add a to-do</span><kbd>N</kbd></button><button type="button" class="nav-i search-f" data-do="search" aria-label="Quick action, Command K" aria-haspopup="dialog">${icon('magnifying-glass')}<span class="nav-l">Quick action</span><kbd>⌘K</kbd></button></div>
 <div class="nav-g views">${tabs}</div><span class="grow"></span><div class="nav-g foot">${footHtml}</div>`;
     desktopNavMounted = true; lastNavBrand = brandHtml; lastNavTabs = tabs; lastNavFoot = footHtml; brandChanged = true;
   } else {
@@ -3917,7 +3950,7 @@ function nameOf(el) {
   if (fold) return `ui-collapsible[data-fold="${fold.dataset.fold}"][data-key="${q(fold.dataset.key)}"] ui-collapsible-trigger button`;
   if (d.menu) return `[data-menu="${q(d.menu)}"]`;
   if (d.snoozeFor) return `[data-snooze-for="${q(d.snoozeFor)}"]`;
-  if (menu) return `ui-menu[data-for="${q(menu.dataset.for)}"]${menu.matches('.prep-more') ? '.prep-more' : ':not(.prep-more)'} ui-menu-trigger button`;
+  if (menu) return `ui-menu[data-for="${q(menu.dataset.for)}"]${menu.matches('.prep-more') ? '.prep-more' : menu.matches('.act-more') ? '.act-more' : ':not(.prep-more,.act-more)'} ui-menu-trigger button`;
   if (el.matches('a[href]')) return `a[href="${q(el.getAttribute('href'))}"]`;
   return el.matches('.split-h, .glance-trigger') ? `.${el.classList[0]}` : null;
 }

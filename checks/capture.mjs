@@ -91,6 +91,7 @@ check('the desktop: the N key, the add row as it is typed, what one Enter sends'
   say('… Status Not started, Origin Self-started, Source Manual, Side Work, the Due day locked', p.Status === 'Not started' && p.Origin === 'Self-started' && p.Source === 'Manual' && p.Side === 'Work' && locks.includes('Due') && !locks.includes('Do on'));
   say('… Created at and Last updated now, as full date-times, and an External key fetch:<id>', /^2026-12-04T/.test(p['date:Created at:start']) && p['date:Created at:is_datetime'] === 1 && p['date:Last updated:start'] === p['date:Created at:start'] && /^fetch:[0-9a-z-]{8,}$/.test(p['External key'] || ''), JSON.stringify(p));
   const saved = await until(q, async () => (await toasts(q)).some((t) => t.includes('Saved to Notion')), 30e3);
+  say('… opened, it says the person added it, and that the next run fills in the rest', /You\s*added this/.test(await q.locator('#card .feed').innerText()) && /Fetch fills in the rest on its next run/.test(await q.locator('#card .feed').innerText()));
   const now = await rowsNamed(q, T);
   say('once Notion holds it, the page says Saved and the to-do takes its Notion id', saved && now.length === 1 && !now[0].adding && now[0].id !== made?.id, JSON.stringify({ saved, now, was: made?.id }));
   await tick(q, 70e3); await q.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await tick(q, 10e3);
@@ -98,7 +99,7 @@ check('the desktop: the N key, the add row as it is typed, what one Enter sends'
   /* the sidebar's Quick action, ⌘K, where the add row stands, Escape */
   await q.keyboard.press('Escape'); await pass(q, 200);
   const side = q.locator('.side .nav-i[data-do="search"]');
-  say('the sidebar names it Quick action, with ⌘K, and has no separate Add a to-do', (await side.locator('.nav-l').textContent()) === 'Quick action' && (await side.getAttribute('aria-label')) === 'Quick action, Command K' && (await q.locator('.side [data-do="capture"]').count()) === 0);
+  say('the sidebar names it Quick action, with ⌘K, under Add a to-do with its N', (await side.locator('.nav-l').textContent()) === 'Quick action' && (await side.getAttribute('aria-label')) === 'Quick action, Command K' && (await q.locator('.side [data-do="capture"]').getAttribute('aria-label')) === 'Add a to-do, N');
   await side.click(); await pass(q, 250);
   const ph = await q.locator('#cmdk-input').getAttribute('placeholder');
   say('… it opens Quick action, its line saying it finds and adds, and no add row until something is typed', (await open(q)) && /type one to add/.test(ph) && !(await addOf(q)) && (await q.evaluate(() => document.querySelector('#cmdk ui-dialog-title').textContent)) === 'Quick action', ph);
@@ -197,26 +198,25 @@ for (const [width, theme] of [[390, 'light'], [390, 'dark'], [320, 'light']]) ch
   const { q, c } = await fresh({ viewport: { width, height: 844 }, theme, touch: true });
   await q.screenshot({ path: here(`../shots/capture/phone-tray-${theme}-${width}.png`) });
   const add = q.locator('.tray-add');
-  const box = await add.boundingBox(), narrow = width < 336;
-  if (narrow) say(`phone ${width} ${theme}: no room for the + circle beside the tray (Add a to-do is in Quick action)`, !box);
-  else say(`phone ${width} ${theme}: the tray has Add a to-do, in view, a tap high, beside Quick action`, !!box && box.x >= 0 && box.x + box.width <= width && box.height >= 40 && (await q.locator('.tray-search').getAttribute('aria-label')) === 'Quick action', JSON.stringify(box));
+  const box = await add.boundingBox();
+  say(`phone ${width} ${theme}: the tray has Quick action at its start and Add a to-do at its end, in view, a tap high`, !!box && (await q.locator('.tray-search').boundingBox()).x < (await q.locator('.tray .views').boundingBox()).x && box.x >= 0 && box.x + box.width <= width && box.height >= 40 && (await q.locator('.tray-search').getAttribute('aria-label')) === 'Quick action', JSON.stringify(box));
   const clipped = [];
   for (const tab of await q.locator('.tray .views .nav-i').all()) {
     await tab.tap(); await pass(q, 400);
-    const c = await q.evaluate((narrow) => { const l = document.querySelector('.tray .nav-i[aria-current] .nav-l'); return l && (narrow ? l.matches('.k-sr') : !l.matches('.k-sr')) && l.scrollWidth > l.clientWidth + 1 ? l.textContent : null; }, narrow);
+    const c = await q.evaluate(() => { const l = document.querySelector('.tray .nav-i[aria-current] .nav-l'); return l && !l.matches('.k-sr') && l.scrollWidth > l.clientWidth + 1 ? l.textContent : null; });
     if (c) clipped.push(c);
   }
   await q.screenshot({ path: here(`../shots/capture/phone-tray-last-${theme}-${width}.png`) });
-  say(narrow ? '… and the view in use keeps its whole name' : `… and beside it the view in use keeps its whole name, or, with no room for it, its icon alone`, !clipped.length, clipped.join(', '));
+  say(`… and between them the view in use keeps its whole name, or, with no room for it, its icon alone`, !clipped.length, clipped.join(', '));
   await q.locator('.tray .views .nav-i').first().tap(); await pass(q, 400);
-  await (narrow ? q.locator('.tray-search') : add).tap(); await pass(q, 400);
+  await add.tap(); await pass(q, 400);
   const first = (await list(q))[0];
-  if (!narrow) say('… the + opens Quick action ready to add, the add hint first', (await open(q)) && first?.value === 'add:', JSON.stringify(first));
+  say('… the + opens Quick action ready to add, the add hint first', (await open(q)) && first?.value === 'add:', JSON.stringify(first));
   const fits = await q.evaluate(() => { const i = document.getElementById('cmdk-input'); return i.scrollWidth <= i.clientWidth + 1 && document.querySelector('#cmdk .k-command-field').scrollWidth <= document.querySelector('#cmdk .k-command-field').clientWidth + 1; });
   await q.locator('#cmdk-input').fill('Water the invented plants tomorrow'); await pass(q, 250);
   const a = (await list(q))[0], d = await q.locator('#cmdk .k-dialog').boundingBox();
   const inside = await q.evaluate(() => { const r = document.querySelector('#command ui-command-item').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 0.5; });
-  say(`… ${narrow ? 'Quick action' : 'it'} offers the line as a to-do first, its day read, inside the screen, its line not overflowing`, (await open(q)) && !!d && d.x >= 0 && d.x + d.width <= width + 0.5 && a?.value?.startsWith('add:') && a.hint === 'do on tomorrow' && inside && fits, JSON.stringify({ d, a, inside, fits }));
+  say(`… it offers the line as a to-do first, its day read, inside the screen, its line not overflowing`, (await open(q)) && !!d && d.x >= 0 && d.x + d.width <= width + 0.5 && a?.value?.startsWith('add:') && a.hint === 'do on tomorrow' && inside && fits, JSON.stringify({ d, a, inside, fits }));
   await shot(q, `phone-${theme}-${width}`);
   if (width === 390 && theme === 'light') {
     await q.locator('#command ui-command-item[value^="add:"]').tap(); await pass(q, 700);

@@ -315,6 +315,24 @@ check('every calendar entry opens in the side panel', async () => {
   }
   await own.close();
 });
+/* On a phone an open to-do: the latest word, what is ready, and the rest folded; its own bar where the views were. */
+if (phone) check('phone: an open to-do folds and has its own bar', async () => {
+  const own = await browser.newContext({ ...look, hasTouch: true }), q = await own.newPage(); listen(q, 'fold');
+  await installClock(q, { time: new Date('2026-12-04T09:40:00+01:00') });
+  await q.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
+  await until(q, '.bands .row'); await settle(q, 600);
+  const box = (sel) => q.locator(sel).boundingBox(), views = await box('.tray .views'), ends = [await box('.tray-search'), await box('.tray-add')];
+  await q.locator('.row-t', { hasText: 'Answer Juno about the chart colours' }).first().tap(); await settle(q, 600);
+  const folds = q.locator('#card .fold-b');
+  say('phone: the latest word alone, then Activity and Related work & links folded, each with its count', await q.locator('#card .feed .ev').count() === 1 && await folds.count() === 2 && (await folds.allTextContents()).join('|') === 'Activity3|Related work & links3');
+  const main = await box('#card .act-main'), round = await q.locator('#card .act-o').evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(), i = el.querySelector('svg').getBoundingClientRect(); return [r.x, r.width, r.height, Math.abs(i.x + i.width / 2 - r.x - r.width / 2), Math.abs(i.y + i.height / 2 - r.y - r.height / 2)]; }));
+  say('phone: its bar takes the views’ place and shape, its icons in the middle of their circles', Math.abs(main.y - views.y) < 1 && main.height === views.height && round.length === 2 && round.every(([x, w, h, dx, dy], i) => Math.abs(x - ends[i].x) < 1 && w === h && w >= 44 && dx < 1 && dy < 1), JSON.stringify({ main, views, round, ends }));
+  await folds.first().tap(); await settle(q);
+  say('phone: Activity opens in place, every word in order', await q.locator('#card .fold-s .ev').count() === 3 && await folds.first().getAttribute('aria-expanded') === 'true');
+  await q.locator('#card .act-more button').tap(); await settle(q, 300);
+  say('phone: More holds Start in agent, Block this time, Not mine and Notion', (await q.locator('#card .act-more ui-menu-item').allInnerTexts()).map((x) => x.trim()).join('|') === 'Start in agent|Block this time|Not mine|Open in Notion');
+  await own.close();
+});
 /* On a phone, Block this time: five seconds to undo in the sheet, closing it cancels, and a link not saved is retried
    without a second event. */
 if (phone) check('phone: Block this time', async () => {
@@ -325,14 +343,15 @@ if (phone) check('phone: Block this time', async () => {
   const row = blockPage.locator('.row-t', { hasText: 'Decide the empty state wording' }).first();
   await row.click(); await settle(blockPage, 600);
   const action = blockPage.locator('#card [data-do=block]');
-  await action.click(); await settle(blockPage, 300); // the page's time moves on: a hold cut short would end in it
+  const block = async () => { await blockPage.locator('#card .act-more button').click(); await settle(blockPage, 300); await blockPage.locator('#card ui-menu-item[value=block]').click(); await settle(blockPage, 100); };
+  await block(); await settle(blockPage, 300); // the page's time moves on: a hold cut short would end in it
   say('phone: five seconds to undo and the privacy line fits the sheet', /Blocking in 5s/.test(await action.textContent({ timeout: 2000 }).catch(() => '')) && await blockPage.evaluate(() => !window.__notionCalls.some(c => c.tool === 'create_event')) && await blockPage.locator('#card').evaluate(el => el.innerText.includes('Private · Busy · Google Calendar') && el.scrollWidth <= el.clientWidth));
   await blockPage.locator('#card .f-top [data-do=close]').click();
   await blockPage.clock.fastForward(6000); await settle(blockPage, 600);
   say('closing the sheet cancels before Google', await blockPage.evaluate(() => !window.__notionCalls.some(c => c.tool === 'create_event')));
   await row.click(); await settle(blockPage, 600);
   await blockPage.evaluate(() => { window.__notionFail = { tool: 'notion-update-page' }; });
-  await action.click(); await blockPage.clock.fastForward(5100);
+  await block(); await blockPage.clock.fastForward(5100);
   const retryLink = blockPage.locator('#card [data-do=retrylink]');
   await until(blockPage, retryLink, { ms: 5000 });
   say('phone: a failed link has a retry and the event is still reachable', (await blockPage.locator('#card').innerText()).includes('Blocked in Google Calendar · Link not saved in Notion') && await blockPage.locator('#card a[href*="calendar.google.com"]').count() === 1);
@@ -623,8 +642,8 @@ if (phone) {
   const fitsTray = () => page.evaluate(fetched => {
     const tabs = [...document.querySelectorAll('.tray [role=tab]')], search = document.querySelector('.tray-search').getBoundingClientRect();
     const views = document.querySelector('.tray .views.k-material-float')?.getBoundingClientRect();
-    if (!views || !document.querySelector('.views + button.tray-add.k-material-float[aria-label="Add a to-do"] + button.tray-search.k-material-float[aria-label="Quick action"]') ||
-        views.right >= search.left || search.width !== search.height || search.height !== views.height || views.top !== search.top) return false;
+    if (!views || !document.querySelector('button.tray-search.k-material-float[aria-label="Quick action"] + .views + button.tray-add.k-material-float[aria-label="Add a to-do"]') ||
+        search.right >= views.left || search.width !== search.height || search.height !== views.height || views.top !== search.top) return false;
     const names = ['Work', 'Plan ahead', 'Track progress'];
     const count = document.querySelector('#tab-work .tray-count');
     if (!count || count.textContent + ' fetched' !== fetched) return false;
@@ -636,15 +655,15 @@ if (phone) {
     return tabs.length === names.length && tabs.filter(t => t.ariaSelected === 'true').length === 1 && tabs.every((tab, i) => {
       const r = tab.getBoundingClientRect(), label = tab.querySelector('.nav-l'), selected = tab.ariaSelected === 'true';
       return tab.getAttribute('aria-label') === (i ? names[i] : 'Work, ' + fetched) && label.textContent === names[i] &&
-        (selected ? label.clientHeight >= 14 && label.scrollWidth <= label.clientWidth + 1 : label.getBoundingClientRect().width <= 1) &&
-        r.left >= 0 && r.right <= search.left && r.height >= 44 && r.width >= 44;
-    }) && search.width >= 44 && search.right <= innerWidth && search.bottom <= innerHeight;
+        (selected && !(innerWidth < 336 && label.matches('.k-sr')) ? label.clientHeight >= 14 && label.scrollWidth <= label.clientWidth + 1 : label.getBoundingClientRect().width <= 1) &&
+        r.left >= search.right && r.right <= innerWidth && r.height >= 44 && r.width >= 44;
+    }) && search.width >= 44 && search.left >= 0 && document.querySelector('.tray-add').getBoundingClientRect().right <= innerWidth && search.bottom <= innerHeight;
   }, fetched);
   say('Work shows the full count in the floating tray beside separate round Add a to-do and Quick action buttons', await fitsTray() && await page.evaluate(() => {
     const tray = document.querySelector('.tray').getBoundingClientRect(), label = document.querySelector('#tab-work .nav-l').getBoundingClientRect();
     const badge = document.querySelector('.tray-count').getBoundingClientRect(), list = document.querySelector('.bands');
-    return Math.abs(label.top + label.height / 2 - badge.top - badge.height / 2) <= 1 &&
-      label.right < badge.left && badge.right < document.querySelector('#tab-work').getBoundingClientRect().right &&
+    return (label.width <= 1 || Math.abs(label.top + label.height / 2 - badge.top - badge.height / 2) <= 1) &&
+      (label.width <= 1 || label.right < badge.left) && badge.right < document.querySelector('#tab-work').getBoundingClientRect().right &&
       list.getBoundingClientRect().bottom > tray.bottom && parseFloat(getComputedStyle(list).paddingBottom) > innerHeight - tray.top;
   }));
   for (const next of ['dark', 'light']) {
@@ -663,7 +682,7 @@ if (phone) {
   say('on a phone: the page itself never scrolls; the list does', await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1 && document.body.scrollHeight <= innerHeight + 1));
   const n = readyCount;
   await walks.click(); await w(600);
-  say('on a phone: a group opens in a sheet with its mark, count, cards and actions', (await text('.walk-head strong')) === 'Ready or planned today' && await page.locator('.walk-head strong .walk-sign .sign-m').count() === 1 && await page.locator('.walk .tray').isVisible() && await page.evaluate((n) => { const t = document.querySelector('.track'), c = [...t.children], bar = document.querySelector('[data-bar]').getBoundingClientRect(); return c.length === n && c[1].getBoundingClientRect().left < innerWidth - 8 && c[0].getBoundingClientRect().right < innerWidth && bar.bottom <= document.querySelector('.tray').getBoundingClientRect().top + 1 && t.getBoundingClientRect().bottom > bar.bottom && new RegExp(`^1 of ${n}$`).test(document.querySelector('.pager .count').textContent); }, n));
+  say('on a phone: a group opens in a sheet with its mark, count, cards and actions', (await text('.walk-head strong')) === 'Ready or planned today' && await page.locator('.walk-head strong .walk-sign .sign-m').count() === 1 && !await page.locator('.walk .tray').count() && await page.evaluate((n) => { const t = document.querySelector('.track'), c = [...t.children], bar = document.querySelector('[data-bar]').getBoundingClientRect(); return c.length === n && c[1].getBoundingClientRect().left < innerWidth - 8 && c[0].getBoundingClientRect().right < innerWidth && Math.abs(bar.bottom - innerHeight) < 1 && new RegExp(`^1 of ${n}$`).test(document.querySelector('.pager .count').textContent); }, n));
   { const before = await title(); await page.locator('.track').evaluate((el) => el.scrollTo({ left: el.children[1].offsetLeft - el.children[0].offsetLeft })); await w(400); const moved = await title(); say('on a phone: a swipe puts the next card in focus, and the count and the button follow', moved !== before && /2 of \d+/.test(await text('.pager .count')) && (await page.locator('.track [aria-current="true"]').count()) === 1); await page.locator('.pager [data-arg="-1"]').click(); await w(700); const back = await page.evaluate(() => [document.querySelector('#card-title')?.textContent, document.querySelector('.pager .count')?.textContent, document.querySelector('.track')?.scrollLeft]); say('on a phone: the arrows step the same row', back[0] === before && /1 of \d+/.test(back[1]), JSON.stringify([before, ...back])); }
   say('on a phone: the to-do in focus starts in the first screen', (await page.locator('#card-title').boundingBox()).y < 420);
 } else {
@@ -682,9 +701,9 @@ say('the briefing keeps its order and the last action scrolls clear of the bar',
   if (!bar) return ordered && c.querySelector('.f-bar').getBoundingClientRect().top > order.at(-1);
   const from = body.scrollTop;
   body.scrollTop = body.scrollHeight;
-  const clear = body.lastElementChild.getBoundingClientRect().bottom <= bar.getBoundingClientRect().top;
+  const acts = bar.querySelector('.acts').getBoundingClientRect(), clear = body.lastElementChild.getBoundingClientRect().bottom <= acts.top;
   body.scrollTop = from;
-  return ordered && clear && body.getBoundingClientRect().bottom > bar.getBoundingClientRect().bottom;
+  return ordered && clear && body.getBoundingClientRect().bottom > acts.top;
 }));
 if (!phone) {
   await page.locator('#card [data-do=plan]').click();
@@ -705,7 +724,7 @@ if (!phone) {
   say('a to-do can be planned by choice: day, start, length', /Planned \w+ \d+ \w+, \d+:\d\d/.test(await page.locator('ui-toast').last().textContent()));
   await page.locator('ui-toast button', { hasText: 'Undo' }).first().click(); await w();
 }
-say('its actions sit in a bar at its foot (Snooze, Mark done at the end); the copy button in the block it copies', (await page.locator(`${phone ? '[data-bar]' : '#card'} .f-bar [data-snooze-for]`).count()) === 1 && (await page.locator(`${phone ? '[data-bar]' : '#card'} .f-bar > [data-do="done"]:last-child`).count()) === 1 && (await page.locator('#card .prep [data-lead]').count()) === 1);
+say('its actions sit in a bar at its foot (Snooze, Mark done at the end); the copy button in the block it copies', (await page.locator(`${phone ? '[data-bar]' : '#card'} .f-bar [data-snooze-for]`).count()) === 1 && (await page.locator(phone ? '[data-bar] .acts > :nth-child(2)[data-do="done"] + .act-more' : '#card .f-bar > [data-do="done"]:last-child').count()) === 1 && (await page.locator('#card .prep [data-lead]').count()) === 1);
 await shot('walk-details', true);
 /* the main action: copy, then say it was sent or started; it moves on and the state is right */
 const lead = page.locator(LEAD).first();
@@ -862,7 +881,7 @@ if (wide) {
   await r.locator('.row-t').click();
   say('a row redrawn under the pointer keeps its hover action lit (no flicker)', await page.evaluate(() => { const hot = document.querySelector('.row[data-hot] .row-acts'); return !!hot && getComputedStyle(hot).opacity === '1' && !!document.querySelector('.band[data-hot]'); }));
   await page.keyboard.press('Escape'); await w();
-  say('the navigation is the pup, Quick action, three views and the fold: no list of areas', (await page.locator('.side .nav-i').count()) === 5 && (await page.locator('.brand .sky[role="switch"]').count()) === 1);
+  say('the navigation is the pup, Add a to-do, Quick action, three views and the fold: no list of areas', (await page.locator('.side .nav-i').count()) === 6 && (await page.locator('.brand .sky[role="switch"]').count()) === 1);
   const glyphs = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.side .views .nav-i')].map((b) => [b.dataset.arg, b.querySelector('.ico path').getAttribute('d')])));
   const onWork = await glyphs(); await page.keyboard.press('2'); await w(); const onCal = await glyphs(); await page.keyboard.press('1'); await w();
   say('the open view\'s icon is filled, the others drawn in line; every icon has its hairline', onWork.work !== onCal.work && onWork.calendar !== onCal.calendar && onWork.progress === onCal.progress && await page.evaluate(() => [...document.querySelectorAll('.side .ico path')].every((p) => p.getAttribute('stroke') === 'currentColor' && Number(p.getAttribute('stroke-width')) > 0 && p.getAttribute('stroke-linejoin') === 'round')));
@@ -913,6 +932,7 @@ if (wide) {
   await page.keyboard.press('Home'); await w();
   say('Home puts the width back', Math.abs((await page.locator('.bands').boundingBox()).width - listW) < 1);
 }
+if (phone) await page.mouse.move(195, 4); // off the sheet: Escape puts away a tooltip under the pointer first
 await page.keyboard.press('Escape'); await w();
 const openBefore = await page.locator('.set-count').first().textContent();
 await page.locator('.row button.st').nth(3).click(); await w(500);
@@ -1347,7 +1367,7 @@ await activity();
   say('on a phone: a tick answers to a thumb, not only to its box', await page.evaluate(() => { const st = document.querySelector('.bands .row button.st'), r = st.getBoundingClientRect(), hit = document.elementFromPoint(r.left - 12, r.top - 12); return hit === st; }));
   say('on a phone: the list ends with when the run was', /^Fetched \d\d:\d\d/.test((await text('.list-foot')).trim()));
   await page.locator('.bands .row .row-t').first().click(); await w(700);
-  say('on a phone: a to-do opens as a sheet from the foot, over the list, its button pinned and Details folded', await page.evaluate(() => { const p = document.querySelector('.panel').getBoundingClientRect(), f = document.querySelector('.panel .f-foot').getBoundingClientRect(); return Math.abs(p.bottom - innerHeight) < 1 && p.top > 40 && p.width === innerWidth && Math.abs(f.bottom - p.bottom) < 1 && !!document.querySelector('.panel .f-foot .k-button') && !document.querySelector('.panel .details') && !!document.querySelector('.scrim') && getComputedStyle(document.querySelector('.bands')).display !== 'none'; }));
+  say('on a phone: a to-do opens as a sheet from the foot, over the list, its button pinned and Details folded', await page.evaluate(() => { const p = document.querySelector('.panel').getBoundingClientRect(), f = document.querySelector('.panel .f-foot').getBoundingClientRect(); return Math.abs(p.bottom - innerHeight) < 1 && p.top > 40 && p.width === innerWidth && Math.abs(f.bottom - p.bottom) < 1 && document.querySelectorAll('.panel .f-foot .acts :is(.act-o,.act-main)').length === 3 && !document.querySelector('.panel .details') && !!document.querySelector('.scrim') && getComputedStyle(document.querySelector('.bands')).display !== 'none'; }));
   await shot('sheet');
   { const g = await page.locator('.panel .grab').boundingBox(); await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down(); await page.mouse.move(g.x + g.width / 2, g.y + 60, { steps: 4 }); await w(400); /* slower than a flick */ const mid = await page.evaluate(() => document.querySelector('.panel').getBoundingClientRect().top); await page.mouse.up(); await w(500);
     say('on a phone: a short pull on the handle moves the sheet with the finger, and it settles back', mid > g.y + 30 && (await page.locator('.panel').count()) === 1 && Math.abs((await page.locator('.panel .grab').boundingBox()).y - g.y) < 2);

@@ -51,7 +51,7 @@ html,body{overscroll-behavior:none}
 .nav-i[aria-current="page"]{background:var(--ls-quiet-strong);color:var(--ls-neutral-10)}
 /* Search: a quiet field under the pup, the first thing in the side and never in a view's way. At the side's foot, the
    button that folds it (and the [ key). */
-.side .nav-g.find{margin-block-end:var(--ls-space-xs)}
+.side .nav-g.find{display:flex;flex-direction:column;gap:var(--ls-space-xxs);margin-block-end:var(--ls-space-xs)}
 .find .nav-i.search-f{background:var(--ls-quiet);font-weight:var(--ls-weight-regular)}
 @media (hover:hover) and (pointer:fine){.find .nav-i.search-f:hover{background:var(--ls-quiet-strong)}}
 .nav-t{align-self:flex-start;color:var(--ls-neutral-8)}
@@ -1467,7 +1467,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .tray{
     position:absolute;inset-inline:0;inset-block-end:max(var(--ls-space-m),env(safe-area-inset-bottom,0px));z-index:4;
     display:flex;align-items:center;margin-inline:auto;gap:var(--ls-space-xs);pointer-events:none;
-    /* as wide as before, and one circle more for Add a to-do */
+    /* Quick action, the views, Add a to-do */
     inline-size:min(calc(100% - 2 * var(--ls-space-xs)),calc(10 * var(--ls-space-xl) + var(--tray-height) + var(--ls-space-xs)));
   }
   .tray .views,.tray-search,.tray-add{pointer-events:auto;block-size:var(--tray-height);border-radius:var(--ls-radius-full)}
@@ -1475,6 +1475,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .tray .nav-i,.tray-search,.tray-add{position:relative;display:flex;align-items:center;justify-content:center;min-block-size:var(--tap);border-radius:var(--ls-space-xxl);color:var(--ls-neutral-9);border:0;cursor:pointer}
   .tray .nav-i{background:none;flex:1 0 var(--tap);gap:var(--ls-space-xs);padding:var(--ls-space-xs) 0;font-weight:var(--ls-weight-heavy)}
   .tray .nav-i[aria-current]{flex:0 1 auto;padding-inline:var(--ls-space-m);color:var(--ls-neutral-1)}
+  .tray .nav-i[aria-current]:has(.nav-l.k-sr){flex:1 0 var(--tap)} /* its icon alone: as wide as the others */
   .tray-ink{position:absolute;inset:0;z-index:-1;background:var(--ls-neutral-10);border-radius:inherit;pointer-events:none}
   .tray .nav-l{flex:0 1 auto}
   .tray .nav-i>.ico,.tray-count{z-index:1}
@@ -1486,8 +1487,6 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   }
   @media (max-width:335px){
     .tray .nav-i[aria-current]{padding-inline:var(--ls-space-xs);gap:var(--ls-space-xxs)}
-    /* no room for a second circle beside the view's name: Add a to-do is in Quick action */
-    .tray-add{display:none}
   }
   @media (prefers-reduced-motion:no-preference){
     :root:not([data-keyboard]) .tray button{transition:scale var(--ls-duration) var(--ls-ease),background-color var(--ls-hover-out)}
@@ -1581,9 +1580,28 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .track>.focus{flex:0 0 calc(100% - var(--ls-space-l));scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;overscroll-behavior-y:contain;--k-gap:var(--ls-space-m)}
   .track[data-n="1"]>.focus{flex-basis:100%}
   .track[data-n="1"]::after{display:none}
-  .walk:has([data-bar]){--walk-actions:calc(var(--tap) + 2 * var(--ls-space-xs))}
-  .stage>.bar{position:absolute;inset-inline:0;inset-block-end:calc(var(--tray-height) + max(var(--ls-space-m),env(safe-area-inset-bottom,0px)));z-index:5}
-  .walk .stage>.bar>.f-foot{padding:var(--ls-space-xs) var(--ls-space-m);border:0}
+  /* An open to-do's actions, where the views are while a list is: the same place, height and shape. What is under them
+     fades into the sheet. */
+  .f-foot:has(>.acts){position:absolute;inset:auto 0 0;z-index:5;pointer-events:none;border:0;
+    padding:var(--ls-space-xxl) var(--ls-space-xs) max(var(--ls-space-m),env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--ls-neutral-1) var(--ls-space-xxl))}
+  .f-bar.acts{display:flex;gap:var(--ls-space-xs);min-block-size:var(--tray-height);margin-inline:auto;
+    max-inline-size:calc(10 * var(--ls-space-xl) + var(--tray-height) + var(--ls-space-xs))}
+  .acts>*{pointer-events:auto}
+  .acts :is(.act-o,.act-main){display:flex;align-items:center;justify-content:center;gap:var(--ls-space-xs);block-size:var(--tray-height);padding:0;border:0;border-radius:var(--ls-radius-full);color:var(--ls-neutral-10);font-size:var(--ls-text-m);line-height:var(--ls-leading-m);font-weight:var(--ls-weight-heavy);white-space:nowrap;cursor:pointer}
+  .acts .act-o{inline-size:var(--tray-height);color:var(--ls-neutral-9)}
+  .acts .act-main{flex:1 1 0;min-inline-size:0}
+  .acts .ico{--k-icon:var(--ls-text-l)}
+  .acts :is(.act-o,.act-main):active{background-color:var(--ls-neutral-2)}
+  .acts :is(.act-o,.act-main):focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
+  .fold-s h3{margin:0;font:inherit}
+  .fold-b{display:flex;align-items:center;gap:var(--ls-space-xs);inline-size:100%;min-block-size:var(--tray-height);padding:0 var(--ls-space-m);border:0;border-radius:var(--ls-radius-l);background:var(--ls-quiet);color:var(--ls-neutral-10);font:inherit;font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-medium);text-align:start;cursor:pointer}
+  .fold-b .soft{margin-inline-start:auto;font-weight:var(--ls-weight-regular);font-variant-numeric:tabular-nums}
+  .fold-b .ico{color:var(--ls-neutral-8)}
+  .fold-b[aria-expanded="true"] .ico{rotate:180deg}
+  .fold-b:active{background:var(--ls-quiet-strong)}
+  .fold-b:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
+  .fold-s:not(:has([aria-expanded="true"]))+.fold-s{margin-block-start:calc(var(--ls-space-xs) - var(--k-gap))}
+  .panel:has(>.f-foot>.acts)>.f-body{padding-block-end:var(--tray-clear);scroll-padding-block-end:var(--tray-clear)}
   .walk-head .pager{display:flex;align-items:center;justify-content:center;gap:var(--ls-space-s)}
   .walk-head .count{min-inline-size:calc(var(--ls-space-xxl) + var(--ls-space-xs));text-align:center}
   /* At the end of a walk, the last Undo stays above the completion toast. */
@@ -1671,11 +1689,11 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
 }
 /* Let the actions keep their words on small phones. Snooze keeps its moon and accessible name. */
 @container actions (width < 356px){
-  .f-bar [data-do="done"] .ico,.f-bar [data-do="mine"] .ico{display:none}
+  .f-bar:not(.acts) :is([data-do="done"],[data-do="mine"]) .ico{display:none}
   .f-bar .k-button{padding-inline:var(--ls-space-xs)}
   .f-bar>ui-popover:first-child .k-button,.f-bar>.k-button:first-child{margin-inline-start:calc(-1 * var(--ls-space-xs))}
   .f-bar>.k-button:last-child:not([data-variant="ghost"]){padding-inline:var(--ls-space-s)}
-  .f-bar [data-snooze-for]{min-inline-size:var(--tap,var(--ls-space-xl));justify-content:flex-start;gap:0}
+  .f-bar:not(.acts) [data-snooze-for]{min-inline-size:var(--tap,var(--ls-space-xl));justify-content:flex-start;gap:0}
   .f-bar [data-snooze-for] span{position:absolute;inline-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 }
 @container topline (width < 350px){
@@ -2107,6 +2125,7 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
   .focus a.ev-w:active{opacity:.7}
   ui-toast.k-toast{align-items:center}
   .walk .track :is(.f-top,.f-body){padding-inline:var(--ls-space-xs)}
+  .walk .track .f-top{flex:none} /* a long card never squeezes it, so the square keeps its place from card to card */
   .walk .track>.focus{gap:var(--ls-space-xs)}
   .track>.focus[inert] .state-tools{visibility:hidden}
   .prog .stk{min-block-size:var(--tap)}
