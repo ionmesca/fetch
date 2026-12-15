@@ -2357,9 +2357,10 @@ function takeBall() {
 /* ---------- the side navigation, and the page ---------- */
 /** A view's glyph: the brand's regular weight, and its fill while the view is open. Literal names, so pack() embeds them. */
 const VIEW_ICON = { work: [icon('layer-group'), icon('layer-group-fill')], calendar: [icon('calendar-week'), icon('calendar-week-fill')], progress: [icon('chart-simple'), icon('chart-simple-fill')], settings: [icon('gear'), icon('gear-fill')] };
-/** A view in the navigation. Shut to its icons, each says its name in a tooltip to the right. */
-function navItem(v, label, cur, n, badge = 0) {
-  const tab = S.phone ? ` role="tab" id="tab-${v}" aria-controls="view" aria-selected="${cur}" tabindex="${cur ? 0 : -1}" aria-label="${esc(label)}${badge ? ', ' + num(badge) + ' fetched' : ''}"` : '';
+/** A view in the navigation. Shut to its icons, each says its name in a tooltip to the right. `stop`: on a phone, the tab
+ * the keyboard reaches the bar by. */
+function navItem(v, label, cur, n, badge = 0, stop = cur) {
+  const tab = S.phone ? ` role="tab" id="tab-${v}" aria-controls="view" aria-selected="${cur}" tabindex="${stop ? 0 : -1}" aria-label="${esc(label)}${badge ? ', ' + num(badge) + ' fetched' : ''}"` : '';
   const count = badge ? `<span aria-hidden="true" class="tray-count pup pup-fixed">${num(badge)}</span>` : '';
   const ink = S.phone && cur ? '<span aria-hidden="true" class="tray-ink"></span>' : '';
   return `<button type="button" class="nav-i"${tab} data-do="view" data-arg="${esc(v)}"${cur ? ' aria-current="page"' : ''}${S.phone ? '' : ` aria-label="${esc(label)}"`}>${ink}${VIEW_ICON[v][cur ? 1 : 0]}<span class="nav-l${S.phone && !cur ? ' k-sr' : ''}">${esc(label)}</span>${count}${n != null ? `<span class="soft">${num(n)}</span>` : ''}</button>`;
@@ -2440,11 +2441,19 @@ function renderNav() {
   const cur = (v) => (S.chunk ? S.chunk.back === v : S.view === v);
   $('nav').dataset.tipSide = 'right';
   const fresh = S.phone && ball ? delivery.n : 0;
-  const tabs = VIEWS.map(([v, label]) => navItem(v, label, cur(v), count[v], v === 'work' ? fresh : 0)).join('');
+  // a view with no tab of its own (Settings, opened from search): the first tab is the keyboard's way into the bar
+  const tabbed = VIEWS.some(([v]) => cur(v));
+  const tabs = VIEWS.map(([v, label], i) => navItem(v, label, cur(v), count[v], v === 'work' ? fresh : 0, tabbed ? cur(v) : !i)).join('');
+  $('view').removeAttribute('aria-label');
   if (S.phone) {
     desktopNavMounted = false; lastNavBrand = lastNavTabs = lastNavFoot = '';
-    $('view').setAttribute('role', 'tabpanel');
-    $('view').setAttribute('aria-labelledby', 'tab-' + (S.chunk?.back || S.view));
+    if (tabbed) {
+      $('view').setAttribute('role', 'tabpanel');
+      $('view').setAttribute('aria-labelledby', 'tab-' + (S.chunk?.back || S.view));
+    } else {
+      for (const a of ['role', 'aria-labelledby']) $('view').removeAttribute(a);
+      $('view').setAttribute('aria-label', S.chunk?.label || { settings: 'Settings', parts: 'Every part', sets: 'Every mark' }[S.view] || 'Fetch');
+    }
     drawTray(tabs);
     return;
   }
@@ -2889,13 +2898,16 @@ function openSearch({ add = false } = {}) {
 }
 command.addEventListener('action', e => runCommand(e.detail.value), true);
 /** Adds a to-do typed in Quick action as one new row in To-dos, behind the screen (SRC.add): it shows at once, opened
- * beside the list (on the phone, as its sheet), says it is being added, and says "Saved" only once Notion holds it. */
+ * beside the list (on the phone, as its sheet), says it is being added, and says "Saved" only once Notion holds it. Plan
+ * ahead opens it where it is; a view that opens no to-do beside it (an earlier week there lists only what was done)
+ * gives way to Work. */
 function addTyped(typed) {
   const p = parseCapture(typed, { today: addToday() });
   if (!p.title || !D) return;
   const t = SRC.add({ title: p.title, due: p.due, doOn: p.doOn });
   changes.add(t);
-  S.sel = S.cur = t.id; render();
+  if (!SHEETS.has(S.view) || (S.view === 'calendar' && S.page < 0)) RUN.view('work');
+  Object.assign(S, { sel: t.id, cur: t.id, meeting: null }); render();
   toast(`Adding “${t.title}” to Notion…`, { id: `save:${t.id}`, duration: Infinity });
 }
 function runCommand(v) {
@@ -4016,9 +4028,9 @@ function keepFocus(draw) {
 let freeTimer = 0;
 const renderFree = () => { clearTimeout(freeTimer); if (busy()) freeTimer = setTimeout(renderFree, 500); else keepFocus(render); };
 // A message from the source, by its id when it has one (a later one with the same id takes its place): an error stays
-// until it is dismissed, with Retry when there is something to try again; a note stays until it is answered; "ok" is a
+// until it is dismissed, with Retry (or the word it gives, `label`) when there is something to try again; a note stays until it is answered; "ok" is a
 // passing success.
-const say = (s) => toast(s.title, { tone: s.kind === 'ok' ? 'success' : s.kind === 'error' ? 'error' : undefined, ...(s.id ? { id: s.id } : {}), ...(s.kind === 'note' ? { duration: Infinity } : {}), ...(s.retry ? { action: { label: 'Retry', onAction: s.retry } } : {}) });
+const say = (s) => toast(s.title, { tone: s.kind === 'ok' ? 'success' : s.kind === 'error' ? 'error' : undefined, ...(s.id ? { id: s.id } : {}), ...(s.kind === 'note' ? { duration: Infinity } : {}), ...(s.retry ? { action: { label: s.label || 'Retry', onAction: s.retry } } : {}) });
 SRC.start({
   adopt: (d) => { adopt(d); renderFree(); },
   redraw: () => renderFree(),
