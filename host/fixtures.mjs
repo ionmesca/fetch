@@ -294,6 +294,13 @@ sources:
     sheet_url: ""
     tasks_tab: "Personal Tasks"
     meetings_tab: ""
+  ashby:
+    enabled: true                       # Robin's own pending Ashby tasks
+  hibob:
+    enabled: true
+    tasks: true                         # Robin's own open HiBob tasks
+    leadership: true                    # Leadership names and titles, used only as key people
+    leadership_titles: ["CEO", "CTO", "VP of"]
   other:
     - name: "Figma"
       kind: "notes"

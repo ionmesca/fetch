@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { apply, blockOf, editsOf, holds, hoursOf, hoursText, inverse, read } from '../app/record/settings.mjs';
-import { notesFrom, settingsHTML } from '../app/settings-view.mjs';
+import { notesFrom, readsOf, settingsHTML } from '../app/settings-view.mjs';
 import { hubOf } from '../host/fixtures.mjs';
 
 const TEMPLATE = readFileSync(new URL('../plugins/fetch/skills/setup/references/automation-work-template.md', import.meta.url), 'utf8');
@@ -165,6 +165,9 @@ test('every editable field round-trips on the template’s own block', () => {
     { kind: 'set', path: ['options', 'log_own_work'], value: false },
     { kind: 'set', path: ['options', 'open_todo_target'], value: 30 },
     { kind: 'set', path: ['sources', 'slack', 'enabled'], value: true },
+    { kind: 'set', path: ['sources', 'ashby', 'enabled'], value: true },
+    { kind: 'set', path: ['sources', 'hibob', 'enabled'], value: true },
+    { kind: 'set', path: ['sources', 'hubspot', 'enabled'], value: true },
     { kind: 'item', path: ['options', 'own_rules'], match: null, to: 'One more rule.' },
   ];
   for (const op of ops) {
@@ -205,9 +208,9 @@ test('the Sources group draws every tool alike: a name, one short line, a switch
   const rowOf = (id) => new RegExp(`<div class="sg-r" data-row="${id}">[\\s\\S]*?</ui-switch></div></div>`).exec(sources)?.[0] || '';
   const figma = rowOf('other-Figma'), board = rowOf('other-Hiring board');
   assert.ok(figma && board, 'each other tool is a row with a switch');
-  const words = sources.replace(/<[^>]*>/g, ' ');
+  const words = sources.replace(/<[^>]*>/g, ' '), otherWords = (figma + board).replace(/<[^>]*>/g, ' ');
   assert.doesNotMatch(words, /Always read/);
-  assert.doesNotMatch(words, /\bother\b|tickets|·/, 'no kind is shown');
+  assert.doesNotMatch(otherWords, /\bother\b|tickets|·/, 'no kind is shown');
   assert.match(figma, /data-set-switch="sources\.other\.enabled" data-set-match="Figma"[^>]*default-checked/, 'no enabled means on');
   for (const r of [figma, board]) assert.doesNotMatch(r, /sg-what/, 'another tool shows no line of its own');
   const off = structuredClone(data); off.sources.other[1].enabled = false;
@@ -222,4 +225,54 @@ test('meeting notes say where they come from in words', () => {
   assert.equal(notesFrom('google_drive'), 'Google Drive');
   assert.equal(notesFrom('a_new_kind'), 'a new kind');
   assert.equal(notesFrom('none'), '');
+});
+
+test('Ashby, HiBob and HubSpot: the template writes each off, with its parts on', () => {
+  const src = read(block(TEMPLATE)).sources;
+  assert.deepEqual(src.ashby, { enabled: false });
+  assert.deepEqual(src.hibob, { enabled: false, tasks: true, leadership: true, leadership_titles: ['CEO', 'CTO', 'VP of'] });
+  assert.deepEqual(src.hubspot, { enabled: false, deals: true });
+});
+
+test('Ashby, HiBob and HubSpot each say in a few words what is read, by the parts that are on', () => {
+  assert.equal(readsOf('ashby', { enabled: true }), 'Your pending tasks');
+  assert.equal(readsOf('hibob', { enabled: true, tasks: true, leadership: true }), 'Your tasks · leadership names');
+  assert.equal(readsOf('hibob', { enabled: true, tasks: true, leadership: false }), 'Your tasks');
+  assert.equal(readsOf('hibob', { enabled: true, tasks: false, leadership: true }), 'Leadership names');
+  assert.equal(readsOf('hibob', { enabled: true }), 'Your tasks · leadership names', 'a part with no value is on');
+  assert.equal(readsOf('hubspot', { enabled: true, deals: true }), 'Your tasks · deals you own');
+  assert.equal(readsOf('hubspot', { enabled: true, deals: false }), 'Your tasks');
+  assert.equal(readsOf('linear', { team_keys: ['PUP'] }), 'PUP', 'the other built-ins read as before');
+});
+
+test('Ashby, HiBob and HubSpot rows: a switch once set-up wrote the group, else Set it up first', () => {
+  const icon = () => '', html = (data) => settingsHTML({ phase: 'ready', hub: { url: 'https://example.com', data }, saves: {}, open: { people: true }, edit: null }, { icon, folder: icon, typeMark: icon });
+  const rowOf = (h, id) => new RegExp(`<div class="sg-r" data-row="${id}">[\\s\\S]*?</ui-switch></div></div>`).exec(h)?.[0] || '';
+  const data = read(block(HUB.md)), page = html(data);
+  const ashby = rowOf(page, 'src-ashby'), hibob = rowOf(page, 'src-hibob'), hubspot = rowOf(page, 'src-hubspot');
+  assert.match(ashby, /title="Your pending tasks"/);
+  assert.match(ashby, /data-set-switch="sources\.ashby\.enabled"[^>]*default-checked/, 'on, as the hub says');
+  assert.doesNotMatch(ashby, /disabled|Set it up first/);
+  assert.match(hibob, /title="Your tasks · leadership names"/);
+  // the hub has no hubspot group: shown all the same, and it cannot be turned on before set-up writes it
+  assert.match(hubspot, /title="Your tasks · deals you own"/);
+  assert.match(hubspot, /Set it up first with <code>\/fetch:setup<\/code>/);
+  assert.match(hubspot, /data-set-switch="sources\.hubspot\.enabled"[^>]*disabled/);
+  assert.doesNotMatch(hubspot, /default-checked/);
+  // written but off: it can be turned on; HiBob with both parts off has nothing to read
+  const off = structuredClone(data); off.sources.ashby.enabled = false; off.sources.hibob = { enabled: false, tasks: false, leadership: false };
+  const page2 = html(off);
+  assert.doesNotMatch(rowOf(page2, 'src-ashby'), /disabled|default-checked/);
+  assert.match(rowOf(page2, 'src-hibob'), /Set it up first[\s\S]*disabled/);
+  // Key people says HiBob's leadership counts too, while it is read
+  assert.match(page, /Plus HiBob’s leadership \(CEO, CTO, VP of\), read on every run\./);
+  assert.doesNotMatch(page2, /Plus HiBob/);
+});
+
+test('Ashby switched on and back: one line in the hub, Undo puts back every byte; a group the hub lacks is moot', () => {
+  const t = block(HUB.md), off = { kind: 'set', path: ['sources', 'ashby', 'enabled'], value: false };
+  const md = written(HUB.md, off), [gone, came] = diff(HUB.md, md);
+  assert.deepEqual([gone, came], [['    enabled: true                       # Robin\'s own pending Ashby tasks'], ['    enabled: false                      # Robin\'s own pending Ashby tasks']]);
+  assert.equal(written(md, inverse(t, off)), HUB.md);
+  assert.ok(apply(t, { kind: 'set', path: ['sources', 'hubspot', 'enabled'], value: true }).moot, 'never written before set-up');
 });

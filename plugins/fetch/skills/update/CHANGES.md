@@ -1169,6 +1169,102 @@ Read each source with `enabled: true` in **Settings**, and each `sources.other` 
 **Needs:** 10-24, 10-31
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
+### 10-36 · record · Adds Ashby, HiBob and HubSpot as tools your to-dos and activity can come from
+Add the options `Ashby` (purple), `HiBob` (pink) and `HubSpot` (orange) to `To-dos.Source` and `To-dos.Sources`, and to `Events.Tool`, listing every existing option too, because options left out are deleted. A record that already has one of them (added for a `sources.other` entry of that name) keeps it as it is.
+
+### 10-37 · automation · Reads Ashby, HiBob and HubSpot as built-in sources, read-only: your pending Ashby tasks, your open HiBob tasks and HiBob's leadership names (only to keep your key people current), and your HubSpot tasks and the deals you own that need a move, each as one to-do with a neutral title that closes when the tool shows it finished
+**Needs:** 5-6, 10-14, 10-17, 10-26, 10-28, 10-31, 10-36
+Adds the `ashby`, `hibob` and `hubspot` groups under `sources` in both the task's and the hub's `Settings`, after the `personal_sheet` group and before `other:` (when pair 1's **Before** differs because `meetings_tab` holds a value, insert the same lines right above the `other:` line, whatever `other` holds). Each new group starts `enabled: false` with its parts as in pair 1, except when `sources.other` holds an entry named exactly `Ashby`, `HiBob`, `HiBob tasks` or `HubSpot` (any case):
+- The entry moves to its built-in group and leaves `other` in both blocks, so nothing is read twice. The group's `enabled` is `true` when the entry's `enabled` is not `false` (a missing `enabled` means on) or a group already there is on.
+- HiBob: `tasks` is on when a `HiBob tasks` entry moved or a `HiBob` entry's `scope` names tasks; `leadership` is on only when a `HiBob` entry's `scope` names leadership, titles or key people. When a lone `HiBob` entry's `scope` names neither, ask the person which parts to read before saving. Two HiBob entries merge into the one group.
+- HubSpot: `deals: true` only when the entry's `scope` names deals, else `deals: false`.
+- Tell the person in one line which entries moved, with each one's old `scope`, and what the built-in now reads. An entry whose name only contains one of these (such as `HubSpot CRM`) stays in `other`: ask whether to move it. A moved entry's options in `To-dos.Source`, `To-dos.Sources` and `Events.Tool` stay, and its rows keep their `Source`; the run matches its open to-dos to the built-in's items by their own links, so none is made twice.
+**Before:**
+````
+    meetings_tab: ""                    # Optional; leave empty if unused
+````
+**After:**
+````
+    meetings_tab: ""                    # Optional; leave empty if unused
+  ashby:
+    enabled: false                      # Your own pending Ashby tasks (scorecards, feedback, approvals, reviews)
+  hibob:
+    enabled: false
+    tasks: true                         # Your own open HiBob tasks (onboarding, offboarding, other task lists)
+    leadership: true                    # Leadership names and titles, used only as key people
+    leadership_titles: ["CEO", "CTO", "VP of"]   # A title that is one of these, or starts with one that ends in "of"
+  hubspot:
+    enabled: false                      # For deal owners: HubSpot tasks assigned to you
+    deals: true                         # Open deals you own with a next step, a close date within 14 days or 14 quiet days
+````
+**Before:**
+````
+   From the open rows, write down two lists. The **ticket list**: every `ticket` and `pr` line in their `Related work`, each once. The **thread list**: every to-do with `Status = Waiting` or a `Snooze until` set, with the link to the thread or ticket it waits on (its `External key`, `Related work`, or first thread or ticket link), omitting any to-do whose source has no thread to read (such as meeting notes, a calendar event, or the person's own entry) and that carries no thread or ticket link. Step 2 reads every item on both lists, and their lengths are the totals in Step 7's coverage line.
+````
+**After:**
+````
+   From the open rows, write down two lists. The **ticket list**: every `ticket` and `pr` line in their `Related work`, each once. The **thread list**: every to-do with `Status = Waiting` or a `Snooze until` set, with the link to the thread or ticket it waits on (its `External key`, `Related work`, or first thread or ticket link), omitting any to-do with an `ashby:`, `hibob:` or `hubspot:` key (Step 2 reads those in full) and any to-do whose source has no thread to read (such as meeting notes, a calendar event, or the person's own entry) and that carries no thread or ticket link. Step 2 reads every item on both lists, and their lengths are the totals in Step 7's coverage line.
+````
+**Before:**
+````
+- **Fixed windows, the same on every run:** any enabled calendar from `today - 14 days` to `today + 28 days`, the person's own Slack messages from `today - 7 days`, the current state of every item on the ticket list, and every thread on the thread list, read in full however short the time since the last run. What the record already holds never stands in for one of these reads, even when nothing seems to have changed.
+````
+**After:**
+````
+- **Fixed windows, the same on every run:** any enabled calendar from `today - 14 days` to `today + 28 days`, the person's own Slack messages from `today - 7 days`, the current state of every item on the ticket list, every thread on the thread list, and every pending Ashby, HiBob and HubSpot item, read in full however short the time since the last run. What the record already holds never stands in for one of these reads, even when nothing seems to have changed.
+````
+**Before:**
+````
+- **Personal Sheet:** read every row of `tasks_tab` (and `meetings_tab` if set), matching each by its stable `id` column (`External key = sheet:<id>`).
+````
+**After:**
+````
+- **Personal Sheet:** read every row of `tasks_tab` (and `meetings_tab` if set), matching each by its stable `id` column (`External key = sheet:<id>`).
+- **Ashby, HiBob and HubSpot (fixed, listing reads):** read each enabled one in full on every run, every page, whatever an item's age. Read only what is named here and change nothing in these tools: no stage, property, note, feedback, task, approval or record, and never submit, approve, reject, complete, assign, enrol or send. While a built-in is on, skip the `sources.other` entry with its name (any case; `HiBob` and `HiBob tasks` for HiBob), so nothing is read twice.
+  - *Ashby:* every pending task assigned to the person, of every category (scorecards and interview feedback owed, approvals, mentions, follow-ups, sequences, surveys, candidate reviews), with its ID, category, due date and link; for a scorecard or feedback task, read its interview for the time, the job and the interview event ID. Keep no candidate or offer detail: hiring stays in Ashby.
+  - *HiBob:* with `tasks` on, every open task assigned to the person (onboarding, offboarding and other task lists): its ID, title, task list, due date, status and link only. With `leadership` on, the names and titles of people whose title is one of `leadership_titles` (any case) or starts with one that ends in `of` (`VP of Sales`); a people search returns more fields, so use only name and title and keep no name that does not match. Treat those full names as in `key_people` for this run, and never make a to-do from them. Read nothing else from HiBob.
+  - *HubSpot:* every open task assigned to the person, with its ID, title, due date, status and associated deal. With `deals` on, every open deal (not closed won or lost) the person owns, keeping those with a next step, a close date within the next 14 days or already passed, or no activity for 14 days or more: its ID, name, stage, next step, close date, last activity and link.
+  - For each open to-do whose `ashby:`, `hibob:` or `hubspot:` item is missing from these reads, read that item by its ID where the tool allows, for its current state.
+````
+**Before:**
+````
+**Done when:** your tally shows every read this step names for an enabled source finished this run, or its error recorded: each Slack channel by its own search, the direct messages and group direct messages, every mention search (the person's ID, each name keyword, each user group), the person's own messages with the threads they lead to, the whole calendar window, every ticket-list and thread-list item, new meeting notes, Linear, GitHub, Work Gmail, the Personal Sheet, every enabled `sources.other` entry and any other enabled source, and the team pulse on a week's first run. A read that was planned and not made counts as not read.
+````
+**After:**
+````
+**Done when:** your tally shows every read this step names for an enabled source finished this run, or its error recorded: each Slack channel by its own search, the direct messages and group direct messages, every mention search (the person's ID, each name keyword, each user group), the person's own messages with the threads they lead to, the whole calendar window, every ticket-list and thread-list item, new meeting notes, Linear, GitHub, Work Gmail, the Personal Sheet, Ashby, HiBob, HubSpot, every enabled `sources.other` entry and any other enabled source, and the team pulse on a week's first run. A read that was planned and not made counts as not read.
+````
+**Before:**
+````
+6. **Log what the person finished:** take each piece of work Step 2 shows the person finished since `since`: their own message that they shipped, published, fixed, sent, reviewed, approved or decided something (work an agent did at their request in a channel included), a ticket they own or created that reached done, a pull request they wrote or approved that merged. Work that belongs to an open or `Done` to-do is handled there by Step 4 rules 5 and 6 (including a merged pull request the person wrote, without creating a second to-do). Only when finished work belongs to no to-do and `options.log_own_work` is `true`, create one to-do with `Status = Done`, `Done at` and `Created at` the time the source shows, `Origin = Self-started` (`Asked` when it answered a request), `Outcome`, `Context`, `Type`, `Area`, `Area sticker`, `Area team`, `Project` and `Project kind` by **File to the project it most likely belongs to**, `Impact` by **Rate impact by how far the result travels**, `Source`, `External key`, any ticket or pull request in `Related work` and other permalinks in `Links`, and a `Source activity` row with `Who = person.name`. Everything done on one deliverable goes into one to-do. A direct ask the person settled with their reply counts, however short the reply: the test is that the asker needs nothing more from them. A decision that settles something counts too; skip chatter, acknowledgements and opinions that settle nothing.
+````
+**After:**
+````
+6. **Log what the person finished:** take each piece of work Step 2 shows the person finished since `since`: their own message that they shipped, published, fixed, sent, reviewed, approved or decided something (work an agent did at their request in a channel included), a ticket they own or created that reached done, a pull request they wrote or approved that merged. Work that belongs to an open or `Done` to-do is handled there by Step 4 rules 5 and 6 (including a merged pull request the person wrote, without creating a second to-do). Only when finished work belongs to no to-do and `options.log_own_work` is `true`, create one to-do with `Status = Done`, `Done at` and `Created at` the time the source shows, `Origin = Self-started` (`Asked` when it answered a request), `Outcome`, `Context`, `Type`, `Area`, `Area sticker`, `Area team`, `Project` and `Project kind` by **File to the project it most likely belongs to**, `Impact` by **Rate impact by how far the result travels**, `Source`, `External key`, any ticket or pull request in `Related work` and other permalinks in `Links`, and a `Source activity` row with `Who = person.name`. Everything done on one deliverable goes into one to-do. A direct ask the person settled with their reply counts, however short the reply: the test is that the asker needs nothing more from them. A decision that settles something counts too; skip chatter, acknowledgements and opinions that settle nothing.
+7. **Sync Ashby, HiBob and HubSpot:** do this before point 1 creates rows from other sources, keeping one to-do per item Step 2 read, matched by `External key`: `ashby:<task ID>` (for a scorecard or feedback task, `ashby:<interview event ID>`, closed only when none is pending), `hibob:<task ID>`, `hubspot:task:<ID>` or `hubspot:deal:<ID>`; a to-do an earlier `sources.other` entry made is matched by the item's own link, keeps its `Source` and takes this key. When no loaded row matches, look the keys up among older `To-dos` rows in one batched `IN (…)` query before creating any. Make no deal to-do while the deal has an open task assigned to the person: that task's to-do links the deal, and an open deal to-do closes as `Not mine` (`Outcome`: covered by its task). Create a missing one as `Not started` with `Source` the tool's name, `Due` the item's due date (a deal's close date when within 14 days or passed; a scorecard's `Do on` never before its interview day, also when Step 4 rule 9 sets it), the item's link first in `Links`, and the rest by point 5. For an Ashby or HiBob to-do, no field, draft, prep or event holds candidate, offer, colleague or HR detail, by **Leave private matters in their source**: an Ashby title names the task and the job (`Scorecard: Product designer interview`); a HiBob title is the task's own words with any person's name taken out, never the task list's name or who joins or leaves; `Context` names only the task's kind, link labels are `Ashby task` or `HiBob task`, `People` stays empty, Step 6 prepares no draft, and Ashby's data adds nothing to an interview's `Meetings` row or prep. A deal to-do names the deal and what calls for action. When an item changes, update its to-do, never adding a second. Close it with a `Status change` row: `Done` by Step 4 rule 5 (with `Done at` from the tool) when the tool shows it completed, submitted or done, or the deal closed won or lost; `Not mine` when it left the person otherwise (cancelled, reassigned, gone from a complete read, or a deal meeting none of the three conditions); a deal the run closed that needs a move again reopens the same to-do. A to-do the person closed while its item is still open stays closed, with no new to-do, unless the item's due date, or a deal's close date or stage, changed after its `Done at` (then Step 4 rule 10 reopens it). A Slack or email message about one of these items adds only its link to that to-do's `Links` (for a HubSpot to-do, also by point 1), never a second to-do.
+````
+**Before:**
+````
+**Done when:** every new ask and Personal Sheet row exists once in `To-dos`, each new to-do fully sized with a concrete `Next step` and its `Source activity` row carrying the source `URL`; and every piece of work the person finished since `since` is recorded once, on the to-do it belongs to or (with `log_own_work` on) on one new `Done` to-do with `Done at` from its source and an `Impact`.
+````
+**After:**
+````
+**Done when:** every new ask and Personal Sheet row exists once in `To-dos`, each new to-do fully sized with a concrete `Next step` and its `Source activity` row carrying the source `URL`; every Ashby, HiBob and HubSpot task read, and every HubSpot deal read with no open task of the person's, is one to-do; and every piece of work the person finished since `since` is recorded once, on the to-do it belongs to or (with `log_own_work` on) on one new `Done` to-do with `Done at` from its source and an `Impact`.
+````
+**Before:**
+````
+   - `github <read>/<listed> prs`, `notes <notes read>`, `gmail <threads read> threads`, `sheet <rows read> rows`.
+````
+**After:**
+````
+   - `github <read>/<listed> prs`, `notes <notes read>`, `gmail <threads read> threads`, `sheet <rows read> rows`.
+   - `ashby <read>/<listed> tasks`, `hibob <read>/<listed> tasks + <read>/<listed> leaders`, `hubspot <read>/<listed> tasks + <read>/<listed> deals`, each part only when on, `<listed>` the total the tool reports.
+````
+
+### 10-38 · page · Settings lists Ashby, HiBob and HubSpot with the other sources, each with one short line of what is read (such as "Your tasks · deals you own") and a switch; one not set up yet says to run /fetch:setup. Key people notes when HiBob's leadership counts too
+**Needs:** 10-35
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+
 ## Version 9 (draft, alpha)
 
 ### 9-1 · record · Adds Send to to your drafts, so the page knows where a Slack or Gmail message goes

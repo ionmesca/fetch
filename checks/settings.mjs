@@ -148,6 +148,36 @@ check('another connected tool: a row like any source, switched off and back with
   await ctx.close();
 });
 
+/* Ashby, HiBob and HubSpot: built-in rows with their short line; one the hub has no group for cannot be turned on */
+check('Ashby, HiBob and HubSpot: rows like any source, HiBob switched off and back, HubSpot not set up', async () => {
+  const { ctx, errs, page: p } = await open({ viewport: { width: 1440, height: 900 } });
+  const hub = () => p.evaluate(() => window.__notionHub.md), at = () => p.evaluate(() => window.__notionCalls.length);
+  const saidHere = () => p.locator('section[aria-labelledby="set-h-sources"] .sg-say').textContent().catch(() => '');
+  const saved = async () => { for (let t = 0; t < 30e3; t += 500) { await p.clock.runFor(500); await pass(p, 30); if (/Saved in Notion/.test(await saidHere())) return true; } return false; };
+  await p.evaluate(() => { window.__notionHubLag = 3e3; });
+  await p.locator('.nav-i[data-arg=settings]').click(); await pass(p, 600);
+  const rowText = (id) => p.locator(`[data-row="${id}"]`).innerText();
+  say('Ashby reads your pending tasks, switched on', (await rowText('src-ashby')).includes('Your pending tasks') && await p.locator('[data-row="src-ashby"] ui-switch[default-checked]:not([disabled])').count() === 1);
+  say('HiBob says both parts', (await rowText('src-hibob')).includes('Your tasks · leadership names'));
+  say('HubSpot, not set up, says so and cannot be turned on', /Set it up first with \/fetch:setup/.test(await rowText('src-hubspot')) && await p.locator('[data-set-switch="sources.hubspot.enabled"][disabled]').count() === 1);
+  const order = await p.locator('section[aria-labelledby="set-h-sources"] .sg-r').evaluateAll((rows) => rows.map((r) => r.dataset.row));
+  say('they come after the personal sheet and before other tools', order.indexOf('src-ashby') > order.indexOf('src-github') && order.indexOf('src-hubspot') < order.indexOf('other-Figma'), order.join());
+
+  const was = await hub(), from = await at();
+  await p.locator('[data-set-switch="sources.hibob.enabled"]').click();
+  say('switching HiBob off is saved', await saved());
+  const sent = await p.evaluate((n) => window.__notionCalls.slice(n).filter((c) => c.tool === 'notion-update-page'), from), now = await hub();
+  say('one exact text edit: HiBob’s enabled, nothing else', sent.length === 1 && now === was.replace(/(  hibob:\n    )enabled: true/, '$1enabled: false'), JSON.stringify(sent.map((c) => c.input.content_updates)));
+  await p.locator('.sg-fold[data-set-fold=people] ui-collapsible-trigger button').click(); await pass(p, 300);
+  say('Key people stops counting HiBob’s leadership once HiBob is off', !/Plus HiBob/.test(await p.locator('.sg-fold[data-set-fold=people]').innerText()));
+  await p.evaluate(() => [...document.querySelectorAll('ui-toast button')].filter((b) => /Undo/.test(b.textContent)).at(-1)?.click());
+  say('Undo saved', await saved());
+  say('Undo puts back every byte of the hub', (await hub()) === was);
+  say('Key people counts HiBob’s leadership again', /Plus HiBob’s leadership \(CEO, CTO, VP of\)/.test(await p.locator('.sg-fold[data-set-fold=people]').innerText()));
+  say('nothing logged an error', !errs.length, errs.join(' | '));
+  await ctx.close();
+});
+
 /* the look: dark and phone */
 for (const [name, opts] of [['dark', { viewport: { width: 1440, height: 900 }, colorScheme: 'dark' }], ['phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) check(`the look: ${name}`, async () => {
   const o = await open(opts);

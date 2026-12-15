@@ -10,8 +10,12 @@ It reads, from what changed since the last run across whichever sources are enab
 channels, DMs and mentions), meeting notes, changed tickets and pull requests (Linear, Jira or GitHub), email, the
 personal Sheet, and any other connected tools in `sources.other`. It also re-reads fixed windows in full on every run,
 however short the gap: any enabled calendar from 14 days back to 28 days ahead, your own Slack messages of the last
-seven days (when Slack is on), the current state of every ticket and pull request an open to-do depends on, and every
-thread a to-do waits on.
+seven days (when Slack is on), the current state of every ticket and pull request an open to-do depends on, every
+thread a to-do waits on, and, when on, all your pending Ashby tasks, your open HiBob tasks and your HubSpot tasks and
+the deals you own that need a move (an open deal with a next step, a close date within 14 days or 14 quiet days). Each
+of these is one to-do with a neutral title (never a candidate or a colleague's HR matter) that closes when the tool
+shows it finished. HiBob's leadership names (by title: CEO, CTO, VP of …) count as key people for the run, never as
+to-dos, and nothing else is read from HiBob.
 
 It writes to the six Notion databases only. Every other source is read-only to it; anything to send becomes a draft in
 `Prepared`. It sends no notification.
@@ -138,7 +142,10 @@ hub page. `/fetch:setup update` changes both together.
 | `sources.github.enabled`, `username`, `repos` | off | Pull requests and issues in those repositories |
 | `sources.work_gmail.enabled` | off | Turn on only when real asks arrive by email |
 | `sources.personal_sheet.*` | off | The personal channel (below) |
-| `sources.other` | `[]` | Any other connected tool (Jira, Microsoft Teams, Outlook, Granola, etc.), each with `name`, `enabled` (missing means on), `kind`, `scope` and read-only `read` instruction |
+| `sources.ashby.enabled` | off | Your own pending Ashby tasks of every category (`ashby:<task or interview event id>`) |
+| `sources.hibob.enabled`, `tasks`, `leadership`, `leadership_titles` | off, `true`, `true`, `["CEO", "CTO", "VP of"]` | Your own open HiBob tasks (`hibob:<task id>`); leadership names and titles, only as key people |
+| `sources.hubspot.enabled`, `deals` | off, `true` | HubSpot tasks assigned to you (`hubspot:task:<id>`); open deals you own that need a move (`hubspot:deal:<id>`) |
+| `sources.other` | `[]` | Any other connected tool (Jira, Microsoft Teams, Outlook, Granola, etc.; an entry for Ashby, HiBob or HubSpot moves to its built-in), each with `name`, `enabled` (missing means on), `kind`, `scope` and read-only `read` instruction |
 | `areas` | four examples | Your areas of work (what the work is for, never a kind of work), each with a drawable sticker from `area-pictures.md`, a `covers` line, and an optional `team` matching your edition's team name; `Other` last |
 | `types` | eight defaults | The allowed `Type` options |
 | `projects` | `[]` | Optional list of named projects with an end (`name`, `kind`, `covers`); empty skips project filing |
