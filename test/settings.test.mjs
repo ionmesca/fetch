@@ -209,8 +209,7 @@ test('the Sources group draws every tool alike: a name, one short line, a switch
   assert.doesNotMatch(words, /Always read/);
   assert.doesNotMatch(words, /\bother\b|tickets|·/, 'no kind is shown');
   assert.match(figma, /data-set-switch="sources\.other\.enabled" data-set-match="Figma"[^>]*default-checked/, 'no enabled means on');
-  assert.match(board, /class="sg-what" title="Your pending reviews">Your pending reviews</, 'the summary is the line');
-  assert.match(figma, /class="sg-what" title="comments on files Robin owns[^"]*newest first">/, 'with no summary, the scope, its whole text in the title');
+  for (const r of [figma, board]) assert.doesNotMatch(r, /sg-what/, 'another tool shows no line of its own');
   const off = structuredClone(data); off.sources.other[1].enabled = false;
   const html2 = settingsHTML({ phase: 'ready', hub: { url: 'https://example.com', data: off }, saves: {}, open: {}, edit: null }, { icon, folder: icon, typeMark: icon });
   assert.doesNotMatch(/data-set-match="Hiring board"[^>]*>/.exec(html2)[0], /default-checked/);
