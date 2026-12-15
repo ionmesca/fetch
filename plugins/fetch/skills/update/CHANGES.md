@@ -980,6 +980,14 @@ First `fetch` `hub_page_url` (if empty, find the page holding the `To-dos` datab
 ````
 **Before:**
 ````
+1. From `Events`, read the newest row with `Kind = Automation run` (by Notion's `createdTime`, else `When`) and set `since` to the earlier of its `createdTime` and `When` (or whichever is present), minus 15 minutes. If none exists, set `since` to `now - first_run_lookback_hours`.
+````
+**After:**
+````
+1. From `Events`, read the newest row with `Kind = Automation run` (by Notion's `createdTime`, else `When`) whose `What` does not say `sources skipped`, so this run also covers what a skipped one missed, and set `since` to the earlier of its `createdTime` and `When` (or whichever is present), minus 15 minutes. If none exists, set `since` to `now - first_run_lookback_hours`.
+````
+**Before:**
+````
    From the open rows, write down two lists. The **ticket list**: every `ticket` and `pr` line in their `Related work`, each once. The **thread list**: every to-do with `Status = Waiting` or a `Snooze until` set, with the link to the thread or ticket it waits on (its `External key` or first source link). Step 2 reads every item on both lists, and their lengths are the totals in Step 7's coverage line.
 ````
 **After:**

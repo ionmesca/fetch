@@ -56,7 +56,8 @@ the write, works the edit out on what Notion holds, writes it as exact old → n
   brings the task's copy back in step with the hub.
 - When the hub cannot be read after a retry, the run skips every outside source (preventing a read of a source the owner
   turned off), still runs record-only work from Notion, and flags `settings (hub not read, sources skipped)` so the page
-  shows Settings were not read.
+  shows Settings were not read. The next run that reads them starts from the last run that read sources, so nothing that
+  came in between is missed.
 - Time zone stays read-only on the page, and the run keeps the task's: the page's config and the task's schedule hold
   it too, and only `/fetch:setup` changes all three.
 - How `update_content` and a fetched hub's code block behave on a real hub is not yet proved (OPEN.md).
