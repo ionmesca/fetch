@@ -378,6 +378,15 @@ check('Save draft: routes, Slack, changed before save and declaration', async ()
   say('a saved draft whose route then changed in Notion: no Mark sent for the new route, Save draft again', !(await page.locator('#card .prep [data-do="main"]', { hasText: 'Mark sent' }).count()) && (await draftB.count()) === 1 && /Save draft/.test(await draftB.textContent()));
   await setRow(venue, { 'Send to': JSON.stringify(REPLY_TO), Text: words5 }); await reread(); await onRow(t);
 
+  // another route comes in while the card's menu holds its redraw back: the press is for the one that was shown
+  await (await copyItem()).click(); await w(300); from = await mark();
+  await page.locator('#card .prep-more button').first().click(); await w(200);
+  await setRow(venue, { 'Send to': JSON.stringify({ ...REPLY_TO, to: ['someone-else@example.com'] }) }); await reread();
+  const heldBack = !/someone-else/.test(await page.locator('#card .prep').first().innerText());
+  await page.locator('ui-menu-item[value="draft"]').click(); await run(1000);
+  say('Save draft pressed on a card whose draft now goes elsewhere: nothing is saved, and the card shows the new way', heldBack && (await outside(from)).length === 0 && /someone-else/.test(await page.locator('#card .prep').first().innerText()), `${heldBack} ${(await outside(from)).length}`);
+  await setRow(venue, { 'Send to': JSON.stringify(REPLY_TO) }); await reread(); await onRow(t);
+
   await (await copyItem()).click(); await w(300);
   await page.evaluate(() => { window.__sendFail = { code: 'blocked_by_policy' }; }); from = await mark();
   await page.locator('#card .prep-more button').first().click(); await w(200); await page.locator('ui-menu-item[value="draft"]').click(); await run(1000);

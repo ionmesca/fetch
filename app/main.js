@@ -650,6 +650,7 @@ function ready(t) {
     : `<div class="draft"${short}>${k === 'prep' ? prepText(text) : paras(text, !msg)}</div>`;
   const fold = long && e?.status !== 'conflict' ? draftFold(id, whole) : '';
   const editing = editable && e?.status !== 'conflict' && editingNow(s.prep) ? ' data-editing' : '';
+  if (msg) DRAWN.set(id, drawnOf(t));
   return `<div class="prep" data-ready="${k}"${msg ? ` data-msg="${esc(id)}"` : ''}${editing}>${msg ? messageHead(s) : sheetHead(t, k)}${subjectLine(s)}${body}${fold}${msg ? messageActs(t) : sheetActs(t, k)}</div>`;
 }
 /** Read full draft, or Show less: a long draft's fold. */
@@ -3547,6 +3548,10 @@ async function copyMine(prep) {
 // say, stops it with nothing saved, said until the card shows other words (then Save draft checks again). Saved, Mark
 // sent is offered for those words to that route only (S.copied: key and route).
 const DR = new Map();
+/** To-do id → the draft and where it goes, as its card last drew them. A read can bring others while a menu or a field
+ * holds the redraw back: Save draft is for what the person saw. */
+const DRAWN = new Map();
+const drawnOf = (t) => `${t.start.prep}\n${routeKey(t)}`;
 const routeKey = (t) => (t.start.route ? JSON.stringify(t.start.route) : '');
 /** Whether the person has copied, or saved as a draft, the words the card shows now: Mark sent is for those. */
 const credited = (t) => S.copied[t.id] === copyKey(t) || (!!t.start.route && S.copied[t.id] === `${copyKey(t)}\n${routeKey(t)}`);
@@ -3555,6 +3560,7 @@ async function saveDraft(id) {
   if (s?.kind !== 'message' || !s.prep || !s.route || s.route.copyOnly || DR.get(id)?.busy) return;
   const account = SRC.draftable?.(s.route.via), prep = s.prep, route = s.route, text = wordsOf(t), key = copyKey(t), to = routeKey(t);
   if (!account || !text.trim()) return;
+  if (DRAWN.get(id) !== drawnOf(t)) { render(); toast('The draft changed. Check it, then save.'); return; }
   const stop = (why, x) => { DR.set(id, { why, prep, key: x ? copyKey(x) : key, to: x ? routeKey(x) : to }); renderFree(); }; // said for the words and route the card shows now
   DR.set(id, { busy: true, prep, key, to }); render(); focusSoon(`#card [data-do="draft"][data-id="${CSS.escape(id)}"]`);
   if (!(await flushEdit(prep))) { DR.delete(id); renderFree(); return; } // the edit says why, with Try again and Copy my edit
