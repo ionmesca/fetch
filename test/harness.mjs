@@ -76,7 +76,7 @@ export async function harness({ intercept, prefixed = false, unlisted = false, d
   const own = (t) => (prefixed && READS.has(t.replace(/^notion-/, '')) ? t.replace(/^notion-/, '') : t);
   const call = (a, s, t, i, o) => { named.push(t); if (!listed.includes(t)) return Promise.reject(Object.assign(new Error(`no tool ${t}`), { code: 'blocked_by_policy' })); return route(a, own(t), i, o); };
   win.__declared = { Notion: TOOLS, ...apps };
-  const others = Object.entries(apps).map(([server, tools]) => ({ server, authStatus: 'unknown', tools: tools.map((n) => ({ name: n, description: '' })) }));
+  const others = Object.entries(apps).map(([server, tools]) => ({ server, authStatus: 'unknown', tools: tools.map(standIn.namespace.declaredTool || (name => ({name}))) }));
   const all = async () => ({ servers: [{ server: 'Notion', authStatus: 'unknown', tools: unlisted ? [] : listed.map((n) => ({ name: n, description: '' })) }, ...others] });
   const listTools = async (server) => (listing ? listing(server, all) : all());
   const host = { use: async (name) => { const a = await real.use(name); return name === 'mcp' ? { callTool: (s, t, i, o) => (s === 'Notion' ? call(a, s, t, i, o) : a.callTool(s, t, i, o)), ...(noList ? {} : { listTools }) } : a; } };

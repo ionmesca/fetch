@@ -226,7 +226,11 @@ span.st-pick{padding:var(--ls-space-xxs) var(--ls-space-s);white-space:nowrap}
 .card-state{align-self:flex-start;margin-block-end:calc(var(--ls-space-xs) - var(--k-gap))}
 .card-state .st-pick{margin-inline-start:calc(-1 * var(--ls-space-s))}
 .meta.plan{column-gap:var(--ls-space-s)}
+.meta.plan .block-line{flex-basis:100%;white-space:normal;text-wrap:pretty}
 .meta [data-do=plan]{white-space:normal;text-align:start;padding-inline:var(--ls-space-xxs)}
+/* Block this time, and the way to its event once blocked: beside the plan, lined up with it */
+.meta [data-do=block],.meta.plan>a.k-button{padding-inline:var(--ls-space-xxs)}
+.meta [data-do=block][data-variant=primary]{padding-inline:var(--ls-space-s)}
 .meta>span{overflow-wrap:anywhere;max-inline-size:100%}
 .due[data-over],.due[data-over] .ico{color:var(--ls-danger)}
 /* One plan surface, anchored to the row on a wide screen and to the foot on a phone. */
@@ -451,6 +455,8 @@ ui-popover-content.snz{padding:var(--ls-space-xs);gap:var(--ls-space-xxs)}
 .col{border-inline-start:var(--ls-border-s) solid var(--hairline);background:repeating-linear-gradient(var(--hairline) 0 1px,transparent 1px var(--h))}
 .col[data-over],.pool[data-over]{background-color:var(--ls-quiet)}
 .past{position:absolute;inset-inline:0;inset-block-start:0;block-size:calc(var(--h) * var(--l));background:var(--ls-quiet)}
+/* The elapsed-time tint and the clock line lie over focus blocks: a press goes through them to the block. */
+.past,.nowl{pointer-events:none}
 .nowl{position:absolute;inset-inline:0;inset-block-start:calc(var(--h) * var(--s));block-size:var(--ls-border-m);background:var(--ls-danger);z-index:2}
 .nowl::before{content:"";position:absolute;inset-inline-start:calc(-1 * var(--ls-space-xxs));inset-block-start:calc(var(--ls-border-m) / 2 - var(--ls-space-xxs));inline-size:var(--ls-space-xs);block-size:var(--ls-space-xs);border-radius:var(--ls-radius-full);background:var(--ls-danger)}
 .blk{position:absolute;inset-block-start:calc(var(--h) * var(--s));block-size:calc(var(--h) * var(--l) - var(--ls-space-xxs));min-block-size:calc(var(--ls-leading-xs) + 2 * var(--ls-space-xxs) + 2 * var(--ls-border-s));inset-inline-start:calc(100% * var(--lane) / var(--of) + var(--ls-space-xxs));inline-size:calc(100% / var(--of) - var(--ls-space-xs));display:flex;align-items:flex-start;gap:var(--ls-space-xxs);padding:calc(var(--ls-space-xxs) / 2) var(--ls-space-xs);border-radius:var(--ls-radius-xs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);overflow:hidden;text-align:start}
@@ -1607,11 +1613,9 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .cal-days{display:grid;grid-auto-flow:column;grid-auto-columns:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y pinch-zoom}
   .cal-days::-webkit-scrollbar{display:none}
   .cal-days>.col{min-inline-size:0;margin-inline-end:var(--ls-space-s);scroll-snap-align:start;scroll-snap-stop:always}
-  /* The elapsed-time tint and clock line sit over focus blocks. Let taps reach their titles. */
-  .cal-p :is(.past,.nowl){pointer-events:none}
   .cal-p .blk{font-size:var(--ls-text-xs);min-block-size:calc(var(--h) / 2 - var(--ls-space-xxs))}
   .cal-p .blk[data-kind=meeting]{padding-block:0;align-items:center}
-  .cal-p .prep-open{align-items:center}
+  .cal-p .blk[data-kind=meeting] .entry-open{align-items:center}
   .cal-p .with{position:relative;min-inline-size:var(--tap);min-block-size:var(--tap);background:radial-gradient(circle closest-side,var(--ls-neutral-10) 44%,transparent 46%);margin-inline-end:calc(-1 * var(--ls-space-xs))}
   .cal-p .blk:active,.cal-p .with:active{opacity:.76}
   .cal-y>.legend{justify-content:center;padding:var(--ls-space-m) var(--ls-space-m) 0}
@@ -1735,33 +1739,29 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .set-p .doodle{inline-size:var(--ls-space-xl);block-size:var(--ls-space-xl)}
 @media not (--phone){.app .sheet.sets{overflow-y:auto;overscroll-behavior:contain}}
 
-/* Prep opens from the meeting. The count beside it still walks the open to-dos. */
-.prep-open{display:flex;gap:var(--ls-space-xs);min-inline-size:0;flex:1;align-self:stretch;align-items:flex-start;padding:0;border:0;background:none;color:inherit;text-align:start;font:inherit;cursor:pointer}
-.prep-open::after{content:"";position:absolute;inset:0}
-.prep-open .art{flex:none;font-size:var(--ls-text-m);rotate:-5deg;filter:var(--lift)}
-.prep-open+.with{position:relative}
-.cal>.col .prep-open[data-tall] .blk-n{display:block;overflow:hidden;text-overflow:ellipsis}
-.blk:has(.prep-open:focus-visible){outline:var(--ls-focus-ring);outline-offset:calc(-1 * var(--ls-border-m))}
+/* Every calendar entry opens its side panel from its block (a meeting's, a focus block's) or its all-day badge. A meeting's count
+   beside it still walks the open to-dos. */
+.entry-open{display:flex;gap:var(--ls-space-xs);min-inline-size:0;flex:1;align-self:stretch;align-items:flex-start;padding:0;border:0;background:none;color:inherit;text-align:start;font:inherit;cursor:pointer}
+.entry-open::after{content:"";position:absolute;inset:0}
+.entry-open .art{flex:none;font-size:var(--ls-text-m);rotate:-5deg;filter:var(--lift)}
+.entry-open+.with{position:relative}
+.cal>.col .entry-open[data-tall] .blk-n{display:block;overflow:hidden;text-overflow:ellipsis}
+.blk:has(.entry-open:focus-visible){outline:var(--ls-focus-ring);outline-offset:calc(-1 * var(--ls-border-m))}
 .blk[data-kind="meeting"][aria-current="true"]{box-shadow:inset 0 0 0 var(--ls-border-m) var(--ls-neutral-9);border:0;color:var(--ls-neutral-10)}
-@media (hover:hover) and (pointer:fine){.blk:has(.prep-open:hover){background:var(--ls-neutral-5);color:var(--ls-neutral-10)}}
-.cal-prep .draft{gap:var(--ls-space-m);font-size:var(--ls-text-m);line-height:var(--ls-leading-m)}
-.cal-prep .draft p{margin:0}
-.cal-prep .part-p b{margin-block-end:var(--ls-space-xxs);font-size:var(--ls-text-m);line-height:var(--ls-leading-m);font-weight:var(--ls-weight-heavy)}
-.cal-prep .meta-who{overflow-wrap:anywhere}
-.cal-prep .f-top{gap:var(--ls-space-s);flex:none}
-.cal-prep .f-title{max-block-size:calc(2 * var(--ls-leading-l));overflow-y:auto;overscroll-behavior:contain}
-.cal-prep .prep-h .art{font-size:var(--ls-text-l)}
-.prep-for{display:flex;flex-direction:column;gap:var(--ls-space-xs)}
-.cal-prep .f-acts{border-block-start:var(--ls-border-s) solid var(--ls-border-color);padding-block-start:var(--ls-space-s)}
-@media (--phone){
-  .cal-prep.panel .f-body{padding-block-end:calc(var(--ls-space-l) + env(safe-area-inset-bottom,0px))}
-  .cal-prep .f-body{--k-gap:var(--ls-space-s);min-block-size:0;overflow-y:auto;overscroll-behavior:contain}
-  .cal-prep .draft{gap:var(--ls-space-s)}
-  .cal-prep .meta{margin-block-end:var(--ls-space-xs)}
-  .cal-prep .f-acts{padding-block-start:var(--ls-space-xs)}
-  .cal-prep .k-button{min-block-size:var(--tap)}
-  .cal-prep .todo-l{min-block-size:var(--tap)}
+.blk[data-kind="focus"][aria-current="true"]{box-shadow:inset 0 0 0 var(--ls-border-m) var(--ls-cat-1)}
+@media (hover:hover) and (pointer:fine){
+  .blk[data-kind="meeting"]:has(.entry-open:hover){background:var(--ls-neutral-5);color:var(--ls-neutral-10)}
+  .blk[data-kind="focus"]:has(.entry-open:hover){background:color-mix(in srgb,var(--ls-cat-1) 16%,transparent)}
+  button.entry-day:hover{background:var(--ls-quiet)}
 }
+button.entry-day{border:0;cursor:pointer}
+button.entry-day:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
+button.entry-day[aria-expanded="true"]{background:var(--ls-quiet-strong)}
+/* The entry's kind in the side panel's state line, in the colour the grid draws it (the legend's swatch) */
+.entry-kind{flex:none;inline-size:var(--ls-space-m);block-size:var(--ls-space-s);border-radius:var(--ls-radius-xs);background:var(--ls-quiet-strong)}
+.entry-kind[data-kind="focus"]{background:color-mix(in srgb,var(--ls-cat-1) 24%,transparent)}
+.prep-for{display:flex;flex-direction:column;gap:var(--ls-space-xs)}
+@media (--phone){.entry-panel .todo-l{min-block-size:var(--tap)}}
 
 /* Each column owns its bar. The list and the hours scroll underneath. */
 .app .main>.sheet:is(.listwrap,.calwrap){margin-block-start:0}

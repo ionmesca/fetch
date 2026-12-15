@@ -128,7 +128,9 @@ Every ticket and pull request named in open **to-dos**' **related work**, each o
 _Avoid_: issue list, tracked items
 
 **Thread list**:
-Every **Waiting** or **snoozed** **to-do**, with the thread or ticket it waits on.
+Every **Waiting** or **snoozed** **to-do** that has a thread or ticket to check, with its link (omitting to-dos whose
+source has no thread to read, such as meeting notes, a calendar event or the owner's own entry, when they carry no
+thread or ticket link).
 _Avoid_: follow-up list, watch list
 
 **Personal channel**:
@@ -234,9 +236,11 @@ travels with the project on each **to-do** so the **page** can show it.
 _Avoid_: type (a **type** is a kind of work), category
 
 **Impact**:
-How much a finished **to-do** mattered, estimated by what changed for others (not size or hours): High, Medium or Low,
-set by the **automation** when closed and re-rated for 14 days on new evidence unless locked. **Track progress** weighs
-done work by it.
+How much a finished **to-do** mattered, estimated by how far the result travels rather than hours or size: High when
+delivered so customers or the team live with it or when it unblocked or decided something that mattered, Medium when it
+helped one person or a small group or is a step toward work not landed yet, and Low when nobody else would have
+noticed. The **automation** sets it when closed and re-rates it for 14 days on new evidence unless locked; **Track
+progress** weighs done work by it.
 _Avoid_: value, importance, priority (that is how soon, not how much)
 
 **Side**:
@@ -438,10 +442,20 @@ An unanswered invite of four hours or more, or a solo calendar entry of eight ho
 no time.
 _Avoid_: all-day meeting, block, out of office
 
+**Block this time**:
+On the owner's press, after five seconds to undo, the page creates a private busy event on their primary Google Calendar.
+It uses the to-do title and the description `From Fetch`. It invites, notifies and declines no one.
+The automation stores it as a **focus block**.
+
 **Focus block**:
 A focus-time event, or one the owner made with no other attendees that is not a **day marker**: time kept for their own
 work, stored with the **meetings** as `Kind = Focus`. It takes no meeting time, moves no slot and gets no prep.
 _Avoid_: focus meeting, busy block, focus time (for the stored row)
+
+**Counted meeting**:
+A timed **meeting** that is not a **focus block**, accepted, tentative or unanswered: it blocks time, counts in meeting
+minutes, pushes suggested slots aside and can get **prep**. A **day marker** is never one.
+_Avoid_: real meeting, busy meeting
 
 **Daily roll-up**:
 One permanent summary per past working day: done, came in, open at close, meeting minutes, by **area**, **type**,
@@ -479,6 +493,12 @@ _Avoid_: queue, flow, focus mode
 One **to-do** opened beside **Work** or **Plan ahead**, or in a **walk**: its state, title and properties, its
 **latest activity**, what is ready, related work and links, and a bar of its actions at its foot.
 _Avoid_: card (in prose), panel, drawer, details
+
+**Side panel**:
+The one frame something opened stands in beside **Work** or **Plan ahead**, and on a phone the sheet from the foot: a
+**detail**, or a **meeting**, **focus block** or **day marker** opened from **Plan ahead**. Close, Escape and the scrim
+put it away, and focus goes back to what opened it.
+_Avoid_: drawer, sidebar, modal
 
 **Latest activity**:
 In the **detail**, who said what, where and when: the ask that started a **to-do** and the latest word, with Earlier

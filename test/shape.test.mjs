@@ -165,7 +165,8 @@ test('the calendar: fifteen working days, declined and all-day meetings kept apa
   assert.equal(D.days.length + D.ahead.length, 15);
   assert.equal(D.days[0].key, '2026-12-04'); assert.equal(D.days[1].key, '2026-12-07');
   assert.ok(D.days.reduce((a, d) => a + d.meetings.length, 0) > 10);
-  assert.deepEqual(D.days[0].meetings[0], { s: 600, e: 630, at: '10:00', title: 'Stand-up' });
+  const { cal, ...first } = D.days[0].meetings[0];
+  assert.deepEqual(first, { s: 600, e: 630, at: '10:00', title: 'Stand-up' });
   assert.ok(!D.days[1].meetings.some((m) => m.title === 'Customer call'), 'a declined meeting is not on the day');
   assert.deepEqual(D.days.map((d) => d.allDay.length), [0, 0, 1, 0, 0], 'an all-day meeting ends the day before its end date');
   assert.equal(D.readTo, '2026-12-14');
@@ -173,13 +174,27 @@ test('the calendar: fifteen working days, declined and all-day meetings kept apa
 });
 
 test('focus blocks (Meetings.Kind = Focus) are kept apart from meetings: drawn on their day, never meeting time', () => {
-  assert.deepEqual(D.days[0].focus, [{ s: 510, e: 600, at: '08:30', title: 'Focus time' }]);
+  assert.deepEqual(D.days[0].focus.map(({ cal, ...b }) => b), [{ s: 510, e: 600, at: '08:30', title: 'Focus time' }]);
   assert.ok(D.days.every((d) => !d.meetings.some((m) => m.title === 'Focus time')), 'a focus block is no meeting');
   assert.deepEqual(D.days.map((d) => d.focus.length), [1, 0, 1, 0, 1]);
   const met = D.met.find((m) => m.day === '2026-12-04'), plain = toPage({ ...windowed(), meetings: windowed().meetings.filter((r) => r.Kind !== 'Focus') }, { person: PERSON, readAt: '2026-12-04T09:35:00+01:00' }).met.find((m) => m.day === '2026-12-04');
   assert.deepEqual(met, plain, 'focus time leaves the meeting count and the longest free stretch as they were');
   const old = toPage({ ...windowed(), meetings: windowed().meetings.map(({ Kind, ...r }) => r) }, { person: PERSON, readAt: '2026-12-04T09:35:00+01:00' });
   assert.ok(old.days[0].meetings.some((m) => m.title === 'Focus time') && old.days[0].focus.length === 0, 'a row with no Kind, written before it existed, reads as a meeting');
+});
+
+test('every calendar entry carries what its side panel shows, as the record holds it: kind, day, people, organiser, answer, links, open to-dos', () => {
+  const ev = D.days[0].meetings[0].cal;
+  assert.deepEqual(ev, { id: ev.id, fromDay: '2026-12-04', toDay: '2026-12-04', from: '10:00', until: '10:30', day: '2026-12-04', title: 'Stand-up', kind: 'meeting', rsvp: 'Accepted', recurring: true, url: 'https://zoom.us/j/0', notes: null, people: ['Mo', 'Juno'], organizer: 'mo@example.com', todos: [] });
+  assert.match(ev.id, /^[0-9a-f]{32}$/);
+  const focus = D.days[0].focus[0].cal;
+  assert.equal(focus.kind, 'focus'); assert.deepEqual([focus.people, focus.organizer, focus.url], [[], null, null]);
+  const roadmap = D.days.flatMap((d) => d.meetings).find((m) => m.title === 'Roadmap check-in');
+  assert.ok(roadmap.prep && roadmap.cal.todos.length === 1 && roadmap.prep.todos === roadmap.cal.todos, 'a prep\'s to-dos are its meeting\'s');
+  const allDay = D.days.find((d) => d.allDay.length);
+  assert.deepEqual(allDay.allDayEntries.map((e) => [e.title, e.allDay, e.day]), [[allDay.allDay[0], true, allDay.key]], 'an all-day entry, at the same place as its title');
+  const own = toPage({ ...windowed(), meetings: windowed().meetings.map((r) => (r.Title === 'Stand-up' ? { ...r, Organizer: PERSON, 'Notes URL': 'https://www.notion.so/notes', 'Meeting URL': 'http://insecure.example.com' } : r)) }, { person: PERSON, readAt: '2026-12-04T09:35:00+01:00' }).days[0].meetings[0].cal;
+  assert.deepEqual([own.organizer, own.notes, own.url], [true, 'https://www.notion.so/notes', null], 'the person\'s own meeting, and only https links');
 });
 
 test('done newest first, by the instant: the page writes UTC, the automation a local offset', () => {
@@ -334,6 +349,34 @@ test('3b. a message carries its route when Send to holds a valid one; none, or a
   const { ops } = change(j.title, (x) => { const s = x.start; x.state = 'waiting'; x.waitingOn = s.to; x.start = { kind: 'do', label: 'Waiting for', text: `${s.to} to answer`, act: 'They replied' }; });
   assert.equal(props(ops)[1].State, 'Used');
   assert.match(JSON.stringify(ops.at(-1).input), /Marked sent to Juno/);
+});
+
+test('3c. a time blocked in Google Calendar from the page: kept on the to-do, the time the owner\'s; the event read back is not drawn twice', () => {
+  const r = byTitle('Prep the roadmap check-in');
+  assert.deepEqual(r.block, { id: 'ev-block-roadmap-prep', url: 'https://calendar.google.com/calendar/event?eid=example-roadmap-prep' });
+  assert.equal(byTitle('Check the FAQ draft').block, undefined);
+  const focus = [...D.days, ...D.ahead].flatMap((d) => d.focus.map((f) => f.title));
+  assert.ok(!focus.includes('Prep the roadmap check-in') && focus.includes('Focus time'), 'the block is drawn as its to-do, other focus time as focus');
+  // the to-do closed, its event is the person's focus time again
+  const closedRaw = { ...windowed(), todos: windowed().todos.map((x) => (x.Title === 'Prep the roadmap check-in' ? { ...x, Status: 'Done', ...{ 'date:Done at:start': '2026-12-04T09:00:00+01:00' } } : x)) };
+  assert.ok(toPage(closedRaw, { person: PERSON }).days.flatMap((d) => d.focus.map((f) => f.title)).includes('Prep the roadmap check-in'));
+  // blocked from a suggestion: the time becomes the owner's (locked), the event is kept, and the Events line says so
+  const { ops } = change('Check the FAQ draft', (x) => { x.slot = { day: '2026-12-07', s: 600, e: 630, set: true }; x.day = '2026-12-07'; x.block = { id: 'ev-1', url: 'https://calendar.google.com/calendar/event?eid=1' }; });
+  const p = props(ops)[0];
+  assert.equal(p['Plan set by'], 'Person'); assert.equal(p['Calendar block ID'], 'ev-1'); assert.equal(p['Calendar block URL'], 'https://calendar.google.com/calendar/event?eid=1');
+  assert.ok(JSON.parse(p['Person-locked fields']).includes('Plan'));
+  assert.match(JSON.stringify(ops.at(-1).input), /Blocked 2026-12-07 10:00–10:30 in Google Calendar from the page/);
+  assert.equal(change('Check the FAQ draft', x => { x.block = { id: null, url: null }; }).ops.length, 0);
+  assert.equal(change('Prep the roadmap check-in', x => { x.block = null; }).ops.length, 0);
+  const moved = windowed();
+  const event = moved.meetings.find(m => m['Event ID'] === r.block.id);
+  event['date:Start:start'] = '2026-12-04T17:00:00';
+  event['date:End:start'] = '2026-12-04T17:30:00';
+  const page = toPage(moved, { person: PERSON });
+  assert.equal(page.items.find(x => x.id === r.id).blockTime.s, 1020);
+  assert.ok(page.days[0].focus.some(f => f.s === 1020));
+  event.Kind = 'Meeting';
+  assert.ok(toPage(moved, { person: PERSON }).days[0].meetings.some(f => f.s === 1020));
 });
 
 test('4. marked started: In flight, and a Sessions row started by the person', () => {
@@ -572,4 +615,16 @@ test('a prepared message keeps its words exactly: spaces and blank lines at eith
   t.Text = '\n  Hi,\n\nThanks,\nRobin \n';
   const item = toPage(raw, { person: 'Robin Example', readAt: now().toISOString(), seen: {}, since: null }).items.find((x) => x.start?.prep === pageId(t.url));
   assert.equal(item?.start.text, '\n  Hi,\n\nThanks,\nRobin \n');
+});
+
+test('calendar details preserve short events, midnight crossings and safe focus destinations', () => {
+  setNow('2026-12-04T09:40:00');
+  const raw = windowed(), row = raw.meetings.find(r => r.Title === 'Focus time');
+  const read = (end, url) => toPage({ ...raw, meetings: [{ ...row, 'date:Start:start': '2026-12-04T10:00:00', 'date:End:start': end, 'Meeting URL': url }] }, { person: PERSON }).days;
+  assert.equal(read('2026-12-04T10:05:00')[0].focus[0].cal.until, '10:05');
+  const days = read('2026-12-07T12:00:00', 'https://calendar.google.com/calendar/event?eid=abc');
+  assert.equal(days[1].focus[0].s, 0);
+  assert.equal(days[1].focus[0].cal.fromDay, days[0].key);
+  assert.ok(days[0].focus[0].cal.url);
+  assert.equal(read('2026-12-04T11:00:00', 'https://calendar.google.com.evil.example/event')[0].focus[0].cal.url, null);
 });
