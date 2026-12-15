@@ -570,10 +570,38 @@ test('the working days behind: each one\'s meetings counted and its longest stre
   assert.ok(D.met.some((m) => m.n === 1 && m.free >= 120), 'a quiet day before this week: the stand-up alone');
 });
 
+test('the to-do, its activity and meeting notes keep the destination of an inline Notion link', () => {
+  const target = 'https://www.notion.so/example/notes?a=1&b=2';
+  const mention = '<mention-page url="https://www.notion.so/example/notes?a=1&amp;b=2">Notes</mention-page>';
+  const linked = '[Notes](' + target + ')';
+  const row = { ...raw.todos.find(r => r.Title === 'Tidy the icon set'), Links: 'Minutes | ' + mention };
+  const event = { ...raw.events.find(e => e.Kind === 'Source activity'), 'To-do': JSON.stringify([row.url]), 'userDefined:URL': linked };
+  const meetings = windowed().meetings.map(r => ({ ...r, 'Notes URL': mention }));
+  const page = toPage({ todos: [row], events: [event], meetings }, { person: PERSON });
+  assert.equal(page.items[0].links[0]?.url, target);
+  assert.equal(page.items[0].trail[0]?.url, target);
+  assert.equal(page.days[0].meetings[0].cal.notes, target);
+  assert.equal(relatedOf(['doc | Notes | done | ' + linked])[0].url, target);
+  assert.deepEqual(linksOf(['Unsafe | [bad](http://example.com)', 'Missing | Notes']), []);
+  assert.deepEqual(linksOf([linked, mention]).map(l => l.label), ['Notes', 'Notes']);
+  for (const ambiguous of [linked + linked, mention + ' and ' + mention, linked + '(v2)']) {
+    assert.deepEqual(linksOf(['Notes | ' + ambiguous]), []);
+    const repaired = mendLinks({ Links: 'Notes | ' }, { Links: 'Notes | ' + ambiguous });
+    assert.deepEqual(linksOf([repaired.Links]), [], 'a lookup must not choose one of several targets');
+  }
+});
+
 test('a link Notion turned into a mention: the line SQL gives without its URL is found, and the fetch gives the URL back', () => {
   const sql = { url: 'https://www.notion.so/x', Links: 'Release notes | \nDesign | https://www.figma.com/design/x', 'Related work': 'pr | #12 Table density | waiting | Table density' };
   assert.equal(lostLink(sql), true);
-  assert.equal(lostLink({ Links: 'Spec | https://www.notion.so/s\nnot a link', 'Related work': 'ticket | PUP-1 | todo | https://linear.app/x/1' }), false, 'a line with no "|" is words, not a lost link');
+  assert.equal(lostLink({ Links: 'Meeting notes' }), true, 'the list returned just the label, without its separator');
+  assert.equal(lostLink({ Links: 'https://example.com/notes' }), false, 'a bare link already has its target');
+  assert.equal(lostLink({ Links: '[Meeting notes](https://example.com/notes)' }), false, 'a complete inline link needs no lookup');
+  assert.equal(lostLink({ Links: '' }), false, 'no links on the record');
+  const mixed = { Links: 'Spec | https://www.notion.so/s\nPlanning notes', 'Related work': 'ticket | PUP-1 | todo | https://linear.app/x/1' };
+  assert.equal(lostLink(mixed), true, 'a second line can lose a URL and the separator');
+  const unchanged = mendLinks(mixed, { Links: mixed.Links });
+  assert.deepEqual(linksOf(unchanged.Links.split('\n')).map(l => l.url), ['https://www.notion.so/s'], 'a label is never used as a URL');
   const fetched = { Links: 'Release notes | <mention-page url="https://www.notion.so/example/release\\_notes">December release note</mention-page><br />Design | https://www.figma.com/design/x', 'Related work': 'pr | #12 Table density | waiting | [Table density](https://github.com/example/kit/pull/12)' };
   const m = mendLinks(sql, fetched);
   assert.equal(m.Links, 'Release notes | https://www.notion.so/example/release_notes\nDesign | https://www.figma.com/design/x');
