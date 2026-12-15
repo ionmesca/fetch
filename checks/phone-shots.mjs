@@ -1,7 +1,7 @@
 // PICTURES OF THE PHONE. The stand-in page at a phone's size, state by state, into shots/phone/ (never committed).
 //   node build/page.mjs --stub && node checks/phone-shots.mjs [--dark]
 import { chromium } from '@playwright/test';
-import { installClock, settle } from './settle.mjs';
+import { installClock, settle, until } from './settle.mjs';
 const dark = process.argv.includes('--dark'), here = (p) => new URL(p, import.meta.url).pathname, tag = dark ? 'dark' : 'light';
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, colorScheme: dark ? 'dark' : 'light', timezoneId: 'Europe/Berlin', locale: 'en-GB' });
@@ -10,9 +10,9 @@ const errs = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('con
 await installClock(page, { time: new Date('2026-12-04T09:40:00+01:00') });
 await page.goto(`file://${here('../dist/fetch-stand-in.html')}`);
 const w = (ms = 400) => settle(page, ms), shot = async (n) => { await w(); await page.screenshot({ path: here(`../shots/phone/${n}-${tag}.png`) }); console.log('shot', n); };
-await page.waitForSelector('.k-empty-big:visible, .bands:visible', { timeout: 60e3 }); await shot('0-reading');
+await until(page, '.k-empty-big:visible, .bands:visible'); await shot('0-reading');
 const WALK = '[data-do=walkband][data-arg="work:focus:ready"]';
-await page.waitForSelector(WALK, { timeout: 60e3 }); await w(600); await shot('1-work');
+await until(page, WALK); await w(600); await shot('1-work');
 await page.locator(WALK).tap(); await w(600); await shot('2-walk');
 await page.locator('.track').evaluate((el) => el.scrollTo({ left: el.children[1].offsetLeft - el.children[0].offsetLeft })); await w(500); await shot('3-walk-second');
 await page.locator('.back').tap(); await w(500);
@@ -64,7 +64,7 @@ if (fails.length) errs.push(...fails.map((f) => `FAIL ${f}`));
 // the states that take the whole view: reading, a read that failed, Notion not allowed
 for (const [name, init] of [['d-reading', () => { window.__notionDelay = { 'query-data-sources': 60e3 }; }], ['e-failed', () => { window.__notionFail = { tool: 'query-data-sources', code: 'timeout' }; }], ['f-not-allowed', () => { window.__notionFail = { tool: 'query-data-sources', code: 'blocked_by_policy' }; }]]) {
   const p2 = await ctx.newPage(); await installClock(p2, { time: new Date('2026-12-04T09:40:00+01:00') }); await p2.addInitScript(init);
-  await p2.goto(`file://${here('../dist/fetch-stand-in.html')}`); await p2.waitForSelector('.k-empty-big', { timeout: 60e3 }); await settle(p2, 900);
+  await p2.goto(`file://${here('../dist/fetch-stand-in.html')}`); await until(p2, '.k-empty-big'); await settle(p2, 900);
   await p2.screenshot({ path: here(`../shots/phone/${name}-${tag}.png`) }); console.log('shot', name); await p2.close();
 }
 console.log(errs.length ? `errors:\n${errs.join('\n')}` : 'no errors logged');

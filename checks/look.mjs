@@ -7,13 +7,14 @@
 // Its pauses move the page's clock on rather than wait in real time (settle.mjs); the cases on pages of their own run
 // beside the walk through the main page (cases.mjs), and their lines print after its own.
 import { chromium } from '@playwright/test';
-import { installClock, settle } from './settle.mjs';
+import { installClock, settle, until } from './settle.mjs';
 import { arg, askedJobs, cases, pageBudget } from './cases.mjs';
 import { folderSet, teamKey } from '../app/sets.mjs';
 import { AREA_TEAMS, TEAMS } from '../host/teams.mjs';
 const dark = process.argv.includes('--dark'), width = Number(process.argv.find((a) => a.startsWith('--width='))?.slice(8) || 1440);
 const file = process.argv.find((x) => x.startsWith('--file='))?.slice(7); // another build of the same page, e.g. ../dist/fetch-stand-in/index.html
-const only = arg('only'), runMain = !only || 'main'.includes(only), pageJobs = pageBudget(askedJobs(), 4);
+const only = arg('only'), runMain = !only || only === 'main', // --only=main: the main walk alone
+  pageJobs = pageBudget(askedJobs(), 4);
 const here = (p) => new URL(p, import.meta.url).pathname, tag = `${file ? 'file-' : ''}${dark ? 'dark' : 'light'}-${width}`;
 const browser = await chromium.launch();
 const look = { viewport: { width, height: width < 700 ? 844 : 900 }, colorScheme: dark ? 'dark' : 'light', timezoneId: 'Europe/Berlin', locale: 'en-GB', permissions: ['clipboard-read', 'clipboard-write'] };
@@ -25,7 +26,7 @@ if (runMain) {
   page = await ctx.newPage(); listen(page);
   await installClock(page, { time: new Date('2026-12-04T09:40:00+01:00') });
   await page.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
-  await page.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 });
+  await until(page, '#today-data', { state: 'attached' });
 }
 const w = (ms = 350) => settle(page, ms); // the page's time moved on (settle.mjs)
 const shot = async (name, full = false) => { await w(); await page.screenshot({ path: here(`../shots/polish/${name}-${tag}.png`), fullPage: full }); };
@@ -93,7 +94,7 @@ if (!file) for (const [data, tests] of [
   const own = await browser.newContext(look), other = await own.newPage(); listen(other, data);
   await installClock(other); // the time now, on a clock the check can move on (settle.mjs)
   await other.goto(`file://${here('../dist/fetch-stand-in.html')}?data=${data}`);
-  await other.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 }); await settle(other, 900);
+  await until(other, '#today-data', { state: 'attached' }); await settle(other, 900);
   if (phone) await other.locator('.views .nav-i[data-arg="progress"]').click(); else await other.keyboard.press('3');
   await settle(other, 1200);
   await other.screenshot({ path: here(`../shots/polish/progress-${data}-${tag}.png`) });
@@ -106,7 +107,7 @@ check('a meeting\'s prep reads as a brief', async () => {
   const own = await browser.newContext(look), brief = await own.newPage(); listen(brief, 'prep');
   await installClock(brief, { time: new Date('2026-12-04T09:40:00+01:00') });
   await brief.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
-  await brief.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 }); await settle(brief, 900);
+  await until(brief, '#today-data', { state: 'attached' }); await settle(brief, 900);
   const read = (within) => brief.evaluate((within) => {
     const d = document.querySelector(`${within} .draft`), links = [...d.querySelectorAll('.rels a.rel')];
     return { heads: [...d.querySelectorAll('.part-p > b')].map((b) => b.textContent), links: links.map((a) => [a.querySelector('.rel-t').textContent, a.href, !!a.querySelector('.rel-m svg, .rel-m img'), a.target, a.title]),
@@ -117,10 +118,10 @@ check('a meeting\'s prep reads as a brief', async () => {
     b.points.length === 3 && b.points.every((x) => !/^[-•]/.test(x)) && !b.raw && b.wide < 80;
   // read with the pointer away: a link under it lends its title to the kit's tooltip while that shows (title ''), and
   // once its four links are drawn, however slow the machine
-  const drawn = async (within) => { await brief.mouse.move(0, 0); await settle(brief, 400); await brief.waitForFunction((w) => { const l = document.querySelectorAll(`${w} .draft .rels a.rel`); return l.length === 4 && !!l[3].title; }, within, { timeout: 20e3 }).catch(() => {}); };
+  const drawn = async (within) => { await brief.mouse.move(0, 0); await settle(brief, 400); await until(brief, (w) => { const l = document.querySelectorAll(`${w} .draft .rels a.rel`); return l.length === 4 && !!l[3].title; }, { arg: within, ms: 20e3 }).catch(() => {}); };
   // on its to-do, in Work
   await brief.locator('.row-t', { hasText: 'Prep the roadmap check-in' }).click(); await settle(brief, 400);
-  await brief.waitForFunction(() => document.querySelector('#card-title')?.textContent === 'Prep the roadmap check-in', null, { timeout: 20e3 }).catch(() => {});
+  await until(brief, () => document.querySelector('#card-title')?.textContent === 'Prep the roadmap check-in', { ms: 20e3 }).catch(() => {});
   if (await brief.locator('#card [data-do=fold][data-arg^="p:"][aria-expanded=false]').count()) { await brief.locator('#card [data-do=fold][data-arg^="p:"]').click(); await settle(brief, 300); }
   await drawn('#card .prep[data-ready="prep"]');
   const onTodo = await read('#card .prep[data-ready="prep"]');
@@ -156,7 +157,7 @@ check('every calendar entry opens in the side panel', async () => {
   const own = await browser.newContext(look), ev = await own.newPage(); listen(ev, 'entry');
   await installClock(ev, { time: new Date('2026-12-04T09:40:00+01:00') });
   await ev.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
-  await ev.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 }); await settle(ev, 900);
+  await until(ev, '#today-data', { state: 'attached' }); await settle(ev, 900);
   if (phone) await ev.locator('.views .nav-i[data-arg="calendar"]').click(); else await ev.locator('.nav-i', { hasText: 'Plan ahead' }).click();
   await settle(ev, 600);
   const col = ev.locator('.col').first(), pause = (ms = 450) => settle(ev, ms);
@@ -235,6 +236,7 @@ check('every calendar entry opens in the side panel', async () => {
     });
     await ev.clock.fastForward(25000); await ev.locator('[data-do=refresh]').click();
     const later = ev.locator('.calh .entry-day').nth(1);
+    await until(ev, later);
     await later.click(); await pause(); await untip(); await ev.keyboard.press('Escape'); await pause();
     say('Escape returns to the second day of the same all-day entry', await later.evaluate(x => document.activeElement === x));
     await press(col.locator('.blk[data-kind="focus"] .entry-open').first()); await pause();
@@ -249,12 +251,12 @@ if (phone) check('phone: Block this time', async () => {
   const own = await browser.newContext(look), blockPage = await own.newPage(); listen(blockPage, 'block');
   await installClock(blockPage, { time: new Date('2026-12-04T09:40:00+01:00') });
   await blockPage.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
-  await blockPage.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 });
+  await until(blockPage, '#today-data', { state: 'attached' });
   const row = blockPage.locator('.row-t', { hasText: 'Decide the empty state wording' }).first();
   await row.click(); await settle(blockPage, 600);
   const action = blockPage.locator('#card [data-do=block]');
-  await action.click();
-  say('phone: five seconds to undo and the privacy line fits the sheet', /Blocking in 5s/.test(await action.textContent()) && await blockPage.locator('#card').evaluate(el => el.innerText.includes('Private · Busy · Google Calendar') && el.scrollWidth <= el.clientWidth));
+  await action.click(); await settle(blockPage, 300); // the page's time moves on: a hold cut short would end in it
+  say('phone: five seconds to undo and the privacy line fits the sheet', /Blocking in 5s/.test(await action.textContent({ timeout: 2000 }).catch(() => '')) && await blockPage.evaluate(() => !window.__notionCalls.some(c => c.tool === 'create_event')) && await blockPage.locator('#card').evaluate(el => el.innerText.includes('Private · Busy · Google Calendar') && el.scrollWidth <= el.clientWidth));
   await blockPage.locator('#card .f-top [data-do=close]').click();
   await blockPage.clock.fastForward(6000); await settle(blockPage, 600);
   say('closing the sheet cancels before Google', await blockPage.evaluate(() => !window.__notionCalls.some(c => c.tool === 'create_event')));
@@ -262,7 +264,7 @@ if (phone) check('phone: Block this time', async () => {
   await blockPage.evaluate(() => { window.__notionFail = { tool: 'notion-update-page' }; });
   await action.click(); await blockPage.clock.fastForward(5100);
   const retryLink = blockPage.locator('#card [data-do=retrylink]');
-  await retryLink.waitFor({ timeout: 5000 });
+  await until(blockPage, retryLink, { ms: 5000 });
   say('phone: a failed link has a retry and the event is still reachable', (await blockPage.locator('#card').innerText()).includes('Blocked in Google Calendar · Link not saved in Notion') && await blockPage.locator('#card a[href*="calendar.google.com"]').count() === 1);
   say('phone: only the inline link retry is offered', !(await blockPage.locator('ui-toast', { hasText: 'Not finished in Notion' }).count()));
   await retryLink.click(); await settle(blockPage, 1500);
@@ -275,7 +277,7 @@ for (const [name, time] of [['Saturday', '2026-12-05T10:40:00+01:00'], ['Sunday'
   const oc = await browser.newContext(look), off = await oc.newPage(); listen(off, name);
   await installClock(off, { time: new Date(time) });
   await off.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
-  await off.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 }); await settle(off, 900);
+  await until(off, '#today-data', { state: 'attached' }); await settle(off, 900);
   const monday = '2026-12-07';
   const ready = await off.evaluate(() => [...document.querySelectorAll('.band:has([data-arg="work:focus:ready"]) .row')].map((r) => [r.querySelector('.row-t').textContent, r.querySelector('.row-due').textContent]));
   const onMonday = ready.filter(([, day]) => day === 'Mon').map(([title]) => title);
@@ -302,7 +304,7 @@ check('today in the person\'s own order', async () => {
   const own = await browser.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, colorScheme: dark ? 'dark' : 'light', timezoneId: 'Europe/Berlin', locale: 'en-GB', hasTouch: phone });
   const t = await own.newPage(); listen(t, 'today');
   await installClock(t, { time: new Date('2026-12-08T09:40:00+01:00') });
-  const open = async () => { await t.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`); await t.waitForSelector('.bands .row', { timeout: 60e3 }); await settle(t, 700); };
+  const open = async () => { await t.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`); await until(t, '.bands .row'); await settle(t, 700); };
   await open();
   const READY = '.band:has([data-arg="work:focus:ready"])', titles = () => t.locator(`${READY} .row .row-t`).allTextContents();
   const before = await titles();
@@ -353,7 +355,7 @@ check('how impact is estimated', async () => {
   const own = await browser.newContext(look), help = await own.newPage(); listen(help, 'impact');
   await installClock(help, { time: new Date('2026-12-04T09:40:00+01:00') });
   await help.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
-  await help.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 }); await settle(help, 900);
+  await until(help, '#today-data', { state: 'attached' }); await settle(help, 900);
   if (phone) await help.locator('.views .nav-i[data-arg="progress"]').click(); else await help.keyboard.press('3');
   await settle(help, 1200);
   await help.locator('[data-menu=impact]').first().click(); await settle(help, 450);
@@ -374,7 +376,7 @@ check('teams in Work and Track progress', async () => {
     const t = await own.newPage(); listen(t, name);
     await installClock(t, { time: new Date('2026-12-04T09:40:00+01:00') });
     await t.goto(`file://${here(file || '../dist/fetch-stand-in.html')}${query}`);
-    await t.waitForSelector('.bands .row', { timeout: 60e3 }); await settle(t, 700);
+    await until(t, '.bands .row'); await settle(t, 700);
     return t;
   };
   const toProgress = async (t) => { if (phone) await t.locator('.views .nav-i[data-arg="progress"]').click(); else await t.keyboard.press('3'); await settle(t, 1200); };
@@ -432,7 +434,7 @@ check('teams in Work and Track progress', async () => {
   await t.locator('[data-choice=first] input[value=team]').check({ force: true }); await settle(t, 250);
   await shut(t);
   const back = phone || await t.evaluate(() => document.activeElement?.matches('[data-menu=controls]'));
-  await t.reload(); await t.waitForSelector('.bands .row', { timeout: 60e3 }); await settle(t, 700);
+  await t.reload(); await until(t, '.bands .row'); await settle(t, 700);
   const heads = () => t.locator('.bands > .band .bh-fold').evaluateAll((els) => els.map((e) => { const m = e.querySelector('.cut-m'), i = m?.querySelector('img'), r = m?.getBoundingClientRect(), b = e.getBoundingClientRect();
     return { label: e.querySelector('.bh-n').textContent, n: Number(e.querySelector('.soft').textContent), cut: !!i && i.complete && i.naturalWidth > 0 && i.src.startsWith('data:image/svg+xml,'), box: m ? [m.offsetWidth, m.offsetHeight] : null, deco: !!m && m.getAttribute('aria-hidden') === 'true' && i.alt === '', off: r ? Math.abs((r.top + r.height / 2) - (b.top + b.height / 2)) : 0, key: i ? getComputedStyle(i).filter : '', h: e.offsetHeight }; }));
   const byTeam = await heads(), openCount = Number((await t.locator('.set-count').first().textContent()).replace(/\D/g, ''));
@@ -806,7 +808,7 @@ if (wide) {
   say('pinning makes room for navigation', await left() > x && await page.locator('.nav-t').getAttribute('aria-pressed') === 'true');
   await page.keyboard.press('['); await w();
   say('[ restores the rail', await left() === x);
-  await page.keyboard.press('['); await w(1500);
+  await page.keyboard.press('['); await w(2000); // the private state is written 1.5 s after the change, once the document is looked at
   say('the pinned choice is remembered', await page.locator('.app[data-nav=open]').count() === 1 && await page.evaluate(() => !window.__dbDocs || JSON.stringify([...window.__dbDocs.values()]).includes('"navShut":false')));
 }
 if (phone) { say('grouping scrolls below the bar on phones', await page.locator('.bands .pills').isVisible()); await shot('work'); }
@@ -1471,10 +1473,10 @@ await activity();
     /Fetch again/.test(el.getAttribute('aria-label')) && !/Refresh|Try again/.test(el.parentElement.textContent)));
   await page.evaluate(() => { window.__notionFail = { tool: 'query-data-sources', ds: Object.keys(window.__notionRows)[0] }; });
   await time.click();
-  await time.locator('strong').waitFor();
+  await until(page, time.locator('strong'));
   say('a failed read offers Try again beside the time', /Fetched .*Try again/.test(await time.textContent()));
   await time.click();
-  await time.locator('strong').waitFor({ state: 'detached' });
+  await until(page, time.locator('strong'), { state: 'detached' });
   say('a fresh read clears Try again', /^Fetched /.test(await time.textContent()));
   if (!phone) {
     const grass = page.locator('.grass');
@@ -1492,16 +1494,16 @@ await activity();
 {
   const state = () => page.evaluate(() => ({ kept: JSON.parse(document.querySelector('#today-data')?.textContent || '{}').kept || null, foot: (document.querySelector('#status [data-asof]')?.textContent || '').trim(), rows: document.querySelectorAll('#view .row, #card').length, cached: (window.__notionCalls || []).filter((c) => c.cached).length, wait: !!document.querySelector('#view .wait') }));
   await page.addInitScript(() => { window.__notionDelay = { 'query-data-sources': 900 }; }); // Notion answers slowly: the copy is what shows first
-  await page.reload(); await page.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 });
+  await page.reload(); await until(page, '#today-data', { state: 'attached' });
   const copy = await state();
   say('a second visit opens at once on the last visit’s copy, from the connector’s kept answers, and says it is updating', copy.kept === 'updating' && copy.cached > 0 && copy.rows > 0 && /last visit/.test(copy.foot) && /updating/.test(copy.foot));
   await shot('second-visit');
-  await page.waitForFunction(() => !JSON.parse(document.querySelector('#today-data').textContent).kept, null, { timeout: 60e3 }); await w(600);
+  await until(page, () => !JSON.parse(document.querySelector('#today-data').textContent).kept); await w(600);
   const now = await state();
   say('then Notion as it is takes its place, and the footer is back to when the run was', !now.kept && now.rows > 0 && /^Fetched \d\d:\d\d/.test(now.foot));
   // the copy is shown, and Notion's door turns out closed: the copy is taken down, and the page says what to do
   await page.addInitScript(() => { window.__notionFail = { tool: 'query-data-sources', code: 'needs_reauth' }; });
-  await page.reload(); await page.waitForFunction(() => /Reconnect/.test(document.querySelector('#view .wait')?.textContent || ''), null, { timeout: 30e3 }); await w();
+  await page.reload(); await until(page, () => /Reconnect/.test(document.querySelector('#view .wait')?.textContent || ''), { ms: 30e3 }); await w();
   const shut = await state();
   say('when Notion cannot be read at all, the kept copy is taken down again', shut.wait && shut.rows === 0 && /Reconnect Notion/.test(await text('#view .wait')));
 }

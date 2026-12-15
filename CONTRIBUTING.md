@@ -44,12 +44,20 @@ The maintainer also runs the private word list before publication. Review and st
 then run `pnpm check:release` separately. The basic gate is `pnpm check`, which rebuilds files in place.
 
 A browser check moves the page's clock on rather than waiting in real time (`checks/settle.mjs`): every page installs
-Playwright's clock, the stand-in still lags as Notion does on it, and `pass(page, ms)` lets that much of the page's time
-go by at once, its timers firing in order; `settle(page, ms)`, the pause after a press, also ends the transitions due
-in that time and waits out a smooth scroll. Wait in real time only where a check looks at an animation itself. A new
+Playwright's clock, paused, so the page's time moves only when the check moves it and lands on the same second on every
+machine. The stand-in still lags as Notion does on it. `pass(page, ms)` lets that much of the page's time go by at once,
+its timers firing in order; `settle(page, ms)`, the pause after a press, also ends the transitions due in that time and
+waits out a smooth scroll; `until(page, what)` moves the time on in small steps until a selector, locator or condition
+holds (in place of `waitForSelector`, which would wait forever on a paused clock). The 5-minute background re-read is
+off except in the one case that checks it (`installClock(page, opts, { poll: true })`). Wait in real time only where a
+check looks at an animation itself. A new
 case in `checks/writes.mjs` is a `check(name, async () => { const { q, c } = await fresh(); …; await c.close(); })`
 block beside the ones it belongs with (`checks/cases.mjs` runs them side by side and prints each one's lines together);
-`node checks/writes.mjs --only=<words of its name>` runs it alone.
+`node checks/writes.mjs --only=<words of its name>` runs it alone (words no case's name holds fail the run).
+
+How long the browser runs take depends on the machine: the page budget is about one page per core. On a 10-core Mac
+they take under two minutes; on GitHub's runner for this private repository (2 vCPU, a budget of 2) they run two at a
+time and take several times longer, well inside the workflow's 30 minutes.
 
 On every pull request, GitHub runs `pnpm check` and then compares the committed page files with the fresh build it
 made (`.github/workflows/check.yml`; a difference means the committed build was stale). Not in the gate yet: the

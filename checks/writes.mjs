@@ -11,14 +11,15 @@
 // cases run side by side in one browser and each one's lines print together (checks/cases.mjs). A new check is a new
 // `check(...)` block beside the ones it belongs with, sharing nothing with them but the helpers; it starts
 // `const { q, c } = await fresh();` and ends `await c.close();`. Run one alone with `--only=<words of its name>`.
-// The page's clock is Playwright's: the stand-in lags as Notion does on it, and a check moves it on (`tick`, `on`,
-// `pass` in checks/settle.mjs) instead of sitting through the lag in real time; every timer due fires, in order.
+// The page's clock is Playwright's, paused: the stand-in lags as Notion does on it, and a check moves it on (`tick`, `on`,
+// `pass` and `until` in checks/settle.mjs) instead of sitting through the lag in real time; every timer due fires, in
+// order, and nothing moves between steps, so a check that depends on where in a minute an edit lands puts it there.
 import { chromium } from '@playwright/test';
 import { queries, toPage } from '../app/record/shape.mjs';
 import { setNow, todayKey } from '../app/days.mjs';
 import { hash } from '../app/sets.mjs';
 import { cases } from './cases.mjs';
-import { installClock, pass } from './settle.mjs';
+import { installClock, pass, until } from './settle.mjs';
 process.env.TZ = 'Europe/Berlin'; // the page's own time zone, for working out what Notion holds as the page would show it
 const here = (p) => new URL(p, import.meta.url).pathname;
 const browser = await chromium.launch();
@@ -69,7 +70,7 @@ check('one page through every kind of change, and the review of the first live b
   page = await ctx.newPage(); listen(page);
   await installClock(page, { time: new Date('2026-12-04T09:40:00+01:00') });
   await page.goto(`file://${here('../dist/fetch-stand-in.html')}`);
-  await page.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 });
+  await until(page, '#today-data', { state: 'attached' });
   await page.evaluate(() => { window.__adopts = 0; window.addEventListener('fetch:adopted', () => { window.__adopts++; }); });
   cfg = await page.evaluate(() => { const c = JSON.parse(document.getElementById('today-config').textContent); return { ...c, ...c.notion }; });
   EVENTS = bare(cfg.eventsDsId); SESSIONS = bare(cfg.sessionsDsId);
@@ -131,6 +132,20 @@ check('one page through every kind of change, and the review of the first live b
   const copyItem = async () => { await page.locator('#card .prep-more button').first().click(); await w(200); const it = page.locator('ui-menu-item[value="copyAgain"]'); return it; };
   const noSend = async () => !(await page.locator('#view [data-do="send"]').count()) && !(await page.locator('#view button', { hasText: /^\s*Send( now)?\s*$/ }).count());
   const errorToasts = () => page.locator('ui-toast[data-tone="error"], ui-toast[tone="error"]').count();
+  /** The page's time moved on to second `s` of its minute (the next one, when that second has passed). */
+  const atSecond = async (s) => run((s * 1e3 - (await page.evaluate(() => Date.now())) % 60e3 + 60e3) % 60e3);
+  /** Writes of words to the draft `venue` since `from`. */
+  const textWrites = (from) => page.evaluate(([n, u]) => window.__notionCalls.slice(n).filter((c) => c.tool === 'notion-update-page' && u.includes(c.input.page_id) && c.input.properties?.Text != null).length, [from, venue]);
+  /** What Notion's lists say draft `u`'s words are now: the stand-in's newest version of the row that a query may return
+   * (host/stand-in.mjs, listed), so a check can say the lists still lag. */
+  const listWords = (u) => page.evaluate((x) => { const vs = window.__notionRows[Object.keys(window.__notionRows)[1]].find((r) => r.url === x)?.__versions || []; for (let i = vs.length - 1; i >= 0; i--) if (vs[i].shows <= Date.now()) return vs[i].snap.Text; return null; }, u);
+  /** An edit made at :52 (atSecond), seen at :64: its minute is over and Notion's lists still lag it. The page still
+   * says Checking Notion… and has written the words once: it takes no list's words for an edit younger than LAG. */
+  const lagWindow = async (from, want, what) => {
+    await run(64e3 - (await page.evaluate(() => Date.now())) % 60e3);
+    const line = await sayLine(), n = await textWrites(from), list = await listWords(venue);
+    say(`… ${what}, seen after its minute is over while Notion's lists still show the words before it: Checking Notion…, written once, the field and Notion on the edit`, line === 'Checking Notion…' && n === 1 && list !== want && (await rowText(venue)) === want && (await words.inputValue()) === want, JSON.stringify({ line, writes: n, listed: list }));
+  };
 
   await onRow('Nudge Sam about the hiring brief');
   say('a draft with no route keeps Copy only: no Save draft, and nothing anywhere sends', !(await draftB.count()) && (await page.locator('#card .prep [data-lead]').textContent()).includes('Copy nudge') && await noSend());
@@ -254,14 +269,22 @@ check('one page through every kind of change, and the review of the first live b
   say('… Restore puts the words before back in the field and in Notion', (await words.inputValue()) === before7 && (await rowText(venue)) === before7);
   // words whose markdown may be formatting: Notion's fetch giving $ bare, just after they were written. Never stuck: the
   // card says Checking Notion…, and checks again once Notion's lists have caught up with the edit
+  // Each edit is placed at :52 of the page's minute on purpose. Notion's fetch stamps an edit to its minute, so the page
+  // counts it as made at :60 at the latest, and Notion's lists show it only at :67 to :72. In between, from :60 on, a
+  // page that took the lists' words once the minute was over (LAG too short) would take the words before the edit.
   await reread(); await onRow(t);
   await page.evaluate(() => { window.__notionMarkdown = 'bare'; });
   const priced = `${await words.inputValue()} About $5 or $10 a head?`;
+  await atSecond(52); from = await mark();
   await toEnd(); await page.keyboard.type(' About $5 or $10 a head?'); await unfocus(); await run(1500);
   say('words with two bare $ in Notion\'s fetch, just written: "Checking Notion…", not Couldn’t check', (await sayLine()) === 'Checking Notion…' && (await rowText(venue)) === priced, await sayLine());
+  await lagWindow(from, priced, 'the first edit');
   await run(100e3);
   say('… checked again once Notion\'s lists caught up: saved, the field and Notion on the same words', !/Checking|Couldn|Not sure/.test(await sayLine()) && (await rowText(venue)) === priced && (await words.inputValue()) === priced, await sayLine());
-  await toEnd(); await page.keyboard.type(' Thanks!'); await unfocus(); await run(100e3);
+  await atSecond(52); from = await mark();
+  await toEnd(); await page.keyboard.type(' Thanks!'); await unfocus(); await run(1500);
+  await lagWindow(from, `${priced} Thanks!`, 'edited again');
+  await run(100e3);
   say('… edited again: saved again, never stuck', (await rowText(venue)) === `${priced} Thanks!` && (await words.inputValue()) === `${priced} Thanks!` && !/Checking|Couldn|Not sure|Changed/.test(await sayLine()), await sayLine());
   await page.evaluate(() => { window.__notionMarkdown = null; });
   // an edit whose read-back never answered, typed back to the words before (after, and while it is under way): Notion
@@ -312,7 +335,7 @@ check('one page through every kind of change, and the review of the first live b
     const q = await ctx.newPage(); listen(q, 'declared');
     await installClock(q, { time: new Date('2026-12-04T09:40:00+01:00') });
     await q.addInitScript(() => { window.__declared = { Notion: ['query-data-sources', 'notion-update-page', 'notion-create-pages', 'fetch'], Slack: ['slack_send_message_draft'] }; });
-    await q.goto(`file://${here('../dist/fetch-stand-in.html')}`); await q.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 }); await pass(q, 800);
+    await q.goto(`file://${here('../dist/fetch-stand-in.html')}`); await until(q, '#today-data', { state: 'attached' }); await pass(q, 800);
     const open = async (title) => { await work(q); const i = await q.evaluate((x) => JSON.parse(document.getElementById('today-data').textContent).items.find((y) => y.title === x)?.id, title); await q.evaluate((x) => document.querySelector(`.row-t[data-id="${CSS.escape(x)}"]`)?.click(), i); await pass(q, 600); };
     await open('Book the table for the birthday dinner'); const gmail = await q.locator('#card .prep [data-do="draft"]').count();
     await open('Answer Juno about the chart colours'); const slack = await q.locator('#card .prep [data-do="draft"]').count();
@@ -351,7 +374,7 @@ check('one page through every kind of change, and the review of the first live b
     const hold = async () => { await blockB.click(); await page.clock.fastForward(5100); await w(1000); };
     await page.evaluate(() => { window.__blockFail = { code: 'not_in_manifest' }; });
     await hold();
-    await page.locator('#card').getByText('Connect Google Calendar · Choose one account').waitFor();
+    await until(page, page.locator('#card').getByText('Connect Google Calendar · Choose one account'));
     say('Calendar refusal is inline with a next step', (await page.locator('#card').innerText()).includes('Connect Google Calendar') && !(await sent(from)).length && await blockB.isEnabled());
     await page.evaluate(() => { window.__blockFail = { hang: true }; }); from = await mark();
     await hold();
@@ -531,14 +554,14 @@ check('Block this time: Mark done cancels the hold, and its Undo does not revive
   const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Europe/Berlin', locale: 'en-GB' }), q = await c.newPage(); listen(q);
   await installClock(q, { time: new Date('2026-12-04T09:40:00+01:00') });
   await q.goto(`file://${here('../dist/fetch-stand-in.html')}`);
-  await q.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 });
+  await until(q, '#today-data', { state: 'attached' });
   const row = q.locator('.row-t', { hasText: 'Decide the empty state wording' }).first();
-  await row.click();
+  await row.click(); await pass(q, 500);
   const action = q.locator('#card [data-do=block]');
-  await action.click();
-  await q.locator('#card [data-do=done]').first().click();
-  await q.locator('ui-toast button', { hasText: 'Undo' }).last().click();
-  if (!await action.isVisible()) await row.click();
+  await action.click(); await pass(q, 100);
+  await q.locator('#card [data-do=done]').first().click(); await pass(q, 100);
+  await q.locator('ui-toast button', { hasText: 'Undo' }).last().click(); await pass(q, 300);
+  if (!await action.isVisible()) { await row.click(); await pass(q, 500); }
   say('Mark done cancels the hold even if undone immediately', await action.textContent() === 'Block this time');
   await q.clock.fastForward(6000); await pass(q, 500);
   say('undoing Done does not revive Calendar dispatch', await q.evaluate(() => !window.__notionCalls.some(c => c.tool === 'create_event')));
@@ -549,26 +572,26 @@ check('Block this time: a refusal and a mismatched event, on a clock of their ow
   const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Europe/Berlin', locale: 'en-GB' }), q = await c.newPage(); listen(q);
   await installClock(q, { time: new Date('2026-12-04T09:40:00+01:00') });
   await q.goto(`file://${here('../dist/fetch-stand-in.html')}`);
-  await q.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 });
-  await q.locator('.row-t', { hasText: 'Decide the empty state wording' }).first().click();
+  await until(q, '#today-data', { state: 'attached' });
+  await q.locator('.row-t', { hasText: 'Decide the empty state wording' }).first().click(); await pass(q, 500);
   const action = q.locator('#card [data-do=block]');
   await q.evaluate(() => { window.__blockFail = { code: 'invalid_params' }; });
   await action.click(); await q.clock.fastForward(5100);
-  await q.locator('#card').getByText('Google Calendar refused these settings').waitFor();
+  await until(q, q.locator('#card').getByText('Google Calendar refused these settings'));
   say('a validation refusal leaves the button available', await action.isEnabled());
   await q.evaluate(() => { window.__blockEcho = { visibility: 'public' }; });
   await action.click(); await q.clock.fastForward(5100);
-  await q.locator('#card').getByText('The event doesn’t match the requested block').waitFor();
+  await until(q, q.locator('#card').getByText('The event doesn’t match the requested block'));
   say('a mismatched event offers inspection without claiming success', await q.locator('#card a', { hasText: 'Open in Google Calendar' }).isVisible() && !await action.count());
   await c.close();
 });
 /* ---------- the second review (9293b15): the page's part ---------- */
 /** A page of its own over a fresh stand-in, read, its private state there before it opens (read after `delay`; `seed`:
  * more of it), on a screen of its own size when one is given. */
-async function fresh({ delay = 0, seed = {}, viewport = { width: 1440, height: 900 } } = {}) {
+async function fresh({ delay = 0, seed = {}, viewport = { width: 1440, height: 900 }, poll = false } = {}) {
   const c = await browser.newContext({ viewport, timezoneId: 'Europe/Berlin', locale: 'en-GB', permissions: ['clipboard-read', 'clipboard-write'] });
   const q = await c.newPage(), pageErrs = listen(q);
-  await installClock(q, { time: new Date('2026-12-04T09:40:00+01:00') });
+  await installClock(q, { time: new Date('2026-12-04T09:40:00+01:00') }, { poll });
   await q.addInitScript(([d, more]) => { window.__dbGetDelay = d; window.__dbSeed = { 'data/users/u-stand-in/today': { theme: 'dark', since: '2026-12-01T00:00:00Z', ...more } }; }, [delay, seed]);
   await q.goto(`file://${here('../dist/fetch-stand-in.html')}`);
   for (let i = 0; i < 30 && !(await q.$('#today-data')); i++) await pass(q, 1000);
@@ -610,7 +633,7 @@ check('finding 8: an open to-do in a walk of today\'s quick wins that leaves tod
   await q.keyboard.press('Meta+k');
   await q.locator('#cmdk-input').fill('Quick wins');
   await q.locator('ui-command-item[value="shortwalk:quick"]').click();
-  await q.waitForSelector('#card-title');
+  await until(q, '#card-title');
   const title0 = (await q.locator('#card-title').textContent()).trim();
   const id = await q.evaluate((tt) => JSON.parse(document.getElementById('today-data').textContent).items.find((x) => x.title.trim() === tt)?.id, title0);
   await on(21);
@@ -622,12 +645,15 @@ check('finding 8: an open to-do in a walk of today\'s quick wins that leaves tod
   await q.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await on(3);
   const skippedQuick = (await q.evaluate(() => window.__adopts)) === a0;
+  await on(20);
+  const a1 = await q.evaluate(() => window.__adopts);
   await q.locator('#status [data-do="refresh"]').click();
   // A refresh may read a mention after the last list page. Let all timers fire inside
   // the same three seconds. One-second jumps defer each chained read to the next jump.
   await q.clock.runFor(3000);
-  const manualImmediate = (await q.evaluate(() => window.__adopts)) > a0;
+  const manualImmediate = (await q.evaluate(() => window.__adopts)) > a1;
   say('becoming-visible re-read waits 20s while Fetch again fetches at once', skippedQuick && manualImmediate);
+  say('… and the re-read it put off follows once the 20s are over', a1 > a0, `${a0} → ${a1}`);
   await c.close();
 });
 /* finding 2: a status change on a started to-do leaves its session and brief alone */
@@ -837,7 +863,7 @@ check('4. Plan ahead on its earliest week, which a read then takes away', async 
 check('5, 6 and 8. For agents, what counts as seen, and a snoozed to-do opened from search', async () => {
   const { q, c } = await fresh();
   const d = await dataOf(q), byId = new Map(d.items.map((x) => [x.id, x]));
-  await search(q, 'For agents', 'shortwalk:agents'); await q.waitForSelector('#card-title');
+  await search(q, 'For agents', 'shortwalk:agents'); await until(q, '#card-title');
   const walked = (await q.locator('.index .ix').evaluateAll((l) => l.map((b) => b.dataset.id))).map((id) => byId.get(id));
   say('review before version 8, 5: For agents goes through to-dos with a brief for an agent, never a prep or a decision sheet', walked.length > 0 && walked.every((x) => x.start.sheet === 'brief') && d.items.some((x) => x.start.sheet === 'prep' && x.ready), walked.map((x) => `${x.title} (${x.start.sheet})`).join(', '));
   await tick(q, 2000);
@@ -947,6 +973,30 @@ check('a read that fails while the page shows what it read before: Retry and Dis
   say('a failed read says so with Retry and Dismiss; Dismiss puts it away; Retry reads again and says Notion answered, then leaves', shown.join() === 'Could not reach Notion. Showing what was read before. [Retry, Dismiss]' && !dismissed.length && back.join() === 'Notion answered again. Up to date. []' && !gone.length, JSON.stringify({ shown, dismissed, back, gone }));
   await c.close();
 });
+/* the background re-read, every five minutes (the one case with it on: settle.mjs, installClock): it reads Notion again
+ * and takes the answer in; one that fails stays quiet, a Try again beside the time and no toast, however often */
+check('the background re-read every five minutes: it reads Notion again, and a failed one stays quiet', async () => {
+  const { q, c, pageErrs } = await fresh({ poll: true });
+  await pass(q, 5e3);
+  const reads = () => q.evaluate(() => window.__notionCalls.filter((x) => x.tool === 'query-data-sources' && !x.cached).length);
+  const adopts = () => q.evaluate(() => window.__adopts);
+  const time = q.locator('#status [data-asof]'), stamp = () => time.locator('span').first().textContent();
+  const toastCount = () => q.locator('ui-toast').count();
+  const r0 = await reads(), a0 = await adopts(), e0 = pageErrs.length;
+  await pass(q, 5 * 60e3 + 5e3);
+  say('every five minutes the page reads Notion again on its own and takes the answer in, without a word', (await reads()) > r0 && (await adopts()) > a0 && !(await toastCount()) && pageErrs.length === e0, JSON.stringify({ reads: [r0, await reads()], adopts: [a0, await adopts()], errs: pageErrs.slice(e0) }));
+  const s0 = await stamp(), a1 = await adopts();
+  const failed = [];
+  for (let i = 0; i < 3; i++) {
+    await q.evaluate(() => { window.__notionFail = { tool: 'query-data-sources', code: 'upstream_error' }; });
+    await pass(q, 5 * 60e3);
+    failed.push({ toasts: await toastCount(), time: (await time.textContent()).trim() });
+  }
+  say('… a background re-read that fails, three times over, stays quiet: no toast, no error, Try again beside the time it read before', failed.every((f) => f.toasts === 0 && f.time.startsWith(s0) && /Try again$/.test(f.time)) && (await adopts()) === a1 && pageErrs.length === e0, JSON.stringify({ s0, failed, errs: pageErrs.slice(e0) }));
+  await pass(q, 5 * 60e3);
+  say('… and the next one that answers takes it in and puts Try again away', (await adopts()) > a1 && !/Try again/.test(await time.textContent()) && !(await toastCount()), (await time.textContent()).trim());
+  await c.close();
+});
 /* the review of b315a28 (PR 9): a message's field, its footer and the focus; each check here failed on that build */
 check('the review of b315a28 (PR 9): a message\'s field, its footer and the focus', async () => {
   const PREP = (q) => q.evaluate(() => Object.keys(window.__notionRows)[1]);
@@ -988,31 +1038,31 @@ check('the review of b315a28 (PR 9): a message\'s field, its footer and the focu
   const samCard = async () => { const f = await fresh(); const { id } = await draftOf(f.q, SAM); await rowIn(f.q, id); return f; };
   {
     const { q, c } = await samCard();
-    await atEnd(q); await q.keyboard.type('!'); await q.keyboard.press('Tab'); await q.waitForTimeout(150);
+    await atEnd(q); await q.keyboard.type('!'); await q.keyboard.press('Tab'); await pass(q, 150);
     const onDone = await active(q), doneShows = await visible(q, '#card [data-do="editDone"]');
-    await tick(q, 2000); await q.waitForTimeout(100);
+    await tick(q, 2000); await pass(q, 100);
     const stillDone = await active(q);
-    await q.keyboard.press('Enter'); await q.waitForTimeout(150);
+    await q.keyboard.press('Enter'); await pass(q, 150);
     say('review of b315a28, 2: Tab from the words lands on Done and stays there (a save meanwhile too); Enter on it goes to the card\'s main action', onDone === 'editDone@prep' && doneShows && stillDone === 'editDone@prep' && /^(main|draft)@prep@rest$/.test(await active(q)), `${onDone} ${doneShows} ${stillDone} ${await active(q)}`);
     await c.close();
   }
   {
     const { q, c } = await samCard();
-    await atEnd(q); await q.keyboard.type('?'); await q.locator('#card [data-do="editDone"]').click({ timeout: 3000 }).catch(() => {}); await q.waitForTimeout(150);
+    await atEnd(q); await q.keyboard.type('?'); await q.locator('#card [data-do="editDone"]').click({ timeout: 3000 }).catch(() => {}); await pass(q, 150);
     say('… a click on Done ends the edit: the card\'s actions are back and the focus is on its main action', /^(main|draft)@prep@rest$/.test(await active(q)) && (await visible(q, '#card .acts-rest .k-button')), await active(q));
     await c.close();
   }
   {
     const { q, c } = await samCard();
-    await atEnd(q); await q.keyboard.press('Escape'); await q.waitForTimeout(150);
+    await atEnd(q); await q.keyboard.press('Escape'); await pass(q, 150);
     say('… Escape in the words goes to the card\'s main action', /^(main|draft)@prep@rest$/.test(await active(q)), await active(q));
     await c.close();
   }
   {
     const { q, c } = await samCard();
     const was = await field(q).inputValue();
-    await atEnd(q); await q.keyboard.press('ControlOrMeta+A'); await q.keyboard.press('Backspace'); await q.waitForTimeout(100);
-    await q.locator('#card .prep-say [data-do="restore"]').click({ timeout: 3000 }).catch(() => {}); await q.waitForTimeout(150);
+    await atEnd(q); await q.keyboard.press('ControlOrMeta+A'); await q.keyboard.press('Backspace'); await pass(q, 100);
+    await q.locator('#card .prep-say [data-do="restore"]').click({ timeout: 3000 }).catch(() => {}); await pass(q, 150);
     say('… Restore clicked while the words have the focus: the first click lands, the words are back, the focus stays in them', (await field(q).inputValue()) === was && (await active(q)) === 'draft-t@prep', `${JSON.stringify((await field(q).inputValue()).slice(0, 20))} ${await active(q)}`);
     await q.evaluate(() => document.activeElement?.blur()); await tick(q, 3000);
     await c.close();
@@ -1020,9 +1070,9 @@ check('the review of b315a28 (PR 9): a message\'s field, its footer and the focu
   {
     const { q, c } = await fresh(); const { id } = await draftOf(q, JUNO); await rowIn(q, id);
     await q.evaluate(() => { window.__notionDelay = { slack_send_message_draft: 3000 }; });
-    await q.locator('#card [data-do="draft"]').focus(); await q.keyboard.press('Enter'); await q.waitForTimeout(150);
+    await q.locator('#card [data-do="draft"]').focus(); await q.keyboard.press('Enter'); await pass(q, 150);
     const during = await active(q);
-    await tick(q, 8000); await q.waitForTimeout(150); await q.evaluate(() => { window.__notionDelay = null; });
+    await tick(q, 8000); await pass(q, 150); await q.evaluate(() => { window.__notionDelay = null; });
     say('review of b315a28, 2: Save draft from the keyboard keeps the focus while it saves, and it goes on to the card\'s main action after', during === 'draft@prep@rest' && /^main@prep@rest$/.test(await active(q)), `${during} ${await active(q)}`);
     await c.close();
   }
@@ -1030,9 +1080,9 @@ check('the review of b315a28 (PR 9): a message\'s field, its footer and the focu
   {
     const { q, c } = await fresh(); const { id, prep } = await draftOf(q, SAM); await rowIn(q, id);
     await q.evaluate(() => { window.__notionDelay = { 'notion-update-page': 2000 }; });
-    await atEnd(q); await q.keyboard.type(' Thanks!'); await q.evaluate(() => document.activeElement?.blur()); await q.waitForTimeout(100);
-    await q.locator('#card .prep [data-lead]').click(); await q.waitForTimeout(150); // Copy nudge
-    await q.locator('#card .prep [data-lead]').click(); await q.waitForTimeout(150); // Mark sent, the edit still saving
+    await atEnd(q); await q.keyboard.type(' Thanks!'); await q.evaluate(() => document.activeElement?.blur()); await pass(q, 100);
+    await q.locator('#card .prep [data-lead]').click(); await pass(q, 150); // Copy nudge
+    await q.locator('#card .prep [data-lead]').click(); await pass(q, 150); // Mark sent, the edit still saving
     await tick(q, 20000); await q.evaluate(() => { window.__notionDelay = null; }); await tick(q, 3000);
     const text = await textQ(q, prep);
     say('review of b315a28, 5: Mark sent while the edit is still saving: the edit lands, then the draft is used with those words', /Thanks!$/.test(text || '') && (await stateQ(q, prep)) === 'Used' && !/not marked used/.test(await q.locator('ui-toast').allTextContents().then((a) => a.join(' '))), `${await stateQ(q, prep)} ${JSON.stringify(text)}`);
@@ -1042,7 +1092,7 @@ check('the review of b315a28 (PR 9): a message\'s field, its footer and the focu
   {
     const { q, c } = await fresh(); const { id } = await draftOf(q, LEA); await rowIn(q, id);
     const before = await q.locator('#card [data-do="fold"][data-arg^="p:"]').getAttribute('aria-expanded');
-    await field(q).click(); await q.waitForTimeout(100);
+    await field(q).click(); await pass(q, 100);
     const fold = q.locator('#card [data-do="fold"][data-arg^="p:"]');
     say('review of b315a28, 7: a folded long draft whose words are clicked opens whole, and its fold says Show less, expanded', before === 'false' && (await fold.getAttribute('aria-expanded')) === 'true' && /Show less/.test(await fold.textContent()) && !(await q.locator('#card .draft[data-short]').count()), `${before} ${await fold.getAttribute('aria-expanded')} ${await fold.textContent()}`);
     await c.close();
@@ -1051,7 +1101,7 @@ check('the review of b315a28 (PR 9): a message\'s field, its footer and the focu
   {
     const { q, c } = await fresh(); const { id, prep } = await draftOf(q, SAM); await rowIn(q, id);
     await atEnd(q); await setQ(q, prep, { Text: 'Rewritten by the agent a moment ago.' });
-    await q.keyboard.type(' (mine)'); await tick(q, 2000); await q.waitForTimeout(100);
+    await q.keyboard.type(' (mine)'); await tick(q, 2000); await pass(q, 100);
     say('review of b315a28, 11: changed elsewhere while the words still have the focus: "Changed elsewhere" beside Done', (await sayQ(q)) === 'Changed while you edited' && (await active(q)) === 'draft-t@prep', `${JSON.stringify(await sayQ(q))} ${await active(q)}`);
     await c.close();
   }
@@ -1065,9 +1115,9 @@ check('the review of b315a28 (PR 9): a message\'s field, its footer and the focu
   {
     const { q, c } = await fresh(); const { id, prep } = await draftOf(q, JUNO); await rowIn(q, id);
     await q.evaluate(() => { window.__notionFail = { tool: 'notion-update-page', code: 'upstream_error' }; });
-    await atEnd(q); await q.keyboard.type(' (unsaved)'); await q.keyboard.press('Escape'); await tick(q, 2000); await q.waitForTimeout(100);
+    await atEnd(q); await q.keyboard.type(' (unsaved)'); await q.keyboard.press('Escape'); await tick(q, 2000); await pass(q, 100);
     const line = await sayQ(q);
-    await q.locator('#card .prep-say [data-do="editAgain"]').focus(); await q.keyboard.press('Enter'); await tick(q, 3000); await q.waitForTimeout(150);
+    await q.locator('#card .prep-say [data-do="editAgain"]').focus(); await q.keyboard.press('Enter'); await tick(q, 3000); await pass(q, 150);
     say('… Try again pressed from the keyboard: the edit saves and the focus goes to the card\'s main action, not the page heading', /^Couldn’t save your edit · Try again/.test(line) && /Copy my edit/.test(line) && /\(unsaved\)$/.test(await textQ(q, prep)) && /^(main|draft)@prep@rest$/.test(await active(q)), `${line} / ${await active(q)}`);
     await c.close();
   }
@@ -1080,7 +1130,7 @@ check('the review of b315a28 (PR 9): a message\'s field, its footer and the focu
     const plain = await q.locator('#card .dest svg[aria-label]').evaluateAll((l) => l.map((x) => x.getAttribute('aria-label')).join(','));
     say('review of b315a28, 10: an Outlook email shows Outlook\'s mark, with a route and without one, never Gmail\'s', /outlook/i.test(routed) && /outlook/i.test(plain) && !/gmail/i.test(routed + plain), `${routed} / ${plain}`);
     await q.evaluate(() => { window.__notionDelay = { 'notion-update-page': 2000 }; });
-    await atEnd(q); await q.keyboard.type(' See you!'); await tick(q, 2000); await q.waitForTimeout(100);
+    await atEnd(q); await q.keyboard.type(' See you!'); await tick(q, 2000); await pass(q, 100);
     const saving = await sayQ(q);
     for (let i = 0; i < 8 && (await sayQ(q)) === 'Saving to Fetch…'; i++) await tick(q, 1000);
     await q.evaluate(() => { window.__notionDelay = null; });

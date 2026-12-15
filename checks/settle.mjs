@@ -2,15 +2,36 @@
 // the page's timers and Date run on a clock the check owns. The stand-in lags the way Notion does (host/stand-in.mjs: a
 // property change 15 to 20 s, a new row a minute) on that clock, so the page goes through every second of the lag;
 // the check only does not sit through it in real time.
-/** Installs Playwright's clock on `q` and pauses the 5-minute background poller (`setInterval` ≥ 60 s) so moving the
- * clock never races an unrequested background read. Every shorter timer (the 1 s Block this time countdown, the 5 s
- * hold, edit debounces, and Notion's lag) still runs on the clock in order. */
-export async function installClock(q, opts) {
-  await q.clock.install(opts);
-  await q.addInitScript(() => {
+// Page time is paused from the start: it moves only when a check moves it (`pass`, `settle`, `until`), never with the
+// machine's speed, so a check lands at the same second of the page's minute on every machine.
+const POLL = 5 * 60e3; // the record's background re-read (app/record/index.mjs, EVERY)
+/** Installs Playwright's clock on `q`, paused at `opts.time` (or now). The 5-minute background re-read is off unless
+ * `poll` is true, so moving the clock on never races a read nobody asked for; the case that checks the re-read turns it
+ * on. Every other timer (the 1 s Block this time countdown, the 5 s hold, edit debounces, Notion's lag) runs on the
+ * clock in order. */
+export async function installClock(q, opts = {}, { poll = false } = {}) {
+  const time = opts.time ?? Date.now();
+  await q.clock.install({ ...opts, time });
+  await q.clock.pauseAt(time);
+  if (!poll) await q.addInitScript((every) => {
     const orig = window.setInterval;
-    window.setInterval = (fn, ms, ...a) => (Number(ms) >= 60e3 ? 0 : orig.call(window, fn, ms, ...a));
-  });
+    window.setInterval = (fn, ms, ...a) => (Number(ms) === every ? 0 : orig.call(window, fn, ms, ...a));
+  }, POLL);
+}
+/** Moves the page's time on in steps of `step` until `what` holds (a selector, a locator, or a function run in the
+ * page), as a wait in real time would have let the page's timers run; throws after `ms` of the page's time. `state`:
+ * 'visible' (the default), 'attached' or 'detached', as in waitForSelector. */
+export async function until(q, what, { ms = 60e3, step = 100, state = 'visible', arg } = {}) {
+  const holds = typeof what === 'function' ? () => q.evaluate(what, arg)
+    : async () => {
+      const l = (typeof what === 'string' ? q.locator(what) : what).first();
+      return state === 'detached' ? !(await l.count()) : state === 'attached' ? (await l.count()) > 0 : l.isVisible();
+    };
+  for (let t = 0; ; t += step) {
+    if (await holds()) return;
+    if (t >= ms) throw new Error(`until: ${typeof what === 'function' ? what.toString().slice(0, 120) : what} did not hold (${state}) within ${ms} ms of the page's time`);
+    await q.clock.runFor(step); await q.waitForTimeout(5);
+  }
 }
 /** `ms` of the page's time, at once: every timer due in it fires, in order (each one's promises settle before the
  * next), then a moment of real time for the browser to draw what they did. */
