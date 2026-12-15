@@ -278,21 +278,16 @@ reads top to bottom as the story so far (the Briefing, chosen on 12 Dec 2026 fro
   sessions, and its links, each a row with its tool's mark.
 - **On a phone** the latest word stands alone over what is ready. Everything said, and the related work and links, fold
   under their names and counts below it. The views give way to the to-do's own bar, in the same place and shape: a
-  circle for Snooze (Wake now), the main action in the middle, and a circle for More (Start in agent, Copy prompt,
+  circle for Snooze (Wake now), the main action in the middle, and a circle for More (Copy prompt,
   Block this time, Not mine, Open in Notion). On a maybe, Not mine and It's mine share the middle.
 - **One the person added** says so, with the time, where its activity would start. Until the automation has run since,
   the pup says that it fills in the rest on its next run.
-- **A bar at its foot:** Snooze (Wake now on a snoozed one), Start in agent with the Claude mark, Copy prompt beside it, and Mark done at its end; on a maybe, Not mine and It's mine; on a
+- **A bar at its foot:** Snooze (Wake now on a snoozed one), Copy prompt, and Mark done at its end; on a maybe, Not mine and It's mine; on a
   closed one, Put back.
 
-**Start in agent** opens a new Claude Code session with the to-do typed in: one line that asks the agent to check before it
-sends anything, then the title, next step, the ask and the last two messages (each quoted, as background), links and its page in
-Notion. Claude sends nothing until the person does. The to-do is in flight once the page is seen to give way to Claude, with Undo.
-A page that stays in view may have opened nothing, so it marks nothing and offers Mark started. The page cannot know who has
-Claude Code, so **Copy prompt** is always beside it, with the same words whole, for any agent, and the draft of a message,
-said to be unsent. An address over 2,000 characters does not open in every browser: a long to-do ends at the last paragraph
-that fits and says where the rest is. Its words travel in that address, so they are in the browser's history too, and a draft is
-left out of it. A brief offers Start in agent beside Copy brief. Every way out of the page is a pressed link: a window opened by script is refused in most viewers.
+**Copy prompt** copies the to-do for any agent: one line that asks the agent to check before it sends anything, then the title,
+next step, the ask and the last two messages (each quoted, as background), the draft of a message said to be unsent, links and
+its page in Notion. The page cannot see it pasted, so the toast offers Mark started. A to-do with a brief has Copy brief instead. Every way out of the page is a pressed link: a window opened by script is refused in most viewers.
 
 Only what the record holds is shown: nothing is summarised or previewed. `node checks/detail-shots.mjs` (`--dark`,
 `--phone`) pictures every kind in `shots/detail/`, with a contact sheet of each set.
@@ -306,7 +301,7 @@ since; rules marked *designed* are not built.
 | --- | --- | --- | --- |
 | 1 | The person snoozes | Save `Snooze until` and the state it had. At that time the automation, or the page on open, restores the state and marks it back once. News on its source wakes it early, with the news as the reason | Built, without the early wake on the page |
 | 2 | The person marks a message sent | Waiting, on that person, since now. A reply turns it open, unread, with the reply as latest activity and a new prepared answer. Two working days of silence prepares a nudge | Built: the first step on the page, the rest by the automation |
-| 3 | The person marks an agent started (a brief's Mark started, or Start in agent) | In flight, started by the person. The main button becomes Open session. When a runner or the automation finds a result, the to-do becomes a review card | Built: the first step |
+| 3 | The person marks an agent started (Mark started, after Copy brief or Copy prompt) | In flight, started by the person. The main button becomes Open session. When a runner or the automation finds a result, the to-do becomes a review card | Built: the first step |
 | 4 | The record changes during a walk | The card in focus never moves or disappears; it gets one quiet line. Cards not yet reached may reorder | Built for the card in focus |
 | 5 | Urgent news arrives | One line above the walk, offered between cards: "1 urgent · Look · After this". Only the agent's urgent mark may do this, and it says why | Designed |
 | 6 | A meeting moves | Suggested slots move themselves to the next gap. A slot the person set keeps its time and shows a conflict, with a gap offered. What no longer fits goes to "No time yet" | Built for suggested slots |

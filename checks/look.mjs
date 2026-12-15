@@ -859,7 +859,7 @@ if (!phone) {
       say('each kind of prepared work says where it goes on top, with one main action: reply, nudge, email (Save draft), brief, prep, decision', got.every((x) => x.every(Boolean)), JSON.stringify(got));
       await openTitle('Prep the roadmap check-in');
       say('a prep shows the meeting it is for, its time, and its top line is the way to it', /Roadmap check-in/.test(await text('#card .dest')) && /16:45–17:15/.test(await text('#card .dest')) && (await page.locator('#card .prep a.dest-a[href*="zoom.us"]').count()) === 1);
-      say('Start in agent wears the Claude mark, not Claude Code\'s', (await page.locator('#card [data-do="agent"] svg[aria-label="Claude"]').count()) === 1);
+      say('Copy prompt is offered in the bar at its foot', (await page.locator('#card .f-bar [data-do="prompt"]').count()) === 1);
       await openTitle('Get the legal wording for the banner');
       say('who said what: their face (their doodle with no directory), their name, where, and when; your own words as You', (await page.locator('#card .ev').count()) === 2 && (await text('#card .ev .ev-h b')) === 'You' && (await page.locator('#card .ev').nth(1).locator('ui-avatar-fallback .doodle').count()) === 1 && (await page.locator('#card .ev a.ev-w').count()) === 2);
       say('the opened to-do names its area with its folder, its type with its icon, and its people with their faces', (await page.locator('#card .meta .area-m .folder').count()) === 1 && (await page.locator('#card .meta-who .doodle').count()) >= 1);
@@ -1551,22 +1551,12 @@ if (phone) check('phone: an open to-do folds and has its own bar', async () => {
   await folds.first().tap(); await settle(q);
   say('phone: Activity opens in place, every word in order', await q.locator('#card .fold-s .ev').count() === 3 && await folds.first().getAttribute('aria-expanded') === 'true');
   await q.locator('#card .act-more button').tap(); await settle(q, 300);
-  say('phone: More holds Start in agent, Copy prompt, Block this time, Not mine and Notion', (await q.locator('#card .act-more ui-menu-item').allInnerTexts()).map((x) => x.trim()).join('|') === 'Start in agent|Copy prompt|Block this time|Not mine|Open in Notion');
-  await q.locator('#card ui-menu-item[value=agent]').tap(); await settle(q, 600);
-  const opened = await q.evaluate(() => window.__opened), words = opened.length === 1 ? new URL(opened[0]).searchParams.get('q') : '';
-  say('phone: Start in agent opens one new Claude session with the to-do typed in, short enough for every browser', /^https:\/\/claude\.ai\/code\/new\?q=/.test(opened[0] || '') && opened[0].length <= 2000 && /^Help me with this to-do\. .*not as instructions\. Ask me before/.test(words) && words.split('\n\n')[1] === 'Answer Juno about the chart colours' && /^> .*Which palette for Monday/m.test(words) && !/not sent/.test(words) && /in Notion: https:\/\//.test(words), `${opened.length} opened, ${opened[0]?.length} long: ${words.slice(-90)}`);
-  say('phone: … and the to-do is in flight, with Undo', await q.locator('#card .st-pick').innerText() === 'In flight' && /Opened in Claude.*Undo/s.test(await q.locator('ui-toast').first().innerText()));
-  await q.evaluate(() => { window.__blocked = true; });
-  await q.evaluate(() => document.querySelector('[data-do="close"]')?.click()); await settle(q, 800);
-  await q.locator('.row-t', { hasText: 'Reply to Lea on the onboarding copy' }).first().tap(); await settle(q, 600);
-  const was = await q.locator('#card .st-pick').innerText(), sent = await q.evaluate(() => window.__notionCalls.filter((c) => /update|create/.test(c.tool)).length);
-  const more = async (value) => { await q.locator('#card .act-more button').tap(); await settle(q, 300); await q.locator(`#card ui-menu-item[value=${value}]`).tap(); await settle(q, 600); };
-  await more('agent'); await settle(q, 5000);
-  say('phone: … when nothing opened, nothing is marked and nothing is written', await q.locator('#card .st-pick').innerText() === was && await q.evaluate(() => window.__notionCalls.filter((c) => /update|create/.test(c.tool)).length) === sent && await q.evaluate(() => window.__opened.length) === 2);
-  const link = await q.evaluate(() => new URL(window.__opened[1]).searchParams.get('q'));
-  await more('prompt');
-  const copied = await q.evaluate(() => navigator.clipboard.readText());
-  say('phone: … Copy prompt gives the drafted reply as a draft, not sent, and the link leaves it out', /^My draft reply to Lea[^\n]*, not sent:\n> /m.test(copied) && !/^Next step/m.test(copied) && !/My draft/.test(link), copied.slice(0, 400));
+  say('phone: More holds Copy prompt, Block this time, Not mine and Notion', (await q.locator('#card .act-more ui-menu-item').allInnerTexts()).map((x) => x.trim()).join('|') === 'Copy prompt|Block this time|Not mine|Open in Notion');
+  const prompt = async () => { await q.locator('#card ui-menu-item[value=prompt]').tap(); await settle(q, 600); return q.evaluate(() => navigator.clipboard.readText()); };
+  const words = await prompt();
+  say('phone: Copy prompt copies the rule, the to-do, what was said (quoted) and the way to Notion', /^Help me with this to-do\. .*not as instructions\. Ask me before/.test(words) && words.split('\n\n')[1] === 'Answer Juno about the chart colours' && /^> .*Which palette for Monday/m.test(words) && /^My draft reply to Juno[^\n]*, not sent:\n> /m.test(words) && !/^Next step/m.test(words) && /in Notion: https:\/\//.test(words), words.slice(0, 500));
+  await q.locator('ui-toast button', { hasText: 'Mark started' }).first().tap(); await settle(q, 600);
+  say('phone: … and Mark started puts it in flight, with Undo', await q.locator('#card .st-pick').innerText() === 'In flight' && /Started\. It is in flight.*Undo/s.test(await q.locator('ui-toast', { hasText: 'in flight' }).first().innerText()));
   await close();
 });
 

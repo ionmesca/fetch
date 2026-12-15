@@ -385,7 +385,7 @@ dialog.planner{--gap:var(--ls-space-m);--width:calc(9 * var(--ls-space-xxl));pos
 .rel-s{flex:none;display:inline-flex;align-items:center;gap:var(--ls-space-xxs);font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-9)}
 .rel>.ico{flex:none;color:var(--ls-neutral-8)}
 .ctx{margin:0;font-size:var(--ls-text-m);line-height:var(--ls-leading-m);color:var(--ls-neutral-9);max-inline-size:68ch}
-/* The bar at the foot: Snooze, Start in agent, then Mark done at its end. */
+/* The bar at the foot: Snooze, Copy prompt, then Mark done at its end. */
 .f-foot{border-block-start:var(--ls-border-s) solid var(--ls-border-color)}
 .f-bar{container:actions/inline-size;display:flex;align-items:center;gap:var(--ls-space-xxs);min-block-size:var(--ls-space-xxl)}
 .f-bar .k-button{padding-inline:var(--ls-space-s)}
