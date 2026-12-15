@@ -1,147 +1,83 @@
 # Setting up Fetch
 
-For a person installing Fetch. The skill that does it is
-[plugins/fetch/skills/setup/SKILL.md](../plugins/fetch/skills/setup/SKILL.md); this page says what it will do and
-ask, and what to do by hand when a tool is missing.
+This guide explains what `/fetch:setup` does, what it asks and how to handle manual steps. The skill itself lives at [plugins/fetch/skills/setup/SKILL.md](../plugins/fetch/skills/setup/SKILL.md).
 
 ## Before you start
 
-- **Claude Code signed in with your Claude account (`/login`), not an API key,** on a paid plan with artifacts,
-  connectors and scheduled tasks (Pro, Max, Ultra, Team or Enterprise; on Team and Enterprise an owner must have
-  artifacts, artifact connectors and scheduled tasks turned on).
-- **Connectors, on the account Fetch runs on:** **Notion** is required as the record store for now (a **free Notion
-  account** works; other stores such as the artifact's own database, Google Sheets or Airtable are not supported yet).
-  Connect Notion under **Settings → Connectors** on the same Claude account Claude Code uses, then in an interactive
-  Claude Code terminal run `/mcp`, choose **`claude.ai Notion`**, and sign in (`claude mcp list` should show
-  `claude.ai Notion` as `✔ Connected`). Every other source is optional — Slack or another chat, Google or another
-  calendar, meeting notes, Linear, Jira (through the Atlassian connector), GitHub, email, or any other connector in
-  your session. Set-up works end to end with Notion alone, and each connected tool makes the list more complete.
-- **A strong model for the set-up chat:** Claude Opus 5.5 or a model of that tier. The skill asks you to switch
-  before it starts if the chat runs a smaller one.
-- **Time:** the interview takes a few minutes; the proving run at the end took 15 to 20 minutes in measured set-ups.
+- **Claude account.** Sign in to Claude Code with `/login` (not an API key) on a Claude plan that includes Claude Code, artifacts, connectors and scheduled tasks. Feature availability and usage limits vary by plan, and Team or Enterprise admins may need to enable these features. Each scheduled run draws on your Claude plan, and usage depends on your sources and schedule.
+- **Notion (required).** Connect Notion under **Settings → Connectors** on the same Claude account, then run `/mcp` in an interactive Claude Code terminal, choose `claude.ai Notion` and sign in (`claude mcp list` should show it connected). A free Notion account has worked at low volume. Other record stores are not supported yet.
+- **Other sources (optional).** Connect whichever work tools you actually use (Slack, Google Calendar, meeting notes, Linear, Jira through Atlassian, GitHub, Gmail or another connector). Setup works end to end with Notion alone. Claude reads content only from sources you explicitly choose.
+- **Model.** Use Claude Opus 5.5 or a newer model of that tier for the setup chat. The skill asks you to switch before connecting if the chat runs a smaller model.
+- **Time.** The interview takes a few minutes. Allow 5 to 20 minutes for the first proving run at the end.
 
 ## Install
 
-Use the [setup prompt](../START-PROMPT.md) for guided installation. For a private repository,
-accept the invitation and confirm that you can open the project before you start.
+Use the [setup prompt](../START-PROMPT.md) for guided installation. For a private fork, accept the invitation first. If access fails, check your account with `gh auth login` or use SSH.
 
-Alternatively, clone the repository and run these in Claude Code, substituting the path to your copy.
+To install by hand, clone the repository over HTTPS (`git clone <REPO_URL>`) and run these commands in Claude Code with your clone path.
 
-```
+```text
 /plugin marketplace add /path/to/fetch
 /plugin install fetch@fetch-marketplace
 ```
 
-For a hosted GitHub marketplace you can access, replace the path with its verified `<owner>/<repo>`.
-Start a fresh Claude Code chat and run `/fetch:setup`. For the short guide use `/fetch:setup help`.
+For a hosted GitHub marketplace you trust, use its verified `<owner>/<repo>` instead of a local path. Start a fresh Claude Code chat and run `/fetch:setup` (or `/fetch:setup help` for a short summary).
 
-## What it does
+## What setup does
 
-1. **Checks your connectors:** lists every connector present in the session with one line on what Fetch could pick up
-   from it, verifies Notion (with connect or sign-in steps if it is missing or signed out), and suggests connectors
-   worth adding for any other tools you use — quickly, never pushy.
-2. **Audits what exists.** Claude looks for your own private hub, including if you supply a link.
-   If it cannot confirm sharing, open **Share** in Notion and check the hub and its databases, including any with
-   separate access. Stop if anyone else can access them. Claude checks the record, settings, task and page,
-   then continues from the first missing part. It recognizes the older names `Today` and `Today — Work Sync`.
-3. **Interviews you,** with answers drafted from the tools you choose and what Claude already knows about you, each
-   shown with its source for you to confirm or change. Reply `skip` to take every default left.
-   - Basics: name, role and team, email, timezone, working hours (default 09:00 to 18:00, Monday to Friday).
-   - Sources: whichever tools you actually use and connect. Built-in sources (Slack, Google Calendar, meeting notes,
-     Linear, GitHub, Gmail) are configured only when on; any other connected tool (Jira through the Atlassian
-     connector, Microsoft Teams, Outlook, Discord, Granola, Figma, etc.) is test-read and added under `sources.other`.
-     Disabled sources stay off.
-   - Areas and types of work: five to eight areas plus `Other` proposed from the last two weeks of whichever sources
-     are connected and the area library (or an edition's organisation library when present), each with a drawable
-     sticker from `area-pictures.md` and a one-line `covers` note, never named for a kind of work.
-   - Projects (optional, default none): asks once whether you work towards named projects that end (epics, goals,
-     roadmap items, launches) and takes each project's name, kind and `covers` (what work belongs in it, plus its
-     ticket project, or a repository, team or channel only when it is the project's own), or leaves `projects: []`.
-   - Schedule and drafts: you choose how often the automation runs (default weekdays twice a day, drafts on; once a day
-     is a fine choice and costs less). The minute is spread by the length of your name so that many people's runs start
-     at different minutes: `Maya Chen` gets 07:38 and 17:38 (or 07:38 once a day).
-   - Customise the agent (optional): what counts as a to-do (`log_own_work`), draft tone (`draft_tone`), standing rules
-     added on top (`own_rules`), or rules that narrow or change triage (written into the source's `scope` or directly
-     into the automation's rules) — all kept as yours when `/fetch:update` runs later.
-4. **Creates the record:** a private `Fetch` page in your Notion with six databases, their relations and views.
-5. **Creates the automation:** fills the template's Settings with your answers, saves the Settings block on the hub
-   page, and creates the scheduled task `Fetch — Work Sync` with that text.
-6. **Publishes your page:** fills its config block with your values, checks the app's files against the released
-   hashes, publishes it as a private artifact, and checks again what it serves. Depending on your session's permission
-   mode, declaring the page's Notion access may show one approval prompt (or none).
-   You can read your calendar without letting the page create events. Choose **Block this time** only
-   if you want to reserve private busy time from your page. It requires a compatible Google account.
-7. **Runs once and checks:** starts the task (or runs its text in the chat), reads the run's heartbeat, checks the
-   record, and asks you to open the page. It closes with a card: your hub, your task and its times, your page.
+1. **Checks connectors.** Lists available connectors without reading optional content, verifies Notion (with sign-in steps if needed) and explains what each other connector could pick up.
+2. **Finds any existing copy.** Searches for your private `Fetch` hub (or legacy `Today` hub) and task (`Fetch — Work Sync` or `Today — Work Sync`), including if you paste a hub link. If sharing cannot be confirmed, check **Share** in Notion on the hub and every database, and stop if anyone else has access. Resumes from the first missing part without creating a second copy.
+3. **Interviews you.** Proposes answers from the sources you select and existing context, showing each suggestion's source. Reply `skip` to accept the remaining stated defaults (never new access).
+   - **Sources.** Only Notion is required. Built-in sources stay off unless chosen. Other connected tools (Jira, Microsoft Teams, Outlook, Discord, Granola, Figma and similar) are test-read only after selection and added under `sources.other`.
+   - **Basics.** Name, role, team, email, time zone and working hours (default 09:00 to 18:00, Monday to Friday).
+   - **Areas and projects.** Five to eight areas plus `Other` proposed from two weeks of your chosen sources and the area library, each with a drawable sticker from `area-pictures.md` and a `covers` line. Optional named projects with an end default to empty (`projects: []`).
+   - **Schedule and drafts.** Default is weekdays twice a day with drafts on, and once a day is a good lower-usage option. The minute is offset by your name length (`Maya Chen` gets 07:38 and 17:38) so runs spread out.
+   - **Custom rules.** Optional choices for `log_own_work`, `draft_tone`, additive `own_rules` or direct triage edits. If an update overlaps your rules, review the proposed changes before accepting.
+4. **Creates the private record.** Creates your private `Fetch` page in Notion with six databases, their relations and views.
+5. **Creates the scheduled task.** Saves matching `Settings` on the hub and creates `Fetch — Work Sync` with your filled instructions and chosen connectors.
+6. **Publishes your private page (optional).** Skip this phase if you prefer using Notion alone, and run `/fetch:setup` later if you want a page. When publishing, Claude fills the config block, checks the four app files against `SHA256SUMS`, publishes your private artifact and checks the files it serves. If it cannot read them back, Claude tells you. If a file is missing or different, keep the page closed until verification succeeds. Calendar reading and **Block this time** (reserving private busy blocks on a compatible Google Calendar) are separate opt-in choices.
+7. **Runs once and verifies.** Starts one proving run (or runs the instructions in chat if task creation was unavailable), waits 5 to 20 minutes for an `Automation run` row in `Events`, checks full coverage and `0 source errors`, confirms nothing was sent and gives you a handover card with your links.
 
-## When a step needs your hands
+## Manual fallbacks and first open
 
-**The scheduled task.** If the chat cannot create a task, the skill hands you the whole filled text in one code block.
-Open **Scheduled tasks** in Claude on the web (`claude.ai/code`, or cloud Scheduled tasks in Claude Desktop — not
-local-only tasks, which pause when your computer sleeps), choose **New scheduled task**, name it `Fetch — Work Sync`,
-set weekdays at your two times (or one, if the form takes one), turn on the connectors for your sources, choose the
-model if offered, paste the block whole, save, and reply `automation created` with the times it shows.
+- **Scheduled task.** Claude tries the whole instruction text first. If the tool is unavailable or refuses
+  it, Claude gives you one complete block to paste into **Scheduled tasks** on the web (`claude.ai/code`)
+  or in Claude Desktop (cloud). Local tasks can pause when your computer sleeps.
+  - **New task.** Create `Fetch — Work Sync` with the agreed times, chosen connectors and model if offered.
+  - **Existing task.** Open that task and replace its instructions. Keep the schedule, connections and
+    model unless you asked to change them.
+  - Paste the entire block, save and confirm the times shown. If the text does not fit, tell Claude
+    instead of shortening it.
 
-**The page.** If the chat has no publish tool, the skill fills the page into a folder and gives you a sentence to say
-in a new Claude Code or Cowork chat in that folder. That chat publishes it, reads the four files back and checks their
-hashes. Reply `page live` with the link, or `page differs` if a file did not match; a page whose files differ should be
-deleted, not opened.
-
-**The first open.** Open your page in a new Claude session (not the one that published it) and choose **Allow** when
-Claude asks about Notion. If the page says Notion is not allowed or not available, the ask was missed, and
-reconnecting Notion does not bring it back. Start a new session and open the link there. If still nothing asks: in
-Claude on the web (`claude.ai`) or the desktop app, open **Settings → Connectors → Notion**, switch its read tools to blocked and back to allowed, start a new session
-and open the page.
+- **Private page.** If publishing is unavailable in the session, Claude fills the page files into a folder and gives you a prompt for a new Claude Code or Cowork chat in that folder. That chat publishes the page, reads the four files back and checks their hashes. Reply `page live` with the link, or `page differs` if any file did not match (delete a mismatched page without opening it).
+- **First open.** Open your page in a fresh Claude session (not the publishing session) and choose **Allow** when Claude asks about Notion. If the page reports Notion is unavailable, open it in a new session first. If no prompt appears, open **Settings → Connectors → Notion** in Claude on the web or desktop, toggle its read tools to blocked and back to allowed, then open the link in another new session.
 
 ## Meeting notes
 
-Meeting notes are the source that holds the most to-dos. Fetch reads one place per person.
+Choose one source for meeting notes. Leave it off until Claude can read a note.
 
-| Where your notes live | Fetch reads them through |
+| Where your notes live | How Fetch reads them |
 | --- | --- |
-| Notion AI Meeting Notes *(needs a Notion plan with AI Meeting Notes)* | the Notion connector; nothing else needed |
-| A Notion meetings database | the Notion connector, querying that database |
-| Google Meet transcripts in Google Drive | the Google Drive connector on the scheduled task |
-| Another connected notes tool (e.g. Granola, Fireflies, Gong) | a Notion database if synced, or directly via `sources.other` |
-| Nowhere yet | nothing; the closing card offers steps to turn on Notion AI Meeting Notes (if your Notion plan includes it) |
+| Notion AI Meeting Notes (requires a Notion plan with AI Meeting Notes) | The Notion connector alone |
+| A Notion meetings database | The Notion connector querying that database |
+| Google Meet transcripts in Google Drive | The Google Drive connector on the scheduled task |
+| Another connected notes tool (Granola, Fireflies, Gong and similar) | A synced Notion database or directly through `sources.other` |
+| Nowhere yet | Off, with steps in the handover card to turn on notes later |
 
-Once a meeting has notes, run `/fetch:setup update` and say *turn on meeting notes*.
+Once notes exist, run `/fetch:setup update` and ask to turn on meeting notes.
 
 ## Later
 
-- **Change your settings or rules:** `/fetch:setup update`, then say what changes (a source, a channel, an area, a
-  project, the schedule, draft tone or a rule). It updates `Settings` on the hub and the task together without
-  overwriting other customisations you made to the automation; area renames, merges, removals and sticker changes
-  rewrite existing open and done to-dos safely with a backup and before/after counts, and project renames, merges or
-  kind changes rewrite existing rows in place.
-- **Change your page or rebuild from source:** give Claude your page's link in any chat on your account and say what
-  should change, and it republishes to the same link. If you installed from a local clone and edited the page's source
-  (`app/`, `pup/`, `brand/`), run `pnpm install && pnpm build` (which rewrites `assets/fetch-page/` and `SHA256SUMS`
-  together), `npx playwright install chromium` once on a fresh machine, and `pnpm check`, update the plugin, and
-  republish.
-- **Refresh the plugin:** if you installed from a clone, bring it up to date first. Use `git pull --ff-only`
-  only on a clean, unmodified checkout. Keep your own source in a separate branch if you changed the page.
-  Update the marketplace in Claude Code with `/plugin marketplace update fetch-marketplace`. Check the
-  installed plugin in `/plugin`, choose Update now if offered, then start a new session.
-- **See what would change:** run `/fetch:update review`. It reads your setup and compares what you have with
-  the available changes. It does not publish, save choices or run the automation. An older copy of the plugin
-  may lack this option. Check `/fetch:update help` first.
-- **Choose improvements:** run `/fetch:update`. Ask Claude to combine a new rule with yours. If you have a
-  custom page, keep it unless you are ready to replace the app files. Ask which information your design
-  would miss. For example, an agenda that only shows drafts may miss meeting context stored on a meeting.
-  Ask to keep reading it in Notion or skip that change. Revisit skipped changes with `/fetch:update skipped`.
-- **Keep a redesign:** save the source you used and its working version privately. Ask your agent to try
-  compatible improvements on a separate copy of that source with invented data first. The updater does
-  not merge custom page code. A failed proving run can restore the instructions and settings, but it does
-  not undo a published page, added fields or work already written.
-- **Run less often:** change the schedule with `/fetch:setup update`. Each run draws on your Claude plan.
+- **Change settings or rules.** Run `/fetch:setup update` and describe what to change (sources, channels, areas, projects, schedule, draft tone or rules). Both `Settings` copies update together without erasing custom automation edits. Area moves include a backup and a count of the rows changed. Project renames and merges update existing rows and verify counts. Retiring an area or ending a project leaves earlier rows in place.
+- **Edit or rebuild your page.** Give Claude your page link in a chat on your account to adjust it in place. If you installed from a local clone and edited `app/`, `pup/` or `brand/`, run `pnpm install && pnpm build`, `npx playwright install chromium` once on a fresh machine, `pnpm check`, refresh the plugin and republish.
+- **Refresh the plugin.** On a clean local clone, pull with `git pull --ff-only` (keep custom source edits on a separate branch). Run `/plugin marketplace update fetch-marketplace` in Claude Code, check `/plugin` for **Update now**, then start a fresh chat.
+- **Preview updates without writing.** Run `/fetch:update review`. It compares your copy with newer template changes without publishing, saving choices or running the task. Check `/fetch:update help` if an older plugin lacks `review`.
+- **Take improvements.** Run `/fetch:update`. Claude can help blend overlapping automation rules. If you redesigned your page, keep your page unless you want the app files replaced, and ask whether any new automation data (such as context moved onto `Meetings`) would be hidden in your layout. Revisit skipped changes with `/fetch:update skipped`.
+- **Protect a custom redesign.** Keep your custom page source and working version privately, and test compatible changes on a separate copy with invented data first. The updater never merges custom page code. If an update fails its proving run, Claude attempts to restore the previous task instructions and hub `Settings` and reports any gaps. Published files, added fields and rows already written remain.
+- **Adjust usage.** Change the schedule with `/fetch:setup update` to run less often.
 
 ## Stop using Fetch
 
-1. Pause the task in **Scheduled tasks** and check for a run already in progress. Delete the scheduled task
-   if you want to prevent future runs, including manual starts. Removing the plugin alone leaves the task running.
-2. Keep or export any work you want. Remove the private artifact and archive your own Fetch page and any
-   separately created databases in Notion when ready. Check Slack and Gmail for private drafts you saved there.
-   Remove any calendar blocks you no longer want in Google Calendar.
-3. Uninstall Fetch in `/plugin`. Review the connectors you granted. Disconnecting an account can affect other
-   tasks that use it, so check those first.
+1. Pause `Fetch — Work Sync` in **Scheduled tasks** and check for a run already in progress. Delete the task to stop future runs, including manual starts. Uninstalling the plugin alone leaves the task running.
+2. Export or keep any work you need, delete the private artifact and archive your `Fetch` hub (plus any separately created databases) in Notion. Check Slack and Gmail for private drafts you saved, and remove any calendar blocks you no longer want in Google Calendar.
+3. Uninstall Fetch in `/plugin` and review your connected accounts before disconnecting any connector shared with other tasks.

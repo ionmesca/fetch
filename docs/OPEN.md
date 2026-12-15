@@ -1,136 +1,56 @@
 # What is open
 
-Release notes reviewed 14 December 2026. Older observations below may predate the current template. Each item is written to become an issue once the repository has a public home: a title, what is
-known, and what would close it. Decisions already taken are in [adr/](adr/); how things work is in the other docs.
+Unproven items, backlog work and doc/code mismatches. Decisions already taken live in [adr/](adr/). Item numbers stay fixed when earlier items close so external references keep pointing to the same number.
 
-## Before the first public release
+## Public release status
 
-1. **Licence selected.** Apache 2.0 covers Fetch and the included kit code. See [NOTICE](../NOTICE)
-   for the bundled works and [TRADEMARK.md](../TRADEMARK.md) for branding.
-2. **Private reporting.** Enable and verify GitHub private vulnerability reporting on the public repository.
-   Confirm that someone monitors it before inviting reports. See [SECURITY.md](../SECURITY.md).
-3. **Distribution.** The marketplace is `fetch-marketplace` and the plugin is `fetch`. Verify the final
-   repository address from a separate account before changing the invitation flow on the public site.
-4. **Plugin icon added.** The 512 px PNG uses the pup mark from `pup/marks.html`.
-5. **Demo.** The introduction is already online. A separate stand-in demo with invented work is optional.
-   If hosted, keep the page’s notices and licence texts with it. Never host a live owner’s page.
-6. **Release versions.** Keep the plugin and template versions aligned at release. A plugin-only change to the instructions
-   can ship with the same template number. Check the release procedure in [CONTRIBUTING.md](../CONTRIBUTING.md).
-7. **Public history.** Inspect every ref, discussion and attachment that would become public. Prefer keeping the existing repository and contributor history after reviewing the complete public surface.
+Fetch is public on GitHub under [Apache 2.0](../LICENSE). See [third-party notices](../NOTICE), the [brand policy](../TRADEMARK.md) and [private reporting instructions](../SECURITY.md). A clean plugin install passed. The first scheduled run and a customised update on another account still need verification.
+
+- **#5. Optional hosted stand-in demo.** The introduction site is online. Hosting a separate stand-in demo with invented work is optional. If hosted, include the licence and third-party notices and never host a live owner's page.
 
 ## Verification still needed
 
-8. **Current installed commands.** Earlier install runs and update rehearsals informed the skills. The final
-   hosted release still needs an end-to-end pass from an independent account with a throwaway record.
-   Verify the first scheduled run and a customised update, including the owner's choice to keep a page.
-9. **The first Notion "Allow" on the page is often missed.** People opening a new page have read "Notion is not
-   available here", and reconnecting Notion did not help. What worked: open the page in a new Claude session, or
-   switch Notion's read tools to blocked and back to allowed. Why the ask is missed is not established (most likely the
-   page was first opened in the session that published it), and the fix has not been confirmed twice on one account.
-10. **Set-up from other surfaces.** Untested: whether a chat's scheduled-task tool takes both times in one schedule line
-   and takes the model; the question tool, the scheduled-task tool and the publish tool in Cowork and the web app;
-   publishing the app's files by path from the plugin's folder in Cowork. All testing so far was in Claude Code and
-   one desktop-app session.
-11. **Why the skills need model invocation on.** With it off, the command could not load the skill. Other plugins use
-    that pattern and reportedly work; the difference is unexplained.
-12. **Update coverage.** Rehearse a multi-version update with a changed page, a rule conflict, an added
-    property and an interrupted update. Verify actual saved results separately from the read-only review.
-13. **Rate limits** when many people's runs start at nearby minutes. Set-up spreads the minute by name length; whether
-    that is enough is unknown.
-14. **The connector's call cache between visits.** The page asks the Notion connector for the last visit's answers so
-    it opens at once. Whether the connector keeps them between visits is not verified on a real page: if the footer
-    never says "Showing your last visit", it does not, and the fallback would be a copy kept in the browser.
-15. **A first-time set-up with the hash-checked publish, on another account.** The publish-and-check steps have run on
-    throwaway pages and in updates; a whole first-time set-up with them has not.
+- **#8. Independent account end-to-end pass.** Run `/fetch:setup` and `/fetch:update` on the public hosted release from a separate account with a throwaway record, verifying the first scheduled run and a customised update that keeps a redesigned page.
+- **#9. Missing Notion permission prompt.** Reproduce “Notion is not available here” when a page opens without an **Allow** prompt. Compare the publishing session with a fresh session. Verify the [sign-in recovery steps](setup.md#manual-fallbacks-and-first-open) twice on the same account before calling them reliable.
+- **#10. Setup in Cowork and on the web.** Check the interview, two daily run times, model selection and page publishing. In Cowork, verify that the publisher can read app files from the plugin folder by path.
+- **#11. Skill loading.** Keep model invocation enabled for both skills. Before changing it, verify both installed commands in a fresh chat. Disabling it has prevented command loading in Fetch.
+- **#12. Multi-version update rehearsal.** Rehearse a multi-version update combining a changed page, a rule conflict, an added property and an interrupted update, verifying saved state separately from read-only review.
+- **#13. Rate limits across owners.** Setup offsets the cron minute by name length, though it is unknown whether that avoids rate limits at scale.
+- **#14. Connector call cache between visits.** The page requests cached list answers on open for instant load, though persistence between visits is unverified on a live page (if the footer never shows "Showing your last visit", a browser-stored fallback would be needed).
+- **#15. First-time setup with hash-checked publish on another account.** Hash-checked publish has run on throwaway pages and updates, not yet inside a full first-time setup on an independent account.
 
 ## Unmeasured
 
-16. **What a real morning costs, and how good it is.** Scheduled runs on version 2 are estimated at $1 to $3 each from
-    their logs; none has been judged for quality, a first run in the cloud has not been measured, and no cut to what a
-    normal run reads has worked yet (the lead's own context is about $3 of it). Evidence:
-    [research/run-cost-2026-12-08.md](research/run-cost-2026-12-08.md).
-17. **Loading on a real record.** Built: the call cache, side-by-side reads, `past` read apart. Waiting for a timing from
-    a real page: fewer columns per read, more rows per call, ending a list on a short page instead of an empty one, and
-    lighter redraws (about fifty web-component nodes per card). Not to build: drawing to-dos before their drafts and
-    sessions arrive (it shows wrong buttons), and refreshing part of the to-dos (it mixes a fresh and an old list inside
-    the save guard).
-18. **SQL quota on free Notion plans.** Below Notion's Business plan, `query-data-sources` in SQL mode shares a
-    workspace query limit. Verified to work at low volume in an install test; unmeasured under daily page opens and
-    scheduled runs.
+- **#16. Run cost and quality.** Measure a typical morning and a first cloud run on the current version. Review the work produced alongside resource use. The [cost study](research/run-cost-2026-12-08.md) covers one account.
+- **#17. Loading speed.** Measure the call cache, parallel reads and separate `past` read on a live record before changing page size, columns or rendering. Keep drafts and sessions together with their to-dos so partial results cannot bypass save checks.
+- **#18. SQL quota on free Notion plans.** Below Notion Business, `query-data-sources` in SQL mode shares a workspace limit. Worked at low volume during install testing, unmeasured under daily page opens and scheduled runs.
 
 ## To build
 
-19. **Permissions and privacy.** The skills now ask about wider access and check private destinations.
-    Verify those steps with the accounts and tools actually available. They cannot enforce read-only source
-    access or detect a later sharing change. See [SECURITY.md](../SECURITY.md).
-20. **The interview does not ask the remaining optional settings:** `prep_lookahead_working_days`, `open_todo_target`,
-    `team_pulse_people`. They take their defaults unless asked.
-21. **Two Slack searches the template words loosely.** The direct-message search names nothing to search for, and the
-    tool refuses that, so runs add a stand-in of their own; the person's own messages over seven days are often asked
-    for with a day-level `after:`, which leaves out the first day. Both want exact wording in Step 2 and a proving run.
-22. **Review findings carried from an earlier second-model review:** attendees of large meetings, the personal Sheet's
-    meetings tab, transcripts read from Google Drive, and wording.
-23. **An alert for a failed run.** None is sent today; a failed run shows only in `Events` and the page's footer.
-24. **The phone.** (a) Not yet felt on a real phone inside claude.ai: the home bar and notch, a pull at the top of a
-    list, the swipe and the sheet, whether the Claude iOS app’s frame covers the pup or tab tray, and whether a tap
-    leaves a hover lit anywhere (the 12 Dec mobile-native pass is checked from code and emulation only). (b) Lines of what was acted on in a walk show only once the walk is done. (c) Swiping
-    a row to tick or snooze is not built. (d) The weakest drawings are the sniffing pup's front paws and the gallop's
-    mid-stride. (e) Plan ahead on a phone (one day to swipe, planned by tap) is checked in emulation only: whether
-    the sideways swipe inside the hours' up-and-down scroll feels right on iOS, and whether the day strip should also
-    reach the next week by a swipe past its last day.
-25. **Deepen the page bundle into one module.** File names, config markers, placeholders, the split and the hash list
-    are spread over `build/page.mjs`, `build/plugin.mjs`, `scripts/fill-page.py`, `scripts/check-files.py` (which keeps
-    its own list of the four files) and `references/publish-page.md`. Proposed: `build/bundle.mjs` owns them,
-    `check-files.py` reads its names from `SHA256SUMS`, and a test builds a bundle and runs both scripts on it.
-26. **Build consistency.** Run `pnpm check:release` after rebuilding. Verify generated output on Linux as well as locally.
-27. **Upstream the brand seam and the wording to the kit.** `vendor/kit/lib/brand-source.mjs`, the patches to
-    `lib/kit.mjs` and `lib/theme.mjs`, and the data changes to the theme and `logos.json` should become the kit's own
-    seam, and the kit should drop the names `WORDS` rewords here (its company, private repositories, maintainer and
-    licensed font and icons), so Fetch can vendor the kit unchanged.
-28. **Kit gaps in lists and navigation.** Candidate pieces in `app/main.js` and `app/page.css` include animated
-    checkbox and radio states (`choice`), segmented radio groups (`segments`), a reorder handle (`movePill`),
-    a proportional `statsTrack` with artwork and counts, and the sidebar with separate peek and pin states.
-    The delivery count, folders and grouping rules belong to Fetch.
-    **Kit gaps the phone added.** A phone shell with tabs (built in `app/page.css`), a sheet that pulls down, a row of
-    cards to swipe, a day strip over a row of days that snaps (Plan ahead on a phone);
-    the kit's base has no touch layer, `--ls-text-input` switches by width only, and several pieces (toggle group,
-    tabs, collapsible, checkbox, radio, the date picker's days) have a hover but no pressed state. They belong to the
-    kit. Hover for fine pointers only (`lib/assign.mjs`, Button, Chip, List) is carried in `vendor/kit.patch` until the
-    kit takes it.
-29. **Faces.** No colleague directory ships, so faces are initials. A per-person directory built at set-up, outside
-    the hash list, is possible; nothing is built ([adr/0013-no-colleague-directory-ships.md](adr/0013-no-colleague-directory-ships.md)).
-30. **The landing page.** The live overview, features, changelog and invitation prompt are maintained
-    separately. Compare the public prompt with [START-PROMPT.md](../START-PROMPT.md) at release time.
-31. **Worst-case check.** The stand-in now has worst, empty, one, first and many records
-    ([design.md](design.md), worst-case data). Close by adding a repeatable
-    check that fails on what a machine can see (sideways scroll, text cut with no way to read it, "NaN", wrong
-    plurals, markup from data).
+- **#19. Permissions and privacy verification.** Verify the wider-access prompts and destination privacy checks across real accounts and tools. Instructions cannot enforce read-only connectors or detect later sharing changes ([SECURITY.md](../SECURITY.md)).
+- **#20. Remaining optional interview settings.** `prep_lookahead_working_days`, `open_todo_target` and `team_pulse_people` are not asked in the interview and keep their defaults unless requested.
+- **#21. Two loosely worded Slack searches.** The template's DM search lacks an explicit query term (so runs invent one) and the 7-day own-messages search often uses day-level `after:` (dropping the first day). Both need exact Step 2 wording and a proving run.
+- **#22. Source coverage.** Check large attendee lists, the optional personal Sheet meetings tab and Google Drive transcripts against the scheduled instructions. Record any missing reads and the exact rule that needs correcting.
+- **#23. Failed-run alerts.** Check the newest heartbeat in `Events` and the page footer. A run can stop before it records an error. Decide whether to alert the owner when a scheduled run is missing.
+- **#24. Real-device phone verification and polish.** (a) Unverified on a real phone inside `claude.ai` (notch/home bar, pull-to-refresh, swipe/sheet feel, iOS app frame overlap, sticky tap hover). (b) Walk action lines show only after the walk finishes. (c) Row swipe gestures to tick or snooze are not built. (d) Sniffing pup front paws and gallop mid-stride drawings need polish. (e) Plan ahead one-day horizontal swipe inside vertical scroll and swiping past the last day into next week need real iOS testing.
+- **#25. Proposed single bundle module (`build/bundle.mjs`).** File names, config markers, placeholders, split logic and the hash list are currently spread across `build/page.mjs`, `build/plugin.mjs`, [plugins/fetch/skills/setup/scripts/fill-page.py](../plugins/fetch/skills/setup/scripts/fill-page.py), [plugins/fetch/skills/setup/scripts/check-files.py](../plugins/fetch/skills/setup/scripts/check-files.py) (which keeps its own four-file list) and [plugins/fetch/skills/setup/references/publish-page.md](../plugins/fetch/skills/setup/references/publish-page.md). Proposed change is to centralise the contract in `build/bundle.mjs`, have `check-files.py` read names from `SHA256SUMS` and add a round-trip test running both scripts on a built bundle.
+- **#26. Cross-platform build consistency.** Run `pnpm check:release` after rebuilding and verify generated output matches on Linux and macOS.
+- **#27. Upstream kit brand seam and wording.** Move `vendor/kit/lib/brand-source.mjs`, patches to `lib/kit.mjs` and `lib/theme.mjs`, theme/logo data tweaks and `WORDS` replacements upstream so Fetch vendors the kit unchanged.
+- **#28. Kit component and touch gaps.** Candidate upstream components from `app/main.js` and `app/page.css` include animated `choice`, `segments`, `movePill`, proportional `statsTrack`, peek/pin sidebar, phone tab shell, pull-down sheet, swipeable card row and snapping day strip. The kit also lacks a touch layer, switches `--ls-text-input` by width only and misses pressed states on toggle groups, tabs, collapsibles, checkboxes, radios and date-picker days (fine-pointer hover guards currently sit in `vendor/kit.patch`).
+- **#29. Colleague faces.** No directory ships. The page uses a doodle picked from the name, although the schema describes initials. A per-person directory built at setup outside `SHA256SUMS` is possible and unbuilt ([adr/0013](adr/0013-no-colleague-directory-ships.md)).
+- **#30. Landing page alignment.** Keep the separately maintained public landing page prompt aligned with [START-PROMPT.md](../START-PROMPT.md) at each release.
+- **#31. Automated worst-case check.** The stand-in has `worst`, `empty`, `one`, `first` and `many` datasets ([design.md](design.md#worst-case-data)). Add an automated check failing on horizontal overflow, clipped text without fallback, `NaN`, broken plurals or rendered HTML from data.
 
-## Where the docs and the code disagree
+## Where docs and code disagree
 
-Recorded, not resolved: behaviour is unchanged until each is decided.
+These differences are open questions. Preserve the current behaviour until a change is agreed.
 
-32. **The page's window.** `notion-schema.md` says the page loads to-dos closed in the last 14 days and the Daily
-    Roll-up. The code reads no roll-up, reads done to-dos 15 to 35 days back as a separate `past` read, and reads the
-    last week's runs.
-33. **Urgent against late.** The automation's rule: a passed deadline is `High`, not urgent. The page marks every to-do
-    whose due day has passed as urgent (`app/record/shape.mjs`, `toPage`).
-34. **Fields the schema says the page uses.** `notion-schema.md` says the page needs `Who can do it` and `Effort` for
-    lenses, and names surfaces such as "Fix my calendar". The page reads neither field and has no such surface; its
-    For agents walk uses today’s work that has a brief, outside Quick wins.
-35. **"Came in" counts two times.** Track progress counts a to-do as come in when its row was written; the Daily
-    Roll-up counts from `Created at`, the source's time. Charts that join the two disagree at the seam.
-36. **Kinds read and never written.** The page reads a `Decision` draft and a `doc` line in `Related work`; no step of
-    the automation writes either.
-37. **The colleague directory.** `notion-schema.md` says names and avatars live in a kit file refreshed weekly from
-    Slack. No directory ships here (item 29).
-38. **Default areas differ.** `notion-schema.md` gives `Product, Design system, Operations, Other`; `notion-setup.md`
-    and the template give `Product, Operations, Team, Other`.
-39. **Tool names differ by store.** `To-dos.Source` says `Calendar`; `Events.Tool` says `Google Calendar`.
-40. **"Twice a day."** The set-up skill's default schedule is twice a day, while each owner sets their own and the page
-    promises no next run. Keep wording that names twice a day as the default, not a promise.
-41. **Evidence line.** Change 8-11 teaches the automation to write a `Moved:` line when a source
-    proves someone acted on finished work. Verify the spotlight on an updated copy with such evidence.
-42. **Where a to-do was closed is known for few.** The record keeps the tool of the automation's own closing and
-    merged pull requests; a to-do the owner closed on the page has neither, so Track progress's "closed in" tools
-    cover only part of what was done, and say so by their counts.
+- **#32. Page read window.** `notion-schema.md` says the page loads to-dos closed in the last 14 days plus `Daily Roll-up`. The page actually skips `Daily Roll-up`, loads to-dos closed 15 to 35 days back as a separate `past` query and reads the last week's runs.
+- **#33. Urgent vs overdue.** The automation treats a passed deadline as `High`, not `Urgent`, whereas `app/record/shape.mjs` (`toPage`) marks every overdue to-do as urgent.
+- **#34. Unused schema fields and surfaces.** `notion-schema.md` says the page uses `Who can do it` and `Effort` for lenses and names "Fix my calendar". The page reads neither field and has no such surface (its **For agents** walk uses today's work with a brief outside Quick wins).
+- **#35. "Came in" timestamps.** Track progress counts when a to-do row was created in Notion, while `Daily Roll-up` counts `Created at` from the source. Joining the two disagrees at the seam.
+- **#36. Document links.** The page reads `doc` lines in `Related work` but the automation puts document URLs in `Links`. Decide whether both forms are needed.
+- **#39. Tool naming across stores.** `To-dos.Source` uses `Calendar` while `Events.Tool` uses `Google Calendar`.
+- **#40. "Twice a day" wording.** Twice a day is the setup default, not a promise, since owners choose their own schedule and the page never promises a next run.
+- **#41. Live spotlight evidence verification.** Verify the Track progress spotlight on an updated copy once change `8-11` writes a real `Moved:` line in `Field reasons`.
+- **#42. Partial "closed in" tool counts.** The record stores a closing tool only for automation closes and merged pull requests, not page closes, so Track progress counts and labels unknown tools explicitly.

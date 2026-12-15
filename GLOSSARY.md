@@ -3,6 +3,10 @@
 A personal work app. A scheduled agent reads one person's work tools and keeps a private record of their to-dos, with
 drafts ready to send; a page shows that record and lets them act on it. Each person owns their own copy.
 
+[App and record](#the-app-and-its-parts) · [Sources](#sources) · [To-dos](#to-dos) · [Drafts](#drafts) ·
+[Sessions and events](#agent-sessions-events-meetings-roll-ups) · [Page](#the-page) · [Pup](#the-pup) ·
+[Distribution](#distribution) · [Relationships](#relationships) · [Open wording questions](#flagged-ambiguities)
+
 ## Language
 
 ### The app and its parts
@@ -12,8 +16,8 @@ The whole app for one **owner**: their **record**, their **automation** and thei
 _Avoid_: Today (its former name), the system, the tool, the agent; never the notes tool's own `fetch` tool
 
 **Owner**:
-The one person a **copy** belongs to. Every **to-do**, **draft** and **run** is about the owner, and only the owner
-sees them.
+The one person a **copy** belongs to. Their **to-dos**, **drafts** and **runs** belong in a private
+**record**. Who can see it depends on [sharing settings](SECURITY.md).
 _Avoid_: user, viewer, reader
 
 **Copy**:
@@ -51,8 +55,9 @@ The owner's own app screen that shows the **record** and saves their edits back 
 _Avoid_: artifact (that is its hosting), app page, dashboard
 
 **Automation**:
-The owner's scheduled agent that reads their **sources** and brings the **record** in line with them. It writes only to
-the record and sends nothing.
+The owner's scheduled agent that reads their **sources** and updates the **record**. Its instructions
+allow writes only to the record and forbid sending messages. [Connector permissions](SECURITY.md)
+can be broader.
 _Avoid_: scheduled task (the host's object that runs it), trigger, Work Sync, sync, the agent, bot, runner
 
 **Run**:
@@ -667,8 +672,8 @@ _Avoid_: illustration, empty state art
 ### Distribution
 
 **Set-up**:
-Building a new owner's **copy**: the interview, the **hub** and **record**, the **automation**, the **page**, then a
-**proving run**. Safe to run again: it finds what exists and continues.
+Creating or resuming an owner’s **copy**. After the interview, set up the **hub** and **record**, the
+**automation**, an optional **page** and a **proving run**. Reuse what already exists.
 _Avoid_: install, onboarding, provisioning
 
 **Template**:
@@ -677,7 +682,8 @@ and the **app files**. One template, at one **template version**.
 _Avoid_: shared template, page template, automation template, master
 
 **Template version**:
-The whole number of the **template** a **copy** last took. The only "version" an owner sees.
+The whole number of the **template** a **copy** last took. A released version is fixed because
+**updates** offer newer changes. See the [release steps](CONTRIBUTING.md).
 _Avoid_: plugin version, page version, artifact version, release, build
 
 **Draft template version**:
@@ -700,7 +706,8 @@ changed that spot / every after-text already present.
 _Avoid_: applies, fails, merged
 
 **Skipped change**:
-A **template change** the owner declined or kept their own version of; remembered and offered again only on request.
+A **template change** the owner declined. Revisit it with `/fetch:update skipped`. A later page release
+also includes earlier skipped app files because they travel together.
 _Avoid_: ignored, rejected
 
 **App files**:
@@ -770,20 +777,13 @@ resolved: the behaviour stands until the owner of the repo decides.
    it** = "Agent" means any agent able to do the work. Should the plan's value read Automation (a record change)?
 8. **Kinds nobody makes.** The `doc` kind of **related work** is in the record and read by the page, but the automation
    never makes it. Reserved for later, or to be removed?
-9. **Default areas differ.** Set-up and the automation's starting **settings** offer one default list of **areas**; the
-   record's shape describes another. Which is the default?
-10. **Tool names differ by store.** A to-do's **entry source** and an **event**'s tool name the same tools differently
+9. **Tool names differ by store.** A to-do's **entry source** and an **event**'s tool name the same tools differently
     (Calendar against Google Calendar). One list or two?
-11. **A copy stamped with a draft version.** Set-up stamps new copies with template version 5 while 5 is still a
-    **draft template version**. If 5's changes are edited before release, how does an **update** reach copies already
-    stamped 5?
-12. **A schedule or a promise?** Set-up offers runs twice a day as its default, while each owner sets their own
-    schedule and the page promises no next run. Is "twice a day" a default or part of what Fetch is?
-13. **One pup name per drawing.** "Brought back" names both the new-since-your-look **pup state** and the "all caught
+10. **One pup name per drawing.** "Brought back" names both the new-since-your-look **pup state** and the "all caught
     up" **scene**; "Waiting" is both a pup state and a to-do **state**; "All done", "Done for the day" and "done for
     you" sit close together. Should each drawing have exactly one name, the same everywhere?
-14. **Name the notes tool, or not?** This glossary says "notes tool" and "chat", while the record's shape and every
+11. **Name the notes tool, or not?** This glossary says "notes tool" and "chat", while the record's shape and every
     instruction name one notes tool and one chat tool. If Fetch will only ever keep its record in that notes tool (see
     [ADR 0001](docs/adr/0001-record-in-the-owners-notes-tool-no-server.md)), the glossary can name it outright.
-15. **Faces without a directory.** No **directory** ships, so faces are doodles picked from names. Should a copy ever read faces at
+12. **Faces without a directory.** No **directory** ships, so faces are doodles picked from names. Should a copy ever read faces at
     run time from the owner's own chat connector, at the cost of another permission prompt?
