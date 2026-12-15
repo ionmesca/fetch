@@ -73,8 +73,26 @@ the heading does not move and Tab and a screen reader still reach it; on touch i
 It is not drawn when there are no actions left. The walk skips work already acted on in this sitting and keeps
 its index, the current to-do and the lines with Undo. Escape returns to the same group.
 
+The position counts the to-dos still in the walk, including the one in focus. Mark the first of seven done and
+the next is 1 of 6. A change that keeps the to-do in the group updates its state in place. A change that takes
+it out (In flight from Up next, for example) steps to the next remaining to-do, or the previous one at the end.
+The open to-do still appears in its new group. With none left, the walk is done. Ticking a different row in the
+index leaves the current to-do in focus. A read alone never advances the walk.
+
+The toast says what changed and offers Undo. The index keeps the line in place, crossed out. The lines with
+Undo sit below the detail, on a phone at the end of the walk. Undo puts the to-do back in its original place
+and returns to it, even from the end.
+
 **Spacing** in Fetch menus and lists uses xxs (4 px) between items, one xs (8 px) inset and s (12 px)
 between groups. The inset fills already give neighbouring task rows their gap. Only keyboard focus draws a ring.
+
+A state is a square on every page. Beside an open, awake to-do the square marks it done: in Work, the calendar,
+No time yet, a walk's index and every detail. The title opens the to-do. In Search, Track progress and related
+work the whole line is one link, and its square only says the state. Open a finished to-do to use Put back where
+the page still holds it.
+
+In an open to-do the square, the title, the plan and the bar at the foot share one left edge, and the bar ends
+where the text does.
 
 A row of Work is its state's box (Maybe's dashed box holds a small question mark), the title, one sticker for what
 is ready, the time mark (Late, Due today or Today), and high priority. The sticker comes from the Prepared row's kind: a
@@ -199,7 +217,8 @@ Closing the card discards the draft. The grid still lets you keep several sugges
 A to-do opens beside Work or Plan ahead (on a phone, as a sheet from the foot), and a walk shows the same card. It
 reads top to bottom as the story so far (the Briefing, chosen on 12 Dec 2026 from the second round of designs):
 
-- **A bar on top:** its state as words with its box (the menu that sets it, Not mine, Open in Notion), where it is in
+- **A bar on top:** its checkbox, then the state and chevron (the menu for other open states, Mark done, Not mine
+  and Open in Notion), where it is in
   the list beside it (`4 / 49`), up and down (also J and K), and Close. In Plan ahead the state scrolls with the title. Plan sits beside the estimate and offers the same
   fifteen working days as the grid. Previous and Next follow the order of the list or grid that opened the to-do.
 - **The title, then its properties:** area (its folder), type (its icon), the people on it (stacked faces beside their names), estimate,
@@ -535,7 +554,7 @@ minutes, one ending at 22:30), four all-day events, 1,284 to-dos, exactly one, a
 - Markup in data is shown as text, never run. A missing or broken picture falls back to the person's doodle; a tool with no mark
   shows its name.
 - When the actions have less than 356 px, Snooze keeps its moon and accessible name. On narrow sheets the
-  state keeps its sign and the count stays on one line.
+  state keeps its sign and the count stays on one line. A walk has its own header, so the state keeps its words too.
 
 No length limit exists anywhere: Notion takes 2,000 characters in a title and 100 in a select option, and neither the
 automation nor the page cuts. On the stand-in, append `?data=worst`, `?data=many`, `?data=one`, `?data=first` or `?data=empty` to try

@@ -39,6 +39,7 @@ export function sent(x, at = new Date().toISOString()) {
 export function started(x) { x.state = 'flight'; x.flightBy = 'you'; x.acted = 'Started · in flight'; }
 /** A state from the menu wakes the to-do and drops its line; only Waiting keeps whom it waits on, from now. */
 export function setState(x, state, at = new Date().toISOString()) {
+  if (x.start.ask) mine(x); // choosing an open state answers “Is this yours?” too
   x.state = state; x.snz = null; x.acted = null; x.waitingSince = x.state === 'waiting' ? at : null; if (x.state !== 'waiting') x.waitingOn = null;
 }
 export function mine(x) {

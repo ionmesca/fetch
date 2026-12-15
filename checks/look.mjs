@@ -101,6 +101,76 @@ if (!file) for (const [data, tests] of [
   for (const [what, test] of tests) say(`Track progress, ?data=${data}: ${what}`, await other.evaluate(test));
   await own.close();
 });
+/* A walk shares Work's checkbox and the detail's state menu. Use the actual hit targets, including the phone's. */
+check('walk state and Undo', async () => {
+  const own = await browser.newContext({ ...look, hasTouch: phone, reducedMotion: 'reduce' });
+  const q = await own.newPage(); listen(q, 'walk');
+  await installClock(q, { time: new Date('2026-12-04T09:40:00+01:00') });
+  await q.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
+  await until(q, '.bands .row'); await settle(q);
+  const press = async sel => { await q.locator(sel)[phone ? 'tap' : 'click'](); await settle(q); };
+  const key = async k => { await q.keyboard.press(k); await settle(q); };
+  const title = () => q.locator('#card-title').textContent(), count = () => q.locator('.walkbar .count,.pager .count').textContent();
+  const pick = '#card button.st-pick', box = '#card .f-top button.st';
+  const band = id => `[data-do=walkband][data-arg="work:focus:${id}"]`;
+  await press(band('ready'));
+  const first = await title(), n = Number((await count()).split(' ').at(-1));
+  const saved = () => q.evaluate(title => Object.values(window.__notionRows)[0].find(r => r.Title === title).Status, first);
+  await press(pick);
+  await press('#card ui-menu-item[value="state:flight"]');
+  say('walk: still ready, the same to-do shows its new state and keeps its place', await title() === first &&
+    await count() === `1 of ${n}` && await q.locator(pick).innerText() === 'In flight' && await saved() === 'In flight');
+  say('walk: the box is a separate checkbox, clear of the menu', await q.evaluate(sel => {
+    const b = document.querySelector(sel), m = document.querySelector('#card button.st-pick');
+    return b?.matches('[role=checkbox]') && b.dataset.state === 'flight' && b.getBoundingClientRect().right < m.getBoundingClientRect().left;
+  }, box));
+  if (await q.locator(box).count()) {
+    const positions = () => q.evaluate(() => ['#card .state-tools .st', '.walk .f-bar [data-do=done]'].map(sel => {
+      const r = document.querySelector(sel).getBoundingClientRect();
+      return [r.x, r.y].join(',');
+    }).join('|'));
+    const before = await positions();
+    await press(box);
+    const second = await title();
+    say('walk: done advances once, with the remaining count and Undo', second !== first && await count() === `1 of ${n - 1}` &&
+      /Marked done.*Undo/.test(await q.locator('ui-toast').first().textContent()) && await saved() === 'Done');
+    say('walk: the box and Mark done stay in place', await positions() === before);
+    await press('ui-toast button:has-text("Undo")');
+    say('walk: Undo returns to the restored to-do and its state', await title() === first && await count() === `1 of ${n}` &&
+      await q.locator(box).getAttribute('data-state') === 'flight' && await saved() === 'In flight');
+    await q.locator(box).focus(); await key('Space');
+    say('walk: Space finishes the same to-do', await title() === second);
+    await key('Control+z'); await key('Control+Shift+z');
+    say('walk: Redo advances to the same next to-do', await title() === second && await count() === `1 of ${n - 1}`);
+    await key('Control+z');
+    if (!phone) {
+      await press('.ix:nth-child(2) button.st');
+      say('walk: ticking another row leaves the current one in place and the finished line has no dead button',
+        await title() === first && await count() === `1 of ${n - 1}` && await q.locator('.ix[data-acted]:not(:has(button))').count() === 1);
+      await press('.acted [data-do=revert]');
+      say('walk: Undo on a line returns to that to-do', await title() === second && await count() === `2 of ${n}`);
+    }
+  }
+  await key('Escape');
+  await press(band('todo'));
+  const original = await title(), size = Number((await count()).split(' ').at(-1));
+  await q.locator(pick).focus(); await key('Enter'); await key('Enter');
+  say('walk: a different state leaves Up next and is skipped by the arrows', size > 1 && await title() !== original &&
+    await count() === `1 of ${size - 1}` && await q.locator('.walk [data-do=step][data-arg="-1"]').isDisabled());
+  await key('Control+z');
+  say('walk: keyboard Undo brings the moved to-do back into focus', await title() === original &&
+    await count() === `1 of ${size}` && await q.locator('#card-title:focus').count() === 1);
+  await q.goto(`file://${here(file || '../dist/fetch-stand-in.html')}?data=one`);
+  await until(q, '.bands .row'); await settle(q);
+  await press('[data-do=walkband]');
+  const last = await title();
+  await press(pick);
+  await press('#card ui-menu-item[value=done]');
+  say('walk: Mark done from the menu finishes the final to-do', !await q.locator('#card').count() && /This walk is done/.test(await q.locator('.stage').innerText()));
+  await key('Control+z');
+  say('walk: Undo from the end restores the last to-do', await title() === last && await count() === '1 of 1');
+  await own.close();
+});
 /* A meeting's prep reads as a brief wherever it is printed: its headings, its references one group of links with
    the mark of the tool each opens in, its points a list; and its connections, the to-dos linked to the meeting. */
 check('a meeting\'s prep reads as a brief', async () => {
