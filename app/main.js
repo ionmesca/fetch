@@ -1952,9 +1952,7 @@ function compareHTML(P) {
   // other half, and that area's row says "Most open" (or "Most done") itself.
   const long = (r) => { const s = name(r); return s.length > 44 || s.split(/\s+/).some((w) => w.length > 20); };
   const both = topDone && topOpen && topDone !== topOpen, tag = both && long(topOpen) && !long(topDone) ? { row: topOpen, words: 'Most open' } : both && long(topDone) && !long(topOpen) ? { row: topDone, words: 'Most done' } : null;
-  // an area the claim names carries its team's colour cut before its name, once (areaCut), as a group's heading
-  // carries its mark; nothing for an area with no team. The cut never ends a line: the start of the name stays with it.
-  const say = (r) => { const cut = areaCut(r.label), n = [...name(r)], lead = Math.min(6, name(r).match(/^\S*/)[0].length); return cut && lead ? `<span class="cut-keep">${cut}${esc(n.slice(0, lead).join(''))}</span>${esc(n.slice(lead).join(''))}` : cut + esc(name(r)); };
+  const say = (r) => esc(name(r));
   const words = tag ? (tag.row === topOpen ? `Most done in ${say(topDone)}` : `Most open in ${say(topOpen)}`) : topDone && topOpen ? (topDone === topOpen ? `Most done and most open in ${say(topDone)}` : `Most done in ${say(topDone)}, most open in ${say(topOpen)}`) : topDone ? `Most done in ${say(topDone)}` : `Most open in ${say(topOpen)}`;
   return pagePart('compare', `${claim('compare', words)}<div class="wings">${wingHTML(P, 'area', { done: topDone, open: topOpen, tag })}${wingHTML(P, 'type')}</div>`);
 }

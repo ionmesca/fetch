@@ -389,7 +389,7 @@ say, the page says so or leaves the part out.
    different times the rows are spans. A to-do with no first day is Unknown, never Same day.
 5. **Done against open** by area and by work type: a small folder a to-do, filled when done, an outline while open,
    either side of the area's own folder. The rows the claim names stand out: their name heavier, the side it speaks
-   of drawn larger. An area the claim names carries its team's colour cut before its name, on the line of the name. Past twelve to a side the picture is to scale (see below). An open folder is an outline with a
+   of drawn larger. Past twelve to a side the picture is to scale (see below). An open folder is an outline with a
    tint of its paper, on an edge mixed toward the paper so it counts on the dark sheet too; one with no area takes the
    neutral edge. When a named row's name is too long for the claim (over 44 letters, or a word over 20), the claim
    names the other row and this one carries "Most open" or "Most done" beside its name; its card has the whole name,
@@ -475,11 +475,11 @@ papers also fill the ready stickers. A fourth, teams, is an edition's to bring:
   small full-colour drawing, made to read at 16 to 24 px) and a folder picture (one colour, drawn as the page's own:
   one of the pictures above by name, or one path the edition brings). The colour cut stands in three kinds of place
   and nowhere else: the heading of the team's group in Work by Team (and that grouping's lines in the title's card),
-  the big folders at the top of Track progress, and beside an area's name at the head of its panel and in the
-  done-against-open claim. Every other folder of an area that has a team (the shelf, the runs and lists, Work by
-  Area, a to-do's properties, Search) wears the team's folder picture, in the colour the area's folder had: two
-  areas of one team stay apart by colour, and a team changes no area's colour. An area with no team, or with a team
-  the edition did not bring, keeps the folder it has. Beside the team's own name a cut is decoration; beside an
+  the big folders at the top of Track progress, and beside an area's name at the head of its panel. A
+  claim is words alone (decided 15 Dec 2026). Every other folder of an area that has a team (the shelf, the runs and
+  lists, Work by Area, a to-do's properties, Search) wears the team's folder picture, in the colour the
+  area's folder had: two areas of one team stay apart by colour, and a team changes no area's colour. An area with no
+  team, or with a team the edition did not bring, keeps the folder it has. Beside the team's own name a cut is decoration; beside an
   area with another name it says the team to a screen reader ("Lighthouse team"). A cut is drawn in a dark line, so
   on the dark page a thin line of the page's ink goes round it; on a folder there is none, a folder's paper being
   light on both themes. To see teams on the stand-in, add `?teams` (five made-up ones, `host/teams.mjs`).

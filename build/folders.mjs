@@ -50,8 +50,8 @@ const MAX_CUT = 16_000; // one cut's drawing: it is small on the page, and writt
 /**
  * A brand adapter's `teams`, checked: [{ name, cut, folder }]. A team is what the record's `Area team` names; an
  * area that has one wears its pictures (app/sets.mjs, folderSet).
- *   name    the team's name as the record writes it, 60 characters at most; matched with case, accents and marks set
- *           aside (teamKey), so no two teams may differ by those alone
+ *   name    the team's name as the record writes it, 60 characters at most, with no < > or "; matched with case,
+ *           accents and marks set aside (teamKey), so no two teams may differ by those alone
  *   cut     its colour cut: one <svg> with a viewBox and the SVG namespace, holding shapes and their paint only (svg,
  *           g, path, circle, ellipse, rect, line, polyline, polygon; no script, link, image, text, style or
  *           reference), drawn to read at 16 to 24 px
@@ -65,7 +65,7 @@ export function editionTeams(list) {
   if (!Array.isArray(list)) throw new Error('The brand adapter\'s "teams" is not a list.');
   const taken = new Map();
   return list.map((x, n) => {
-    const name = typeof x?.name === 'string' ? x.name.trim() : '', key = teamKey(name), named = !!key && name.length <= 60 && !/[<>&"\n]/.test(name);
+    const name = typeof x?.name === 'string' ? x.name.trim() : '', key = teamKey(name), named = !!key && name.length <= 60 && !/[<>"\n]/.test(name);
     const bad = (why) => { throw new Error(`The brand adapter's team ${named ? `"${name}"` : `number ${n + 1}`}: ${why}.`); };
     if (!named) bad('its name must be plain text with a letter or a digit, 60 characters at most');
     if (taken.has(key)) bad(`its name is also "${taken.get(key)}"'s, case and marks aside`);

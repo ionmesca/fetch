@@ -561,7 +561,7 @@ test('a to-do\'s team is its area\'s (`Area team`): read for the area whole and 
   // the made-up record, with and without the property (host/fixtures.mjs)
   assert.ok(D.items.length > 20 && [...D.items, ...D.closed].every((x) => x.team === null) && Object.values(D.teams).every((t) => t === null), 'the stand-in\'s ordinary record has no team anywhere');
   const teamed = fixtures(now(), { person: PERSON, teams: true }), T = toPage({ ...Object.fromEntries(queries(CFG, '2026-12-04').map((q) => [q.key, teamed[q.of || q.key].filter(q.test)])) }, { person: PERSON, readAt: '2026-12-04T09:35:00+01:00' });
-  assert.deepEqual(T.teams, { 'Design system': 'Lighthouse', Dashboard: 'Lighthouse', Website: 'Paper Boats', Planning: 'Orchard', 'Help centre': 'Night Owls', Hiring: 'Hiring', Feedback: 'Welcome Crew', Other: null });
+  assert.deepEqual(T.teams, { 'Design system': 'Lighthouse', Dashboard: 'Lighthouse', Website: 'Boats & Kites', Planning: 'Orchard', 'Help centre': 'Night Owls', Hiring: 'Hiring', Feedback: 'Welcome Crew', Other: null });
   assert.ok(teamed.todos.some((r) => r.Area === 'Design system' && r['Area team'] === null) && T.items.filter((x) => x.area === 'Design system').length > 5 && T.items.filter((x) => x.area === 'Design system').every((x) => x.team === 'Lighthouse'), 'rows that leave the team out still belong to their area\'s');
   assert.deepEqual(T.items.map((x) => ({ ...x, team: null })), D.items, 'and nothing else about a to-do changes with the property');
 });
