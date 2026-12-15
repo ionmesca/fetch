@@ -1106,6 +1106,41 @@ check('b315a28 (PR 9): Outlook mark and Saving… / Saved', async () => {
   await c.close();
 });
 
+/* Start in agent marks one to-do, the last one pressed, once the page gives way to Claude; Undo works when the person is
+   back, whatever was read meanwhile. window.__blocked: the check says itself when the page gives way (__away). */
+check('Start in agent: one press, one start, and Undo on the way back', async () => {
+  const SHIP = 'Ship the new table', AUDIT = 'Audit the spacing tokens';
+  const begin = async () => { const f = await fresh(); await f.q.evaluate(() => { window.__blocked = true; }); return f; };
+  const press = async (q, title) => { await q.locator('.row-t', { hasText: title }).first().click(); await pass(q, 400); await q.locator('#card [data-do="agent"]').first().click(); await pass(q, 200); };
+  const away = async (q, hidden) => { await q.evaluate((h) => window.__away(h), hidden); await pass(q, 300); };
+  const held = (q, title) => q.evaluate((title) => {
+    const rows = Object.values(window.__notionRows).flat(), t = rows.find((r) => r.Title === title), id = t.url.split('/').pop();
+    return { status: t.Status, sessions: rows.filter((r) => r['Started by'] === 'Person' && String(r['To-do']).includes(id)).map((r) => r.State).join(), brief: rows.filter((r) => r.Kind === 'Brief' && String(r['To-do']).includes(id)).map((r) => r.State).join() };
+  }, title);
+  const undo = (q) => q.locator('ui-toast button', { hasText: 'Undo' }).first();
+  let { q, c } = await begin();
+  const was = await held(q, AUDIT);
+  await press(q, AUDIT); await away(q, true); await tick(q, 35e3);
+  const gone = await held(q, AUDIT);
+  await away(q, false); await tick(q, 2000);
+  await undo(q).click(); await tick(q, 90e3);
+  const back = await held(q, AUDIT);
+  say('back from Claude after the page read Notion again, Undo takes the start back: the to-do, its session and its brief', gone.status === 'In flight' && gone.sessions === 'Started' && back.status === was.status && back.sessions === 'Failed' && back.brief === was.brief, JSON.stringify({ was, gone, back }));
+  await c.close();
+  ({ q, c } = await begin());
+  await press(q, SHIP); await press(q, AUDIT); await away(q, true); await tick(q, 5000);
+  const two = [await held(q, SHIP), await held(q, AUDIT)];
+  say('pressed on two to-dos before the page gave way: only the last is started', two[0].status !== 'In flight' && !two[0].sessions && two[1].status === 'In flight' && two[1].sessions === 'Started', JSON.stringify(two));
+  await c.close();
+  ({ q, c } = await begin());
+  await press(q, SHIP); await q.locator('ui-toast button', { hasText: 'Mark started' }).first().click(); await pass(q, 900);
+  const offered = await undo(q).isVisible().catch(() => false);
+  await undo(q).click(); await pass(q, 300); await away(q, true); await tick(q, 90e3);
+  const once = await held(q, SHIP);
+  say('Mark started by hand keeps its Undo, and the page giving way after that starts nothing again', offered && once.status !== 'In flight' && once.sessions === 'Failed', JSON.stringify({ offered, once }));
+  await c.close();
+});
+
 await run();
 if (!arg('only')) {
   say(`all 10 core/block/retry changes wrote distinct Action IDs (${allActionIds.length})`, allActionIds.length >= 10 && new Set(allActionIds).size === allActionIds.length);

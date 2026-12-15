@@ -377,6 +377,16 @@ if (inScope('fourth review and plain use')) {
   const said = lastSay(h, t.id);
   ok('fourth review C: a Retry finds the to-do changed elsewhere since its write was confirmed: no "Saved", nothing more sent, the screen shows Notion', !saysOf(h, t.id).slice(-3).some((s) => s.kind === 'ok') && /changed in Notion/i.test(said?.title || '') && writesSince(h, n).length === 0 && rowOf(h, t.id).Status === 'Not started' && screen(h, t.id) === truth(h, t.id), `${said?.kind} ${said?.title}; ${writesSince(h, n).length} writes`);
 }
+{ // C2. A start undone while nobody knows whether its session was made, which then lands: it is found and cancelled
+  const h = await harness(), t = h.current.items.find(brief), S = dsOf('sessions').replace('collection://', '');
+  let sent2 = 0;
+  h.arm((n, tool, input) => (tool === 'notion-create-pages' && input.parent.data_source_id === S && ++sent2 === 1 ? { lands: 50e3, answers: 100, error: 'upstream_error' } : undefined));
+  h.change(t.id, start); await h.tick(1500);
+  h.changeAll((items) => edit.putBack(one(items, t.id)));
+  await h.tick(8 * MIN); h.disarm(); await h.refresh();
+  const s = mine(h, t.id), now = h.item(t.id), brf = h.tables().prepared.find((x) => pageId(x.url) === t.start.prep);
+  ok('a start undone while its session may still land: one session, found and marked Failed, the brief Ready, the to-do free to start again', sent2 === 1 && s.length === 1 && s[0].State === 'Failed' && brf.State === 'Ready' && rowOf(h, t.id).Status === 'Not started' && !now.flightBy, `${sent2} creates, ${s.map((x) => x.State)}, brief ${brf.State}, ${rowOf(h, t.id).Status}, ${now.flightBy}: ${saysOf(h, t.id).map((x) => x.title).join(' | ')}`);
+}
 { // D. A Retry whose reads fail sends nothing, and Retry stays offered
   let bad = false;
   const h = await harness({ intercept: (call, tool, input) => (bad && (tool === 'fetch' || (tool === 'query-data-sources' && /instr\(replace/.test(input.data.query))) ? Promise.reject(Object.assign(new Error('read refused'), { code: 'upstream_error' })) : call(tool, input)) });
@@ -1212,6 +1222,8 @@ for (const [what, plan, want] of [
 }
 for (const [what, payload] of [
   ['a request id alone', { request_id: '12345678-9999-4444-8444-555555555555' }],
+  ['a list of something else', { pages: [{ object: 'database', id: '12345678-9999-4444-8444-555555555555' }] }],
+  ['nothing in it', 'null'],
   ['a page with no id of its own, under its parent', { object: 'page', parent: { database_id: '12345678-9999-4444-8444-555555555555' } }],
 ]) { // an id in an answer is the new page's only where the answer gives a page
   const r = await lateAdd((w) => (w === 1 ? { answers: 100, with: { payload } } : undefined), { press: false });

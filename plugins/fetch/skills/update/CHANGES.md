@@ -978,7 +978,7 @@ Check every open to-do from Step 1 against Step 2's signals by rules 1 to 9, and
 ````
 **After:**
 ````
-4. **Sync Personal Sheet (if enabled):** when a Sheet row matches a typed to-do, update it (keep its `External key`, attach any link) and never upsert a second; else upsert by `External key = sheet:<id>` with `Side = Personal` and `Source = Personal Sheet`. Copy only concise `Title`, `Next step`, dates, priority, estimate and links, keeping sensitive personal details out of work Notion. A personal row marked `Done` in Notion stays `Done`.
+4. **Sync Personal Sheet (if enabled):** when a Sheet row matches a typed to-do, update it (keep its `Title` and `External key`, attach any link, note `sheet:<id>` in `Field reasons` and match by it from then on) and never upsert a second; else upsert by `External key = sheet:<id>` with `Side = Personal` and `Source = Personal Sheet`. Copy only concise `Title`, `Next step`, dates, priority, estimate and links, keeping sensitive personal details out of work Notion. A personal row marked `Done` in Notion stays `Done`.
 ````
 
 ### 10-25 · automation · Rates impact on finished to-dos by how far the result travels: work delivered to customers or the team counts as High without waiting for a reaction, a launch counts once, and desk work, routine updates, unlanded pieces and work closed with no outcome stay Medium or Low
@@ -1095,7 +1095,7 @@ Add the Text (`RICH_TEXT`) property `Area team` to the To-dos database. Existing
 **Needs:** 10-21, 10-22
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
-### 10-34 · page · Start in agent opens Claude Code with the to-do typed in, for you to check and send. Once Claude has opened, the to-do is In flight, with Undo. Copy prompt gives the same words to any other agent. Open in Notion now works from the menu on the web too.
+### 10-34 · page · Start in agent opens Claude Code with the to-do typed in, for you to check and send. Once Claude has opened, the to-do is In flight, with Undo; if Fetch stays in view, choose Mark started. Copy prompt gives the words to any other agent, with your unsent draft when there is one. Open in Notion now works from the menu on the web too.
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ## Version 9 (draft, alpha)

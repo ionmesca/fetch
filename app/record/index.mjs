@@ -228,7 +228,7 @@ async function ask(tool, input, { write = false, cache = false, after = null } =
     return again(e);
   }
 }
-const payloadOf = (res) => { const p = res?.payload ?? res; if (typeof p === 'string') { try { return JSON.parse(p); } catch { return {}; } } return p || {}; };
+const payloadOf = (res) => { const p = res?.payload ?? res; if (typeof p === 'string') { try { return JSON.parse(p) || {}; } catch { return {}; } } return p || {}; };
 /** Every row a query keeps: fifty at a time, each page the rows after the last url of the one before, until a page is
  * empty. A row met twice is kept once; a page that does not move on stops the read as failed, never short. `cache`:
  * how the connector's call cache is used (FRESH or KEPT; none for a read of one row). `head`: the answer to the first
@@ -518,7 +518,10 @@ function createdId(res, input) {
   if (res?.payload == null && typeof res?.content?.[0]?.text === 'string') { try { p = JSON.parse(res.content[0].text) || {}; } catch { p = {}; } }
   const pages = Array.isArray(p.pages) ? p.pages : [p.page ?? (p.object === 'page' ? p : null)];
   if (pages.length !== 1) return null;
-  const [made] = pages, id = pageId(made?.id) || pageId(made?.url);
+  const [made] = pages; if (made?.object && made.object !== 'page') return null;
+  // an address ends in the page's id; a view or a block it names is after the ? or the #
+  const end = /([0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i.exec(String(made?.url || '').split(/[?#]/)[0])?.[1];
+  const id = pageId(made?.id) || pageId(end);
   return id && !idsIn(input).includes(id) ? id : null;
 }
 /** A row as Notion's SQL returns it, from the properties a write sent: relations and multi-selects are JSON text. */
@@ -727,13 +730,13 @@ function took(u, p, res, input = p.op.input, row = null) {
   const op = p.op;
   if (op.key?.startsWith('todo:')) {
     // a to-do added in Quick action: Notion has made its row; until its lists return it, the page holds it (withMade)
-    const read = !!res?.url, id = read ? pageId(res.url) : createdId(res, op.input);
+    const read = !!row, id = read ? pageId(row.url) : createdId(res, op.input);
     if (!id) return;
     p.id = id;
     if (!read && !made.has(id)) made.set(id, { key: 'todos', row: structuredClone({ ...asRow(id, op.input.pages[0].properties), createdTime: p.sentAt ? new Date(p.sentAt).toISOString() : undefined }), at: Date.now() });
     addedAs(u, id);
   } else if (op.key?.startsWith('session:')) {
-    const read = !!res?.url, id = read ? pageId(res.url) : createdId(res, op.input);
+    const read = !!row, id = read ? pageId(row.url) : createdId(res, op.input);
     if (!id) return;
     p.id = id; started.set(u.todo, id);
     if (!read && !made.has(id)) made.set(id, { key: 'sessions', row: structuredClone(asRow(id, op.input.pages[0].properties)), at: Date.now() });
@@ -788,7 +791,7 @@ async function check(u) {
       if (isCreate(p.op)) {
         p.lookedAt = Date.now();
         const row = (await readAll(lookupOf(p.op)))[0];
-        if (row) took(u, p, row); else p.state = 'missing';
+        if (row) took(u, p, row, p.op.input, row); else p.state = 'missing';
       } else {
         const row = await rowOf(p);
         if (row && holds(row, p.sent.properties)) took(u, p, row, p.sent, row); else p.state = 'missing';
@@ -934,6 +937,14 @@ function change(b, a, calendarLink = false) {
   const run = async () => {
     const h = held.get(id);
     if (h && h.phase !== 'open') { h.wait.then(() => enqueue(run)); return; } // after the change before it is settled
+    // A start undone while nobody can say whether its session was made: it is looked for until that can be told, so the
+    // undo has the session to cancel. The session is never made again for it.
+    if (h && b.flightBy && !a.flightBy && h.parts.some((p) => p.op.key?.startsWith('session:') && limbo(p) && !(p.lookedAt >= tellsAt(p)))) {
+      h.phase = 'checking'; h.wait = new Promise((r) => { h.release = r; });
+      app.status({ kind: 'note', id: say(h), title: 'Undone here. Checking whether Notion made the agent session…' });
+      seek(h, () => { h.phase = 'open'; h.release(); });
+      h.wait.then(() => enqueue(run)); return;
+    }
     // its message (with a Retry that would now do nothing) gives way to one that says so
     if (h) { held.delete(id); app.status({ kind: 'error', id: say(h), title: 'An earlier change of this to-do was not finished in Notion. Your newer change takes its place.' }); }
     // worked out now, not when the change was made: the saves before it have made their rows

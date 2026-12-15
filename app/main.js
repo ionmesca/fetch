@@ -3351,23 +3351,30 @@ function openOut(url) {
   document.body.append(a); a.click(); a.remove();
 }
 /** Start in agent: a new Claude session opens with the to-do typed in (agentLink), for the person to send. The to-do is in
- * flight once the page is seen to give way to it, with Undo (said again when the person is back, if nothing changed
- * since). A page that stays in view may have opened nothing: it offers Mark started, and marks nothing itself. */
+ * flight once the page is seen to give way to it, with Undo. A page that stays in view may have opened nothing: it offers
+ * Mark started, and marks nothing itself. `launch` is the one press still waiting to be seen: a newer press, Mark started
+ * or the page giving way ends it. `away` is the to-do that was marked as the page gave way: Undo is said again when the
+ * person is back. It puts that to-do back by its own line (changes.mjs), so a read taken in meanwhile does not matter. */
+const GIVES_WAY = 4000;
+let launch = null, away = null;
 function agent(id) {
   const t = still(id, canStart); if (!t) return;
-  const said = 'Opened in Claude. It is in flight.', start = () => change(id, said, (x) => edit.started(x, 'Claude Code'), 'success', canStart);
-  let then = null;
-  const seen = () => {
-    if (document.hidden) { if (then) return; start(); then = DB; return; }
-    if (!then) return;
-    document.removeEventListener('visibilitychange', seen);
-    if (DB === then && item(id)?.acted) toast(said, { id: 'k-change', tone: 'success', action: { label: 'Undo', onAction: () => changes.undo(), dismiss: false } });
-  };
-  document.addEventListener('visibilitychange', seen);
-  setTimeout(() => { if (!then) document.removeEventListener('visibilitychange', seen); }, 4000);
-  toast('Opening Claude…', { id: 'k-change', action: { label: 'Mark started', onAction: start } });
+  const start = () => { launch = null; change(id, 'Opened in Claude. It is in flight.', (x) => edit.started(x, 'Claude Code'), 'success', canStart); };
+  launch = { id, at: Date.now(), start };
+  toast('Opening Claude…', { id: 'k-change', action: { label: 'Mark started', onAction: start, dismiss: false } });
   openOut(agentLink(t));
 }
+const startedHere = (t) => live(t) && t.state === 'flight' && !!t.flightBy && !!t.acted && !!t.was;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    const l = launch; launch = null;
+    if (!l || Date.now() - l.at > GIVES_WAY || !item(l.id) || !canStart(item(l.id))) return;
+    l.start(); away = l.id;
+    return;
+  }
+  const id = away, t = id && item(id); away = null;
+  if (t && startedHere(t)) toast('Opened in Claude. It is in flight.', { id: 'k-change', tone: 'success', action: { label: 'Undo', onAction: () => { if (still(id, startedHere)) revert(id); }, dismiss: false } });
+});
 /** Copy prompt: the same words whole, for any agent, and for when Claude Code is not there. */
 async function prompt(id) {
   const t = still(id, canStart); if (!t) return;
@@ -4056,12 +4063,13 @@ SRC.start({
   // preferences read late: the theme at once; the redraw they need waits while the person types or chooses
   prefs: () => { readLists(); readToday(); Object.assign(S.shut, SRC.pref('shut') || {}); if (D) Object.assign(S.shut, oldFolds(S.shut, DB.items)); keptTheme(); keptRange(); lateWin(); if (SRC.pref('navShut') != null) S.navShut = SRC.pref('navShut') !== false; const w = Number(SRC.pref('listW')); if (w > 0) S.listW = w; if (D) renderFree(); },
   // a to-do added in Quick action got its Notion page: from now on it is held under that id, wherever the page names it
-  // (in focus, in a walk, put on today by hand)
+  // (in focus, in a walk, in No time yet's order, put on today by hand)
   added: (was, { id, url }) => {
     const as = (x) => (x === was ? id : x);
     changes.swap(was, (t) => ({ ...t, id, notion: url, n: { ...t.n, url }, adding: false }));
     S.cur = as(S.cur); S.sel = as(S.sel);
     if (S.chunk) S.chunk = { ...S.chunk, ids: S.chunk.ids.map(as) };
+    if (S.poolOrder) S.poolOrder = S.poolOrder.map(as);
     if (PICK.has(was) || HAND.includes(was)) { PICK = new Set([...PICK].map(as)); HAND = HAND.map(as); keepToday(); }
     renderFree();
   },

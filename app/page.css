@@ -1603,7 +1603,8 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .fold-b:active{background:var(--ls-quiet-strong)}
   .fold-b:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
   .fold-s:not(:has([aria-expanded="true"]))+.fold-s{margin-block-start:calc(var(--ls-space-xs) - var(--k-gap))}
-  .panel:has(>.f-foot>.acts)>.f-body{padding-block-end:var(--tray-clear);scroll-padding-block-end:var(--tray-clear)}
+  /* its end can be scrolled clear of the bar, and of the keyboard over it */
+  .panel:has(>.f-foot>.acts)>.f-body{--end:calc(var(--tray-clear) + var(--keyboard,0px));padding-block-end:var(--end);scroll-padding-block-end:var(--end)}
   .walk-head .pager{display:flex;align-items:center;justify-content:center;gap:var(--ls-space-s)}
   .walk-head .count{min-inline-size:calc(var(--ls-space-xxl) + var(--ls-space-xs));text-align:center}
   /* At the end of a walk, the last Undo stays above the completion toast. */
