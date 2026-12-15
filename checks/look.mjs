@@ -6,8 +6,8 @@
 // one check: "ok" or "FAIL" (unless --quiet or FETCH_QUIET=1). The last line lists any error the page logged.
 // The command fails on any FAIL or error.
 // Its pauses move the page's clock on rather than wait in real time (settle.mjs); every case runs on a page of its
-// own, side by side (cases.mjs). `--mode=split|dark|fit` runs a focused surface suite (used by checks/all.mjs);
-// standalone runs without `--mode` run the full suite.
+// own, side by side (cases.mjs). `--mode=split` checks the split build's external asset wiring (used by checks/all.mjs
+// and pnpm check:quick); standalone runs without `--mode` run the full suite.
 import { chromium } from '@playwright/test';
 import { installClock, settle, until } from './settle.mjs';
 import { arg, askedJobs, cases, hasFlag, isQuiet, pageBudget } from './cases.mjs';
@@ -18,7 +18,7 @@ import { AREA_TEAMS, TEAMS } from '../host/teams.mjs';
 const dark = hasFlag('dark');
 const width = Number(arg('width') || 1440);
 const file = arg('file'); // another build of the same page, e.g. ../dist/fetch-stand-in/index.html
-const mode = arg('mode') || 'full'; // full | split | dark | fit
+const mode = arg('mode') || 'full'; // full | split
 const only = arg('only');
 const quiet = isQuiet();
 const noShots = hasFlag('no-shots') || process.env.FETCH_NO_SHOTS === '1';
@@ -137,8 +137,9 @@ const pocketsOf = (p) => p.locator('.pocket').evaluateAll((els) => els.map((e) =
 }));
 
 /* ==========================================================================
-   FOCUSED SURFACE MODES (--mode=split | --mode=dark | --mode=fit)
-   Used by checks/all.mjs and pnpm check:quick; standalone runs default to full.
+   SPLIT-PAGE MODE (--mode=split)
+   Verifies the split build's external assets, views and writes without repeating
+   the full single-file walk. Standalone runs without --mode run the full suite.
    ========================================================================== */
 if (mode === 'split') {
   check('split: external assets, views, stickers and write', async () => {
@@ -174,159 +175,9 @@ if (mode === 'split') {
     say('split page renders Track progress with all nine parts and drawn medal', (await page.locator('.prog > .pg').count()) === 9 && await page.evaluate(() => getComputedStyle(document.querySelector('.medal .art')).backgroundImage.startsWith('url(')));
     await close();
   });
-} else if (mode === 'dark') {
-  check('dark: surfaces, pup moon, waiting amber, focus contrast, progress and theme switch', async () => {
-    const { page, close, w, text, expand } = await openMain('dark');
-    const bgDark = await page.evaluate(() => {
-      const html = document.documentElement, bodyBg = getComputedStyle(document.body).backgroundColor, sheetBg = getComputedStyle(document.querySelector('#view .sheet')).backgroundColor;
-      const lum = (rgb) => { const m = rgb.match(/\d+/g)?.map(Number) || [255, 255, 255]; return 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]; };
-      return { theme: html.getAttribute('data-theme'), bodyBg, sheetBg, darkBody: lum(bodyBg) < 80, darkSheet: lum(sheetBg) < 80 };
-    });
-    say('dark mode renders dark page and sheet surfaces', bgDark.darkBody && bgDark.darkSheet, JSON.stringify(bgDark));
-    // pup moon carries the ball on dark mode, and drops it on look
-    say('dark mode shows the moon pup holding the ball', (await page.locator('.sky[data-ball] svg.moon .ball').count()) === 1);
-    await page.locator('.work-head [data-do=fetched]').click(); await w();
-    say('dark mode drops the ball on look', (await page.locator('.sky[data-ball]').count()) === 0);
-    await page.locator('.work-head [data-do=fetched] .ico').click(); await w();
-    // waiting amber consistency on dark surfaces
-    await expand();
-    await page.evaluate(() => {
-      const d = JSON.parse(document.getElementById('today-data').textContent);
-      const id = d.items.find((x) => x.title === 'Get the legal wording for the banner')?.id;
-      document.querySelector(`.bands [data-do="show"][data-id="${CSS.escape(id)}"]`)?.click();
-    });
-    await w(450);
-    say('dark mode keeps one waiting amber across row, detail mark and cue fill', await page.evaluate(() => {
-      const row = document.querySelector('.bands .st[data-state="waiting"]'), cue = document.querySelector('#card .cue[data-tone="waiting"]'), mark = cue?.querySelector('.st[data-state="waiting"]');
-      const c = (el) => getComputedStyle(el).boxShadow;
-      return !!row && !!mark && c(row) === c(mark) && getComputedStyle(cue).backgroundColor !== getComputedStyle(document.querySelector('#card .prep, #card .f-body')).backgroundColor;
-    }));
-    await page.keyboard.press('Escape'); await w();
-    // Plan ahead focus vs meeting distinct dark colours
-    await page.locator('.nav-i', { hasText: 'Plan ahead' }).click(); await w();
-    say('dark mode distinguishes focus blocks from meetings in Plan ahead', await page.evaluate(() => {
-      const f = document.querySelector('.col .blk[data-kind="focus"]'), m = document.querySelector('.col .blk[data-kind="meeting"]');
-      return !!f && !!m && getComputedStyle(f).backgroundColor !== getComputedStyle(m).backgroundColor;
-    }));
-    // Track progress dark rendering + card popover
-    await page.locator('.nav-i', { hasText: 'Track progress' }).click(); await w();
-    await page.locator('.shelf .stk').nth(2).click(); await w(250);
-    say('dark mode renders Track progress parts, stickers and popover card cleanly', (await page.locator('.prog > .pg').count()) === 9 && await page.locator('#pcard').evaluate((c) => c.matches(':popover-open')) && await page.evaluate(() => getComputedStyle(document.querySelector('.medal .art')).backgroundImage.startsWith('url(')));
-    await page.keyboard.press('Escape'); await w();
-    // theme switch round-trip
-    await page.locator('.brand .sky[role="switch"]').click(); await w();
-    const switchedLight = await page.locator('html').getAttribute('data-theme');
-    await page.locator('.brand .sky[role="switch"]').click(); await w();
-    const backDark = await page.locator('html').getAttribute('data-theme');
-    say('dark mode toggles to light and back via the sky switch', switchedLight === 'light' && backDark === 'dark');
-    await close();
-  });
-
-  check('dark: teams cut outline', async () => {
-    const { page, close } = await openStandIn(browser, { file: srcFile, query: '?teams', width, dark: true, listen, tag: 'dark-teams', ready: '.bands .row' });
-    await settle(page, 700);
-    await page.locator('[data-menu=controls]').click(); await settle(page, 350);
-    await page.locator('[data-pill="team"]').click(); await settle(page, 250);
-    await page.keyboard.press('Escape'); await settle(page, 250);
-    await page.locator('[data-do=group][data-arg="team"]').click(); await settle(page, 450);
-    const cuts = await page.locator('.bands > .band .bh-fold .cut-m img').evaluateAll((imgs) => imgs.map((i) => ({ ok: i.complete && i.naturalWidth > 0, key: getComputedStyle(i).filter })));
-    say('Work by Team: on the dark page a thin light line goes round a cut', cuts.length === TEAMS.length && cuts.every((c) => c.ok && /drop-shadow/.test(c.key)), JSON.stringify(cuts));
-    await close();
-  });
-} else if (mode === 'fit') {
-  check('fit: work, sheet, block and search at narrow width', async () => {
-    const { page, close, w, text, fades } = await openMain('fit-work');
-    const fetched = await page.locator('.work-head [data-do=fetched]').getAttribute('aria-label');
-    say('fit: summary pup, floating tray and round Search button fit narrow width', await page.evaluate(() => {
-      const face = document.querySelector('.work-head .moment .pup').getBoundingClientRect();
-      const title = document.querySelector('.work-head h1').getBoundingClientRect();
-      return face.width >= 36 && face.height === face.width && face.right <= title.left &&
-        document.documentElement.scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth;
-    }) && await fitsTrayOf(page, fetched));
-    say('fit: Work list runs edge to edge with thumb-tall rows and masked blur', await fades('.work-head') && await page.evaluate(() => {
-      const b = document.querySelector('.bands'), r = b.getBoundingClientRect(), row = b.querySelector('.row').getBoundingClientRect();
-      return r.left === 0 && r.right === innerWidth && row.height >= 56 && [...document.querySelectorAll('#view *')].every((el) => { const x = el.getBoundingClientRect(); return !x.width || (x.left >= -1 && x.right <= innerWidth + 1); });
-    }));
-    // opened sheet + Block this time privacy line + 16px fields
-    await page.locator('.row-t', { hasText: 'Decide the empty state wording' }).first().click(); await w(600);
-    await page.locator('#card [data-do=block]').click(); await w(300);
-    say('fit: Block this time privacy line and sheet fit inside narrow width', await page.locator('#card').evaluate((el) => el.innerText.includes('Private · Busy · Google Calendar') && el.scrollWidth <= el.clientWidth));
-    await page.locator('#card .f-top [data-do=close]').click(); await w(500);
-    // Search dialog full screen with Cancel
-    await page.locator('.tray-search').click(); await w(400);
-    say('fit: search takes the whole narrow screen with Cancel and >=16px input', await page.evaluate(() => {
-      const d = document.querySelector('#cmdk .k-dialog').getBoundingClientRect(), inp = document.querySelector('#cmdk-input');
-      return d.width === innerWidth && d.height === innerHeight && parseFloat(getComputedStyle(inp).fontSize) >= 16;
-    }) && (await page.locator('.cmdk-x').isVisible()));
-    await page.locator('.cmdk-x').click(); await w();
-    await close();
-  });
-
-  check('fit: plan ahead and progress at narrow width', async () => {
-    const { page, close, w } = await openMain('fit-views');
-    await page.locator('.views .nav-i[data-arg="calendar"]').click(); await w(600);
-    say('fit: Plan ahead fits narrow width without overflow', await page.evaluate(() => {
-      const d = document.querySelector('.cal-days'), c = d.children[0].getBoundingClientRect(), h = document.querySelector('.cal-p .hours').getBoundingClientRect();
-      return c.left >= h.right - 1 && c.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth;
-    }));
-    // planner bottom sheet fits width
-    await page.locator('.cal-days .col').first().locator('.blk[data-suggested]').first().click(); await w(600);
-    await page.locator('#card [data-do=plan]').click(); await w(300);
-    say('fit: planner bottom sheet fits narrow width', await page.evaluate(() => {
-      const r = document.querySelector('.planner').getBoundingClientRect();
-      return r.width === innerWidth && document.querySelector('.plan-body').scrollWidth <= innerWidth;
-    }));
-    await page.keyboard.press('Escape'); await w();
-    await page.locator('.scrim').click({ position: { x: 20, y: 20 } }); await w(600);
-    // later week with Today button in header stays on line or wraps whole
-    await page.locator('.cal-strip .k-button').last().click(); await w(500);
-    say('fit: with Today in the Plan ahead header, it stays on its line or wraps whole', await page.evaluate(() => {
-      const h = document.querySelector('.vh'), t = h.querySelector('h1');
-      return t.getBoundingClientRect().height < 48 && h.scrollWidth <= h.clientWidth && [...h.querySelectorAll('.k-button')].every((b) => b.getBoundingClientRect().right <= innerWidth);
-    }));
-    // Track progress: range bar + 9 parts + zero horizontal overflow
-    await page.locator('.views .nav-i[data-arg="progress"]').click(); await w(1200);
-    say('fit: Track progress range fits header and all nine parts stay inside narrow screen', (await page.locator('.prog > .pg').count()) === 9 && await page.evaluate(() => {
-      const h = document.querySelector('.vh');
-      return h.scrollWidth <= h.clientWidth && h.querySelector('.range').offsetWidth > 0 &&
-        [...document.querySelectorAll('#view *')].every((el) => { const r = el.getBoundingClientRect(); return !r.width || (r.left >= -1 && r.right <= innerWidth + 1); });
-    }));
-    // how impact is estimated fits inside 320px screen with <=2 lines per meaning
-    await page.locator('[data-menu=impact]').first().click(); await w(450);
-    const rows = await page.locator('[data-options=impact] .impact-row').evaluateAll((els) => els.map((r) => {
-      const [, name, words] = r.children, line = parseFloat(getComputedStyle(words).lineHeight), pad = parseFloat(getComputedStyle(words).paddingTop);
-      return { name: name.textContent, words: words.textContent, lines: Math.round((words.getBoundingClientRect().height - pad) / line), cut: name.scrollWidth > name.clientWidth, left: Math.round(words.getBoundingClientRect().left), right: words.getBoundingClientRect().right <= innerWidth };
-    }));
-    say('fit: impact help stays inside narrow screen, each meaning on two lines at most',
-      rows.map((r) => r.name).join('|') === 'High|Medium|Low' && rows.every((r) => r.words.length > 20 && r.lines >= 1 && r.lines <= 2 && !r.cut && r.right && r.left === rows[0].left));
-    await close();
-  });
-
-  check('fit: four-figure stacks and heavy fortnight teams at narrow width', async () => {
-    const many = await openStandIn(browser, { file: '../dist/fetch-stand-in.html', query: '?data=many', width, dark, time: null, listen, tag: 'fit-many' });
-    await settle(many.page, 900);
-    await many.page.locator('.views .nav-i[data-arg="progress"]').click(); await settle(many.page, 1200);
-    say('fit: four-figure stacks fit narrow sheet with four per row and >=48 px width', await many.page.evaluate(() => {
-      const b = [...document.querySelectorAll('.stack b')], st = [...document.querySelectorAll('.stacks .pt:not([data-before]) .stack')];
-      return document.querySelector('.stacks').hasAttribute('data-wide') && b.every((x) => x.scrollWidth <= x.clientWidth + 1 && x.offsetHeight < 40) &&
-        st.every((x) => x.offsetWidth >= 48) && new Set(st.map((x) => Math.round(x.getBoundingClientRect().left))).size <= 4;
-    }));
-    await many.close();
-
-    const set = folderSet([], TEAMS), known = (area) => !!set.cutOf(AREA_TEAMS[area]);
-    const right = (x) => (x.big ? x.at.join() === '75,55,70,70' : x.w >= 48 ? x.at.join() === '9.5,10,21,21' : x.at.join() === '12,9.6,16,16');
-    const lot = await openStandIn(browser, { file: srcFile, query: '?data=lot&teams', width, dark, touch: true, listen, tag: 'fit-lot', ready: '.bands .row' });
-    await settle(lot.page, 700);
-    await lot.page.locator('.views .nav-i[data-arg="progress"]').click(); await settle(lot.page, 1200);
-    if (await lot.page.locator('[data-do=prmore]').count()) { await lot.page.locator('[data-do=prmore]').click(); await settle(lot.page, 450); }
-    const row = (await pocketsOf(lot.page)).filter((x) => known(x.area) && !x.big), small = row.filter((x) => x.w < 48);
-    say('fit: small folders under 48 px wear their team cut smaller and higher, clear of faces',
-      row.length >= 4 && row.every((x) => x.paths === 1 && right(x)) && small.length > 0 && small.every((x) => x.covered < 1 / 3));
-    await lot.close();
-  });
 } else {
 /* ==========================================================================
-   FULL SUITE (default when run standalone or for desktop/390 in checks/all.mjs)
+   FULL SUITE (default for standalone runs and desktop/dark/390/320 in all.mjs)
    ========================================================================== */
 
 /* ---------- 1. Main-walk cases (split into parallel pages) ---------- */
@@ -930,6 +781,11 @@ if (!phone) {
 
   check('main: search, key, briefing kinds and every part', async () => {
     const { page, close, w, title, text, expand } = await openMain('search-briefing');
+    // Act on one Juno to-do in this sitting (as main's walk did) so the person walk proves it skips already-acted items.
+    await page.locator('[data-do=walkband][data-arg="work:focus:ready"]').click(); await w();
+    await page.locator(LEAD).first().click(); await w();
+    await page.locator(LEAD).first().click(); await w(500);
+    await page.keyboard.press('Escape'); await w();
     await expand();
     say('the page itself never scrolls: the navigation and each part of the sheet do', await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && getComputedStyle(document.querySelector('.bands')).overflowY === 'auto'));
     say('the sheet runs to the footer, which holds the time of the data (or of the last run) and the key', await page.evaluate(() => { const s = document.querySelector('#view .sheet').getBoundingClientRect(), f = document.querySelector('#status').getBoundingClientRect(); return s.top > 0 && s.top < f.height && Math.abs(s.bottom - f.top) < 2 && Math.abs(f.bottom - innerHeight) < 2; }) && /As of|Fetched/.test(await text('#status')) && (await page.locator('#status [data-keys]').count()) === 1);
@@ -948,8 +804,8 @@ if (!phone) {
     say('the up arrow wraps from the first to the last match', await person.getAttribute('aria-selected') === 'true');
     await page.keyboard.press('Enter'); await w();
     const shared = await page.locator('.index .ix span').allTextContents();
-    say('Enter opens all open to-dos with that person', /With Juno/.test(await text('.hello.chunk h1')) &&
-      shared.length === 3 && shared.some((t) => /Answer Juno/.test(t)) && shared.some((t) => /survey dates/.test(t)) && shared.some((t) => /new table/.test(t)));
+    say('Enter opens both remaining to-dos with that person', /With Juno/.test(await text('.hello.chunk h1')) &&
+      shared.length === 2 && shared.some((t) => /survey dates/.test(t)) && shared.some((t) => /new table/.test(t)));
     await page.keyboard.press('Escape'); await w();
     await page.keyboard.press('Meta+k'); await w(); await page.keyboard.type('newsletter'); await w();
     await page.locator('ui-command-item[value^="completed:"]').first().click(); await w();

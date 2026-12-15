@@ -26,6 +26,24 @@ export function pageBudget(asked = askedJobs(), cap = 12) {
   return Math.max(1, Math.min(cap, byCpu, byMem));
 }
 
+/** Weighted slot scheduler: runs items with `{ slots }` without exceeding `budget` active slots at once. */
+export async function scheduleRuns(runs, budget, worker) {
+  const queue = [...runs], results = [], active = new Set();
+  let inUse = 0;
+  while (queue.length || active.size) {
+    while (queue.length) {
+      const i = queue.findIndex((r) => inUse + (r.slots || 1) <= budget);
+      if (i === -1) break;
+      const next = queue.splice(i, 1)[0], slots = next.slots || 1;
+      inUse += slots;
+      const p = worker(next).then((res) => { inUse -= slots; results.push(res); active.delete(p); });
+      active.add(p);
+    }
+    if (active.size) await Promise.race(active);
+  }
+  return results;
+}
+
 const slug = (s) => String(s || 'case').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
 
 export function cases({ quiet = isQuiet(), rerunBase = '', failShotDir = '' } = {}) {

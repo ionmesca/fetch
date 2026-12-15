@@ -1,13 +1,15 @@
 // FETCH CHECK RUNNER. One entry point for both the fast agent loop (`pnpm check:quick`) and the full pre-merge gate
 // (`pnpm check`), with concise output on pass and actionable failure lines + rerun commands on fail.
-//   node scripts/check.mjs           full gate: check:open, build, test, build:stand-in, check:browser, validate
-//   node scripts/check.mjs --quick   fast loop: check:open + unit tests (~4 s), plus targeted browser smoke when UI/build
-//                                    files are modified (or when `--ui` / `--browser` is passed) (~9 s total)
+//   node scripts/check.mjs           full gate: check:open, build, test, build:stand-in, check:browser (7 runs), validate
+//   node scripts/check.mjs --quick   fast loop: check:open + unit tests (~4 s), plus targeted browser smoke
+//                                    (desktop Work list/rail/split, calendar panel keyboard, dark Teams cut,
+//                                    320 px impact help + Work/snooze/search, and split build) when any file under
+//                                    app/, pup/, brand/, vendor/kit/, build/, host/ or checks/ changed (~11 s).
 // Flags: --quick, --ui / --browser, --verbose, --shots, --jobs=N, --only=<words>
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { arg, askedJobs, hasFlag, pageBudget } from '../checks/cases.mjs';
+import { arg, askedJobs, hasFlag, pageBudget, scheduleRuns } from '../checks/cases.mjs';
 
 const cwd = fileURLToPath(new URL('../', import.meta.url));
 const quick = hasFlag('quick');
@@ -83,51 +85,83 @@ async function runUnitTests() {
   return false;
 }
 
-/** Files modified in working tree (staged, unstaged, or untracked) or committed ahead of HEAD. */
+const tryGit = (args) => {
+  try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); }
+  catch { return ''; }
+};
+
+/** Files modified in working tree (staged, unstaged, untracked, renames with both paths, unquoted with spaces)
+ * plus files changed in commits ahead of the merge base with origin/main (or main). */
 function changedFiles() {
-  try {
-    const out = execFileSync('git', ['status', '--porcelain', '-uall'], { cwd, encoding: 'utf8' });
-    return out.split('\n').filter(Boolean).map((line) => line.slice(3).replace(/^.* -> /, ''));
-  } catch {
-    return [];
+  const files = new Set();
+  const status = tryGit(['status', '--porcelain', '-z', '-uall']);
+  if (status) {
+    const tokens = status.split('\0');
+    for (let i = 0; i < tokens.length; i++) {
+      const entry = tokens[i];
+      if (!entry) continue;
+      const xy = entry.slice(0, 2), path = entry.slice(3);
+      if (path) files.add(path);
+      if ((xy[0] === 'R' || xy[0] === 'C' || xy[1] === 'R' || xy[1] === 'C') && tokens[i + 1]) {
+        files.add(tokens[++i]);
+      }
+    }
   }
+  const base = (tryGit(['merge-base', 'HEAD', 'origin/main']) || tryGit(['merge-base', 'HEAD', 'main'])).trim();
+  if (base) {
+    const diff = tryGit(['diff', '--name-status', '-z', base, 'HEAD']);
+    const parts = diff.split('\0');
+    for (let i = 0; i < parts.length; i++) {
+      const st = parts[i];
+      if (!st) continue;
+      if (/^[RC]/.test(st)) {
+        if (parts[i + 1]) files.add(parts[++i]);
+        if (parts[i + 1]) files.add(parts[++i]);
+      } else if (parts[i + 1]) {
+        files.add(parts[++i]);
+      }
+    }
+  }
+  return [...files];
 }
 
-const UI_PATH = /^(app\/(main\.js|page\.css|body\.html|entry\.mjs|start\.mjs|ui\.mjs|views\/|folders\.gen\.mjs)|pup\/|brand\/|vendor\/kit\/|build\/|host\/|checks\/)/;
+// Every file bundled into the page, plus build/host/checks.
+const UI_PATH = /^(app\/|pup\/|brand\/|vendor\/kit\/|build\/|host\/|checks\/)/;
 
-/** Targeted browser smoke for `pnpm check:quick`: covers desktop layout, focus/keyboard, dark mode, 320/390 narrow
- * layout and the split page in parallel (~5 s on 10 cores). */
+/** Targeted browser smoke for `pnpm check:quick`: reuses real `look.mjs` cases (no duplicated checks) plus
+ * `--mode=split`, covering desktop Work list/rail/split, calendar panel keyboard focus, dark Teams cut,
+ * 320 px impact help + phone Work/snooze/search, and the split build. */
 async function runQuickBrowser(files) {
   const build = await runCmd(process.execPath, ['build/page.mjs', '--stub'], { label: 'build:stand-in' });
   if (!build.ok) return false;
   const budget = pageBudget(jobs, 8);
   const runs = [
-    { label: 'quick desktop', args: ['checks/look.mjs', '--no-shots', '--quiet', '--only=main: work list, rail and split'] },
-    { label: 'quick keyboard', args: ['checks/look.mjs', '--no-shots', '--quiet', '--only=every calendar entry'] },
-    { label: 'quick dark', args: ['checks/look.mjs', '--dark', '--mode=dark', '--no-shots', '--quiet'] },
-    { label: 'quick fit 320', args: ['checks/look.mjs', '--width=320', '--mode=fit', '--no-shots', '--quiet'] },
-    { label: 'quick split', args: ['checks/look.mjs', '--file=../dist/fetch-stand-in/index.html', '--mode=split', '--no-shots', '--quiet'] },
+    { label: 'quick desktop', slots: 1, args: ['checks/look.mjs', '--no-shots', '--quiet', '--only=main: work list, rail and split', '--jobs=1'] },
+    { label: 'quick calendar', slots: 1, args: ['checks/look.mjs', '--no-shots', '--quiet', '--only=every calendar entry', '--jobs=1'] },
+    { label: 'quick dark', slots: 1, args: ['checks/look.mjs', '--dark', '--no-shots', '--quiet', '--only=teams: brought', '--jobs=1'] },
+    { label: 'quick 320 work', slots: 1, args: ['checks/look.mjs', '--width=320', '--no-shots', '--quiet', '--only=main: phone work', '--jobs=1'] },
+    { label: 'quick 320 impact', slots: 1, args: ['checks/look.mjs', '--width=320', '--no-shots', '--quiet', '--only=how impact is estimated', '--jobs=1'] },
+    { label: 'quick split', slots: 1, args: ['checks/look.mjs', '--file=../dist/fetch-stand-in/index.html', '--mode=split', '--no-shots', '--quiet', '--jobs=1'] },
   ];
-  // If checks/writes.mjs itself was edited, include a fast writes smoke too.
   if (files.some((f) => f === 'checks/writes.mjs')) {
-    runs.push({ label: 'quick writes', args: ['checks/writes.mjs', '--quiet', `--jobs=${Math.min(budget, 4)}`] });
+    const ws = Math.min(budget, 4);
+    runs.push({ label: 'quick writes', slots: ws, args: ['checks/writes.mjs', '--quiet', `--jobs=${ws}`] });
   }
   const filtered = only ? runs.filter((r) => `${r.label} ${r.args.join(' ')}`.toLowerCase().includes(only.toLowerCase())) : runs;
+  if (only && !filtered.length) {
+    console.error(`FAIL --only=${only}: no quick browser run matches (available: ${runs.map((r) => r.label).join(', ')})`);
+    return false;
+  }
   const t0 = Date.now();
-  let next = 0, failed = false;
-  await Promise.all(Array.from({ length: Math.min(budget, filtered.length) }, async () => {
-    while (next < filtered.length) {
-      const r = filtered[next++];
-      const childArgs = r.args.some((a) => a.startsWith('--jobs=')) ? r.args : [...r.args, '--jobs=1'];
-      const res = await runCmd(process.execPath, childArgs, {
-        label: r.label,
-        onPass: (out) => out.trim().split('\n').filter((l) => /^ok\s+|no errors logged/.test(l)).join(' · '),
-      });
-      if (!res.ok) failed = true;
-    }
+  const results = await scheduleRuns(filtered, budget, (r) => runCmd(process.execPath, r.args, {
+    label: r.label,
+    onPass: (out) => out.trim().split('\n').filter((l) => /^ok\s+|no errors logged/.test(l)).join(' · '),
   }));
-  if (!failed) console.log(`ok   ${'quick browser'.padEnd(18)} ${fmt(Date.now() - t0).padStart(6)}  ${filtered.length}/${filtered.length} runs passed · no errors logged`);
-  return !failed;
+  const failed = results.filter((r) => !r.ok);
+  if (!failed.length) {
+    console.log(`ok   ${'quick browser'.padEnd(18)} ${fmt(Date.now() - t0).padStart(6)}  ${filtered.length}/${filtered.length} runs passed · no errors logged`);
+  }
+  return !failed.length;
 }
 
 function hasClaudeCli() {
@@ -158,10 +192,13 @@ if (quick) {
   const uiChanged = files.filter((f) => UI_PATH.test(f));
   if (forceUi || uiChanged.length > 0 || only) {
     if (!await runQuickBrowser(files)) process.exit(1);
+    const ranWrites = files.includes('checks/writes.mjs') && (!only || 'quick writes'.includes(only.toLowerCase()));
+    const skipped = ['390', 'dark phone', 'full desktop/dark/320 walks', ...(ranWrites ? [] : ['writes'])].join(', ');
+    console.log(`done check:quick in ${fmt(Date.now() - tAll)} (not run: ${skipped}; run pnpm check before committing)`);
   } else {
-    console.log(`skip ${'quick browser'.padEnd(18)}         no UI/build files changed (pass --ui or run pnpm check)`);
+    console.log(`skip ${'quick browser'.padEnd(18)}         no app/build/check files changed (pass -- --ui or run pnpm check)`);
+    console.log(`done check:quick in ${fmt(Date.now() - tAll)} (browser checks skipped; run pnpm check before committing)`);
   }
-  console.log(`done check:quick in ${fmt(Date.now() - tAll)}`);
   process.exit(0);
 }
 

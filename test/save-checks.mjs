@@ -28,8 +28,8 @@ const ok = (name, c, more = '') => { if (!c) fails++; console.log(`${c ? 'ok  ' 
 const TABLE = process.argv.includes('--table');
 const ONLY = (process.argv.find((a) => a.startsWith('--only='))?.slice(7) || '').toLowerCase();
 const SHARD = (() => { const m = /^--shard=(\d+)\/(\d+)$/.exec(process.argv.find((a) => a.startsWith('--shard=')) || ''); return m ? { i: Number(m[1]), n: Number(m[2]) } : null; })();
-let secIdx = 0;
-const inScope = (name) => { const i = secIdx++; return (!SHARD || i % SHARD.n === SHARD.i) && (!ONLY || name.toLowerCase().includes(ONLY)); };
+let secIdx = 0, matched = 0;
+const inScope = (name) => { const i = secIdx++, hit = (!SHARD || i % SHARD.n === SHARD.i) && (!ONLY || name.toLowerCase().includes(ONLY)); if (hit) matched++; return hit; };
 const MIN = 60e3;
 const toOf = (r) => list(r['To-do']).map(pageId);
 const rowOf = (h, id) => h.tables().todos.find((r) => pageId(r.url) === id);
@@ -1301,5 +1301,6 @@ if (TABLE) {
   console.log('\nTABLE');
   for (const l of rows) console.log(`${l.action} (${l.writes} writes): ${l.cells.map((c) => `#${c.k} ${c.what} ${c.mode} → ${c.outcome}`).join('; ')}`);
 }
+if (ONLY && !matched) { fails++; console.log(`FAIL --only=${ONLY}: no save-check section matches`); }
 console.log(fails ? `${fails} FAILED` : 'all ok');
 process.exit(fails ? 1 : 0);

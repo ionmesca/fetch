@@ -1,4 +1,4 @@
-// SHARED BROWSER SETUP for Fetch's Playwright checks (checks/look.mjs, checks/writes.mjs, checks/phone-shots.mjs).
+// SHARED BROWSER SETUP for Fetch's Playwright checks (checks/look.mjs, checks/writes.mjs).
 // One place for opening the stand-in page with a paused Berlin clock, expanding Work groups, and common selectors.
 import { installClock, pass, until } from './settle.mjs';
 

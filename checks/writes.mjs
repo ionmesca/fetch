@@ -13,7 +13,7 @@ import { chromium } from '@playwright/test';
 import { queries, toPage } from '../app/record/shape.mjs';
 import { setNow, todayKey } from '../app/days.mjs';
 import { hash } from '../app/sets.mjs';
-import { cases, isQuiet } from './cases.mjs';
+import { arg, cases, isQuiet } from './cases.mjs';
 import { installClock, pass, until } from './settle.mjs';
 import { dataOf, here, openStandIn, planThirdDay, rowIn, work, work0 } from './browser.mjs';
 process.env.TZ = 'Europe/Berlin'; // the page's own time zone, for working out what Notion holds as the page would show it
@@ -23,8 +23,9 @@ const browser = await chromium.launch();
 const { say, check, run, fails, oks, listen, errors } = cases({
   quiet,
   rerunBase: 'node checks/writes.mjs',
-  failShotDir: here('../shots/polish'),
+  failShotDir: here('../shots/fail'),
 });
+const allActionIds = [];
 
 const props = (c) => c?.input.properties || c?.input.pages?.[0].properties || {};
 const updateOf = (calls, url) => calls.find((c) => c.tool === 'notion-update-page' && url && (c.input.page_id === url || url.includes(c.input.page_id)));
@@ -56,7 +57,7 @@ const picks = {
 const asleepNot = (d) => d.items.find((x) => picks.plain(x) && !x.n.wake);
 
 /** A fresh stand-in page with helper methods scoped to that page (so cases run side by side cleanly). */
-async function open({ delay = 0, seed = null, viewport = { width: 1440, height: 900 }, poll = false } = {}) {
+async function open({ delay = 0, seed = null, viewport = { width: 1440, height: 900 }, poll = false, trackIds = false } = {}) {
   const { ctx, page, pageErrs } = await openStandIn(browser, {
     width: viewport.width,
     seed: seed ? { theme: 'dark', since: '2026-12-01T00:00:00Z', ...seed } : null,
@@ -76,7 +77,9 @@ async function open({ delay = 0, seed = null, viewport = { width: 1440, height: 
   const outside = (n) => page.evaluate((k) => window.__notionCalls.slice(k).filter((c) => c.server !== 'Notion').map((c) => ({ server: c.server, tool: c.tool, input: c.input })), n);
   const event = (calls, url, words) => {
     const e = createsIn(calls, EVENTS).map(props).find((p) => p['To-do']?.[0] === url) || {};
-    const freshId = /^page-[0-9a-f-]{36}$/.test(e['Action ID'] || '') && !actionIds.has(e['Action ID']); actionIds.add(e['Action ID']);
+    const id = e['Action ID'] || '';
+    const freshId = /^page-[0-9a-f-]{36}$/.test(id) && !actionIds.has(id); actionIds.add(id);
+    if (trackIds && freshId) allActionIds.push(id);
     return e.Kind === 'Person edit' && e.Who === 'Robin Example' && e.Tool === 'Page' && e.Where === 'Page' && freshId && words.test(e.What || '') && /T/.test(e['date:When:start'] || '') && e['date:When:is_datetime'] === 1;
   };
   const onRow = async (title) => { await work(page); await w(); const id = await idOf(title); await page.evaluate((i) => document.querySelector(`.row-t[data-id="${CSS.escape(i)}"]`)?.click(), id); await w(500); return id; };
@@ -101,7 +104,7 @@ const fresh = ({ delay = 0, seed = {}, viewport = { width: 1440, height: 900 }, 
 
 /* ---------- 1. Core writes: done, state, not mine, snooze, wake reason, mark sent, mark started, plan ---------- */
 check('core writes: done, state, not mine, snooze, wake, mark sent, mark started, plan', async () => {
-  const { c, page, w, idOf, urlOf, mark, sent, event, onRow, undo, menuPick, SESSIONS, actionIds } = await open();
+  const { c, page, w, idOf, urlOf, mark, sent, event, onRow, undo, menuPick, SESSIONS, actionIds } = await open({ trackIds: true });
   let t = 'Tidy the icon set', url = await urlOf(t), from = await mark();
   await work(page); await w();
   await page.locator(`.row-t[data-id="${await idOf(t)}"] [data-do="done"], button[data-do="done"][data-id="${await idOf(t)}"]`).first().click();
@@ -411,7 +414,7 @@ check('Save draft: routes, Slack, changed before save and declaration', async ()
 
 /* ---------- 4. Block this time ---------- */
 check('Block this time: hold, undo, escape, refusal, hang, create and reload', async () => {
-  const { c, page, w, cfg, urlOf, mark, sent, event, onRow } = await open();
+  const { c, page, w, cfg, urlOf, mark, sent, event, onRow } = await open({ trackIds: true });
   const cals = (n) => page.evaluate((k) => window.__notionCalls.slice(k).filter((c) => c.server === 'Google_Calendar').map((c) => ({ tool: c.tool, input: c.input })), n);
   const blockB = page.locator('#card [data-do="block"]'), inCal = page.locator('#card a.k-button', { hasText: 'Open in Google Calendar' });
   await onRow('Prep the roadmap check-in');
@@ -463,6 +466,8 @@ check('save failure and retry', async () => {
   await pass(page, 15e3);
   say('… then shows the to-do as Notion holds it: not done', (await page.locator(`button[data-do="done"][data-id="${await idOf(t)}"]`).count()) === 1 && (await page.evaluate((u) => Object.values(window.__notionRows)[0].find((r) => r.url === u)?.Status, url)) !== 'Done');
   from = await mark(); await retryButton().last().click(); await w(1500); calls = await sent(from);
+  const retryEv = createsIn(calls, EVENTS).map(props)[0] || {};
+  if (/^page-[0-9a-f-]{36}$/.test(retryEv['Action ID'] || '')) allActionIds.push(retryEv['Action ID']);
   say('… and Retry reads it, sends it with its Events line, and says Saved', (await page.evaluate((u) => Object.values(window.__notionRows)[0].find((r) => r.url === u)?.Status, url)) === 'Done' && createsIn(calls, EVENTS).length === 1 && /Saved to Notion/.test(await page.locator('ui-toast').allTextContents().then((a) => a.join(' '))));
   await c.close();
 });
@@ -1102,6 +1107,9 @@ check('b315a28 (PR 9): Outlook mark and Saving… / Saved', async () => {
 });
 
 await run();
+if (!arg('only')) {
+  say(`all 10 core/block/retry changes wrote distinct Action IDs (${allActionIds.length})`, allActionIds.length >= 10 && new Set(allActionIds).size === allActionIds.length);
+}
 const logged = errors();
 if (quiet && !fails() && !logged.length) console.log(`ok   writes.mjs (${oks()} checks, no errors logged)`);
 else console.log(logged.length ? `ERRORS\n${[...new Set(logged)].join('\n')}` : 'no errors logged');
