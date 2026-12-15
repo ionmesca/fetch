@@ -1,6 +1,6 @@
 # Architecture
 
-For contributors. How the code is shaped as it stands on 11 December 2026, in the vocabulary of the `codebase-design`
+For contributors. How the code is shaped as it stands on 14 December 2026, in the vocabulary of the `codebase-design`
 skill: a **module** has an **interface** (what a caller must know) and an **implementation**; a module is **deep** when
 a small interface hides a lot; a **seam** is where behaviour can vary without editing in place, and an **adapter** is
 one thing that fills a seam. Why it is shaped this way: [adr/](adr/).
@@ -10,8 +10,9 @@ one thing that fills a seam. Why it is shaped this way: [adr/](adr/).
 ```
 .claude-plugin/marketplace.json    the marketplace: one plugin, "fetch", source ./plugins/fetch
 plugins/fetch/                     the plugin; the only folder Claude Code copies to a person's machine
-  .claude-plugin/plugin.json       name "fetch", version 7.0.0-alpha
-  NOTICE.md                        third-party licences of what the built page carries
+  .claude-plugin/plugin.json       name "fetch", licence and current plugin version
+  LICENSE, NOTICE.md, licenses/   licence and credits shipped with the plugin
+  TRADEMARK.md                     use of the name and pup
   skills/setup/                    /fetch:setup
     SKILL.md, references/          the steps; the schema, Notion set-up, publishing, transcripts, areas, the two automation templates
     scripts/                       fill-page.py (the config block), check-files.py (hashes)
