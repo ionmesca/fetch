@@ -996,6 +996,9 @@ Check every open to-do from Step 1 against Step 2's signals by rules 1 to 9, and
 - **Waiting and snoozed threads (fixed):** for every to-do on the thread list, read its source thread in full (`slack_read_thread` on a Slack thread, `list_comments` on a ticket, or the matching read tool for a `sources.other` link) and note any reply after `Waiting since` or since it was snoozed. A to-do on the list whose thread link is missing or fails to read counts as not read, with that as its cause; a Waiting or snoozed to-do whose source has no thread to read (such as meeting notes, a calendar event, or the person's own entry) and that carries no thread or ticket link stays off the list and is not a shortfall or error.
 ````
 
+### 10-30 · page · Fetch again checks a Notion link even when only its destination changed. Meeting notes and activity can open links returned as mentions.
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+
 ## Version 9 (draft, alpha)
 
 ### 9-1 · record · Adds Send to to your drafts, so the page knows where a Slack or Gmail message goes

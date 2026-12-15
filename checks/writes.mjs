@@ -620,7 +620,9 @@ check('finding 8: an open to-do in a walk of today\'s quick wins that leaves tod
   await on(3);
   const skippedQuick = (await q.evaluate(() => window.__adopts)) === a0;
   await q.locator('#status [data-do="refresh"]').click();
-  await on(3);
+  // A refresh may read a mention after the last list page. Let all timers fire inside
+  // the same three seconds. One-second jumps defer each chained read to the next jump.
+  await q.clock.runFor(3000);
   const manualImmediate = (await q.evaluate(() => window.__adopts)) > a0;
   say('becoming-visible re-read waits 20s while Fetch again fetches at once', skippedQuick && manualImmediate);
   await c.close();
@@ -935,7 +937,8 @@ check('a read that fails while the page shows what it read before: Retry and Dis
   await q.locator('ui-toast button', { hasText: 'Dismiss' }).click(); await on(1);
   const dismissed = await toasts();
   await failRead();
-  await q.locator('ui-toast button', { hasText: 'Retry' }).click(); await on(3);
+  await q.locator('ui-toast button', { hasText: 'Retry' }).click();
+  await q.clock.runFor(3000); // As on Fetch again, include any follow-up read for links.
   const back = await toasts(); await on(6);
   const gone = await toasts();
   say('a failed read says so with Retry and Dismiss; Dismiss puts it away; Retry reads again and says Notion answered, then leaves', shown.join() === 'Could not reach Notion. Showing what was read before. [Retry, Dismiss]' && !dismissed.length && back.join() === 'Notion answered again. Up to date. []' && !gone.length, JSON.stringify({ shown, dismissed, back, gone }));
