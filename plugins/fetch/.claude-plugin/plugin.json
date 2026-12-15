@@ -1,7 +1,7 @@
 {
   "name": "fetch",
   "license": "Apache-2.0",
-  "version": "10.0.1-alpha",
+  "version": "10.0.2-alpha",
   "description": "Fetch keeps a private Notion record of your to-dos, filled by a scheduled Claude agent from whichever tools you connect, and shows it on your own Claude artifact page. /fetch:setup sets it up; /fetch:update brings later template versions into your copy. Early alpha.",
   "author": {
     "name": "Fetch"

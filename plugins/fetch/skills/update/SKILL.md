@@ -103,7 +103,8 @@ Ask any required question separately before saving, even after “take all”. W
    Save the agreed Settings to the hub.
 4. **Task.** If instructions differ, replace only those fields in the saved full configuration (`job_config`).
    Preserve model, schedule and connections. Independently reread and compare exact text by script, including
-   line endings. Repair and reread differences. If unavailable, refused or too large, restore the hub Settings,
+   line endings. Repair and reread differences. Always send the complete text with the task tool first,
+   whatever its length: only the tool's own refusal means it is too large. If the tool is unavailable or refuses it, restore the hub Settings,
    use [manual handover](../setup/references/manual-task.md) for the existing task, and save the merged Settings
    on the hub only after confirmed paste. Verify both copies before continuing.
 

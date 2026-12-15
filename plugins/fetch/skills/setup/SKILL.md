@@ -105,7 +105,8 @@ Events.Tool. Continue only with the verified private hub URL and six data source
      by script including line endings, tolerating only whitespace wraps within paragraphs. Check the exact
      connector list. Repair differences using the full configuration and reread. Never silently remove an
      unexpected connection from an existing copy. Resolve discrepancies before a run. Save the verified Settings on the hub.
-4. If blocked, missing a tool or environment, or refused for environment or size, use [manual-task.md](./references/manual-task.md).
+4. Always send the complete text with the task tool first, whatever its length: only the tool's own refusal means it is
+   too large. If blocked, missing a tool or environment, or refused for environment or size, use [manual-task.md](./references/manual-task.md).
    Preserve the complete text and wait for confirmation. A refusal is not a successful save.
 5. For a requested personal channel only, fill [automation-personal-template.md](./references/automation-personal-template.md)
    with the Sheet and tab. Hand over in four backticks for the personal account. Remind the owner which
