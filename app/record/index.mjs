@@ -339,23 +339,33 @@ function hold(q, rows, fresh) {
 }
 
 /* ---------- links Notion turned into mentions ---------- */
-// A link line that comes back from SQL without its URL (Notion made the URL a mention, and SQL drops a mention's
-// target) is read again from the row by its id, whose fetch still holds it (shape.mjs, mendLinks). Once per wording:
-// the mended lines are kept by the row's id and its lines as SQL gave them, and read again only when those change. A
-// fetch that fails leaves the lines as they are, to be tried on the next read.
+// SQL can show the same label after the owner changes a mention's target. Fetch again checks
+// the row directly. Automatic reads reuse complete repairs until the row changes or an hour passes.
 const mended = new Map(), MEND_MAX = 20;
-async function mendRows(rows) {
-  const out = [...rows]; let asked = 0;
-  await Promise.all(out.map(async (r, i) => {
-    if (!lostLink(r)) return;
-    const id = pageId(r.url), key = `${r.Links ?? ''}\u0000${r['Related work'] ?? ''}`, have = mended.get(id);
-    if (have?.key === key) { out[i] = { ...r, ...have.fix }; return; }
-    if (asked++ >= MEND_MAX) return;
+async function mendRows(rows, refresh) {
+  const out = [...rows], pending = [];
+  for (const [i, r] of rows.entries()) {
+    const id = pageId(r.url);
+    if (!lostLink(r)) { mended.delete(id); continue; }
+    const key = JSON.stringify([r.Links, r['Related work'], r['date:Last updated:start']]);
+    const have = mended.get(id);
+    if (have?.key === key && have.fix) {
+      out[i] = { ...r, ...have.fix };
+      if (!refresh && Date.now() - have.at < HOUR) continue;
+    }
+    pending.push({ i, r, id, key, at: have?.at ?? 0 });
+  }
+  // Oldest attempts first, so repeated misses do not starve links beyond the per-read budget.
+  pending.sort((a, b) => a.at - b.at);
+  await Promise.all(pending.slice(0, MEND_MAX).map(async ({ i, r, id, key }) => {
+    out[i] = r; // a failed lookup must not keep an old destination
+    mended.set(id, { key, at: Date.now() });
     try {
       const props = fetched(await call('fetch', { id })); if (!props) return;
-      const m = mendLinks(r, props), fix = { Links: m.Links, 'Related work': m['Related work'] };
-      mended.set(id, { key, fix }); out[i] = { ...r, ...fix };
-    } catch { /* kept as SQL gave it */ }
+      const m = mendLinks(r, props);
+      out[i] = m;
+      if (!lostLink(m)) mended.set(id, { key, at: Date.now(), fix: { Links: m.Links, 'Related work': m['Related work'] } });
+    } catch { /* retry on the next read */ }
   }));
   return out;
 }
@@ -408,7 +418,7 @@ function read(why) {
           const h = hold(q, raw[q.key], fresh); raw[q.key] = h.rows; agreed.push(...h.agreed);
         }
         raw.sessions = await withMade(qs.find((q) => q.key === 'sessions'), raw.sessions || []);
-        if (raw.todos) raw.todos = await mendRows(raw.todos);
+        if (raw.todos) raw.todos = await mendRows(raw.todos, why === 'refresh');
         const twice = once(raw);
         const data = toPage(raw, { person: CFG.personName, directory: DIRECTORY, readAt, seen: priv.seen, since: priv.since });
         data.took = { ms: Date.now() - began, calls: note.calls, slow: PART[slow.key] || 'to-dos', slowCalls: slow.calls };

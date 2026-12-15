@@ -165,8 +165,10 @@ which part is not fresh.
 Notion's SQL drops a mention's target: a URL in `Links` or `Related work` that Notion turned into a mention (or a link
 on the words) comes back as a line with its label and no URL. A to-do with such a line is read once more by its id
 (the connector's fetch, which keeps the URL in its markdown), and the lines take their URLs back from it
-(`shape.mjs`, `lostLink` and `mendLinks`; `index.mjs`, `mendRows`). The mended lines are kept by the row's id and its
-lines as SQL gave them, so each wording costs one fetch; a fetch that fails leaves the lines as they were.
+(`shape.mjs`, `lostLink` and `mendLinks`; `index.mjs`, `mendRows`). An inline mention or Markdown link already carries its
+destination, including in meeting notes and activity. Fetch again checks missing targets even if the labels
+look unchanged. Background reads reuse complete repairs until the row changes or an hour passes. An incomplete
+lookup is retried on the next read. Each read checks up to 20 rows, least recently attempted first.
 
 What the page reads of a to-do is everything the opened to-do shows: each event's author (the person's own words
 too, as `mine`; they are never new to them), each session's state, who started it, when and its result, the meeting a
