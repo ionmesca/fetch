@@ -26,6 +26,10 @@ const QS = queries({ todosDsId: 't' }, '2026-12-04'), inWindow = QS[0].test;
 let fails = 0;
 const ok = (name, c, more = '') => { if (!c) fails++; console.log(`${c ? 'ok  ' : 'FAIL'} ${name}${!c && more ? ` (${more})` : ''}`); };
 const TABLE = process.argv.includes('--table');
+const ONLY = (process.argv.find((a) => a.startsWith('--only='))?.slice(7) || '').toLowerCase();
+const SHARD = (() => { const m = /^--shard=(\d+)\/(\d+)$/.exec(process.argv.find((a) => a.startsWith('--shard=')) || ''); return m ? { i: Number(m[1]), n: Number(m[2]) } : null; })();
+let secIdx = 0, matched = 0;
+const inScope = (name) => { const i = secIdx++, hit = (!SHARD || i % SHARD.n === SHARD.i) && (!ONLY || name.toLowerCase().includes(ONLY)); if (hit) matched++; return hit; };
 const MIN = 60e3;
 const toOf = (r) => list(r['To-do']).map(pageId);
 const rowOf = (h, id) => h.tables().todos.find((r) => pageId(r.url) === id);
@@ -55,7 +59,7 @@ const truth = (h, id) => { const P = fresh(h); return shown(P.items.find((x) => 
 const screen = (h, id) => shown(onScreen(h, id));
 const lastSay = (h, id) => [...h.statuses].reverse().find((s) => s.id === `save:${id}`);
 
-{
+if (inScope('mention')) {
   const h = await harness(), row = h.tables().todos.find(r => r.__md?.Links), id = pageId(row.url);
   const target = 'https://www.notion.so/example/new-notes';
   const links = () => h.item(id).links.map(l => l.url);
@@ -200,6 +204,7 @@ const seq = (name, c, more) => ok(`plain use: ${name}`, c, more);
 // Notion's lists lag (the stand-in's, as the real ones: a property change after 15 to 20 s, a new row after a minute).
 // What the page has saved, or fetched to decide a save, stays on screen until a list read agrees with it.
 const fullAgree = (h, id) => screen(h, id) === truth(h, id);
+if (inScope('fifth review and pre-v8')) {
 { // 1. Mark started, a refresh inside the lag, no failed call: the card never offers the start again, one session
   const h = await harness(), t = h.current.items.find(brief);
   h.change(t.id, start); await h.tick(2000);
@@ -297,6 +302,7 @@ const draftOf = (h, t) => h.tables().prepared.find((x) => pageId(x.url) === t.st
   h.change(t.id, (x) => edit.snooze(x, { day: '2026-12-11', min: 14 * 60 })); await h.tick(15e3);
   ok('review before version 8, 2: a snooze of a to-do the page and Notion both hold closed is not saved: nothing sent, no snooze on the closed row, and the page says so', closed && h.calls().length === n && !row['date:Snooze until:start'] && !row['State before snooze'] && /closed in Notion/.test(lastSay(h, t.id)?.title || '') && agree(h, t.id), `${h.calls().length - n} writes; snooze ${row['date:Snooze until:start']}, state before ${row['State before snooze']}; ${lastSay(h, t.id)?.title}`);
 }
+}
 
 /* ---------- part 00b: plain use over the lagging lists: refreshes at 5, 12 and 25 s after each save ---------- */
 // No call fails. After each refresh is taken in, the screen shows each to-do exactly as a fresh read of Notion would
@@ -321,7 +327,7 @@ async function refreshes(h, ids) {
   }
   return bad;
 }
-for (const sq of SEQ) {
+for (const sq of SEQ) if (inScope(`lagging lists ${sq.name}`)) {
   const h = await harness(), picks = h.current.items.filter(sq.pick), ids = (sq.two ? picks.slice(0, 2) : picks.slice(0, 1)).map((x) => x.id);
   const s0 = ids.map((id) => mine(h, id).length);
   const act = () => h.changeAll((items) => { for (const id of ids) sq.act(items.find((x) => x.id === id)); });
@@ -341,6 +347,7 @@ for (const sq of SEQ) {
 /* ---------- part 0: the fourth review (c086d89), each failing on it ---------- */
 // The page decided what to write from its own copy of a row, minutes old. Now it reads the row from Notion just
 // before writing to it, and decides from that; a read that fails sends nothing.
+if (inScope('fourth review and plain use')) {
 { // A. Undo of a start after its runner finished the session: no failure anywhere
   const h = await harness(), t = h.current.items.find(brief);
   const c = h.change(t.id, start); await h.tick(2000);
@@ -471,8 +478,10 @@ for (const sq of SEQ) {
   await one.refresh();
   seq('… and one tab ticks done while the other, a minute later, moves the same to-do: nothing sent over the close, both tabs show it closed', two.calls().length === n && rowOf(one, o.id).Status === 'Done' && agree(one, o.id) && agree(two, o.id) && agree(one, t.id) === true, `${two.calls().length - n} writes; ${screen(two, o.id)} vs ${truth(two, o.id)}`);
 }
+}
 
 /* ---------- part 1: the third review's findings, each failing on d32d7aa ---------- */
+if (inScope('third review and queue')) {
 { // 1. a write that lands without answering, in the middle of a recovery: Retry must not say Saved over a half change
   const a = A['Mark sent'], cl = await clean(a);
   const r = await cell(a, (n) => (n === 2 ? 'fail' : n === 3 ? 'late' : undefined), { want: cl.want, keep: true });
@@ -699,10 +708,12 @@ for (const sq of SEQ) {
   const kept = JSON.parse(storage.get(store) || '{}');
   ok('list controls changed before the owner is known: kept on this device once they are, beside the other list’s stored ones', kept.workList?.first === 'area' && kept.poolList?.first === 'type' && h.src.pref('workList')?.first === 'area' && h.src.pref('poolList')?.first === 'type', JSON.stringify(kept));
 }
+}
 /* ---------- a draft's words, edited on the page ---------- */
 // The page says which text an edit started from (base); the source writes only while Notion still holds it.
 const promptOf = async (opts) => { const h = await harness(opts), t = h.current.items.find((x) => x.start.kind === 'message' && x.start.prep && !x.done); return { h, t, prep: t.start.prep, row: () => h.tables().prepared.find((r) => pageId(r.url) === pageId(t.start.prep)) }; };
 const sentMark = (x) => { const s = x.start; x.state = 'waiting'; x.waitingOn = s.to; x.start = { kind: 'do', label: 'Waiting for', text: `${s.to} to answer`, act: 'They replied' }; };
+if (inScope('draft edit and rich text')) {
 { // Edited, then marked sent before Notion's lists show the edit: the draft is used, holding the words the person wrote
   const { h, t, prep, row } = await promptOf(), base = t.start.text, edited = `${base} Thanks!`;
   const said = h.src.edit(prep, edited, base); await h.tick(3000); const r1 = await said; h.item(t.id).start.text = edited;
@@ -853,6 +864,7 @@ for (const [what, answer] of [['answered with the tool\'s error (isError)', () =
     ok(`edit: ${JSON.stringify(words)} round-trips as words: saved, saved again from them, and read back`, r1?.ok === true && r2?.ok === true && row().Text === `${words} ` && h.item(t.id)?.start.text === `${words} `, `${JSON.stringify([r1, r2])} ${JSON.stringify(row().Text)}`);
   }
 }
+}
 
 /* ---------- Save draft: the press, checked against Notion before the one call ---------- */
 const slackCalls = (h) => h.win.__notionCalls.filter((c) => c.server === 'Slack' || c.server === 'Gmail');
@@ -862,6 +874,7 @@ const routed = async (opts) => {
   h.src.draftable('slack'); await h.tick(500);
   return { h, t, row, route: t.start.route, account: h.src.draftable('slack'), press: () => ({ prep: t.start.prep, text: t.start.text, account: h.src.draftable('slack') }) };
 };
+if (inScope('save draft deliver')) {
 {
   const { h, t, row, route, account, press } = await routed();
   ok('draft: the one declared Slack server with its draft tool is the account', account?.server === 'Slack' && account?.draft === 'slack_send_message_draft', JSON.stringify(account));
@@ -951,6 +964,7 @@ for (const [what, now] of [
     ok(`draft: … pressed on once the lists have caught up: ${want === 'ok' ? 'saved, the plain words exactly' : 'nothing is saved (changed)'}`, want === 'ok' ? r2?.ok === true && slackCalls(h).length === 1 && slackCalls(h)[0].input.message === pressed.text : r2?.ok === false && r2.why === 'changed' && !slackCalls(h).length, JSON.stringify(r2));
   }
 }
+}
 
 /* ---------- words whose markdown may be formatting: $ ~ _ * as the characters themselves ---------- */
 // Notion's fetch may give $ ~ _ * bare or escaped when they are only characters (the stand-in plays both:
@@ -976,7 +990,7 @@ const pageDeliver = async (h, route, snap) => {
   return { r: { ok: false, why: 'unread' }, seen };
 };
 for (const mode of ['bare', 'escaped']) {
-  for (const words of ['$5 or $10', '~5 to ~10', 'snake_case_name', '5 * 3']) {
+  for (const words of ['$5 or $10', '~5 to ~10', 'snake_case_name', '5 * 3']) if (inScope(`markdown ${mode} ${words}`)) {
     const name = `${JSON.stringify(words)}, the fetch giving them ${mode}`;
     { // successive edits, then Save draft
       const { h, t, row, route, press } = await routed(); h.win.__notionMarkdown = mode;
@@ -1001,6 +1015,7 @@ for (const mode of ['bare', 'escaped']) {
     }
   }
 }
+if (inScope('markdown equation and PR 9')) {
 { // A formatted value whose plain list words differ from the base is changed elsewhere, never written over, in both
   for (const mode of ['bare', 'escaped']) {
     const { h, t, prep, row } = await promptOf(); h.win.__notionMarkdown = mode;
@@ -1122,10 +1137,11 @@ for (const [what, apps, via, want] of [ // 9. a draft tool by its other spelling
   const said = h.src.deliver(t.start.route, { prep: t.start.prep, text: t.start.text, account: h.src.draftable('gmail') }); await h.tick(3000); const r = await said;
   ok('draft: a connector that answers with JSON text and no payload: the draft\'s link is read from the text', r?.ok === true && /^https:\/\/mail\.google\.com\//.test(r.url || ''), JSON.stringify(r));
 }
+}
 
 /* ---------- part 3: every change that writes more than one row, against each failure ---------- */
 const rows = [];
-for (const a of ACTIONS) {
+for (const a of ACTIONS) if (inScope(`table ${a.name}`)) {
   const cl = await clean(a), n = cl.writes;
   const line = { action: a.name, writes: n, cells: [] };
   ok(`${a.name}: the clean run sends what its SPEC states (${SPEC[a.name].writes.join(', ')}) and leaves what it states`, cl.good, cl.why);
@@ -1142,6 +1158,7 @@ for (const a of ACTIONS) {
   rows.push(line);
 }
 // The Calendar call is outside Notion retries. Exercise the boundary over the same lagging record.
+if (inScope('calendar block')) {
 {
   const apps = { Google_Calendar: ['create_event', 'get_event'] };
   const make = async (more = {}) => {
@@ -1279,9 +1296,11 @@ for (const a of ACTIONS) {
   const result = h.src.block(snap); await h.tick(2000);
   ok('the press freezes the time and stops on a changed account', snap.slot.s === 1080 && (await result)?.why === 'account' && !h.calls().length);
 }
+}
 if (TABLE) {
   console.log('\nTABLE');
   for (const l of rows) console.log(`${l.action} (${l.writes} writes): ${l.cells.map((c) => `#${c.k} ${c.what} ${c.mode} → ${c.outcome}`).join('; ')}`);
 }
+if (ONLY && !matched) { fails++; console.log(`FAIL --only=${ONLY}: no save-check section matches`); }
 console.log(fails ? `${fails} FAILED` : 'all ok');
 process.exit(fails ? 1 : 0);
