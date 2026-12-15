@@ -32,7 +32,7 @@ It writes to the six Notion databases only. Every other source is read-only to i
 - **Impact by how far the result travels.** It rates finished to-dos `High`, `Medium` or `Low` by how far the result
   travels; hours and size do not count. Work is `High` when it was delivered and customers or the team now live with it,
   or when it unblocked or decided something that mattered. Once the result reaches that audience, proof of delivery
-  such as a merged pull request or something published or sent is enough, with no reaction needed. Desk work, routine
+  such as a merged pull request or something published, sent or presented is enough, with no reaction needed. Desk work, routine
   updates that changed nothing, unlanded pieces and work closed with no outcome are not `High`, and a launch counts
   once on the to-do that put it live. For `Medium` and `Low`, or whenever `High` is unclear, it asks who would have
   noticed without it: nobody else is `Low`, one person or a small group such as a colleague or a small pilot is
