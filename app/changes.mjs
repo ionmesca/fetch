@@ -36,7 +36,7 @@ export function sent(x, at = new Date().toISOString()) {
   const s = x.start;
   x.state = 'waiting'; x.waitingOn = s.to; x.waitingSince = at; x.acted = `Sent · waiting on ${s.to}`; x.start = { kind: 'do', label: 'Waiting for', text: `${s.to} to answer`, act: 'They replied' };
 }
-/** `where`: the tool it was started in, when the page knows (the brief names it). */
+/** `where`: the tool it was started in, when the page knows (it opened it, or the brief names it). */
 export function started(x, where = null) { x.state = 'flight'; x.flightBy = 'you'; x.startedIn = where; x.acted = 'Started · in flight'; }
 /** A state from the menu wakes the to-do and drops its line; only Waiting keeps whom it waits on, from now. */
 export function setState(x, state, at = new Date().toISOString()) {

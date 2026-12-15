@@ -527,9 +527,8 @@ check('first live build review: findings 1 to 13', async () => {
   t = 'Prep the roadmap check-in'; url = await urlOf(t); const pid = await idOf(t);
   await walkReady(page); await w();
   await page.evaluate((i) => document.querySelector(`[data-do="jump"][data-id="${CSS.escape(i)}"]`)?.click(), pid); await w(400);
-  // a prep sheet is read, not started: this one is started by Copy prompt in the bar at its foot
-  await page.locator('#card [data-do="prompt"]').first().click(); await w(300);
-  await page.locator('ui-toast button', { hasText: 'Mark started' }).first().click(); await w(1500);
+  // a prep sheet is read, not started: this one is started in an agent from the bar at its foot
+  await page.locator('#card [data-do="agent"]').first().click(); await w(1500);
   await readNow();
   const keptRun = (await data()).items.find((x) => x.id === pid)?.flightBy === 'you';
   from = await mark();
@@ -1104,6 +1103,53 @@ check('b315a28 (PR 9): Outlook mark and Saving… / Saved', async () => {
   for (let i = 0; i < 8 && (await sayQ(q)) === 'Saving to Fetch…'; i++) await tick(q, 1000);
   await q.evaluate(() => { window.__notionDelay = null; });
   say('review of b315a28, 13: a pause in typing says Saving… while the write is under way, then Saved', saving === 'Saving to Fetch…' && (await sayQ(q)) === 'Saved in Fetch', `${saving} / ${await sayQ(q)}`);
+  await c.close();
+});
+
+/* Start in agent marks one to-do, the last one pressed, once the page gives way to Claude; Undo works when the person is
+   back, whatever was read meanwhile. window.__blocked: the check says itself when the page gives way (__away). */
+check('Start in agent: one press, one start, and Undo on the way back', async () => {
+  const SHIP = 'Ship the new table', AUDIT = 'Audit the spacing tokens';
+  const begin = async () => { const f = await fresh(); await f.q.evaluate(() => { window.__blocked = true; }); return f; };
+  const press = async (q, title) => { await q.locator('.row-t', { hasText: title }).first().click(); await pass(q, 400); await q.locator('#card [data-do="agent"]').first().click(); await pass(q, 200); };
+  const away = async (q, hidden) => { await q.evaluate((h) => window.__away(h), hidden); await pass(q, 300); };
+  const held = (q, title) => q.evaluate((title) => {
+    const rows = Object.values(window.__notionRows).flat(), t = rows.find((r) => r.Title === title), id = t.url.split('/').pop();
+    return { status: t.Status, sessions: rows.filter((r) => r['Started by'] === 'Person' && String(r['To-do']).includes(id)).map((r) => r.State).join(), brief: rows.filter((r) => r.Kind === 'Brief' && String(r['To-do']).includes(id)).map((r) => r.State).join() };
+  }, title);
+  const undo = (q) => q.locator('ui-toast button', { hasText: 'Undo' }).first();
+  let { q, c } = await begin();
+  const was = await held(q, AUDIT);
+  await press(q, AUDIT); await away(q, true); await tick(q, 5000);
+  // planned in Notion while the person is away
+  await q.evaluate((title) => Object.assign(Object.values(window.__notionRows).flat().find((r) => r.Title === title), { 'date:Plan start:start': '2026-12-07T10:00:00.000Z', 'date:Plan start:is_datetime': 1, 'date:Plan end:start': '2026-12-07T11:00:00.000Z', 'date:Plan end:is_datetime': 1, 'Plan set by': 'Person', 'date:Do on:start': '2026-12-07' }), AUDIT);
+  await tick(q, 30e3);
+  const gone = await held(q, AUDIT);
+  await away(q, false); await tick(q, 2000);
+  await undo(q).click(); await tick(q, 90e3);
+  const back = await held(q, AUDIT), plan = await q.evaluate((title) => { const r = Object.values(window.__notionRows).flat().find((x) => x.Title === title); return [r['date:Plan start:start'], r['Plan set by'], r['date:Do on:start']].join(); }, AUDIT);
+  say('… and leaves the plan it was given meanwhile', plan === '2026-12-07T10:00:00.000Z,Person,2026-12-07', plan);
+  say('back from Claude after the page read Notion again, Undo takes the start back: the to-do, its session and its brief', gone.status === 'In flight' && gone.sessions === 'Started' && back.status === was.status && back.sessions === 'Failed' && back.brief === was.brief, JSON.stringify({ was, gone, back }));
+  await c.close();
+  ({ q, c } = await begin());
+  await press(q, SHIP); await press(q, AUDIT); await away(q, true); await tick(q, 5000);
+  const two = [await held(q, SHIP), await held(q, AUDIT)];
+  say('pressed on two to-dos before the page gave way: only the last is started', two[0].status !== 'In flight' && !two[0].sessions && two[1].status === 'In flight' && two[1].sessions === 'Started', JSON.stringify(two));
+  await c.close();
+  ({ q, c } = await begin());
+  await press(q, SHIP); await q.locator('ui-toast button', { hasText: 'Mark started' }).first().click(); await pass(q, 900);
+  const offered = await undo(q).isVisible().catch(() => false);
+  await undo(q).click(); await pass(q, 300); await away(q, true); await tick(q, 90e3);
+  const once = await held(q, SHIP);
+  say('Mark started by hand keeps its Undo, and the page giving way after that starts nothing again', offered && once.status !== 'In flight' && once.sessions === 'Failed', JSON.stringify({ offered, once }));
+  await c.close();
+  ({ q, c } = await begin());
+  await press(q, AUDIT); await q.locator('.row-t', { hasText: SHIP }).first().click(); await pass(q, 300);
+  await q.locator('#card [data-do="prompt"]').first().click(); await pass(q, 300);
+  await q.locator('ui-toast', { hasText: 'Prompt copied' }).locator('button', { hasText: 'Mark started' }).click(); await pass(q, 300);
+  await away(q, true); await tick(q, 5000);
+  const other = [await held(q, AUDIT), await held(q, SHIP)];
+  say('a start that opened nothing, then another to-do started from Copy prompt: the page giving way starts nothing more', other[0].status !== 'In flight' && !other[0].sessions && other[1].sessions === 'Started', JSON.stringify(other));
   await c.close();
 });
 

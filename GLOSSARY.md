@@ -529,10 +529,10 @@ In the **detail**, who said what, where and when: the ask that started a **to-do
 activity opening the **events** between them.
 _Avoid_: trail, timeline, history
 
-**Copy prompt**:
-The **detail**'s action that copies a **to-do** for an agent when no **brief** is ready. Mark started, offered once it is
-copied, puts the to-do **In flight**.
-_Avoid_: Start in agent, hand off, launch
+**Start in agent**:
+The **detail**'s action that opens a new Claude Code session with a **to-do**, or its **brief**, typed in for the person to
+send, and marks it started. **Copy prompt**, beside it, copies the same words for any other agent.
+_Avoid_: hand off, launch, Claude Code (the button wears the Claude mark)
 
 **List controls**:
 The sliders beside a list. Choose which grouping **pills** to show, their sequence, which to open with and

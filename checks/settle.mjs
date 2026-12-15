@@ -16,6 +16,10 @@ export async function installClock(q, opts = {}, { poll = false } = {}) {
   // install->pauseAt race ("Cannot fast-forward to the past") when the host stalls under heavy concurrency.
   await q.clock.install({ ...opts, time: ms - 60_000 });
   await q.clock.pauseAt(ms);
+  // a check never leaves the page: a link to a new Claude session is kept (window.__opened) instead of followed
+  await q.addInitScript(() => { window.__opened = []; document.addEventListener('click', (e) => { const a = e.target.closest?.('a[href^="https://claude.ai/"]'); if (!a) return; e.preventDefault(); window.__opened.push(a.href); if (window.__blocked) return; window.__away(true); setTimeout(() => window.__away(false), 0); }, true);
+    // the page gives way to the session (hidden) and comes back; with window.__blocked, nothing opens and it stays in view
+    window.__away = (hidden) => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden }); document.dispatchEvent(new Event('visibilitychange')); }; });
   await q.addInitScript(([every, keepPoll]) => {
     if (!keepPoll) {
       const orig = window.setInterval;
