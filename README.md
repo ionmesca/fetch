@@ -1,76 +1,73 @@
 # Fetch
 
-Fetch is a pup that keeps your to-dos. A scheduled Claude agent reads whichever tools you connect (chat, calendar,
-meeting notes, tickets, code, email or any other connected app) and keeps a private Notion record of what you owe and what is owed to you, with
-replies, nudges and briefs drafted for you to send. Your own Claude artifact page shows the record and lets you work
-it: tick, snooze, plan your day, copy a draft. Two skills install and update your copy, and from then on it is yours to
-change by asking Claude.
+Fetch keeps track of what you owe people and what you’re waiting for. Your scheduled Claude agent
+reads the tools you choose, keeps a private list in your Notion and prepares replies. You open your
+own Fetch page to decide what to do next.
 
-**Status: early alpha.** Fetch has run end to end on a few accounts. This first standalone marketplace release
-(`7.0.0-alpha`, template version 7) is still a draft and has not been tested through a fresh installed `/fetch:setup` or
-`/fetch:update` yet ([docs/OPEN.md](docs/OPEN.md) lists what is unproven).
+**Early alpha.** Start with a few sources. You need a paid Claude account with Claude Code, artifacts,
+connectors and scheduled tasks enabled, plus Notion. A free Notion account has worked at low volume.
+Each run uses your Claude plan. Your organization may restrict these features or the use of work data.
 
-## See it
+[Set up my copy](START-PROMPT.md) · [See how it works](docs/how-it-works.md) · [Privacy and permissions](SECURITY.md)
 
-The page runs over an invented record without any account. With Node 24 or later and pnpm:
-`pnpm install && pnpm build:stand-in`, then open `dist/fetch-stand-in.html` in a browser. Every to-do, name, channel and meeting on it is made up
-([host/fixtures.mjs](host/fixtures.mjs)).
+## Try it without connecting anything
 
-## Install
+The demo uses invented work. With Node 24 or later and pnpm 10, run the following in a clone.
 
-You need **Claude Code signed in with your Claude account (`/login`), not an API key**, on a paid plan with artifacts,
-connectors and scheduled tasks (Pro, Max, Ultra, Team or Enterprise; on Team and Enterprise an owner must have artifacts,
-artifact connectors and scheduled tasks turned on).
-
-You also need **Notion** connected on the account Fetch runs on (a **free Notion account** works; Notion is the only
-supported record store for now, and other stores such as the artifact's own database, Google Sheets or Airtable are not
-supported yet). Every other source is optional: Slack or another chat, Google or another calendar, meeting notes, Linear,
-Jira (through the Atlassian connector), GitHub, email, or any other connector in your session.
-
-This repository is a Claude Code plugin marketplace with one plugin, `fetch`. While the repository is private, the
-quickest way to start is to paste [START-PROMPT.md](START-PROMPT.md) into a fresh Claude Code session. Or clone the
-repository locally and run these in Claude Code:
-
-```
-/plugin marketplace add /path/to/fetch
-/plugin install fetch@fetch-marketplace
-/fetch:setup
+```sh
+pnpm install --frozen-lockfile
+pnpm build:stand-in
 ```
 
-Once the repository is public, `/plugin marketplace add <owner>/<repo>` will work without cloning first. If you run
-`claude plugin validate`, the red `LICENSE` line before `Validation passed` is expected while the repository is private.
+Open `dist/fetch-stand-in.html` in your browser. The demo needs no work account. Its changes disappear
+when you reload. Your own live page runs as a private Claude artifact.
 
-`/fetch:setup` checks Notion, lists every connector present in your session with what Fetch could pick up from it,
-suggests connectors worth adding for the other tools you use, asks your areas, schedule and any rules of your own, then
-creates the private Notion record, the scheduled automation and your page, and runs the automation once to prove it.
-What it does, step by step: [docs/setup.md](docs/setup.md).
+## Set up your own Fetch
 
-## Update
+1. Open the [setup prompt](START-PROMPT.md), put in the link to the repository you trust and paste it
+   into a fresh Claude Code session. If the repository is private, accept your invitation first.
+2. Choose your accounts, work sources, schedule and rules. Only Notion is required. Claude helps
+   you connect it, checks where your work will go and guides you if a step needs your help.
+3. Claude creates your record, scheduled task and private page, then runs once to check the result.
+   Open your page in a new Claude session and approve Notion access for the intended account.
 
-When installed from a local clone, run `git pull` in your clone first, then `/plugin marketplace update fetch-marketplace`.
-Once installed from a published repository, auto-update is off for marketplaces other than Anthropic's: turn it on under
-`/plugin` → Marketplaces, or run `/plugin marketplace update fetch-marketplace` when a new version is out. Then run
-`/fetch:update`: it lists what improved in the template since your set-up, merges each change where your copy still
-matches the template, and asks where you changed the same spot.
+Already installed the plugin? Run `/fetch:setup`. See the [step-by-step guide](docs/setup.md) for
+manual installation, first-open problems and how to stop Fetch.
 
-## What it touches
+## Where your work goes
 
-- **Private:** the record sits under a private `Fetch` page in your Notion. Your page is a private artifact on your
-  account, and it reads your Notion through your own connector.
-- **Nothing is sent for you:** the automation reads your tools and writes to Notion only; anything to send becomes a
-  draft you copy and send yourself. The security model: [SECURITY.md](SECURITY.md).
-- **Runs cost usage:** each run of the automation draws on your plan, roughly a few dollars at API list prices.
-  Twice a day on weekdays is the default; once a day is fine too.
-  Figures: [docs/research/run-cost-2026-12-08.md](docs/research/run-cost-2026-12-08.md).
+There is no Fetch server. The record lives in your Notion. Your scheduled task and page remember the
+link and database identifiers for that record. Share the project or the invented demo with a coworker.
+Keep your own Notion pages, scheduled instructions and live artifact private.
 
-## Learn more
+The automation is instructed to write only to Notion. A connector can grant it broader permissions.
+Check the task’s access before leaving it unattended. The page can put a private draft in Slack or
+Gmail when you press **Save draft**. You decide whether to send it there.
+If you enable **Block this time**, pressing it on the page reserves a private busy event on your
+primary Google Calendar after five seconds to undo. The event uses the to-do title.
 
-- [docs/how-it-works.md](docs/how-it-works.md): the three parts, one request end to end, what the page can do.
-- [docs/automation.md](docs/automation.md): what the scheduled agent reads and writes, and every setting.
-- [docs/architecture.md](docs/architecture.md): the code, for contributors. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+## Make it yours
+
+Change your rules, redesign the page or add a view. Keep your own source when you change the design.
+
+| What you want | What to ask Claude Code |
+| --- | --- |
+| Change sources, schedule, areas or tone | `/fetch:setup update` |
+| Understand an update without changing anything | `/fetch:update review` |
+| Choose improvements to take | `/fetch:update` |
+| Revisit something you skipped | `/fetch:update skipped` |
+
+First [refresh the plugin](docs/setup.md#later). Then decide what to bring into your own copy.
+Claude can suggest a way to combine overlapping rules. Updating the page replaces its app files.
+**Keep your page if you want to preserve a redesign.** You can still take compatible improvements.
+
+## Contribute
+
+Start with [CONTRIBUTING.md](CONTRIBUTING.md). The [architecture guide](docs/architecture.md) maps
+the code, [open questions](docs/OPEN.md) track what needs proving, and the [research notes](docs/research/run-cost-2026-12-08.md)
+explain how usage was estimated. Report sensitive problems [privately](SECURITY.md#reporting-a-problem).
 
 ## Licence
 
-Fetch's public licence will be chosen before this repository is published. While the repository is private, people
-invited to it may run, use and modify their own copy of Fetch for themselves, with no permission to redistribute it. The
-third-party works this repository and the page carry are listed, with their licences, in [NOTICE](NOTICE).
+[Apache 2.0](LICENSE). Keep the Fetch name and pup on your own copy. Public forks and products need their
+own branding. See the [brand policy](TRADEMARK.md) and [third-party notices](NOTICE).
