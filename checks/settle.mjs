@@ -56,6 +56,9 @@ export async function settle(q, ms = 350) {
   for (let round = 0; round < 3; round++) {
     if (await smoothMoving(q)) {
       for (let i = 0; i < 60 && await smoothMoving(q); i++) await q.waitForTimeout(30);
+    } else if (round === 0) {
+      // One real compositor tick so any DOM scroll / IntersectionObserver queued before settle fires before fake timers run.
+      await q.waitForTimeout(20);
     }
     await q.clock.runFor(ms);
     const stillSmooth = await q.evaluate((ms) => {
