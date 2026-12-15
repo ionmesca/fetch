@@ -996,6 +996,58 @@ Check every open to-do from Step 1 against Step 2's signals by rules 1 to 9, and
 - **Waiting and snoozed threads (fixed):** for every to-do on the thread list, read its source thread in full (`slack_read_thread` on a Slack thread, `list_comments` on a ticket, or the matching read tool for a `sources.other` link) and note any reply after `Waiting since` or since it was snoozed. A to-do on the list whose thread link is missing or fails to read counts as not read, with that as its cause; a Waiting or snoozed to-do whose source has no thread to read (such as meeting notes, a calendar event, or the person's own entry) and that carries no thread or ticket link stays off the list and is not a shortfall or error.
 ````
 
+### 10-27 · record · Adds Area team to your To-dos, so each area can carry its team name for editions that group and draw teams
+Add the Text (`RICH_TEXT`) property `Area team` to the To-dos database. Existing to-dos keep it empty.
+
+### 10-28 · automation · Copies each area's optional team from Settings into Area team whenever the automation sets, changes or updates a to-do, leaving it empty when an area has no team and leaving it alone when Area is locked
+**Needs:** 10-11, 10-20, 10-25, 10-26, 10-27
+Skip pair 1 if the person's `areas:` comment in `Settings` differs; keep their areas as they are.
+**Before:**
+````
+areas:                                  # What the work is for (never a kind of work): each with a sticker from area-pictures.md and what belongs in it
+````
+**After:**
+````
+areas:                                  # What the work is for (never a kind of work): each with a sticker from area-pictures.md, what belongs in it, and an optional team
+#   - { name: "Billing", sticker: "💰", covers: "invoices, plans and renewals", team: "Harbour" }
+````
+**Before:**
+````
+- **Size every open to-do.** Every open to-do you create or update carries `Priority`, `Estimate` (minutes), `Effort` (`Light` or `Deep`), `Who can do it` (`Me`, `Delegate` or `Agent`), `Area`, `Area sticker`, `Type`, `Origin`, `Source`, and `Field reasons` for choices that are not obvious (priority, estimate, urgent, status). Choose `Area` and `Type` by their `covers` in **Settings** (or by name when `covers` is absent), using `Other` only when no area fits, and copy that area's sticker into `Area sticker`; never create an unlisted area, type or option. Keep existing lines in `Field reasons`, replacing only an earlier line about the same field (`Impact:` and `Moved:` are separate lines).
+````
+**After:**
+````
+- **Size every open to-do.** Every open to-do you create or update carries `Priority`, `Estimate` (minutes), `Effort` (`Light` or `Deep`), `Who can do it` (`Me`, `Delegate` or `Agent`), `Area`, `Area sticker`, `Area team`, `Type`, `Origin`, `Source`, and `Field reasons` for choices that are not obvious (priority, estimate, urgent, status). Choose `Area` and `Type` by their `covers` in **Settings** (or by name when `covers` is absent), using `Other` only when no area fits, and copy that area's sticker into `Area sticker`; never create an unlisted area, type or option. Copy that area's `team` from **Settings** into `Area team`, or leave it empty when the area has none. Never choose `Area team` by judgement or from a source, and update it to match **Settings** whenever a to-do's `Area` changes or you update the to-do. `Area team` has no lock of its own, so leave it as it is when `Area` is in `Person-locked fields`. Keep existing lines in `Field reasons`, replacing only an earlier line about the same field (`Impact:` and `Moved:` are separate lines).
+````
+**Before:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `Source`, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Calendar block ID`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**After:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `Source`, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Area team`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Calendar block ID`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**Before:**
+````
+9. **Fill missing sizing:** fill whichever of `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Type` and `Origin` an open to-do lacks by **Size every open to-do**, with the reasoning in `Field reasons`, and rewrite an `Area sticker` that differs from its area's sticker in **Settings**. When `projects:` is non-empty, apply **File to the project it most likely belongs to** to every open to-do and every `Status = Done` to-do from the last 14 days whose `Project` is empty (at most 20 existing rows filed per run, newest `Done at` or `Last updated` first, so later runs pick up the rest), and, on new evidence from this run's reads, to any open or 14-day `Done` row whose `Project` has its own `Project:` line; rewrite a `Project kind` that differs from its project's `kind` in **Settings**. Give an open to-do with a `Due` a `Do on` by Step 5's dating rule when its `Do on` is empty or its `Due` changed. Sizing fills, project updates, sticker matches and priority changes are recorded in `Field reasons` only; they are not material changes and get no `Events` row.
+````
+**After:**
+````
+9. **Fill missing sizing:** fill whichever of `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Area team`, `Type` and `Origin` an open to-do lacks by **Size every open to-do**, with the reasoning in `Field reasons`, and rewrite an `Area sticker` that differs from its area's sticker in **Settings** and an `Area team` that differs from its area's `team` in **Settings**. When `projects:` is non-empty, apply **File to the project it most likely belongs to** to every open to-do and every `Status = Done` to-do from the last 14 days whose `Project` is empty (at most 20 existing rows filed per run, newest `Done at` or `Last updated` first, so later runs pick up the rest), and, on new evidence from this run's reads, to any open or 14-day `Done` row whose `Project` has its own `Project:` line; rewrite a `Project kind` that differs from its project's `kind` in **Settings**. Give an open to-do with a `Due` a `Do on` by Step 5's dating rule when its `Do on` is empty or its `Due` changed. Sizing fills, project updates, area sticker and team matches, and priority changes are recorded in `Field reasons` only; they are not material changes and get no `Events` row.
+````
+**Before:**
+````
+6. **Log what the person finished:** take each piece of work Step 2 shows the person finished since `since`: their own message that they shipped, published, fixed, sent, reviewed, approved or decided something (work an agent did at their request in a channel included), a ticket they own or created that reached done, a pull request they wrote or approved that merged. Work that belongs to an open or `Done` to-do is handled there by Step 4 rules 5 and 6 (including a merged pull request the person wrote, without creating a second to-do). Only when finished work belongs to no to-do and `options.log_own_work` is `true`, create one to-do with `Status = Done`, `Done at` and `Created at` the time the source shows, `Origin = Self-started` (`Asked` when it answered a request), `Outcome`, `Context`, `Type`, `Area`, `Area sticker`, `Project` and `Project kind` by **File to the project it most likely belongs to**, `Impact` by **Rate impact by how far the result travels**, `Source`, `External key`, any ticket or pull request in `Related work` and other permalinks in `Links`, and a `Source activity` row with `Who = person.name`. Everything done on one deliverable goes into one to-do. A direct ask the person settled with their reply counts, however short the reply: the test is that the asker needs nothing more from them. A decision that settles something counts too; skip chatter, acknowledgements and opinions that settle nothing.
+````
+**After:**
+````
+6. **Log what the person finished:** take each piece of work Step 2 shows the person finished since `since`: their own message that they shipped, published, fixed, sent, reviewed, approved or decided something (work an agent did at their request in a channel included), a ticket they own or created that reached done, a pull request they wrote or approved that merged. Work that belongs to an open or `Done` to-do is handled there by Step 4 rules 5 and 6 (including a merged pull request the person wrote, without creating a second to-do). Only when finished work belongs to no to-do and `options.log_own_work` is `true`, create one to-do with `Status = Done`, `Done at` and `Created at` the time the source shows, `Origin = Self-started` (`Asked` when it answered a request), `Outcome`, `Context`, `Type`, `Area`, `Area sticker`, `Area team`, `Project` and `Project kind` by **File to the project it most likely belongs to**, `Impact` by **Rate impact by how far the result travels**, `Source`, `External key`, any ticket or pull request in `Related work` and other permalinks in `Links`, and a `Source activity` row with `Who = person.name`. Everything done on one deliverable goes into one to-do. A direct ask the person settled with their reply counts, however short the reply: the test is that the asker needs nothing more from them. A decision that settles something counts too; skip chatter, acknowledgements and opinions that settle nothing.
+````
+
+### 10-29 · page · If your edition of Fetch includes teams, you can group Work by Team from List controls and see each team's drawings on its areas across Work and Track progress; without teams, nothing changes. The impact help also reflects the new rule: how far the result travels
+**Needs:** 10-27
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+
 ### 10-30 · page · Fetch again checks a Notion link even when only its destination changed. Meeting notes and activity can open links returned as mentions.
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 

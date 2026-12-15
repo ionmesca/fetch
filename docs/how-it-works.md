@@ -45,6 +45,7 @@ Press ⌘K to open the command bar. Jump to a view with 1, 2 or 3, open one of t
 today. Type to find a to-do, including finished work, or pick a person to go through open work together.
 
 - **Work** opens with Focus. Switch to Person, Area or Priority, or turn on Work type and Status in List controls.
+  Where your edition of Fetch has teams, Team is there to turn on too: each team's to-dos under its drawing.
   Drag a grip or use its arrow keys to move a pill. Choose a starting group, sort within groups or turn on latest activity.
   Hover over Work or tap it to see open work by the grouping you chose. Find Waiting on others in Focus or Status.
   Search for Quick wins or For agents to go through those to-dos.
@@ -54,7 +55,8 @@ today. Type to find a to-do, including finished work, or pick a person to go thr
 - **Track progress** shows what got done and for whom, what came in and what is stuck over a range you choose.
   Point at or tap a folder, a sticker or a day for its card. Every to-do named there opens in Work.
   Press an area's name to open it beside the report: its finished to-dos under the project each belongs to, and
-  the tickets, pull requests and documents they link to.
+  the tickets, pull requests and documents they link to. Where your edition has teams, an area that belongs to one
+  wears the team's drawing on its big folder and the team's picture on its small ones.
 
 Point at a Work group's heading and press **Go through** to start a walk through its remaining actions (on a phone
 it is always there). The heading shows the group count.

@@ -532,6 +532,40 @@ test('an area\'s sticker when its rows disagree: the one most open rows carry, e
   assert.equal(read([row(1, 'Design system', null)])['Design system'], null, 'the record\'s sticker or none: a name becomes a picture in one place, the page\'s folders');
 });
 
+test('a to-do\'s team is its area\'s (`Area team`): read for the area whole and put on every to-do; absent from the record, nothing has one', () => {
+  const url = (n) => `https://www.notion.so/${String(n).padStart(32, '0')}`;
+  const row = (n, area, team, more = {}) => ({ url: url(n), Title: `To-do ${n}`, Status: 'Not started', Area: area, ...(team === undefined ? {} : { 'Area team': team }), 'date:Created at:start': '2026-11-20T09:00:00+01:00', 'date:Last updated:start': `2026-12-0${n % 4 + 1}T10:00:00+01:00`, ...more });
+  const done = { Status: 'Done', 'date:Done at:start': '2026-12-03T10:00:00+01:00' };
+  // a record made before the property: no row has it
+  const before = toPage({ todos: [row(1, 'Billing'), row(2, 'Billing', undefined, done), row(3, null)], past: [row(4, 'Legal', undefined, { ...done, 'date:Done at:start': '2026-11-10T10:00:00+01:00' })] }, { person: PERSON });
+  assert.deepEqual(before.teams, { Billing: null, Legal: null }, 'every area is read, and none has a team');
+  assert.deepEqual([...before.items, ...before.ended, ...before.closed].map((x) => x.team), [null, null, null, null, null], 'every to-do, open, closed in the window and done earlier, has no team');
+  assert.equal(todoOf(row(1, 'Billing')).team, null); assert.equal(todoOf(row(1, 'Billing', '  Harbour  ')).team, 'Harbour', 'the text as written, trimmed'); assert.equal(todoOf(row(1, 'Billing', '')).team, null);
+  // the property present: on some rows of an area, disagreeing on others, on a row with no area
+  const rows = [
+    row(1, 'Billing', 'Harbour'), row(2, 'Billing', null), row(3, 'Billing', undefined, done), // written on one row only: the area's team all the same
+    row(5, 'Hiring', 'Welcome Crew', done), row(6, 'Hiring', 'Harbour'), row(7, 'Hiring', 'Welcome Crew', done), // most rows say one, the open row another: the open rows decide
+    row(9, 'Legal', 'Counsel'), row(10, 'Legal', 'Harbour', { 'date:Last updated:start': '2026-12-04T08:00:00+01:00' }), // as common: the one changed last
+    row(11, 'Website', null), row(12, 'Website', ''),
+    row(13, null, 'Harbour'), // a team with no area to belong to
+  ];
+  const past = [row(20, 'Archive', 'Lantern', { ...done, 'date:Done at:start': '2026-11-10T10:00:00+01:00' })];
+  const want = { Billing: 'Harbour', Hiring: 'Harbour', Legal: 'Harbour', Website: null, Archive: 'Lantern' };
+  const read = toPage({ todos: rows, past }, { person: PERSON });
+  assert.deepEqual(read.teams, want);
+  assert.deepEqual(toPage({ todos: [...rows].reverse(), past }, { person: PERSON }).teams, want, 'read the other way round');
+  const teamOf = (n) => [...read.items, ...read.ended, ...read.closed].filter((x) => x.id === url(n).slice(-32)).map((x) => x.team);
+  assert.deepEqual([teamOf(1), teamOf(2), teamOf(6), teamOf(11), teamOf(13)], [['Harbour'], ['Harbour'], ['Harbour'], [null], [null]], 'an open to-do carries its area\'s team, whatever its own row says; no area, no team');
+  assert.deepEqual(teamOf(3), ['Harbour', 'Harbour'], 'one closed in the window: as the page holds it closed, and as Track progress counts it');
+  assert.deepEqual([teamOf(5), teamOf(20)], [['Harbour', 'Harbour'], ['Lantern']], 'closed to-dos carry the area\'s team too, and one done before the window its own area\'s');
+  // the made-up record, with and without the property (host/fixtures.mjs)
+  assert.ok(D.items.length > 20 && [...D.items, ...D.closed].every((x) => x.team === null) && Object.values(D.teams).every((t) => t === null), 'the stand-in\'s ordinary record has no team anywhere');
+  const teamed = fixtures(now(), { person: PERSON, teams: true }), T = toPage({ ...Object.fromEntries(queries(CFG, '2026-12-04').map((q) => [q.key, teamed[q.of || q.key].filter(q.test)])) }, { person: PERSON, readAt: '2026-12-04T09:35:00+01:00' });
+  assert.deepEqual(T.teams, { 'Design system': 'Lighthouse', Dashboard: 'Lighthouse', Website: 'Paper Boats', Planning: 'Orchard', 'Help centre': 'Night Owls', Hiring: 'Hiring', Feedback: 'Welcome Crew', Other: null });
+  assert.ok(teamed.todos.some((r) => r.Area === 'Design system' && r['Area team'] === null) && T.items.filter((x) => x.area === 'Design system').length > 5 && T.items.filter((x) => x.area === 'Design system').every((x) => x.team === 'Lighthouse'), 'rows that leave the team out still belong to their area\'s');
+  assert.deepEqual(T.items.map((x) => ({ ...x, team: null })), D.items, 'and nothing else about a to-do changes with the property');
+});
+
 test('a closed to-do carries the pull requests it shipped: done lines of kind pr with a link, nothing else', () => {
   assert.deepEqual(shippedOf(['pr | A | done | https://github.com/example/app/pull/1', 'pr | B | flight | https://github.com/example/app/pull/2', 'ticket | T | done | https://linear.app/x/1', 'pr | C | done | javascript:alert(1)', 'pr | D | done |']), [{ label: 'A', url: 'https://github.com/example/app/pull/1' }]);
 });

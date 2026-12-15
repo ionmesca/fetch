@@ -12,7 +12,7 @@
 //                               rows, for the browser checks (checks/look.mjs, checks/writes.mjs)
 // Fonts, icons, colour values and tool marks come through the brand seam (brand/index.mjs): the open adapter unless
 // FETCH_BRAND names another, which may also redraw the pup, add CSS after the page's own and bring folder pictures
-// for its own areas (build/folders.mjs checks them; a bad one stops the build).
+// for its own areas and its teams (build/folders.mjs checks them; a bad one stops the build).
 // The record's six data sources come from private/settings.json when it exists (git-ignored, never committed). Without
 // it, the config block keeps the __PLACEHOLDER__ tokens, for /fetch:setup to fill (publish-page.md).
 // It holds no to-dos: the page reads them when it opens. No colleague directory ships: today-people.js is an empty
@@ -25,7 +25,7 @@ import brand from '../brand/index.mjs';
 import { pack } from '../vendor/kit/lib/pack.mjs';
 import { pup } from '../pup/pup.mjs';
 import { directory } from './people.mjs';
-import { editionFolders, foldersModule } from './folders.mjs';
+import { editionFolders, editionTeams, foldersModule } from './folders.mjs';
 
 const here = (p) => new URL(p, import.meta.url);
 const local = (p) => readFileSync(here(p), 'utf8');
@@ -47,11 +47,12 @@ if (!existsSync(GEN) || readFileSync(GEN, 'utf8') !== PUP.scenes) {
   if (brand.pup && existsSync(here('../.git'))) throw new Error('build/page.mjs: this brand adapter redraws the pup, and its drawings would go into the tracked pup/scene-defs.gen.mjs. Build it in a copy of the repository (git archive HEAD), not in a checkout.');
   writeFileSync(GEN, PUP.scenes);
 }
-// An edition's folder pictures: checked here, then written as the module the page's folders read (app/folders.gen.mjs),
-// before any bundle. The file is tracked and holds none, so an edition's are written only into a copy of the repository.
-const FOLDERS = foldersModule(editionFolders(brand.folders)), FOLDERS_GEN = here('../app/folders.gen.mjs');
+// An edition's folder pictures and teams: checked here, then written as the module the page's sets read
+// (app/folders.gen.mjs), before any bundle. The file is tracked and holds neither, so an edition's are written only into
+// a copy of the repository.
+const FOLDERS = foldersModule(editionFolders(brand.folders), editionTeams(brand.teams)), FOLDERS_GEN = here('../app/folders.gen.mjs');
 if (!existsSync(FOLDERS_GEN) || readFileSync(FOLDERS_GEN, 'utf8') !== FOLDERS) {
-  if (brand.folders?.length && existsSync(here('../.git'))) throw new Error('build/page.mjs: this brand adapter brings folder pictures, and they would go into the tracked app/folders.gen.mjs. Build it in a copy of the repository (git archive HEAD), not in a checkout.');
+  if ((brand.folders?.length || brand.teams?.length) && existsSync(here('../.git'))) throw new Error('build/page.mjs: this brand adapter brings folder pictures or teams, and they would go into the tracked app/folders.gen.mjs. Build it in a copy of the repository (git archive HEAD), not in a checkout.');
   writeFileSync(FOLDERS_GEN, FOLDERS);
 }
 const configBlock = (c) => `\n<!-- TODAY_CONFIG_START -->${json('today-config', c).trimEnd()}\n<!-- TODAY_CONFIG_END -->\n`;
