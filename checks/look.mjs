@@ -7,27 +7,30 @@
 // Its pauses move the page's clock on rather than wait in real time (settle.mjs); the cases on pages of their own run
 // beside the walk through the main page (cases.mjs), and their lines print after its own.
 import { chromium } from '@playwright/test';
-import { settle } from './settle.mjs';
-import { cases } from './cases.mjs';
+import { installClock, settle } from './settle.mjs';
+import { arg, askedJobs, cases, pageBudget } from './cases.mjs';
 import { folderSet, teamKey } from '../app/sets.mjs';
 import { AREA_TEAMS, TEAMS } from '../host/teams.mjs';
 const dark = process.argv.includes('--dark'), width = Number(process.argv.find((a) => a.startsWith('--width='))?.slice(8) || 1440);
 const file = process.argv.find((x) => x.startsWith('--file='))?.slice(7); // another build of the same page, e.g. ../dist/fetch-stand-in/index.html
+const only = arg('only'), runMain = !only || 'main'.includes(only), pageJobs = pageBudget(askedJobs(), 4);
 const here = (p) => new URL(p, import.meta.url).pathname, tag = `${file ? 'file-' : ''}${dark ? 'dark' : 'light'}-${width}`;
 const browser = await chromium.launch();
 const look = { viewport: { width, height: width < 700 ? 844 : 900 }, colorScheme: dark ? 'dark' : 'light', timezoneId: 'Europe/Berlin', locale: 'en-GB', permissions: ['clipboard-read', 'clipboard-write'] };
-const ctx = await browser.newContext(look);
-const page = await ctx.newPage();
-const errs = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
-await page.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
-await page.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
-await page.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 });
+const { say, check, run, fails, listen, errors } = cases(); // main-page lines print at once; cases' print whole after
+const wide = width > 1100, phone = width <= 640;
+let ctx, page;
+if (runMain) {
+  ctx = await browser.newContext(look);
+  page = await ctx.newPage(); listen(page);
+  await installClock(page, { time: new Date('2026-12-04T09:40:00+01:00') });
+  await page.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
+  await page.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 });
+}
 const w = (ms = 350) => settle(page, ms); // the page's time moved on (settle.mjs)
-const { say, check, run, fails } = cases(); // a line said on the main page prints at once; a case's, when it ends
 const shot = async (name, full = false) => { await w(); await page.screenshot({ path: here(`../shots/polish/${name}-${tag}.png`), fullPage: full }); };
 const title = () => page.locator('#card-title').textContent();
 const text = (sel) => page.locator(sel).first().textContent();
-const wide = width > 1100, phone = width <= 640;
 // A bar's edge: on a phone content scrolls under it and fades in a masked blur; on a computer it keeps its divider
 // and nothing fades under it.
 const fades = (...bars) => page.evaluate(([selectors, phone]) => selectors.every(sel => {
@@ -60,38 +63,48 @@ const activity = async () => {
 };
 /* ---------- the cases on pages of their own: they run beside the walk through the main page (cases.mjs) ---------- */
 /* Track progress over the stand-in's other records: no evidence, nothing at all, one to-do, the first day, 1,300 to-dos. */
-if (!file) for (const [data, what, test] of [
-  ['worst', 'without evidence the page opens on the count and the folders, and the longest names stay inside the sheet', () => { const c = document.querySelector('.pg-hero .claim')?.textContent.trim() || '', s = document.querySelector('.report>.prog').getBoundingClientRect(); return /^\d+ done in \d+ areas?$/.test(c) && !document.querySelector('.pocket[data-big], [data-do="prproof"]') && document.querySelectorAll('.rack .pocket').length >= 3 && [...document.querySelectorAll('.prog *')].every((el) => { const r = el.getBoundingClientRect(); return !r.width || (r.left >= s.left - 1 && r.right <= s.right + 1); }); }],
-  ['empty', 'an empty record says Fetch starts counting today, with no picture of nothing', () => /Fetch starts counting today/.test(document.querySelector('.pr-first')?.textContent || '') && !document.querySelector('.prog .pg')],
-  ['first', 'the record\'s first day is a starting pile: no comparison yet', () => !document.querySelector('.pg-pile, .pg-arrive, .pg-old')],
-  ['one', 'one open to-do and nothing done: the page says so, and shows the one', () => /Nothing done/.test(document.querySelector('.pg-hero')?.textContent || '') && document.querySelectorAll('.tickets .tk').length === 1 && !document.querySelector('.pg-wins, .pg-awards, .pg-speed')],
-  ['one', 'a pile of one: a stack too short for what came in and went under its number leaves them to its card', () => { const s = [...document.querySelectorAll('.stacks button.pt .stack')]; return s.length > 0 && s.every((x) => x.offsetHeight >= 80 || getComputedStyle(x.querySelector('.stack-d')).display === 'none'); }],
-  ['many', 'a grouped card of open to-dos names their state with the app\'s mark, as the board does', () => { const g = document.querySelector('.prog [data-card^="og:"]'); g.scrollIntoView({ block: 'center' }); g.click(); const h = document.querySelector('#pcard .pc-h .pc-st'), tray = g.closest('.tray-s').querySelector('h3'); return !!h && !!h.querySelector('.pic .st[data-state]') && h.firstElementChild.outerHTML === tray.firstElementChild.outerHTML && tray.textContent.includes(h.textContent.trim()); }],
-  ['many', 'pictures to scale agree with their counts: whole marks and the share of one more, the exact count beside each run, for what came in, areas and work types', () => {
-    const num = (t) => Number(String(t).replace(/[^\d]/g, '')), unit = (el) => num((/= ([\d,]+) to-dos/.exec(el?.textContent || '') || [])[1] || 1);
-    const cu = unit(document.querySelector('.pg-arrive .unit-key')), coins = [...document.querySelectorAll('.coin-run')].every((r) => { const n = Number(r.dataset.n); return num(r.querySelector('b').textContent) === n && r.querySelectorAll('.coin:not([data-share])').length === Math.floor(n / cu) && r.querySelectorAll('.coin[data-share]').length === (n % cu ? 1 : 0); });
-    const streams = [...document.querySelectorAll('.stream')].every((s) => num(s.querySelector(':scope > b').textContent) === [...s.querySelectorAll('.coin-run')].reduce((a, r) => a + Number(r.dataset.n), 0));
-    const wings = [...document.querySelectorAll('.wing')].every((w) => { const u = unit(w.querySelector('.unit-key')); return u > 1 && [...w.querySelectorAll('.wg-run')].every((r) => { const n = Number(r.dataset.n); return r.querySelectorAll('.art-f:not([data-share])').length === Math.floor(n / u) && r.querySelectorAll('.art-f[data-share]').length === (n % u ? 1 : 0) && (n ? num(r.querySelector('.wg-n').textContent) === n : !r.querySelector('.wg-n')); }); });
-    const differ = (() => { const f = [...document.querySelectorAll('.wing .wg-run[data-side="done"] .art-f[data-share]')].map((a) => [Number(a.closest('.wg-run').dataset.n), a.closest('.wg-run').querySelector('.wg-n').textContent]); return f.length > 1 && f.every(([n, said]) => String(n) === said); })();
-    return cu > 1 && coins && streams && wings && differ; }],
-  ['many', 'the pile with a count of four figures: the number on one line, and on a narrow sheet four stacks to a row, each 48 px wide or more', () => { const b = [...document.querySelectorAll('.stack b')], narrow = document.querySelector('.report>.prog').clientWidth < 480, st = [...document.querySelectorAll('.stacks .pt:not([data-before]) .stack')]; return document.querySelector('.stacks').hasAttribute('data-wide') && b.every((x) => x.scrollWidth <= x.clientWidth + 1 && x.offsetHeight < 40) && (!narrow || (st.every((x) => x.offsetWidth >= 48) && new Set(st.map((x) => Math.round(x.getBoundingClientRect().left))).size <= 4)) && st.every((x) => x.offsetHeight >= 80 || getComputedStyle(x.querySelector('.stack-d') || x).display === 'none' || !x.querySelector('.stack-d')); }],
-  ['many', 'about 1,300 open to-dos: a folder stands for many, the key says how many, and the sheet stays small', () => { const n = Number((document.querySelector('.pg-board .claim')?.textContent || '').replace(/\D/g, '')); return n > 1200 && document.querySelectorAll('.tickets .tk').length <= 4 * 48 && /1 folder = up to [\d,]+ to-dos/.test(document.querySelector('.pg-board .unit-key')?.textContent || '') && document.querySelectorAll('.prog *').length < 4000; }],
-]) check(`progress ${data}: ${what}`, async () => {
-  const own = await browser.newContext(look), other = await own.newPage(); other.on('pageerror', (e) => errs.push(`${data}: ${e.message}`)); other.on('console', (m) => { if (m.type() === 'error') errs.push(`${data}: ${m.text()}`); });
-  await other.clock.install(); // the time now, on a clock the check can move on (settle.mjs)
+if (!file) for (const [data, tests] of [
+  ['worst', [
+    ['without evidence the page opens on the count and the folders, and the longest names stay inside the sheet', () => { const c = document.querySelector('.pg-hero .claim')?.textContent.trim() || '', s = document.querySelector('.report>.prog').getBoundingClientRect(); return /^\d+ done in \d+ areas?$/.test(c) && !document.querySelector('.pocket[data-big], [data-do="prproof"]') && document.querySelectorAll('.rack .pocket').length >= 3 && [...document.querySelectorAll('.prog *')].every((el) => { const r = el.getBoundingClientRect(); return !r.width || (r.left >= s.left - 1 && r.right <= s.right + 1); }); }],
+  ]],
+  ['empty', [
+    ['an empty record says Fetch starts counting today, with no picture of nothing', () => /Fetch starts counting today/.test(document.querySelector('.pr-first')?.textContent || '') && !document.querySelector('.prog .pg')],
+  ]],
+  ['first', [
+    ['the record\'s first day is a starting pile: no comparison yet', () => !document.querySelector('.pg-pile, .pg-arrive, .pg-old')],
+  ]],
+  ['one', [
+    ['one open to-do and nothing done: the page says so, and shows the one', () => /Nothing done/.test(document.querySelector('.pg-hero')?.textContent || '') && document.querySelectorAll('.tickets .tk').length === 1 && !document.querySelector('.pg-wins, .pg-awards, .pg-speed')],
+    ['a pile of one: a stack too short for what came in and went under its number leaves them to its card', () => { const s = [...document.querySelectorAll('.stacks button.pt .stack')]; return s.length > 0 && s.every((x) => x.offsetHeight >= 80 || getComputedStyle(x.querySelector('.stack-d')).display === 'none'); }],
+  ]],
+  ['many', [
+    ['a grouped card of open to-dos names their state with the app\'s mark, as the board does', () => { const g = document.querySelector('.prog [data-card^="og:"]'); g.scrollIntoView({ block: 'center' }); g.click(); const h = document.querySelector('#pcard .pc-h .pc-st'), tray = g.closest('.tray-s').querySelector('h3'); return !!h && !!h.querySelector('.pic .st[data-state]') && h.firstElementChild.outerHTML === tray.firstElementChild.outerHTML && tray.textContent.includes(h.textContent.trim()); }],
+    ['pictures to scale agree with their counts: whole marks and the share of one more, the exact count beside each run, for what came in, areas and work types', () => {
+      const num = (t) => Number(String(t).replace(/[^\d]/g, '')), unit = (el) => num((/= ([\d,]+) to-dos/.exec(el?.textContent || '') || [])[1] || 1);
+      const cu = unit(document.querySelector('.pg-arrive .unit-key')), coins = [...document.querySelectorAll('.coin-run')].every((r) => { const n = Number(r.dataset.n); return num(r.querySelector('b').textContent) === n && r.querySelectorAll('.coin:not([data-share])').length === Math.floor(n / cu) && r.querySelectorAll('.coin[data-share]').length === (n % cu ? 1 : 0); });
+      const streams = [...document.querySelectorAll('.stream')].every((s) => num(s.querySelector(':scope > b').textContent) === [...s.querySelectorAll('.coin-run')].reduce((a, r) => a + Number(r.dataset.n), 0));
+      const wings = [...document.querySelectorAll('.wing')].every((w) => { const u = unit(w.querySelector('.unit-key')); return u > 1 && [...w.querySelectorAll('.wg-run')].every((r) => { const n = Number(r.dataset.n); return r.querySelectorAll('.art-f:not([data-share])').length === Math.floor(n / u) && r.querySelectorAll('.art-f[data-share]').length === (n % u ? 1 : 0) && (n ? num(r.querySelector('.wg-n').textContent) === n : !r.querySelector('.wg-n')); }); });
+      const differ = (() => { const f = [...document.querySelectorAll('.wing .wg-run[data-side="done"] .art-f[data-share]')].map((a) => [Number(a.closest('.wg-run').dataset.n), a.closest('.wg-run').querySelector('.wg-n').textContent]); return f.length > 1 && f.every(([n, said]) => String(n) === said); })();
+      return cu > 1 && coins && streams && wings && differ; }],
+    ['the pile with a count of four figures: the number on one line, and on a narrow sheet four stacks to a row, each 48 px wide or more', () => { const b = [...document.querySelectorAll('.stack b')], narrow = document.querySelector('.report>.prog').clientWidth < 480, st = [...document.querySelectorAll('.stacks .pt:not([data-before]) .stack')]; return document.querySelector('.stacks').hasAttribute('data-wide') && b.every((x) => x.scrollWidth <= x.clientWidth + 1 && x.offsetHeight < 40) && (!narrow || (st.every((x) => x.offsetWidth >= 48) && new Set(st.map((x) => Math.round(x.getBoundingClientRect().left))).size <= 4)) && st.every((x) => x.offsetHeight >= 80 || getComputedStyle(x.querySelector('.stack-d') || x).display === 'none' || !x.querySelector('.stack-d')); }],
+    ['about 1,300 open to-dos: a folder stands for many, the key says how many, and the sheet stays small', () => { const n = Number((document.querySelector('.pg-board .claim')?.textContent || '').replace(/\D/g, '')); return n > 1200 && document.querySelectorAll('.tickets .tk').length <= 4 * 48 && /1 folder = up to [\d,]+ to-dos/.test(document.querySelector('.pg-board .unit-key')?.textContent || '') && document.querySelectorAll('.prog *').length < 4000; }],
+  ]],
+]) check(`progress ${data}: ${tests.map(([w]) => w).join('; ')}`, async () => {
+  const own = await browser.newContext(look), other = await own.newPage(); listen(other, data);
+  await installClock(other); // the time now, on a clock the check can move on (settle.mjs)
   await other.goto(`file://${here('../dist/fetch-stand-in.html')}?data=${data}`);
   await other.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 }); await settle(other, 900);
   if (phone) await other.locator('.views .nav-i[data-arg="progress"]').click(); else await other.keyboard.press('3');
   await settle(other, 1200);
-  say(`Track progress, ?data=${data}: ${what}`, await other.evaluate(test));
   await other.screenshot({ path: here(`../shots/polish/progress-${data}-${tag}.png`) });
+  for (const [what, test] of tests) say(`Track progress, ?data=${data}: ${what}`, await other.evaluate(test));
   await own.close();
 });
 /* A meeting's prep reads as a brief wherever it is printed: its headings, its references one group of links with
    the mark of the tool each opens in, its points a list; and its connections, the to-dos linked to the meeting. */
 check('a meeting\'s prep reads as a brief', async () => {
-  const own = await browser.newContext(look), brief = await own.newPage(); brief.on('pageerror', (e) => errs.push(`prep: ${e.message}`)); brief.on('console', (m) => { if (m.type() === 'error') errs.push(`prep: ${m.text()}`); });
-  await brief.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
+  const own = await browser.newContext(look), brief = await own.newPage(); listen(brief, 'prep');
+  await installClock(brief, { time: new Date('2026-12-04T09:40:00+01:00') });
   await brief.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
   await brief.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 }); await settle(brief, 900);
   const read = (within) => brief.evaluate((within) => {
@@ -140,8 +153,8 @@ check('a meeting\'s prep reads as a brief', async () => {
    block and an all-day entry, from a pointer or the keyboard; Escape or Close puts it away and focus goes back to the
    entry pressed. The frame is the to-do's, to the pixel. */
 check('every calendar entry opens in the side panel', async () => {
-  const own = await browser.newContext(look), ev = await own.newPage(); ev.on('pageerror', (e) => errs.push(`entry: ${e.message}`)); ev.on('console', (m) => { if (m.type() === 'error') errs.push(`entry: ${m.text()}`); });
-  await ev.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
+  const own = await browser.newContext(look), ev = await own.newPage(); listen(ev, 'entry');
+  await installClock(ev, { time: new Date('2026-12-04T09:40:00+01:00') });
   await ev.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
   await ev.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 }); await settle(ev, 900);
   if (phone) await ev.locator('.views .nav-i[data-arg="calendar"]').click(); else await ev.locator('.nav-i', { hasText: 'Plan ahead' }).click();
@@ -233,9 +246,10 @@ check('every calendar entry opens in the side panel', async () => {
 /* On a phone, Block this time: five seconds to undo in the sheet, closing it cancels, and a link not saved is retried
    without a second event. */
 if (phone) check('phone: Block this time', async () => {
-  const own = await browser.newContext(look), blockPage = await own.newPage(); blockPage.on('pageerror', (e) => errs.push(`block: ${e.message}`));
-  await blockPage.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
+  const own = await browser.newContext(look), blockPage = await own.newPage(); listen(blockPage, 'block');
+  await installClock(blockPage, { time: new Date('2026-12-04T09:40:00+01:00') });
   await blockPage.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
+  await blockPage.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 });
   const row = blockPage.locator('.row-t', { hasText: 'Decide the empty state wording' }).first();
   await row.click(); await settle(blockPage, 600);
   const action = blockPage.locator('#card [data-do=block]');
@@ -258,8 +272,8 @@ if (phone) check('phone: Block this time', async () => {
 /* A day off: Plan ahead shows working days only, so what is prepared for today is planned into the first of them, from
    its start. Work still lists it as today's, each row saying the day; Keep counts the suggestions and keeps them. */
 for (const [name, time] of [['Saturday', '2026-12-05T10:40:00+01:00'], ['Sunday', '2026-12-06T10:40:00+01:00']]) check(`a day off: ${name}`, async () => {
-  const oc = await browser.newContext(look), off = await oc.newPage(); off.on('pageerror', (e) => errs.push(`${name}: ${e.message}`)); off.on('console', (m) => { if (m.type() === 'error') errs.push(`${name}: ${m.text()}`); });
-  await off.clock.install({ time: new Date(time) });
+  const oc = await browser.newContext(look), off = await oc.newPage(); listen(off, name);
+  await installClock(off, { time: new Date(time) });
   await off.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
   await off.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 }); await settle(off, 900);
   const monday = '2026-12-07';
@@ -286,8 +300,8 @@ for (const [name, time] of [['Saturday', '2026-12-05T10:40:00+01:00'], ['Sunday'
    the order is kept with the page's preferences. */
 check('today in the person\'s own order', async () => {
   const own = await browser.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, colorScheme: dark ? 'dark' : 'light', timezoneId: 'Europe/Berlin', locale: 'en-GB', hasTouch: phone });
-  const t = await own.newPage(); t.on('pageerror', (e) => errs.push(`today: ${e.message}`)); t.on('console', (m) => { if (m.type() === 'error') errs.push(`today: ${m.text()}`); });
-  await t.clock.install({ time: new Date('2026-12-08T09:40:00+01:00') });
+  const t = await own.newPage(); listen(t, 'today');
+  await installClock(t, { time: new Date('2026-12-08T09:40:00+01:00') });
   const open = async () => { await t.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`); await t.waitForSelector('.bands .row', { timeout: 60e3 }); await settle(t, 700); };
   await open();
   const READY = '.band:has([data-arg="work:focus:ready"])', titles = () => t.locator(`${READY} .row .row-t`).allTextContents();
@@ -336,8 +350,8 @@ check('today in the person\'s own order', async () => {
 /* How impact is estimated: the question mark beside the shelf's claim says the rule, each meaning on two lines at
    most, on the narrowest phone too. */
 check('how impact is estimated', async () => {
-  const own = await browser.newContext(look), help = await own.newPage(); help.on('pageerror', (e) => errs.push(`impact: ${e.message}`)); help.on('console', (m) => { if (m.type() === 'error') errs.push(`impact: ${m.text()}`); });
-  await help.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
+  const own = await browser.newContext(look), help = await own.newPage(); listen(help, 'impact');
+  await installClock(help, { time: new Date('2026-12-04T09:40:00+01:00') });
   await help.goto(`file://${here(file || '../dist/fetch-stand-in.html')}`);
   await help.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 }); await settle(help, 900);
   if (phone) await help.locator('.views .nav-i[data-arg="progress"]').click(); else await help.keyboard.press('3');
@@ -357,8 +371,8 @@ check('how impact is estimated', async () => {
 check('teams in Work and Track progress', async () => {
   const own = await browser.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, colorScheme: dark ? 'dark' : 'light', timezoneId: 'Europe/Berlin', locale: 'en-GB', hasTouch: phone });
   const open = async (query, name) => {
-    const t = await own.newPage(); t.on('pageerror', (e) => errs.push(`${name}: ${e.message}`)); t.on('console', (m) => { if (m.type() === 'error') errs.push(`${name}: ${m.text()}`); });
-    await t.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
+    const t = await own.newPage(); listen(t, name);
+    await installClock(t, { time: new Date('2026-12-04T09:40:00+01:00') });
     await t.goto(`file://${here(file || '../dist/fetch-stand-in.html')}${query}`);
     await t.waitForSelector('.bands .row', { timeout: 60e3 }); await settle(t, 700);
     return t;
@@ -501,8 +515,9 @@ check('teams in Work and Track progress', async () => {
   await lot.close();
   await own.close();
 });
-const others = run(); // their lines print after the main page's
+const others = !only && pageJobs >= 2 ? run({ jobs: pageJobs - 1, hold: true }) : null; // buffered: prints whole after main
 
+if (runMain) {
 await w(900);
 /* the page opens on Work, on a phone too */
 const walks = page.locator('[data-do=walkband][data-arg="work:focus:ready"]');
@@ -1490,7 +1505,11 @@ await activity();
   const shut = await state();
   say('when Notion cannot be read at all, the kept copy is taken down again', shut.wait && shut.rows === 0 && /Reconnect Notion/.test(await text('#view .wait')));
 }
-await others;
-console.log(errs.length ? `ERRORS\n${[...new Set(errs)].join('\n')}` : 'no errors logged');
+await ctx.close();
+}
+if (others) (await others)();
+else if (!only || !runMain) await run({ jobs: pageJobs, only });
+const logged = errors();
+console.log(logged.length ? `ERRORS\n${[...new Set(logged)].join('\n')}` : 'no errors logged');
 await browser.close();
-process.exit(fails() || errs.length ? 1 : 0);
+process.exit(fails() || logged.length ? 1 : 0);

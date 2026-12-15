@@ -18,15 +18,13 @@ import { queries, toPage } from '../app/record/shape.mjs';
 import { setNow, todayKey } from '../app/days.mjs';
 import { hash } from '../app/sets.mjs';
 import { cases } from './cases.mjs';
-import { pass } from './settle.mjs';
+import { installClock, pass } from './settle.mjs';
 process.env.TZ = 'Europe/Berlin'; // the page's own time zone, for working out what Notion holds as the page would show it
 const here = (p) => new URL(p, import.meta.url).pathname;
 const browser = await chromium.launch();
-const errs = [];
-const listen = (q, tag = '') => { q.on('pageerror', (e) => errs.push(tag + e.message)); q.on('console', (m) => { if (m.type() === 'error') errs.push(tag + m.text()); }); };
 let page; // the page of the first case, which the helpers just below work on
 const w = (ms = 350) => pass(page, ms);
-const { say, check, run, fails } = cases(); // each case's lines print together (cases.mjs)
+const { say, check, run, fails, listen, errors } = cases(); // each case's lines print together (cases.mjs)
 const toastText = () => page.locator('ui-toast').allTextContents().then((a) => a.join(' '));
 const idOf = (title) => page.evaluate((t) => JSON.parse(document.getElementById('today-data').textContent).items.find((x) => x.title === t)?.id, title);
 const urlOf = (title) => page.evaluate((t) => JSON.parse(document.getElementById('today-data').textContent).items.find((x) => x.title === t)?.n.url, title);
@@ -69,7 +67,7 @@ async function planThirdDay(q) {
 check('one page through every kind of change, and the review of the first live build', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Europe/Berlin', locale: 'en-GB', permissions: ['clipboard-read', 'clipboard-write'] });
   page = await ctx.newPage(); listen(page);
-  await page.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
+  await installClock(page, { time: new Date('2026-12-04T09:40:00+01:00') });
   await page.goto(`file://${here('../dist/fetch-stand-in.html')}`);
   await page.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 });
   await page.evaluate(() => { window.__adopts = 0; window.addEventListener('fetch:adopted', () => { window.__adopts++; }); });
@@ -120,15 +118,15 @@ check('one page through every kind of change, and the review of the first live b
   const reread = async () => {
     for (let round = 0; round < 2; round++) {
       const n = await page.evaluate(() => window.__adopts);
-      await page.clock.fastForward(21e3); await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-      for (let i = 0; i < 40 && (await page.evaluate(() => window.__adopts)) === n; i++) { await page.clock.fastForward(1000); await w(60); }
+      await pass(page, 21e3); await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      for (let i = 0; i < 40 && (await page.evaluate(() => window.__adopts)) === n; i++) await pass(page, 1000);
     }
   };
-  const run = async (ms) => { for (let i = 0; i < ms / 100; i++) { await page.clock.fastForward(100); await w(15); } };
+  const run = (ms) => pass(page, ms);
   const words = page.locator('#card .prep[data-ready] .draft-t');
   const toEnd = async () => { await words.click(); await words.evaluate((el) => el.setSelectionRange(el.value.length, el.value.length)); };
   const unfocus = async () => { await page.evaluate(() => document.activeElement?.blur()); await w(100); };
-  const sayLine = () => page.locator('#card .prep-say').first().textContent().then((x) => x.trim()).catch(() => '');
+  const sayLine = () => page.evaluate(() => document.querySelector('#card .prep-say')?.textContent?.trim() || '');
   const draftB = page.locator('#card .prep [data-do="draft"]');
   const copyItem = async () => { await page.locator('#card .prep-more button').first().click(); await w(200); const it = page.locator('ui-menu-item[value="copyAgain"]'); return it; };
   const noSend = async () => !(await page.locator('#view [data-do="send"]').count()) && !(await page.locator('#view button', { hasText: /^\s*Send( now)?\s*$/ }).count());
@@ -293,14 +291,15 @@ check('one page through every kind of change, and the review of the first live b
   say('an edit Notion refused: Couldn’t save · Try again · Copy my edit', /^Couldn’t save your edit · Try again · Copy my edit$/.test(await sayLine()), await sayLine());
   const newer = `https://www.notion.so/${'c0de'.repeat(8)}`;
   await page.evaluate(([u, n]) => { const P = window.__notionRows[Object.keys(window.__notionRows)[1]], old = P.find((r) => r.url === u); old.State = 'Expired'; P.push({ ...old, url: n, State: 'Ready', Text: 'A newer draft, written after the venue answered.' }); }, [venue, newer]);
-  for (let i = 0; i < 61; i++) { await page.clock.fastForward(1000); await w(30); }
+  await pass(page, 61e3);
   await reread(); await onRow(t); from = await mark();
   say('a newer draft that replaced it starts clean: its own words, no Couldn’t save, and the old edit offered as Copy my edit', (await words.inputValue()) === 'A newer draft, written after the venue answered.' && /^A new draft replaced the one you were editing · Copy my edit$/.test(await sayLine()) && !(await page.locator('#card .prep-say [data-do="editAgain"]').count()), await sayLine());
   await page.locator('#card .prep-say [data-do="copyMine"]').click(); await run(500);
   say('… Copy my edit copies the words typed into the old one, and nothing is written to the newer draft', (await page.evaluate(() => navigator.clipboard.readText())) === unsaved && (await rowText(newer)) === 'A newer draft, written after the venue answered.' && !(await sent(from)).length && !/earlier draft/.test(await sayLine()));
   await setRow(newer, { State: 'Expired' }); await run(2000);
   from = await mark(); await draftB.click(); await run(1500);
-  say('Save draft pressed seconds after the draft expired in Notion: no draft, "No longer ready in Notion: nothing saved"', !(await outside(from)).length && /^This draft was replaced or closed\. Nothing saved\.$/.test(await sayLine()), await sayLine());
+  const expiredSaid = await sayLine();
+  say('Save draft pressed seconds after the draft expired in Notion: no draft, "No longer ready in Notion: nothing saved"', !(await outside(from)).length && /^This draft was replaced or closed\. Nothing saved\.$/.test(expiredSaid), expiredSaid);
   // Save draft on Slack, then Mark sent for the words saved
   t = 'Nudge Sam about the hiring brief'; url = await urlOf(t);
   const sam = await rowOfTodo(url);
@@ -310,10 +309,11 @@ check('one page through every kind of change, and the review of the first live b
   from = await mark(); await page.locator('#card .prep [data-lead]').click(); calls = await sent(from);
   say('… then Mark sent marks it sent: waiting, its draft Used', props(updateOf(calls, url)).Status === 'Waiting' && props(updateOf(calls, sam)).State === 'Used' && event(calls, url, /Marked sent to/));
   {
-    const q = await ctx.newPage(); await q.addInitScript(() => { window.__declared = { Notion: ['query-data-sources', 'notion-update-page', 'notion-create-pages', 'fetch'], Slack: ['slack_send_message_draft'] }; });
-    await q.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
-    await q.goto(`file://${here('../dist/fetch-stand-in.html')}`); await q.waitForSelector('#today-data', { state: 'attached', timeout: 15e3 }); await q.waitForTimeout(800);
-    const open = async (title) => { await work(q); const i = await q.evaluate((x) => JSON.parse(document.getElementById('today-data').textContent).items.find((y) => y.title === x)?.id, title); await q.evaluate((x) => document.querySelector(`.row-t[data-id="${CSS.escape(x)}"]`)?.click(), i); await q.waitForTimeout(600); };
+    const q = await ctx.newPage(); listen(q, 'declared');
+    await installClock(q, { time: new Date('2026-12-04T09:40:00+01:00') });
+    await q.addInitScript(() => { window.__declared = { Notion: ['query-data-sources', 'notion-update-page', 'notion-create-pages', 'fetch'], Slack: ['slack_send_message_draft'] }; });
+    await q.goto(`file://${here('../dist/fetch-stand-in.html')}`); await q.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 }); await pass(q, 800);
+    const open = async (title) => { await work(q); const i = await q.evaluate((x) => JSON.parse(document.getElementById('today-data').textContent).items.find((y) => y.title === x)?.id, title); await q.evaluate((x) => document.querySelector(`.row-t[data-id="${CSS.escape(x)}"]`)?.click(), i); await pass(q, 600); };
     await open('Book the table for the birthday dinner'); const gmail = await q.locator('#card .prep [data-do="draft"]').count();
     await open('Answer Juno about the chart colours'); const slack = await q.locator('#card .prep [data-do="draft"]').count();
     say('a draft tool the page\'s declaration does not list: Copy only there (Gmail), Save draft where it does (Slack)', gmail === 0 && slack === 1);
@@ -365,8 +365,8 @@ check('one page through every kind of change, and the review of the first live b
     p = props(updateOf(calls, url));
     say('… and the to-do keeps it: the suggested time made the owner\'s, the event\'s id and link, and an Events line that says it went from the page', p['Plan set by'] === 'Person' && /T/.test(p['date:Plan start:start']) && /^stand-in-event-\d+$/.test(p['Calendar block ID']) && /^https:\/\/calendar\.google\.com\//.test(p['Calendar block URL']) && locks(p, 'Plan') && event(calls, url, /Blocked .* in Google Calendar from the page/), JSON.stringify(p));
     say('… then it is not offered again: the way to the event instead', !(await blockB.count()) && (await inCal.count()) === 1);
-    for (let i = 0; i < 25; i++) { await page.clock.fastForward(1000); await w(40); }
-    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); for (let i = 0; i < 10; i++) { await page.clock.fastForward(1000); await w(60); }
+    await pass(page, 25e3);
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await pass(page, 10e3);
     await onRow(t);
     say('… through the reads after it too', !(await blockB.count()) && (await inCal.count()) === 1 && (await cals(from)).length === 1);
   }
@@ -529,8 +529,9 @@ check('one page through every kind of change, and the review of the first live b
 /* Block this time: Mark done cancels the hold, and undoing Done does not revive it */
 check('Block this time: Mark done cancels the hold, and its Undo does not revive it', async () => {
   const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Europe/Berlin', locale: 'en-GB' }), q = await c.newPage(); listen(q);
-  await q.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
+  await installClock(q, { time: new Date('2026-12-04T09:40:00+01:00') });
   await q.goto(`file://${here('../dist/fetch-stand-in.html')}`);
+  await q.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 });
   const row = q.locator('.row-t', { hasText: 'Decide the empty state wording' }).first();
   await row.click();
   const action = q.locator('#card [data-do=block]');
@@ -546,8 +547,9 @@ check('Block this time: Mark done cancels the hold, and its Undo does not revive
 // Keep refusal and mismatch cases on their own clock. Each press freezes a suggestion.
 check('Block this time: a refusal and a mismatched event, on a clock of their own', async () => {
   const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Europe/Berlin', locale: 'en-GB' }), q = await c.newPage(); listen(q);
-  await q.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
+  await installClock(q, { time: new Date('2026-12-04T09:40:00+01:00') });
   await q.goto(`file://${here('../dist/fetch-stand-in.html')}`);
+  await q.waitForSelector('#today-data', { state: 'attached', timeout: 60e3 });
   await q.locator('.row-t', { hasText: 'Decide the empty state wording' }).first().click();
   const action = q.locator('#card [data-do=block]');
   await q.evaluate(() => { window.__blockFail = { code: 'invalid_params' }; });
@@ -565,12 +567,13 @@ check('Block this time: a refusal and a mismatched event, on a clock of their ow
  * more of it), on a screen of its own size when one is given. */
 async function fresh({ delay = 0, seed = {}, viewport = { width: 1440, height: 900 } } = {}) {
   const c = await browser.newContext({ viewport, timezoneId: 'Europe/Berlin', locale: 'en-GB', permissions: ['clipboard-read', 'clipboard-write'] });
-  const q = await c.newPage(); listen(q);
+  const q = await c.newPage(), pageErrs = listen(q);
+  await installClock(q, { time: new Date('2026-12-04T09:40:00+01:00') });
   await q.addInitScript(([d, more]) => { window.__dbGetDelay = d; window.__dbSeed = { 'data/users/u-stand-in/today': { theme: 'dark', since: '2026-12-01T00:00:00Z', ...more } }; }, [delay, seed]);
-  await q.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') }); await q.goto(`file://${here('../dist/fetch-stand-in.html')}`);
+  await q.goto(`file://${here('../dist/fetch-stand-in.html')}`);
   for (let i = 0; i < 30 && !(await q.$('#today-data')); i++) await pass(q, 1000);
   await q.evaluate(() => { window.__adopts = 0; window.addEventListener('fetch:adopted', () => window.__adopts++); });
-  return { q, c, on: (n) => pass(q, n * 1000) };
+  return { q, c, on: (n) => pass(q, n * 1000), pageErrs };
 }
 /* finding 5: the private state read late, while the person types a snooze */
 check('finding 5: the private state read late, while the person types a snooze', async () => {
@@ -769,8 +772,8 @@ check('4. the private state slow to read: a page of its own, its document there 
   const ctx2 = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Europe/Berlin', locale: 'en-GB' });
   const p2 = await ctx2.newPage(); listen(p2);
   const KEPT = 'data/users/u-stand-in/today', FIRST = `01000001${'0'.repeat(24)}`, SECOND = `01000002${'0'.repeat(24)}`;
+  await installClock(p2, { time: new Date('2026-12-04T09:40:00+01:00') });
   await p2.addInitScript(([key, id]) => { window.__dbSeed = { [key]: { theme: 'dark', listW: 520, shut: { done: false }, seen: { [id]: '2026-12-01T10:00:00.000Z' }, since: '2026-12-01T00:00:00.000Z', extra: 'kept' } }; window.__dbGetDelay = 20e3; }, [KEPT, FIRST]);
-  await p2.clock.install({ time: new Date('2026-12-04T09:40:00+01:00') });
   await p2.goto(`file://${here('../dist/fetch-stand-in.html')}`);
   for (let i = 0; i < 30 && !(await p2.$('#today-data')); i++) await pass(p2, 1000);
   await work(p2); await pass(p2, 300);
@@ -790,7 +793,7 @@ const writesOf = (q, from) => q.evaluate((n) => window.__notionCalls.slice(n).fi
 const rowOfUrl = (q, u) => q.evaluate((u) => { const r = Object.values(window.__notionRows)[0].find((x) => x.url === u); return r && { status: r.Status, snooze: r['date:Snooze until:start'] || null, before: r['State before snooze'] || null }; }, u);
 /* 2. a control a read left behind: the redraw waits while the snooze popover or a menu is open, the data does not */
 check('2. a control a read left behind: the redraw waits while the snooze popover or a menu is open, the data does not', async () => {
-  const { q, c } = await fresh();
+  const { q, c, pageErrs } = await fresh();
   const [A, B] = (await dataOf(q)).items.filter(picks.plain);
   await rowIn(q, A.id); await q.locator('#card [data-snooze-for]').click(); await pass(q, 200);
   await q.evaluate((u) => { const r = Object.values(window.__notionRows)[0].find((x) => x.url === u); r.Status = 'Done'; r['date:Done at:start'] = new Date().toISOString(); }, A.n.url);
@@ -803,9 +806,9 @@ check('2. a control a read left behind: the redraw waits while the snooze popove
   await rowIn(q, B.id); await q.locator('#card ui-menu button').first().click(); await pass(q, 200);
   await q.evaluate((u) => { Object.values(window.__notionRows)[0].find((x) => x.url === u).__trash = true; }, B.n.url);
   await tick(q, 21e3); await readIn(q);
-  const open = await q.locator('ui-menu-item[value="state:flight"]').first().isVisible(), from2 = await q.evaluate(() => window.__notionCalls.length), e0 = errs.length;
+  const open = await q.locator('ui-menu-item[value="state:flight"]').first().isVisible(), from2 = await q.evaluate(() => window.__notionCalls.length), e0 = pageErrs.length;
   await q.locator('ui-menu-item[value="state:flight"]').first().click(); await tick(q, 3000);
-  say('… and a state chosen after a read took its to-do away changes nothing and breaks nothing: the page shows what it holds now', open && errs.length === e0 && (await writesOf(q, from2)) === 0 && (await q.locator('#card').count()) === 0 && (await q.locator(`.row-t[data-id="${B.id}"]`).count()) === 0, errs.slice(e0).join(' | '));
+  say('… and a state chosen after a read took its to-do away changes nothing and breaks nothing: the page shows what it holds now', open && pageErrs.length === e0 && (await writesOf(q, from2)) === 0 && (await q.locator('#card').count()) === 0 && (await q.locator(`.row-t[data-id="${B.id}"]`).count()) === 0, pageErrs.slice(e0).join(' | '));
   await c.close();
 });
 /** Search, typed into and one of its results chosen. */
@@ -815,19 +818,19 @@ const keptSeen = (q) => q.evaluate(() => Object.keys(window.__dbDocs.get('data/u
 const focusOn = (q) => q.evaluate(() => { const a = document.activeElement; return a && a !== document.body ? `${a.dataset.do || a.id || a.tagName}:${a.dataset.arg || ''}:${a.dataset.id || ''}:${a.closest('#card') ? 'card' : a.closest('.row') ? 'row' : ''}` : 'nothing'; });
 /* 4. Plan ahead on its earliest week, which a read then takes away */
 check('4. Plan ahead on its earliest week, which a read then takes away', async () => {
-  const { q, c } = await fresh();
+  const { q, c, pageErrs } = await fresh();
   await q.locator('.nav-i', { hasText: 'Plan ahead' }).click(); await pass(q, 150);
   const earlier = q.locator('.cal-strip [data-do="page"][data-arg="-1"]');
   let back = 0; while (!(await earlier.isDisabled()) && back < 12) { await earlier.click(); await pass(q, 80); back++; }
   const first = await q.locator('[data-menu="dates"] .range').textContent();
   await q.evaluate(() => { Object.values(window.__notionRows)[0].find((r) => r.Title === 'One from four weeks back').__trash = true; });
   await tick(q, 21e3);
-  const n = await q.evaluate(() => window.__adopts), e0 = errs.length;
+  const n = await q.evaluate(() => window.__adopts), e0 = pageErrs.length;
   await q.locator('#status [data-do="refresh"]').click(); // Fetch again reads the to-dos done before the window too
   for (let i = 0; i < 40 && (await q.evaluate(() => window.__adopts)) === n; i++) await tick(q, 1000);
   await tick(q, 1000);
   const now = (await q.locator('[data-menu="dates"] .range').count()) ? await q.locator('[data-menu="dates"] .range').textContent() : '';
-  say('review before version 8, 4: Plan ahead on an earlier week the record no longer reaches shows the earliest week it has, and nothing breaks', back > 2 && (await q.evaluate(() => window.__adopts)) > n && errs.length === e0 && !!now && now !== first && await earlier.isDisabled() && (await q.locator('.history .agod').count()) > 0, `${back} weeks back; "${first}" → "${now}"; ${errs.slice(e0).join(' | ')}`);
+  say('review before version 8, 4: Plan ahead on an earlier week the record no longer reaches shows the earliest week it has, and nothing breaks', back > 2 && (await q.evaluate(() => window.__adopts)) > n && pageErrs.length === e0 && !!now && now !== first && await earlier.isDisabled() && (await q.locator('.history .agod').count()) > 0, `${back} weeks back; "${first}" → "${now}"; ${pageErrs.slice(e0).join(' | ')}`);
   await c.close();
 });
 /* 5, 6 and 8. For agents, what counts as seen, and a snoozed to-do opened from search */
@@ -947,9 +950,9 @@ check('a read that fails while the page shows what it read before: Retry and Dis
 /* the review of b315a28 (PR 9): a message's field, its footer and the focus; each check here failed on that build */
 check('the review of b315a28 (PR 9): a message\'s field, its footer and the focus', async () => {
   const PREP = (q) => q.evaluate(() => Object.keys(window.__notionRows)[1]);
-  // check 1 as it was written, on the clock as it was then: time jumped over (each timer due fires once, not every
-  // time it would have in those seconds), and a read taken in the same way. With the time passed instead (pass), the
-  // card is drawn again under the open snooze menu before the person types.
+  // check 1 jumps in 1 s steps (fastForward) so renderFree()'s 500 ms retry timer does not catch up and redraw the card
+  // during the 100 ms wait after Escape closes the snooze menu (before the check inspects the stale field and clicks
+  // into it); with runFor(1000), renderFree() reschedules right at the boundary and fires during that 100 ms window.
   const jump = async (q, ms, read = false) => {
     const step = async () => { await q.clock.fastForward(1000); await q.waitForTimeout(30); };
     for (let i = 0; i < ms / 1000; i++) await step();
@@ -1086,6 +1089,7 @@ check('the review of b315a28 (PR 9): a message\'s field, its footer and the focu
   }
 });
 await run();
-console.log(errs.length ? `ERRORS\n${[...new Set(errs)].join('\n')}` : 'no errors logged');
+const logged = errors();
+console.log(logged.length ? `ERRORS\n${[...new Set(logged)].join('\n')}` : 'no errors logged');
 await browser.close();
-process.exit(fails() || errs.length ? 1 : 0);
+process.exit(fails() || logged.length ? 1 : 0);

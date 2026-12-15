@@ -2,6 +2,16 @@
 // the page's timers and Date run on a clock the check owns. The stand-in lags the way Notion does (host/stand-in.mjs: a
 // property change 15 to 20 s, a new row a minute) on that clock, so the page goes through every second of the lag;
 // the check only does not sit through it in real time.
+/** Installs Playwright's clock on `q` and pauses the 5-minute background poller (`setInterval` ≥ 60 s) so moving the
+ * clock never races an unrequested background read. Every shorter timer (the 1 s Block this time countdown, the 5 s
+ * hold, edit debounces, and Notion's lag) still runs on the clock in order. */
+export async function installClock(q, opts) {
+  await q.clock.install(opts);
+  await q.addInitScript(() => {
+    const orig = window.setInterval;
+    window.setInterval = (fn, ms, ...a) => (Number(ms) >= 60e3 ? 0 : orig.call(window, fn, ms, ...a));
+  });
+}
 /** `ms` of the page's time, at once: every timer due in it fires, in order (each one's promises settle before the
  * next), then a moment of real time for the browser to draw what they did. */
 export const pass = async (q, ms) => { await q.clock.runFor(ms); await q.waitForTimeout(20); };
