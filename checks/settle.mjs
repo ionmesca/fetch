@@ -10,9 +10,12 @@ const POLL = 5 * 60e3; // the record's background re-read (app/record/index.mjs,
  * on. Every other timer (the 1 s Block this time countdown, the 5 s hold, edit debounces, Notion's lag) runs on the
  * clock in order. */
 export async function installClock(q, opts = {}, { poll = false } = {}) {
-  const time = opts.time ?? Date.now();
-  // pauseAt installs the clock already paused in one step (install + pauseAt can race under load and fail with "Cannot fast-forward to the past").
-  await q.clock.pauseAt(time);
+  const raw = opts.time ?? Date.now();
+  const ms = raw instanceof Date ? raw.getTime() : typeof raw === 'string' ? Date.parse(raw) : Number(raw);
+  // Install 60 s earlier, then pauseAt(ms) on the blank page: resets any reused context clock and avoids the
+  // install->pauseAt race ("Cannot fast-forward to the past") when the host stalls under heavy concurrency.
+  await q.clock.install({ ...opts, time: ms - 60_000 });
+  await q.clock.pauseAt(ms);
   await q.addInitScript(([every, keepPoll]) => {
     if (!keepPoll) {
       const orig = window.setInterval;
