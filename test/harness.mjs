@@ -13,6 +13,8 @@ import { merge, remember } from '../app/changes.mjs';
 
 process.env.TZ = 'Europe/Berlin';
 export const ROOT = process.env.FETCH_ROOT ? resolve(process.env.FETCH_ROOT) : resolve(dirname(new URL(import.meta.url).pathname), '..');
+const sourceCache = new Map();
+const readSource = (p) => { if (!sourceCache.has(p)) sourceCache.set(p, readFile(p, 'utf8')); return sourceCache.get(p); };
 const READS = new Set(['query-data-sources', 'fetch']); // the connector's reads; every other call is a write
 const DS = ['todos', 'prepared', 'sessions', 'events', 'meetings', 'rollup'];
 export const dsOf = (key) => `collection://00000000-0000-4000-8000-00000000000${DS.indexOf(key) + 1}`;
@@ -71,7 +73,7 @@ export async function harness({ intercept, prefixed = false, unlisted = false, d
   const modules = new Map();
   async function load(p) {
     if (modules.has(p)) return modules.get(p);
-    const m = new vm.SourceTextModule(await readFile(p, 'utf8'), { context: ctx, identifier: p });
+    const m = new vm.SourceTextModule(await readSource(p), { context: ctx, identifier: p });
     modules.set(p, m); await m.link((s) => load(resolve(dirname(p), s))); return m;
   }
   const standIn = await load(resolve(ROOT, 'host/stand-in.mjs')), record = await load(resolve(ROOT, 'app/record/index.mjs'));
@@ -97,7 +99,7 @@ export async function harness({ intercept, prefixed = false, unlisted = false, d
     // a to-do added in Quick action got its Notion page: the page holds it under that id, as main.js does
     added(was, { id, url }) { if (current) current = hold(current, held().map((t) => (t.id === was ? { ...t, id, notion: url, n: { ...t.n, url }, adding: false } : t))); } };
   // every queued promise step runs before the clock moves on
-  const flush = async () => { for (let i = 0; i < 3; i++) await new Promise((r) => setImmediate(r)); };
+  const flush = () => new Promise((r) => setImmediate(r));
   async function tick(ms) {
     await flush(); const end = time + ms;
     for (let n = 0; ; n++) {

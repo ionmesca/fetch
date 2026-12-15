@@ -35,11 +35,8 @@ below change Fetch's shared repository and template for everyone.**
 
 Node 24 or later and pnpm. Run `npx playwright install chromium` once.
 
-- `pnpm check` is the gate: it runs the open-source guard (`pnpm check:open`), checks `vendor/kit/` against
-  `VENDOR.json`, rebuilds the plugin's page files (`pnpm build`), runs every unit test (`pnpm test`), builds the
-  stand-in page (`pnpm build:stand-in`), runs the browser checks (`pnpm check:browser` over the single page and the
-  split one, `index.html` with its four files), and ends with `pnpm validate` when the `claude` CLI is on PATH. Every
-  line prints `ok`, browser runs end with `no errors logged`, and it exits 0. Check `package.json` for exact commands.
+- `pnpm check:quick` is the fast loop while editing: open-source guard, kit check, and all unit tests (including save and lag checks, ~4 s), plus targeted browser smoke when any file under `app/`, `pup/`, `brand/`, `vendor/kit/`, `build/`, `host/` or `checks/` changed (~11 s; pass `-- --ui` to force it). Smoke runs desktop Work list/rail/split, calendar panel keyboard focus, dark Teams cut, 320 px Work/snooze/search and impact help, and the split build — it does not run 390, dark phone, full desktop/dark/320 walks, or `writes.mjs` (unless `writes.mjs` itself changed). Run `pnpm check` before committing. Prints failures and exact single-case rerun commands (`node checks/look.mjs --only=<words>`, `node checks/writes.mjs --only=<words>`, `node test/save-checks.mjs --only=<words>`, `node --test test/<file>.test.mjs`).
+- `pnpm check` is the gate before a commit: runs `pnpm check:open`, `pnpm build`, `pnpm test`, `pnpm build:stand-in`, `pnpm check:browser` (8 browser runs side by side: `writes.mjs`, `capture.mjs`, full `look.mjs` desktop light and dark, full `look.mjs` phone 390 light and dark, full `look.mjs` phone 320, and the split-page check), and `pnpm validate` when the `claude` CLI is on PATH. Quiet by default (~60 s on a Mac; pass `-- --shots` to write `shots/polish/`, `-- --verbose` for every `ok` line). Every step prints `ok`, browser runs end with `no errors logged`, and it exits 0. Check `package.json` for exact commands.
 - `pnpm build` runs `build/plugin.mjs`, rewriting `plugins/fetch/skills/setup/assets/fetch-page/` and `SHA256SUMS`
   together. Commit rebuilt files with the source that changed them; a change there with no source change means the
   committed build was stale.
@@ -47,7 +44,7 @@ Node 24 or later and pnpm. Run `npx playwright install chromium` once.
   under `.claude-plugin/` or `plugins/`.
 - After a clean build run `pnpm check:release` to check the staged generated files, versions, licences and hashes.
   For directory submission run `claude plugin validate ./plugins/fetch --profile directory` too.
-- Screenshots go to `shots/` (git-ignored). Look at them after any change to how the page looks.
+- Screenshots go to `shots/` (git-ignored). Pass `-- --shots` to `pnpm check` (or run standalone `node checks/look.mjs`) when you want fresh `shots/polish/` pictures to inspect. Failure screenshots save to `shots/fail/` automatically.
 
 ## Routes
 

@@ -31,12 +31,13 @@ Claude's artifact runtime and an invented Notion record (`host/`).
 | Command | What it proves |
 | --- | --- |
 | `pnpm check:open` | The open-source guard (`scripts/check-open.mjs`): no tracked file holds a real person's full name, an absolute path, or a live Notion, artifact, scheduled-task or Slack ID, nor any word in the maintainer's git-ignored `private/check-open.local.json` (licensed names, the kit's company, a handle); and `vendor/kit/` matches `VENDOR.json` (`scripts/vendor-kit.mjs --verify`) |
-| `pnpm test` | Unit tests through each module's interface: days and the clock (`test/days.test.mjs`), Progress's counts (`signals`), the trail's text helpers (`text`), the record's shape both ways (`shape`), and the save checks (`save.test.mjs` runs `test/save-checks.mjs`: every change that writes more than one row, with each write refused, hung and late) |
+| `pnpm test` | Unit tests through each module's interface: days and the clock (`test/days.test.mjs`), Progress's counts (`signals`), the trail's text helpers (`text`), the record's shape both ways (`shape`), the stand-in's lag and `LAG = 30 s` guard (`lag.test.mjs`), and the save checks (`save.test.mjs` shards `test/save-checks.mjs` in parallel: every change that writes more than one row, with each write refused, hung and late) |
+| `pnpm check:quick` | Fast loop during work (`scripts/check.mjs --quick`): `check:open`, `vendor:kit --verify`, and `pnpm test` (~4 s), plus targeted browser smoke (desktop Work list/rail/split, calendar panel keyboard focus, dark Teams cut, 320 px Work/snooze/search and impact help, and split build) when any file under `app/`, `pup/`, `brand/`, `vendor/kit/`, `build/`, `host/` or `checks/` changed (~11 s; pass `-- --ui` to force it). Quiet on pass; prints failing lines, rerun commands, and what was not run |
 | `pnpm build` | Rebuilds the page template into the plugin with `SHA256SUMS`, and stops if its config block holds anything but placeholders |
 | `pnpm build:stand-in` | `dist/fetch-stand-in.html`: the page over the stand-in, and the same page split into its five files |
-| `pnpm check:browser` | `checks/all.mjs`: these eight runs side by side under one shared page budget derived from CPU count and memory (`--jobs=N` or `FETCH_JOBS` to change it), each run's output whole when it ends. Over the stand-in page: `checks/look.mjs` at desktop width, dark, 390 and 320 px wide (clicks through every state and keeps screenshots in `shots/polish/`), and once more on the split page (`--file=../dist/fetch-stand-in/index.html`: `index.html` and its four files, the shape people get); phone screenshots light and dark (`shots/phone/`); `checks/writes.mjs` (each control's calls to Notion and the properties in them) |
+| `pnpm check:browser` | `checks/all.mjs`: eight runs side by side under one shared page budget derived from CPU count and memory (`--jobs=N` or `FETCH_JOBS` to change it): `checks/writes.mjs`, full `checks/look.mjs` at desktop width light and dark, phone 390 light and dark, and phone 320 light, plus the split-page check (`--file=../dist/fetch-stand-in/index.html --mode=split`). Quiet and `--no-shots` by default (`--shots` saves `shots/polish/`, `--verbose` prints every `ok` line; failures save a screenshot to `shots/fail/`). Standalone `checks/look.mjs` without `--mode` still runs the full suite and writes `shots/polish/` |
 | `pnpm validate` | `claude plugin validate --strict` on the marketplace and the plugin |
-| `pnpm check` | All of the above, in order; `pnpm validate` runs when the `claude` CLI is on PATH and is skipped with a line saying so otherwise. The gate before every commit |
+| `pnpm check` | All of the above, in order (`scripts/check.mjs`); `pnpm validate` runs when the `claude` CLI is on PATH and is skipped with a line saying so otherwise. The gate before every commit |
 | `pnpm check:release` | After a clean rebuild, compare generated files against the Git index, check the plugin version against the template and change history, compare shipped policies and check the four app hashes |
 
 The browser runs should finish with `no errors logged`. A fresh clone runs the generic privacy checks.
@@ -56,8 +57,8 @@ block beside the ones it belongs with (`checks/cases.mjs` runs them side by side
 `node checks/writes.mjs --only=<words of its name>` runs it alone (words no case's name holds fail the run).
 
 How long the browser runs take depends on the machine: the page budget is about one page per core. On a 10-core Mac
-they take under two minutes; on GitHub's runner for this private repository (2 vCPU, a budget of 2) they run two at a
-time and take several times longer, well inside the workflow's 30 minutes.
+they take about a minute; on GitHub's runner (2 vCPU, a budget of 2) they run two at a time in about seven minutes.
+`checks/phone-shots.mjs` stays for manual contact sheets (`node checks/phone-board.mjs`).
 
 On every pull request, GitHub runs `pnpm check` and then compares the committed page files with the fresh build it
 made (`.github/workflows/check.yml`; a difference means the committed build was stale). Not in the gate yet: the

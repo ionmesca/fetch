@@ -9,13 +9,14 @@
 // one's lines print together (checks/cases.mjs). The page's clock is Playwright's, paused, and moved on by the check
 // (`pass` in checks/settle.mjs), never by real time.
 import { chromium } from '@playwright/test';
-import { cases } from './cases.mjs';
+import { cases, isQuiet } from './cases.mjs';
 import { installClock, pass } from './settle.mjs';
 import { mkdirSync } from 'node:fs';
 const here = (p) => new URL(p, import.meta.url).pathname;
 mkdirSync(here('../shots/capture'), { recursive: true });
 const browser = await chromium.launch();
-const { say, check, run, fails, listen, errors } = cases(); // each case's lines print together (cases.mjs)
+const quiet = isQuiet();
+const { say, check, run, fails, oks, listen, errors } = cases({ quiet, rerunBase: 'node checks/capture.mjs', failShotDir: here('../shots/fail') }); // each case's lines print together (cases.mjs)
 const tick = async (q, ms) => { for (let i = 0; i < ms / 1000; i++) await pass(q, 1000); };
 /** A page of its own over a fresh stand-in, read, on a screen of the size given, in the theme given. */
 async function fresh({ viewport = { width: 1440, height: 900 }, theme = 'light', touch = false } = {}) {
@@ -302,6 +303,7 @@ check('Undo by key puts the keyboard back on the to-do', async () => {
 });
 await run();
 const logged = errors();
-console.log(logged.length ? `ERRORS\n${[...new Set(logged)].join('\n')}` : 'no errors logged');
+if (quiet && !fails() && !logged.length) console.log(`ok   capture.mjs (${oks()} checks, no errors logged)`);
+else console.log(logged.length ? `ERRORS\n${[...new Set(logged)].join('\n')}` : 'no errors logged');
 await browser.close();
 process.exit(fails() || logged.length ? 1 : 0);
