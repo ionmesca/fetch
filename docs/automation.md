@@ -29,10 +29,17 @@ It writes to the six Notion databases only. Every other source is read-only to i
 - **High is rare, Urgent rarer.** High: a deadline within two working days on your own to-do, someone blocked or
   asking twice, or an ask from a key person. Urgent: you must break off for it (a live incident, a same-day
   escalation, a deadline within four working hours).
-- **Impact by what changed for others.** Finished to-dos are rated `High`, `Medium` or `Low` by downstream effect (not
-  size or hours) and re-checked for 14 days as new evidence shows, unless `Impact` is locked. When a source read in the
-  run proves a colleague acted because of that work, it also records one `Moved:` line in `Field reasons` (headline,
-  person, date, verbatim quote and link), even if `Impact` is locked.
+- **Impact by how far the result travels.** It rates finished to-dos `High`, `Medium` or `Low` by how far the result
+  travels; hours and size do not count. Work is `High` when it was delivered and customers or the team now live with it,
+  or when it unblocked or decided something that mattered. Once the result reaches that audience, proof of delivery
+  such as a merged pull request or something published or sent is enough, with no reaction needed. Desk work, routine
+  updates that changed nothing, unlanded pieces and work closed with no outcome are not `High`, and a launch counts
+  once on the to-do that put it live. For `Medium` and `Low`, or whenever `High` is unclear, it asks who would have
+  noticed without it: nobody else is `Low`, one person or a small group such as a colleague or a small pilot is
+  `Medium`, and customers or the team as a whole is `High`. Work that changed nothing or closed with no outcome is
+  `Low`. It rates `Impact` when empty and re-checks it for 14 days on new evidence unless `Impact` is locked. When a
+  source read in the run proves a colleague acted because of that work, it also records one `Moved:` line in `Field
+  reasons` (headline, person, date, verbatim quote and link), even if `Impact` is locked.
 - **Idempotent writes.** To-dos match by `External key`, meetings by event ID, roll-ups by day, and every `Events` row
   carries a deterministic `Action ID`, so a retried run creates no duplicates.
 - **Areas by `covers`, lead person first.** It files each to-do to the area in `Settings` whose `covers` fits (`Other`
