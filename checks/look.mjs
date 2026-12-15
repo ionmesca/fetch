@@ -793,7 +793,7 @@ if (wide) {
   await r.locator('.row-t').click();
   say('a row redrawn under the pointer keeps its hover action lit (no flicker)', await page.evaluate(() => { const hot = document.querySelector('.row[data-hot] .row-acts'); return !!hot && getComputedStyle(hot).opacity === '1' && !!document.querySelector('.band[data-hot]'); }));
   await page.keyboard.press('Escape'); await w();
-  say('the navigation is the pup, Quick action, three views and the fold: no list of areas', (await page.locator('.side .nav-i').count()) === 5 && (await page.locator('.brand .sky[role="switch"]').count()) === 1);
+  say('the navigation is the pup, Quick action, three views, Settings and the fold: no list of areas', (await page.locator('.side .nav-i').count()) === 6 && (await page.locator('.brand .sky[role="switch"]').count()) === 1);
   const glyphs = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.side .views .nav-i')].map((b) => [b.dataset.arg, b.querySelector('.ico path').getAttribute('d')])));
   const onWork = await glyphs(); await page.keyboard.press('2'); await w(); const onCal = await glyphs(); await page.keyboard.press('1'); await w();
   say('the open view\'s icon is filled, the others drawn in line; every icon has its hairline', onWork.work !== onCal.work && onWork.calendar !== onCal.calendar && onWork.progress === onCal.progress && await page.evaluate(() => [...document.querySelectorAll('.side .ico path')].every((p) => p.getAttribute('stroke') === 'currentColor' && Number(p.getAttribute('stroke-width')) > 0 && p.getAttribute('stroke-linejoin') === 'round')));

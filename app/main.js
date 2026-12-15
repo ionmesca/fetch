@@ -7,7 +7,7 @@
 // behind. app/start.mjs hands it over.
 import { duration, easing, focusSoon, icon, logo, logoLabel } from '../vendor/kit/lib/page.mjs';
 import { toast as kitToast } from '../vendor/kit/components/toast/behaviour.js';
-import { DAY_END, DAY_START, addDays, busyMinutes, dayLong, dayShort, daysApart, earlierPages, fit, hm, isWorkday, keyOf as dayKey, nextWorkday, parseSnooze, span, whenText, workdayFrom } from './days.mjs';
+import { DAY_END, DAY_START, setWorkingDay, addDays, busyMinutes, dayLong, dayShort, daysApart, earlierPages, fit, hm, isWorkday, keyOf as dayKey, nextWorkday, parseSnooze, span, whenText, workdayFrom } from './days.mjs';
 import { FOCUS, IMPACT, LEVELS, shelfFit, waited } from './signals.mjs';
 import { RANGES, STATES, bundled, closedIn, marksOf, progressOf, rangeOf, startOf, unitFor } from './progress.mjs';
 import { palette, DOODLES, MOTIF_NAMES, OWN, OWN_PICTURES, OWN_TEAMS, PLAIN, THEMES, doodle, doodleAt, doodlePaper, folderSet, hash, teamKey } from './sets.mjs';
@@ -19,6 +19,8 @@ import { parseCapture, saidOf, todayIn } from './capture.mjs';
 import { GROUPS, LISTS, NAME, PRI, RS, byDay as dayOrder, dayOf as dayOfTodo, focusKey, groupsOf, inWalk, listControls, live, oldFolds, onToday as isOnToday, overdue, partOf, readyOf, scopeOf, stateOf } from './groups.mjs';
 import { PUP_ICON, MARK_DEFS, SCENE_DEFS } from '../pup/scene-defs.gen.mjs';
 import { VIA, subjectOf } from './record/send.mjs';
+import { settingsHTML } from './settings-view.mjs';
+import { hoursOf, hoursText, inverse } from './record/settings.mjs';
 /** The kit's toast, with Dismiss on every error: an error stays until it is answered, so the person can always put it away. */
 const toast = (message, options = {}) => kitToast(message, options.tone === 'error' && !options.cancel ? { ...options, cancel: { label: 'Dismiss' } } : options);
 
@@ -55,7 +57,18 @@ const keyed = () => root.hasAttribute('data-keyboard');
 document.addEventListener('keydown', () => root.setAttribute('data-keyboard', ''), true);
 document.addEventListener('pointerdown', () => root.removeAttribute('data-keyboard'), true);
 const PHONE = matchMedia('(max-width: 640px)');
-const H0 = 8;
+// The hours Plan ahead draws: from an hour before the working day starts (H0) to an hour after it ends, or to the last
+// meeting's end when later (H1, set by adopt). The working day is the owner's working hours (Settings), as the hub last
+// held them, else as the page was set up with.
+let H0 = 8;
+function workingDay() {
+  const h = hoursOf(SRC.hours?.());
+  if (h) setWorkingDay(h);
+  H0 = Math.max(0, Math.floor(DAY_START / 60) - 1);
+  lastHour();
+}
+function lastHour() { H1 = Math.max(Math.min(24, Math.ceil(DAY_END / 60) + 1), Math.ceil(Math.max(0, ...DAYS.flatMap((d) => [...d.meetings, ...(d.focus || [])].map((m) => m.e))) / 60)); }
+workingDay();
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2345,7 +2358,7 @@ function takeBall() {
 
 /* ---------- the side navigation, and the page ---------- */
 /** A view's glyph: the brand's regular weight, and its fill while the view is open. Literal names, so pack() embeds them. */
-const VIEW_ICON = { work: [icon('layer-group'), icon('layer-group-fill')], calendar: [icon('calendar-week'), icon('calendar-week-fill')], progress: [icon('chart-simple'), icon('chart-simple-fill')] };
+const VIEW_ICON = { work: [icon('layer-group'), icon('layer-group-fill')], calendar: [icon('calendar-week'), icon('calendar-week-fill')], progress: [icon('chart-simple'), icon('chart-simple-fill')], settings: [icon('gear'), icon('gear-fill')] };
 /** A view in the navigation. Shut to its icons, each says its name in a tooltip to the right. */
 function navItem(v, label, cur, n, badge = 0) {
   const tab = S.phone ? ` role="tab" id="tab-${v}" aria-controls="view" aria-selected="${cur}" tabindex="${cur ? 0 : -1}" aria-label="${esc(label)}${badge ? ', ' + num(badge) + ' fetched' : ''}"` : '';
@@ -2439,7 +2452,7 @@ function renderNav() {
   }
   $('view').removeAttribute('role');
   $('view').removeAttribute('aria-labelledby');
-  const brandHtml = sky(isDark(), ball), footHtml = navToggle();
+  const brandHtml = sky(isDark(), ball), footHtml = navItem('settings', 'Settings', cur('settings')) + navToggle();
   let brandChanged = false;
   if (!desktopNavMounted || !$('nav').querySelector('.views')) {
     $('nav').innerHTML = `<div class="brand">${brandHtml}</div>
@@ -2588,6 +2601,98 @@ ${sec('Kinds of work', `<div class="set-g">${TYPE_NAMES.map((t) => one(typeMark(
 ${sec('Tools', `<div class="set-g">${SET_TOOLS.filter((t) => tool(t)).map((t) => one(tool(t), logoLabel(t))).join('')}${one(icon('inbox'), 'Any other')}</div>`)}
 </div>`;
 }
+/* ---------- Settings: the owner's Settings on their hub (settings-view.mjs draws them; the record saves them) ----------
+   Read from the hub each time the view opens. A change is one edit (record/settings.mjs), saved through the record's
+   `settings` (hub.mjs), which reads the hub first and says saved only once the hub holds it; each group says how its
+   save stands. Every saved change has Undo in its toast: the edit that puts back what the hub held. */
+const SETTINGS_RUN = {};
+const SET = { phase: 'idle', hub: null, err: null, edit: null, bad: {}, saves: {}, open: {} };
+const GROUP_OF = (key) => (key === 'hours' ? 'you' : key.startsWith('opt:') ? 'options' : key.startsWith('rule:') ? 'rules' : key.startsWith('sources.') ? 'sources' : 'options');
+function renderSettings() {
+  return settingsHTML(SET, { icon, phone: S.phone, folder: (name, sticker) => folder(folderOf(name, sticker)), typeMark });
+}
+const redrawSettings = () => { if (S.view === 'settings') keepFocus(render); };
+/** What the hub holds now: shown, and its working hours kept for Plan ahead. */
+function takeHub(now) {
+  SET.hub = now; SET.phase = 'ready'; SET.err = null;
+  const h = hoursOf(now.data?.person?.working_hours);
+  if (h && hoursText(h) !== SRC.hours?.()) { SRC.setPref('hours', hoursText(h)); workingDay(); }
+}
+async function readSettings() {
+  if (SET.phase === 'reading') return;
+  SET.phase = SET.hub ? 'ready' : 'reading'; if (!SET.hub) redrawSettings();
+  try { takeHub(await SRC.settings.read()); }
+  catch (e) {
+    if (!SET.hub) { SET.phase = 'error'; SET.err = { title: e?.code === 'no_hub' || e?.code === 'no_settings' || e?.code === 'settings_unreadable' ? e.message : 'Notion did not give your Settings', text: e?.code === 'settings_unreadable' ? 'Open your hub in Notion and look at the Settings block, or run /fetch:setup.' : e?.code === 'no_hub' ? 'Run /fetch:update in Claude Code: it finds your hub and keeps your page in step.' : String(e?.message || 'It may be a moment.') }; }
+  }
+  redrawSettings();
+}
+/** Saves one edit to the hub, for the group it belongs to. `undo`: offered in the toast once it is saved. */
+function saveSetting(group, op, { undo = true } = {}) {
+  const before = SET.hub?.text;
+  SET.saves[group] = { phase: 'saving' }; SET.edit = null; SET.bad = {};
+  redrawSettings();
+  SRC.settings.save(op, (st) => {
+    SET.saves[group] = st;
+    if (st.now) takeHub(st.now);
+    if (st.phase === 'saved') {
+      const back = undo && before != null ? inverse(before, op) : null;
+      toast('Saved in Notion. The next run uses it.', { tone: 'success', id: `set:${group}`, ...(back ? { action: { label: 'Undo', onAction: () => saveSetting(group, back, { undo: false }) } } : {}) });
+    } else if (st.phase === 'open' || st.phase === 'moot') toast(st.phase === 'moot' ? 'Not saved: your Settings changed in Notion. Showing what it holds.' : 'Not saved in Notion. Showing what it holds.', { tone: 'error', id: `set:${group}`, ...(st.retry ? { action: { label: 'Retry', onAction: () => st.retry() } } : {}) });
+    redrawSettings();
+  });
+}
+/** The edit a form asks for, or a word on what is missing. */
+function formEdit(key) {
+  const f = document.querySelector(`[data-form="${CSS.escape(key)}"]`), v = (n) => f?.querySelector(`[data-field="${n}"]`)?.value ?? '';
+  if (key === 'hours') {
+    const h = hoursOf(`${v('start')}-${v('end')}`);
+    return h ? { kind: 'set', path: ['person', 'working_hours'], value: hoursText(h) } : { bad: 'The day has to start before it ends.' };
+  }
+  if (key.startsWith('opt:')) {
+    const k = key.slice(4);
+    if (k === 'draft_tone') return { kind: 'set', path: ['options', k], value: v('value').trim() };
+    const n = Number(v('value'));
+    return Number.isInteger(n) && n >= 0 && n <= 999 ? { kind: 'set', path: ['options', k], value: n } : { bad: 'A whole number, 0 or more.' };
+  }
+  if (key.startsWith('rule:')) {
+    const text = v('value').replace(/\s+/g, ' ').trim(), rules = (SET.hub?.data?.options?.own_rules || []).map(String), i = key === 'rule:new' ? -1 : Number(key.slice(5));
+    if (!text) return { bad: i < 0 ? 'Write the rule first.' : 'Write the rule, or remove it.' };
+    if (rules.some((r, j) => r === text && j !== i)) return { bad: 'You have this rule already.' };
+    return { kind: 'item', path: ['options', 'own_rules'], match: i < 0 ? null : rules[i], to: text };
+  }
+  return null;
+}
+Object.assign(SETTINGS_RUN, {
+  setread: () => readSettings(),
+  setedit: (a) => { SET.edit = a; SET.bad = {}; render(); focusSoon(`[data-form="${CSS.escape(a)}"] :is(input,textarea)`); },
+  setcancel: (a) => { SET.edit = null; SET.bad = {}; render(); focusSoon(`[data-do="setedit"][data-arg="${CSS.escape(a)}"]`); },
+  setsave: (a) => { const op = formEdit(a); if (!op) return; if (op.bad) { SET.bad = { [a]: op.bad }; render(); focusSoon(`[data-form="${CSS.escape(a)}"] :is(input,textarea)`); return; } saveSetting(GROUP_OF(a), op); },
+  setremove: (a) => { const rules = (SET.hub?.data?.options?.own_rules || []).map(String), r = rules[Number(a.slice(5))]; if (r == null) return; saveSetting('rules', { kind: 'item', path: ['options', 'own_rules'], match: r, to: null }); },
+  setretry: (a) => SET.saves[a]?.retry?.(),
+});
+// A source or an option turned on or off is saved as it changes; the switch shows the change at once, and what Notion
+// holds once the save is over.
+$('view').addEventListener('checkedchange', (e) => {
+  const key = e.target.closest?.('[data-set-switch]')?.dataset.setSwitch;
+  if (!key || S.view !== 'settings') return;
+  saveSetting(GROUP_OF(key), { kind: 'set', path: key.split('.'), value: !!e.detail.value });
+}, true);
+// A folded group opens or closes: the page keeps it, redraws, and gives the button focus again.
+$('view').addEventListener('openchange', (e) => {
+  const c = e.target; if (!c.matches?.('ui-collapsible[data-set-fold]')) return;
+  e.preventDefault();
+  const id = c.dataset.setFold; SET.open[id] = !!e.detail?.value;
+  queueMicrotask(() => { render(); focusSoon(`ui-collapsible[data-set-fold="${id}"] ui-collapsible-trigger button`); });
+}, true);
+// In a form, Enter saves (a new line in a rule takes Shift) and Escape puts it away.
+$('view').addEventListener('keydown', (e) => {
+  const f = e.target.closest?.('[data-form]');
+  if (!f || e.isComposing) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); SETTINGS_RUN.setcancel(f.dataset.form); }
+  else if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey) { e.preventDefault(); SETTINGS_RUN.setsave(f.dataset.form); }
+}, true);
+
 /* The kit owns filtering, keyboard selection and the dialog. Only build the full index after typing. */
 function commandItems(typed) {
   const group = (label, items) => ({ type: 'group', label, items });
@@ -2595,7 +2700,8 @@ function commandItems(typed) {
   const hints = D ? [num(open.length) + ' open', TODAY.key > D.readTo ? 'Not read yet' :
     span(DAY_END - DAY_START - busyMinutes(occupied(TODAY), DAY_START, DAY_END)) + ' free ' + (TODAY.key === D.today ? 'today' : TODAY.short),
     num(doneList().length) + ' ' + rangeNow().done] : [];
-  const views = VIEWS.map(([v, label], i) => ({ value: 'view:' + v, label, glyph: VIEW_ICON[v][+(v === S.view)], hint: hints[i], key: i + 1 }));
+  const views = [...VIEWS.map(([v, label], i) => ({ value: 'view:' + v, label, glyph: VIEW_ICON[v][+(v === S.view)], hint: hints[i], key: i + 1 })),
+    { value: 'view:settings', label: 'Settings', glyph: VIEW_ICON.settings[+(S.view === 'settings')], keywords: ['working hours', 'options', 'rules', 'sources'], hint: 'Hours, options, rules' }];
   const actions = [
     { value: 'today:', label: 'Walk through today', glyph: icon('play'), hint: today.length ? plural(today.length, 'to-do') : 'Nothing left today', disabled: !today.length },
     { value: 'refresh:', label: 'Fetch again', glyph: icon('refresh'), keywords: ['refresh'], hint: D?.run ? 'Fetched ' + D.run.time : D?.asOf },
@@ -2827,7 +2933,7 @@ function adopt(next) {
   const first = !D, hadBall = !!D && fetched().ball;
   D = next;
   DAYS = [...D.days, ...D.ahead]; TODAY = DAYS[0];
-  H1 = Math.max(19, Math.ceil(Math.max(0, ...DAYS.flatMap((d) => [...d.meetings, ...(d.focus || [])].map((m) => m.e))) / 60));
+  lastHour();
   setRange();
   PAGES_AHEAD = Math.ceil(DAYS.length / 5) - 1;
   EARLIER = earlierPages(D.today, D.closed.map((x) => x.day).sort()[0] || null); PAGES_BACK = EARLIER.length;
@@ -2860,7 +2966,7 @@ function render() {
   $('view').dataset.view = S.view;
   const previousSheet = S.phone && document.querySelector('#view .panel');
   const top = previousSheet ? previousSheet.getBoundingClientRect().top : null;
-  const html = S.view === 'walk' ? renderWalk() : S.view === 'calendar' ? renderCal() : S.view === 'progress' ? renderProgress() : S.view === 'parts' ? renderParts() : S.view === 'sets' ? renderSets() : renderWork($('view').querySelector(':scope > .listwrap > .nothing'));
+  const html = S.view === 'walk' ? renderWalk() : S.view === 'calendar' ? renderCal() : S.view === 'progress' ? renderProgress() : S.view === 'parts' ? renderParts() : S.view === 'sets' ? renderSets() : S.view === 'settings' ? renderSettings() : renderWork($('view').querySelector(':scope > .listwrap > .nothing'));
   if (html != null) $('view').innerHTML = html;
   if (!SIZES) document.querySelectorAll('#view .draft-t').forEach(fitField);
   placeTray();
@@ -3503,8 +3609,9 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && holdBlock && !S.blocking[holdBlock.snap.id]) { e.preventDefault(); e.stopImmediatePropagation(); cancelBlock(); render(); }
 }, true);
 const RUN = {
+  ...SETTINGS_RUN,
   // a view chosen from inside the key (Every part) puts the key away, so it never covers the view it opened
-  view: (a) => { peek(false); if (a === 'work') S.group = lists.work.first; if (a === 'calendar') S.poolBy = lists.pool.first; Object.assign(S, { view: a, page: 0, calDay: 0, calPool: false, area: null, chunk: null, sel: null, cur: null, fetched: false, meeting: null }); PANE = {}; if (!$('keys').hidden) showKey(false); render(); scrollTo(0, 0); $('view').scrollTop = 0; },
+  view: (a) => { peek(false); if (a === 'work') S.group = lists.work.first; if (a === 'calendar') S.poolBy = lists.pool.first; Object.assign(S, { view: a, page: 0, calDay: 0, calPool: false, area: null, chunk: null, sel: null, cur: null, fetched: false, meeting: null }); PANE = {}; if (a === 'settings') { SET.edit = null; readSettings(); } if (!$('keys').hidden) showKey(false); render(); scrollTo(0, 0); $('view').scrollTop = 0; },
   page: (a) => RUN.week(a === '0' ? 0 : S.page + Number(a)),
   // a phone's Calendar: a day of the date picker comes into view; No time yet takes the days' place, pressed again gives it back
   meeting: toggleMeeting, readprep: markPrep,
@@ -3919,7 +4026,7 @@ SRC.start({
   redraw: () => renderFree(),
   status: (s) => { if (s?.kind === 'note' || s?.kind === 'ok') { if (D) say(s); return; } S.status = s; if (!D) render(); else if (s?.kind === 'error') say(s); asOf(); },
   // preferences read late: the theme at once; the redraw they need waits while the person types or chooses
-  prefs: () => { readLists(); readToday(); Object.assign(S.shut, SRC.pref('shut') || {}); if (D) Object.assign(S.shut, oldFolds(S.shut, DB.items)); keptTheme(); keptRange(); lateWin(); if (SRC.pref('navShut') != null) S.navShut = SRC.pref('navShut') !== false; const w = Number(SRC.pref('listW')); if (w > 0) S.listW = w; if (D) renderFree(); },
+  prefs: () => { workingDay(); readLists(); readToday(); Object.assign(S.shut, SRC.pref('shut') || {}); if (D) Object.assign(S.shut, oldFolds(S.shut, DB.items)); keptTheme(); keptRange(); lateWin(); if (SRC.pref('navShut') != null) S.navShut = SRC.pref('navShut') !== false; const w = Number(SRC.pref('listW')); if (w > 0) S.listW = w; if (D) renderFree(); },
   // a to-do added in Quick action got its Notion page: from now on it is held under that id
   added: (was, { id, url }) => { changes.swap(was, (t) => ({ ...t, id, notion: url, n: { ...t.n, url }, adding: false })); if (S.cur === was) S.cur = id; if (S.sel === was) S.sel = id; renderFree(); },
   // the data is taken down (the last visit's copy, when Notion's door turns out closed): the page says why, as before a first read

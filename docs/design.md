@@ -159,7 +159,7 @@ aside for the detail, then the grid does too at 1,100 px and below. Closing rest
 
 Plan ahead draws meetings grey and the person's focus blocks (`Meetings.Kind = Focus`: focus-time events and events they
 made alone) in a calm teal beside the to-dos that share their time. A focus block is never a meeting: it frees the day
-for Track progress's focused days and takes suggested slots. Each day shows its planned count. The bar shows the share of 9:00 to 18:00 taken by meetings.
+for Track progress's focused days and takes suggested slots. Each day shows its planned count. The bar shows the share of the working day (the owner's working hours in Settings) taken by meetings. The hours drawn run from an hour before the working day to an hour after it, or to the last meeting's end.
 Hover or tap for minutes and the planned count. An unread day says Not read yet. Every earlier Done row opens,
 with a read-only summary when the full to-do has left the two-week window. A day with many meetings at the
 same time can grow wider, with sideways scrolling inside Plan ahead.
@@ -180,7 +180,7 @@ on the same entry put it away, and focus goes back to the entry pressed.
 
 Press Plan or the time beside the estimate in Work, Plan ahead or a walk. One draft opens under that row
 on desktop and from the foot on a phone. The arrows move through fifteen working days, five at a time.
-Each day shows time free between 9:00 and 18:00 after meetings and other confirmed plans, counting overlaps once.
+Each day shows time free within the working hours after meetings and other confirmed plans, counting overlaps once.
 Unread dates say so. Focus time remains available.
 
 Start lists quarter hours that hold the selected length. Today begins at least five minutes from now.
@@ -279,6 +279,27 @@ since; rules marked *designed* are not built.
 | 11 | Nothing prepared | Focus suggests where to start from the remaining open work | Built |
 | 12 | The person disagrees with the agent | Every value the agent set is editable and shows its reason. The record keeps who set it; the agent never overwrites the person's value | Built through person locks ([adr/0006](adr/0006-person-locks-decide-owner-against-automation.md)); reasons shown in part |
 | 13 | A write fails | The page reads what Notion holds, shows it, says the change is not finished and offers Retry ([adr/0010](adr/0010-the-page-saves-by-reading-first.md)) | Built (replaced the first design, which showed both values) |
+
+## Settings
+
+From the sidebar's foot (a gear above the sidebar toggle) and ⌘K's Go to; on a phone, from search. The owner's
+`Settings`, read from the hub each time the view opens (adr/0019), on one calm card:
+
+- **You:** working hours, the only field to change (Change, two times, Save); name, role, email and time zone shown.
+  Time zone is the page's own too, so `/fetch:setup` changes it.
+- **Sources:** a switch for each tool in `Settings`, with what it reads. A tool not set up yet cannot be turned on
+  and says to run `/fetch:setup`; other tools say Always read.
+- **Options:** switches for drafts and own work, a value with Change for tone, nudge, meeting prep and open to-do target.
+- **Your rules:** the owner's `own_rules`, each with Change (and Remove in its form), and Add a rule.
+- Folded, each with one line on who keeps it: Areas, Kinds of work, Projects, Key people ("Fetch keeps this up to
+  date") and Schedule and version ("Lives in your scheduled task; /fetch:update changes it"). Nothing in them changes
+  here: the more Fetch keeps itself, the less the owner sets up.
+
+A switch saves as it moves; a form saves on Save or Enter (Shift+Enter for a new line in a rule), Escape puts it away.
+Each save follows Notion is the truth: the group says Saving, then Saved in Notion. The next run uses it, only once
+the hub holds it, with Undo in the toast; a write refused or unanswered says Not saved with what the hub holds and
+Retry. A change the owner made in Notion meanwhile is kept; an edit that no longer fits (a rule removed there) says so.
+If the hub or its block cannot be read, the card says why and offers Try again. Open in Notion opens the hub.
 
 ## The phone
 

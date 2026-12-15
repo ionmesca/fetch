@@ -162,6 +162,8 @@ Execute Steps 1 through 7 in order.
 
 ### Step 1 — Load the active window from Notion
 
+First `fetch` `hub_page_url` and read the YAML block under its `Settings` heading: the person changes Settings there. If it parses, use it as **Settings** for this run, taking any group it lacks, `notion`, `setup` and `person.timezone` from the copy above. If the link is empty, the page cannot be fetched or the block does not parse, use the copy above and add `settings (hub not read, task copy used)` to Step 7's errors, counted like a source's.
+
 Query the databases in **Settings** with `query-data-sources` (SQL mode where supported), one query per database, because Notion plans below Business share a workspace SQL limit. Skip `Meetings` when no calendar source is enabled, and `Sessions` when there are no open to-dos.
 
 1. From `Events`, read the newest row with `Kind = Automation run` (by Notion's `createdTime`, else `When`) and set `since` to the earlier of its `createdTime` and `When` (or whichever is present), minus 15 minutes. If none exists, set `since` to `now - first_run_lookback_hours`.

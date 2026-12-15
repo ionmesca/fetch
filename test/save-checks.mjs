@@ -1162,6 +1162,49 @@ for (const mode of ['fail', 'hang', 'late']) {
   ok('Adding a to-do: the added to-do takes a change at once, once Notion made it (marked done, under its own id)', !!id && id !== t.id && addedRows(h)[0]?.Status === 'Done' && addedRows(h).length === 1, `${t.id} → ${id}; ${addedRows(h).map((r) => r.Status)}`);
 }
 
+/* ---------- the hub's Settings (app/record/hub.mjs): read, and one edit saved against each failure ---------- */
+{
+  const said = (out) => (s) => out.push(s);
+  const nudge = (v) => ({ kind: 'set', path: ['options', 'nudge_after_working_days'], value: v });
+  const count = (md, str) => md.split(str).length - 1;
+  // a page set up before its config kept the hub's link finds the hub above the to-dos' database
+  const old = await harness();
+  let got; old.src.settings.read().then((r) => { got = r; }, (e) => { got = e; }); await old.tick(5e3);
+  ok('Settings, no hub link in the config: the hub is found above the to-dos’ database and read', got?.data?.person?.name === 'Robin Example', got?.message);
+  // a clean save: one update_content, "saved" only once the hub shows it (the stand-in's hub lag)
+  const h = await harness({ hub: true });
+  h.win.__notionHubLag = 6e3;
+  let out = []; h.src.settings.save(nudge(3), said(out)); await h.tick(3e3);
+  ok('Settings, clean: not saved before the hub shows it', !out.some((s) => s.phase === 'saved'), JSON.stringify(out.map((s) => s.phase)));
+  await h.tick(30e3);
+  const writes = h.calls().filter((c) => c.tool === 'notion-update-page');
+  ok('Settings, clean: one exact text edit, then saved once the hub shows it', out.at(-1)?.phase === 'saved' && writes.length === 1 && writes[0].input.command === 'update_content' && /nudge_after_working_days: 3/.test(h.win.__notionHub.md), JSON.stringify(out.map((s) => s.phase)));
+  // the edit is worked out on what the hub holds: a change the owner made in Notion meanwhile is kept
+  h.win.__notionHub.md = h.win.__notionHub.md.replace('draft_tone: "short, direct, friendly"', 'draft_tone: "warm"');
+  out = []; h.src.settings.save(nudge(4), said(out)); await h.tick(60e3);
+  ok('Settings: an edit made in Notion meanwhile is kept, the page’s edit made over it', out.at(-1)?.phase === 'saved' && /draft_tone: "warm"/.test(h.win.__notionHub.md) && /nudge_after_working_days: 4/.test(h.win.__notionHub.md));
+  // a rule gone from the hub meanwhile: the page's change to it is moot, and nothing is written
+  const rule = 'Asks in #faq-crew start as Maybe unless they name Robin.';
+  h.win.__notionHub.md = h.win.__notionHub.md.replace(`    - "${rule}"\n`, ''); await h.tick(10e3); // made a while ago: the hub shows it
+  const before = h.calls().length;
+  out = []; h.src.settings.save({ kind: 'item', path: ['options', 'own_rules'], match: rule, to: 'Changed.' }, said(out)); await h.tick(60e3);
+  ok('Settings: a change to a rule removed in Notion meanwhile is moot, and writes nothing', out.at(-1)?.phase === 'moot' && h.calls().length === before, JSON.stringify(out.map((s) => s.phase)));
+  // each failure of the one write: refused, hung (never answers, never lands), late (lands, never answers)
+  for (const mode of ['fail', 'hang', 'late']) {
+    const f = await harness({ hub: true });
+    f.arm((w, tool) => (tool === 'notion-update-page' && w === 1 ? mode : undefined));
+    out = []; f.src.settings.save(nudge(5), said(out)); await f.tick(5 * MIN);
+    const last = out.at(-1), md = () => f.win.__notionHub.md;
+    if (mode === 'late') {
+      ok(`Settings, write late: checked, then saved once the hub shows it`, out.some((s) => s.phase === 'checking') && last?.phase === 'saved' && last.late && count(md(), 'nudge_after_working_days: 5') === 1, JSON.stringify(out.map((s) => s.phase)));
+      continue;
+    }
+    ok(`Settings, write ${mode === 'fail' ? 'refused' : 'hung'}: not saved, told so with what the hub holds, and a Retry`, last?.phase === 'open' && typeof last.retry === 'function' && last.now?.data?.options?.nudge_after_working_days === 2 && !/nudge_after_working_days: 5/.test(md()), JSON.stringify(out.map((s) => s.phase)));
+    f.disarm(); last.retry(); await f.tick(2 * MIN);
+    ok(`Settings, write ${mode === 'fail' ? 'refused' : 'hung'}: Retry reads, writes, and says saved with the edit there once`, out.at(-1)?.phase === 'saved' && count(md(), 'nudge_after_working_days: 5') === 1, JSON.stringify(out.map((s) => s.phase)));
+  }
+}
+
 /* ---------- part 3: every change that writes more than one row, against each failure ---------- */
 const rows = [];
 for (const a of ACTIONS) {

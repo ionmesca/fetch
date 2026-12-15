@@ -17,6 +17,7 @@ const lookSlots = Math.min(budget, budget >= 12 ? 2 : 1);
 const RUNS = [
   { args: ['writes.mjs'], slots: writeSlots, passJobs: true },
   { args: ['look.mjs'], slots: lookSlots, passJobs: true },
+  { args: ['settings.mjs'], slots: 1, passJobs: true },
   { args: ['look.mjs', '--dark'], slots: lookSlots, passJobs: true },
   { args: ['look.mjs', '--file=../dist/fetch-stand-in/index.html'], slots: lookSlots, passJobs: true },
   { args: ['look.mjs', '--width=390'], slots: lookSlots, passJobs: true },

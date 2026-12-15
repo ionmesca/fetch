@@ -13,6 +13,7 @@
 //   whenText(when, today)             { day, min } said back: "today, 18:00", "Mon 7 Dec, 9:00"
 //   busyMinutes(blocks, from, to)     how much of a stretch meetings take, overlaps counted once
 //   earlierPages(today, first)        the Calendar's pages before today, back to the record's first day
+//   DAY_START, DAY_END, setWorkingDay(h) the working day in minutes, from Settings' working hours (9:00 to 18:00 until set)
 //
 // (Two modules until now: the clock came from the earlier today-redesign trial, the reckoning was the page's own. Their
 // two addDays gave the same day for every key; the one kept counts in UTC. hm is the reckoning's "9:05".)
@@ -95,7 +96,11 @@ export function earlierPages(today, first) {
   return pages;
 }
 
-export const DAY_START = 9 * 60, DAY_END = 18 * 60;
+/** The working day, in minutes: 9:00 to 18:00 until the owner's working hours are known (setWorkingDay). Live
+ * bindings: every module that imports them reads the hours set last. */
+export let DAY_START = 9 * 60, DAY_END = 18 * 60;
+/** Sets the working day from Settings' working hours ({ start, end } in minutes); anything else leaves it as it is. */
+export function setWorkingDay(h) { if (h && h.start >= 0 && h.end > h.start && h.end <= 24 * 60) { DAY_START = h.start; DAY_END = h.end; } }
 /**
  * Suggested slots. `todos` are [{ id, len }] in the order they should happen; `meetings` and any slot already set are
  * [{ s, e }] in minutes. Each to-do takes the first free stretch from `from` on, on a quarter-hour grid, never over a
