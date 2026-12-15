@@ -536,7 +536,9 @@ ui-popover-content.options:is([data-options=dates],[data-options=ranges]){inline
 .pick.impact-help{justify-content:center;inline-size:var(--ls-space-xl);padding:0}
 .impact-help span{display:grid;place-items:center;inline-size:var(--ls-leading-s);block-size:var(--ls-leading-s);border:var(--ls-border-m) solid currentColor;border-radius:var(--ls-radius-full);color:var(--ls-neutral-8);font-size:var(--ls-text-xs);font-weight:var(--ls-weight-heavy)}
 ui-popover-content.options[data-options="impact"]{padding:var(--ls-space-m);gap:var(--ls-space-s);inline-size:min(calc(7 * var(--ls-space-xxl)),100vw - var(--ls-space-m))}
-.impact-row{display:grid;grid-template-columns:auto 8ch minmax(0,1fr);gap:var(--ls-space-s);align-items:start}
+/* Each meaning takes two lines at most, on a 320 px phone too: the name's column is as wide as the longest name
+   (Medium), and the columns stand a mark's gap apart. */
+.impact-row{display:grid;grid-template-columns:auto 6ch minmax(0,1fr);gap:var(--ls-space-xs);align-items:start}
 .impact-row :is(b,span:last-child){padding-block-start:calc((var(--ls-space-l) - var(--ls-leading-s)) / 2)}
 .options p{margin:0;color:var(--ls-neutral-9)}
 @media (min-width:641px) and (max-width:900px){
@@ -1692,6 +1694,30 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 /* a folder on Track progress's shelf and in its lists: a sticker like the others, its own ink, lifted */
 .art-f{display:inline-grid;place-items:center;flex:none;inline-size:1em;block-size:1em;line-height:0;vertical-align:-.15em;filter:var(--lift)}
 .art-f .folder{inline-size:100%;block-size:100%}
+/* A team's colour cut (an edition brings teams: sets.mjs, folderSet; the open edition has none, and draws none of
+   this). Beside words it is the drawing alone in a box (main.js, cutMark): in the heading of a group of Work by Team
+   the box a person's face takes there; after an area's name at the head of its panel and before it in a claim of
+   Track progress, the height of the name's capitals and a little more, so it reads as part of the line and never as
+   a second folder. A cut is drawn in a dark line, which a dark page swallows: there a thin line of the page's ink goes
+   round it. It is no picture to save or drag away: a long press on a phone brings no menu for it. */
+.cut-m{--cut-key:none;flex:none;display:inline-grid;place-items:center;inline-size:var(--art,var(--ls-leading-s));block-size:var(--art,var(--ls-leading-s));line-height:0;-webkit-touch-callout:none}
+.cut-m>img{display:block;inline-size:100%;block-size:100%;filter:var(--cut-key)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cut-m{--cut-key:drop-shadow(0 0 .5px var(--ls-neutral-10)) drop-shadow(0 0 .5px var(--ls-neutral-10)) drop-shadow(0 0 .5px var(--ls-neutral-10))}}
+:root[data-theme="dark"] .cut-m{--cut-key:drop-shadow(0 0 .5px var(--ls-neutral-10)) drop-shadow(0 0 .5px var(--ls-neutral-10)) drop-shadow(0 0 .5px var(--ls-neutral-10))}
+.bh-fold>.cut-m{--art:calc(var(--ls-leading-s) + var(--ls-space-xxs))}
+.stats-m>.cut-m{--art:100%}
+.op-h>.cut-m{--art:1.15em}
+.claim .cut-m{--art:.82em;display:inline-grid;vertical-align:-.08em;margin-inline-end:.16em}
+.cut-keep{white-space:nowrap}
+/* On a folder the cut is part of the drawing (sets.mjs, folder and jacket: a square 21 wide at 9.5, 10 of the 40
+   drawing, a little high, so the faces at a big folder's foot cover little of it). Only the folders at the top of
+   Track progress wear it, by their place (main.js, pocket). Faces stand over the lowest 16 px of such a folder however
+   small it is, so on one laid out under 48 px wide (a phone's row in a heavy fortnight: 37 px) the cut is the square
+   16 wide at 12, 9.6: smaller, its top at the top of the folder's body. If the faces' size or overlap changes, these
+   numbers follow. No light line here: a folder's paper is light on both themes. Only a folder that wears a cut
+   measures itself, so a page with no teams lays out as it always has. */
+.pk-f>.art-f:has(.cut){container:fold/inline-size}
+@container fold (width < 48px){.pk-f .folder>.cut{transform:translate(12px,9.6px) scale(.7619) translate(-9.5px,-10px)}}
 .slot>.art-f{rotate:-5deg}
 .slot .type-m{--art:100%;inline-size:100%;block-size:100%}
 .slot .type-m .ico{--k-icon:var(--ls-leading-s)}

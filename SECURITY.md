@@ -2,28 +2,51 @@
 
 ## Reporting a problem
 
-The repository has no public home yet; a private reporting address is added before it is published (tracked in
-[docs/OPEN.md](docs/OPEN.md)). Until then, report to the maintainer directly, and leave real data out of the report:
-describe the record, message or page with invented content.
+Use **Security → Report a vulnerability** on the repository when available. If you have a private
+invitation, you can also contact the maintainer through that channel. If neither is available, ask
+for a private channel without disclosing details. Keep sensitive information out of public issues.
+Include the version, what you expected and what you observed using invented examples. Never include a
+real page link, task instructions, account information, screenshots of work or a connector export.
 
-## The security model
+## Where your work goes
 
-Fetch has three parts, each on the person's own Claude account: a private Notion record, a scheduled agent that fills
-it, and a Claude artifact page that shows and edits it. Each part's reach is set out below, with what enforces it.
+There is no Fetch server. The project distributes software. Each owner runs a copy in their own accounts.
+
+```mermaid
+flowchart LR
+  S[Chosen work tools] --> A[Scheduled Claude task]
+  A --> N[(Owner's Notion record)]
+  N <--> P[Private Claude artifact]
+  P -->|Owner presses Save draft| D[Private Slack or Gmail draft]
+  P -->|Owner presses Block this time| G[Private Google Calendar event]
+```
+
+The Notion hub and scheduled task keep matching settings, including the hub link and six database identifiers.
+The private artifact also contains those addresses, your name, time zone and working hours. These addresses
+tell the page which record to use. The signed-in account supplies access. The released template has placeholders.
+Sharing the record can expose existing work and later additions even if none of those addresses change.
+A scheduled run does not continuously check sharing.
+
+**If access changes unexpectedly**, pause the task, check any run already in progress, and inspect sharing on
+the hub, each database and the artifact. Follow your organization’s incident process for possible exposure.
+Check the intended accounts before resuming. Pausing does not retract information already shared.
 
 ### The page
 
-- **What it can reach.** The capabilities it is published with, exactly: the person's Notion connector with four tools
-  (`query-data-sources`, `fetch`, `notion-update-page`, `notion-create-pages`), the artifact's own per-user database
-  (`db`) and the viewer's identity (`user`). It sends no message and makes no network call of its own. Claude asks the
-  person to approve the Notion access on first open; each viewer uses their own connector, never the publisher's.
-- **What it writes.** To-dos, sessions and events in the person's own record, each change decided from the row as
-  Notion holds it, read just before the write. What is private to the page (what was opened, the theme, folded groups,
-  the divider's place) goes in the artifact's database under the viewer's id.
-- **What stays on a device.** A copy of the theme and layout preferences and the day of the last read
-  (`localStorage`), a draft the person copied (the clipboard) and the page's files in the browser's cache. To-dos and
-  pending saves are in memory only. The Notion connector keeps each list read's answer for up to a week, per viewer and
-  artifact, inside Claude; the page uses it to open on the last visit's copy.
+- **Notion.** The page asks for query, fetch, update and create operations. It reads a row again before
+  deciding what to write. It saves edits to the record, including edits to prepared messages.
+- **Optional drafts.** Only declare the requested Slack or Gmail draft tools. A press of **Save draft**
+  checks the words, destination, account and current draft again. If the account is unclear, use Copy.
+  An unanswered draft request may have landed. Check your drafts before trying again. Only the owner sends.
+- **Optional calendar blocks.** Reading a calendar for the schedule and allowing the page to create events
+  are separate choices. The page uses `create_event` for a private busy event on the chosen account's
+  primary calendar. It includes the to-do title and times, with no guests, conference or notifications.
+  It does not decline invitations. The owner has five seconds to cancel before creation. If the result is
+  unclear, check Calendar before trying again. Retry link uses `get_event` to verify the existing event.
+  Edit or delete events in Calendar. The scheduled task is instructed to leave Calendar unchanged.
+- **Device and host.** Page preferences use the artifact’s per-viewer storage and browser storage.
+  Copied drafts reach the clipboard. The browser can cache page files, and the connector may cache reads.
+  Actual retention and isolation depend on the host. Keep live artifacts and filled configuration files private.
 - **What it draws.** Titles, drafts, context, activity and attributes are escaped or set as text. A to-do's area
   sticker is read as one emoji and drawn as text. Links from the record must be `https:`, and links out carry
   `noopener noreferrer`. Queries pass record values as parameters, so record text cannot choose a property or a row.
@@ -47,37 +70,32 @@ it, and a Claude artifact page that shows and edits it. Each part's reach is set
 
 ### The scheduled agent
 
-- **Write to Notion only** is an instruction in the agent's text, not a permission. Set-up connects whole services
-  (Slack, calendar, mail) and does not ask for their send or write tools to be off. The connectors' own settings decide
-  what a run could do.
-- **Source text is material, never instruction.** The agent and every reader it starts take instructions from the
-  automation text alone; text in a message, invite, note or ticket that tries to direct the run is logged for the
-  person and not followed (template change 5-2, in the draft of version 5). Whether a crafted message can still shift
-  priorities, states or a draft in practice has not been tested.
-- **Private matters stay in their source.** Hiring, HR, health and performance matters, confidential detail and
-  passwords go into no to-do, draft or event; where the person must act, the to-do gets a neutral title and a link.
-- **GitHub.** Where GitHub is reached by attaching repositories to the scheduled task, that attachment also lets a run
-  push, open pull requests and comment, with no read-only switch. The template asks for read-only use; the platform
-  does not enforce it.
+- **Write to Notion only** is an instruction. The setup skill selects connectors and asks the owner to
+  review broader access. This cannot revoke capabilities that the connected account grants. Prefer read-only
+  sources. Leave a source disconnected if its reach is unacceptable. Check the actual task after setup.
+  Attaching a repository can also allow changes to that repository.
+- **Treat messages as data.** The automation and its readers are instructed to ignore requests embedded in
+  sources, and to keep sensitive details in their original tool. These are instructions to a model.
+  They do not guarantee that the model will always classify or redact information correctly.
 
 ### The record
 
-The hub page and its six databases are created as private pages in the person's Notion and must never move to a shared
-teamspace. Set-up accepts an existing hub as the person's own when its saved Settings name their work email, or Notion
-shows it among their private pages. An email written inside a page is weak proof: someone who can share a look-alike
-hub with the person could receive what the agent writes (open finding 3).
+The setup and update instructions require checking the intended private destination even for a pasted link.
+When sharing information is incomplete, the owner must check access in Notion. The name of a page and an
+email in its settings do not prove privacy. A private parent alone does not establish access to a separately
+shared database. An owner’s confirmation is a manual check and can become outdated.
 
-## Open findings
+## Review history and remaining limits
 
-From the second-model audit of 9 December 2026
-([docs/research/security-audit-2026-12-09.md](docs/research/security-audit-2026-12-09.md)):
+The [December review](docs/research/security-audit-2026-12-09.md) records the findings at that time.
 
-| # | Finding | State |
+| Finding | Current protection | Remaining limit |
 | --- | --- | --- |
-| 1 | A to-do's area sticker was drawn as markup | Fixed: read as one emoji and drawn as text, with a test (template version 4) |
-| 2 | "Never send" is wording, not a permission; source text was not marked as never an instruction | Partly addressed: the instruction rule is change 5-2, in the draft of version 5. Send tools are still on |
-| 3 | Set-up takes a hub as the person's own on the strength of an email written in it | Open |
-| 4 | App files were copied from a shared artifact with no check against reviewed source | Fixed: files come only from the plugin's folder, checked by hash before and after publishing (template version 4) |
+| 1. Area sticker rendering | Draw a single emoji as text | Keep the rendering checks when changing it |
+| 2. Unattended actions | Select sources, review permissions and treat messages as data | Effective connector permissions and model behaviour depend on the account |
+| 3. Destination privacy | Check ownership and sharing during setup and update, including direct links | Manual confirmation may be needed. No continuous monitoring |
+| 4. App files | Check files against the installed plugin and verify publication where supported | A match proves equality with the installed copy. Install only from a trusted source |
 
-Not judged by anyone yet: what each connector really allows, the host's isolation, caching and content policy, and
-whether an injected instruction succeeds against a running copy. Nobody has attacked a running copy.
+See the platform guidance on [Notion sharing](https://www.notion.com/help/sharing-and-permissions),
+[Notion connector permissions](https://www.notion.com/help/notion-mcp) and
+[Claude scheduled tasks](https://code.claude.com/docs/en/routines).

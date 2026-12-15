@@ -10,7 +10,7 @@ import { toast as kitToast } from '../vendor/kit/components/toast/behaviour.js';
 import { DAY_END, DAY_START, addDays, busyMinutes, dayLong, dayShort, daysApart, earlierPages, fit, hm, isWorkday, keyOf as dayKey, nextWorkday, parseSnooze, span, whenText, workdayFrom } from './days.mjs';
 import { FOCUS, IMPACT, LEVELS, shelfFit, waited } from './signals.mjs';
 import { RANGES, STATES, bundled, closedIn, marksOf, progressOf, rangeOf, startOf, unitFor } from './progress.mjs';
-import { palette, DOODLES, MOTIF_NAMES, OWN, OWN_PICTURES, PLAIN, THEMES, doodle, doodleAt, doodlePaper, folder, folderOf, hash, jacket, pairOf } from './sets.mjs';
+import { palette, DOODLES, MOTIF_NAMES, OWN, OWN_PICTURES, OWN_TEAMS, PLAIN, THEMES, doodle, doodleAt, doodlePaper, folderSet, hash, teamKey } from './sets.mjs';
 import { playPup } from './play.mjs';
 import { fetchedOf, isOpeningDay, lookOf, nothingFetched, toolsOf } from './fetched.mjs';
 import * as edit from './changes.mjs';
@@ -22,9 +22,13 @@ import { VIA, subjectOf } from './record/send.mjs';
 /** The kit's toast, with Dismiss on every error: an error stays until it is answered, so the person can always put it away. */
 const toast = (message, options = {}) => kitToast(message, options.tone === 'error' && !options.cancel ? { ...options, cancel: { label: 'Dismiss' } } : options);
 
-/** The page, started on `SRC`, the source (app/record/index.mjs). Called once. (The body is not indented: it holds
- * template literals that span lines, whose text indenting would change.) */
-export function startPage(SRC) {
+/** The page, started on `SRC`, the source (app/record/index.mjs). Called once. `teams`: the teams its edition brings
+ * (sets.mjs, folderSet: this build's unless the caller brings others, as the stand-in does its made-up ones); with
+ * none the page has no Team grouping and every folder is as it was. (The body is not indented: it holds template
+ * literals that span lines, whose text indenting would change.) */
+export function startPage(SRC, { teams = OWN_TEAMS } = {}) {
+// This page's folders: the build's pictures, and the teams it was started with.
+const { folderOf, folder, jacket, pairOf, cutOf, teams: TEAMS } = folderSet(OWN_PICTURES, teams);
 // The phone uses the medium weight only once rows arrive. Decode remaining embedded faces after first paint.
 requestAnimationFrame(() => setTimeout(() => { for (const face of document.fonts) face.load().catch(() => {}); }, 0));
 // D is the data as last read; DB the to-dos as they stand now, changed only through createChanges. Both are replaced
@@ -61,9 +65,18 @@ const num = (n) => NUM.format(n);
 const plural = (n, one, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`;
 /** A sticker: an emoji that stands for a kind of thing. Never a state: the box is. */
 const emo = (e) => (e ? `<span class="emo" aria-hidden="true">${esc(e)}</span>` : '');
-/** An area's folder (sets.mjs, folderOf): the picture its record sticker names, else a word in its name, else the
- * plain folder or a stable pick among the neutral pictures. "No area" has none. */
-const folderNo = (a) => folderOf(a, D.areas?.[a]);
+/** An area's folder (sets.mjs, folderOf): its team's folder picture where the edition brings that team, else the
+ * picture its record sticker names, else a word in its name, else the plain folder or a stable pick among the neutral
+ * pictures. "No area" has none. */
+const folderNo = (a) => folderOf(a, D.areas?.[a], D.teams?.[a]);
+/** A team's colour cut beside words: the drawing alone, in a box of its own (page.css, .cut-m). Beside the team's own
+ * name it is decoration; `said`: the words beside it name something else (an area of the team), so the drawing says
+ * the team. '' for no team and for one the edition did not bring. */
+const cutMark = (team, said = false) => { const c = cutOf(team); return c ? `<span class="cut-m"${said ? '' : ' aria-hidden="true"'}><img src="${c}" alt="${said ? `${esc(team)} team` : ''}" draggable="false"></span>` : ''; };
+/** An area's team, as the record names it (shape.mjs: read for the area whole); and its team's cut beside the area's
+ * name, which says the team unless the area is named as it. */
+const teamOf = (a) => (a && D.teams?.[a]) || '';
+const areaCut = (a) => cutMark(teamOf(a), teamKey(teamOf(a)) !== teamKey(a));
 const areaMark = (a) => (a && !/^No /.test(a) ? `<span class="area-m" aria-hidden="true">${folder(folderNo(a))}</span>` : '');
 /** A kind of work as its icon; a kind the page does not know keeps the tag. Each name written out, so the build packs it. */
 const TYPES = { 'deep work': () => icon('headphones'), review: () => icon('eye'), decision: () => icon('diamond'), communication: () => icon('chat-text'), 'meeting prep': () => icon('clipboard-text'), planning: () => icon('flag'), 'planning & team': () => icon('flag'), admin: () => icon('archive'), automation: () => icon('lightning'), design: () => icon('pen-nib'), 'brand & web': () => icon('globe') };
@@ -1136,7 +1149,7 @@ const byDay = (a, b) => dayOrder(D.today, slotOf, PICK)(a, b);
 const lists = {};
 function readLists() {
   for (const which of Object.keys(LISTS)) {
-    const { pills, first } = lists[which] = listControls(which, SRC.pref(which + 'List'));
+    const { pills, first } = lists[which] = listControls(which, SRC.pref(which + 'List'), { team: TEAMS > 0 });
     const field = which === 'work' ? 'group' : 'poolBy';
     if (!S[field + 'Chosen'] || !pills.includes(S[field])) S[field] = first;
   }
@@ -1390,12 +1403,13 @@ const priMark = (level, said = false) => (PRI[level] ? `<span class="pri" data-p
  * kind of work's icon takes. `over` is the late flag's red. */
 const signMark = (inner, over = false) => `<span class="sign-m"${over ? ' data-over' : ''} aria-hidden="true">${inner}</span>`;
 /** A group's mark beside its name, from what its rows show: its person's face, its state's box, its area's
- * folder, its kind of work; in Focus the late flag, the today sun, then each state's box; the priority bars at its
- * level. What has no value (No area, No priority, Just me) has none. */
+ * folder, its kind of work, its team's colour cut; in Focus the late flag, the today sun, then each state's box; the
+ * priority bars at its level. What has no value (No area, No priority, No team, Just me) has none, and neither has a
+ * team the edition did not bring. */
 function signOf({ by, id }) {
   if (by === 'focus') return id === 'due' ? signMark(icon('flag'), true) : id === 'ready' ? signMark(icon('sun-bright')) : pic(id);
   if (by === 'priority') return PRI[id] ? signMark(priMark(id, true)) : '';
-  return by === 'person' ? avatars({ people: id ? [id] : [] }) : by === 'state' ? pic(id) : by === 'area' ? areaMark(id) : by === 'type' ? typeMark(id) : '';
+  return by === 'person' ? avatars({ people: id ? [id] : [] }) : by === 'state' ? pic(id) : by === 'area' ? areaMark(id) : by === 'team' ? cutMark(id) : by === 'type' ? typeMark(id) : '';
 }
 /** The one thing a row says about time, in one place: late, due today, or on today. */
 function whenMark(t) {
@@ -1485,7 +1499,7 @@ function toneOf({ by, id }, i, n) {
   if (!id) return 'var(--ls-neutral-5)';
   if (by === 'area') return palette[pairOf(folderNo(id))][1];
   if (by === 'person') return doodlePaper(D.people[id]?.name || id);
-  if (by === 'type') return `color-mix(in srgb,var(--ls-neutral-8) ${Math.round(100 - (100 * i) / Math.max(1, n - 1))}%,var(--ls-neutral-5))`;
+  if (by === 'type' || by === 'team') return `color-mix(in srgb,var(--ls-neutral-8) ${Math.round(100 - (100 * i) / Math.max(1, n - 1))}%,var(--ls-neutral-5))`;
   return TONE[id];
 }
 /** Work's title: the open count, and the open work's shape by the grouping chosen, small beside the count and whole
@@ -1498,7 +1512,7 @@ function workTitle(bands) {
   if (S.area) return `<h1>${areaMark(S.area)}${title(S.area, scope().length)}</h1>`;
   const groups = bands || bandsOf(open);
   const parts = groups.map((g, i) => ({ n: g.items.length, label: g.label, paper: toneOf(g, i, groups.length), go: g.key,
-    art: `<span class="stats-m">${signOf(g) || (g.by === 'area' ? icon('folder') : `<i class="meter-k" style="background:${toneOf(g)}"></i>`)}</span>` }));
+    art: `<span class="stats-m">${signOf(g) || (g.by === 'area' ? icon('folder') : `<i class="meter-k" style="background:${toneOf(g, i, groups.length)}"></i>`)}</span>` }));
   return `<h1><button type="button" class="glance-trigger" aria-expanded="false" aria-controls="glance" aria-describedby="glance">${title('Work', open.length, open.length ? trackBar(parts, true) : '')}</button></h1>
     <div popover="manual" id="glance" class="glance-card k-material-float"><strong>${num(open.length)} open${open.length ? ` by ${GROUPS[S.group].toLowerCase()}` : ''}</strong>${open.length ? statsTrack(parts) : ''}</div>`;
 }
@@ -1671,9 +1685,11 @@ S.pr = { folder: null, by: 'area', pick: null, tool: null, from: null, proof: fa
  * pup.mjs). An area is its folder, as in every other view. */
 const ART = { '🌱': 'seedling', '🥉': 'bronze', '🥈': 'silver', '🥇': 'gold', '🏆': 'trophy', '💎': 'diamond' };
 const drawn = (slug) => `<span class="art" data-art="${slug}" aria-hidden="true"></span>`;
-/** A to-do's sticker: its area's folder, else a paw for one with no area. With the star, it mattered (Impact High). */
+/** A to-do's sticker: its area's folder, else a paw for one with no area. With the star, it mattered (Impact High).
+ * `cut`: the folder wears its team's colour cut where its picture would be (the big folders at the top of Track
+ * progress, by place: pocket). */
 const hasArea = (a) => !!a && !/^No /.test(a);
-const sticker = (a) => (hasArea(a) ? `<span class="art-f" aria-hidden="true">${folder(folderNo(a))}</span>` : drawn('paw'));
+const sticker = (a, cut = '') => (hasArea(a) ? `<span class="art-f" aria-hidden="true">${folder(folderNo(a), '', '', cut)}</span>` : drawn('paw'));
 const tile = (x) => `<span class="tile">${sticker(x.area)}${x.impact === 'high' ? drawn('star') : ''}</span>`;
 /** An area's two colours (sets.mjs, palette), for what is drawn in them: a calendar page, a small folder. */
 const inkOf = (a) => { if (!hasArea(a)) return ''; const [, paper, ink] = palette[pairOf(folderNo(a))]; return `--paper:${paper};--edge:${ink}`; };
@@ -1734,13 +1750,16 @@ const walkToday = () => { const n = todayLeft().length; return n ? btn(`Walk thr
 /* ----- 1. the spotlight, or the count; then the areas as folders, with the people on their to-dos ----- */
 /** An area on the rack: its folder, as big as its share of what was done, the faces of who it was with, and under it
  * its name and count, which open the folder in the drawer (drawerHTML). The spotlight's area is the folder standing open, the
- * message in it. `at` is the folder's place in the rack. */
+ * message in it. `at` is the folder's place in the rack. These are the big folders: by their place, each wears its
+ * team's colour cut where its picture would be (every other folder of the area keeps the line picture), and its words
+ * say the team when the area is not named as it. */
 function pocket(a, { first = false, at = 0, top = 1, lead = null } = {}) {
   const name = a.area || 'No area', n = a.done.length, open = (S.pr.by === 'area' && S.pr.folder === (a.area || '')) || (S.pr.by === 'project' && S.pr.from?.by === 'area' && S.pr.from.key === (a.area || ''));
-  const said = `${name}, ${num(n)} done, ${num(a.open)} open${a.people.length ? `, with ${peopleWords(a.people)}` : ''}`;
-  let art = `<span class="pk-f" style="--s:${(0.5 + (0.5 * n) / top).toFixed(2)}">${sticker(a.area)}</span>`;
+  const team = teamOf(a.area), cut = cutOf(team);
+  const said = `${name}${cut && teamKey(team) !== teamKey(name) ? `, ${team} team` : ''}, ${num(n)} done, ${num(a.open)} open${a.people.length ? `, with ${peopleWords(a.people)}` : ''}`;
+  let art = `<span class="pk-f" style="--s:${(0.5 + (0.5 * n) / top).toFixed(2)}">${sticker(a.area, cut)}</span>`;
   if (lead) {
-    const j = hasArea(a.area) ? jacket(folderNo(a.area)) : null;
+    const j = hasArea(a.area) ? jacket(folderNo(a.area), cut) : null;
     art = `<span class="jacket" aria-hidden="true">${j ? j.back : ''}<span class="slip">${lead.moved.logo && tool(lead.moved.logo) ? `<span class="tm">${tool(lead.moved.logo)}</span>` : ''}<i></i></span>${j ? j.front : sticker('')}${drawn('star')}</span>`;
   }
   return `<li class="pocket"${lead ? ' data-big' : ''}${open ? ' data-open' : ''} style="${inkOf(a.area)}"><button type="button" class="pk-art"${cardAttrs(`folder:${a.area}`, said, first)}>${art}${facesOf(a.people)}</button><button type="button" class="pk-name" data-do="prfolder" data-arg="${esc(a.area)}" aria-expanded="${open}" aria-controls="pr-folder" aria-label="${esc(name)}, ${num(n)} done. ${open ? 'Close' : 'Open'} the folder"><b>${esc(name)}</b><span class="pk-n"><span class="soft">${num(n)}</span>${caret}</span></button></li>`;
@@ -1802,7 +1821,7 @@ function drawerHTML(P) {
   }).join('');
   const head = by === 'type' ? typeMark(key) : by === 'project' ? sticker(a.area) : sticker(key);
   const back = by === 'project' && S.pr.from ? `<p class="dr-back">${ghost(`← ${S.pr.from.key || 'No area'}`, 'prback')}</p>` : '';
-  return `<aside class="drawer" id="pr-folder" data-kind="${by === 'type' ? 'type' : 'folder'}" data-pane="drawer:${esc(by)}:${esc(key)}" role="region" aria-label="${esc(name)}, opened" style="${by === 'type' ? '' : inkOf(by === 'project' ? a.area : key)}"><div class="op-h">${head}<b>${esc(name)}</b>${by === 'project' && a.kind ? `<span class="k-chip">${esc(a.kind)}</span>` : ''}${iconBtn('Close', 'prshut', '', icon('xmark'))}</div>${back}<section class="sec dr-todos">${sum}${pills}${grouped ? groupsHTML : `${shown.length ? `<ul class="todo-ls" role="list">${shown.map((x) => `<li>${row(x)}</li>`).join('')}</ul>` : '<p class="soft">No completions</p>'}${left > 0 ? `<p class="op-more">${ghost(`Show ${num(left)} more`, 'more', { arg: 'pf' })}</p>` : ''}`}</section>${pointsHTML(list)}${pick == null && open && key && by !== 'project' ? `<p class="op-more">${ghost(`See ${num(open)} open in Work`, 'go', { arg: `${by}:${key}` })}</p>` : ''}</aside>`;
+  return `<aside class="drawer" id="pr-folder" data-kind="${by === 'type' ? 'type' : 'folder'}" data-pane="drawer:${esc(by)}:${esc(key)}" role="region" aria-label="${esc(name)}, opened" style="${by === 'type' ? '' : inkOf(by === 'project' ? a.area : key)}"><div class="op-h">${head}<b>${esc(name)}</b>${by === 'area' ? areaCut(key) : ''}${by === 'project' && a.kind ? `<span class="k-chip">${esc(a.kind)}</span>` : ''}${iconBtn('Close', 'prshut', '', icon('xmark'))}</div>${back}<section class="sec dr-todos">${sum}${pills}${grouped ? groupsHTML : `${shown.length ? `<ul class="todo-ls" role="list">${shown.map((x) => `<li>${row(x)}</li>`).join('')}</ul>` : '<p class="soft">No completions</p>'}${left > 0 ? `<p class="op-more">${ghost(`Show ${num(left)} more`, 'more', { arg: 'pf' })}</p>` : ''}`}</section>${pointsHTML(list)}${pick == null && open && key && by !== 'project' ? `<p class="op-more">${ghost(`See ${num(open)} open in Work`, 'go', { arg: `${by}:${key}` })}</p>` : ''}</aside>`;
 }
 /** The message behind the spotlight: who said it, where and when, their words, the to-do it was about and the way to
  * the message itself. All of it is the record's (shape.mjs, `moved`). */
@@ -1825,14 +1844,14 @@ function heroHTML(P) {
 /* ----- 2. every done to-do, a sticker on a shelf: a column a day, a band for each impact ----- */
 function impactHelp() {
   const meaning = {
-    high: 'Someone could decide, ship, reuse the work or get unstuck.',
-    medium: 'It helped a few people or hasn’t landed yet.',
-    low: 'Nobody else’s work changed.',
+    high: 'Delivered to customers or the team, or unblocked a decision.',
+    medium: 'Helped one person or a small group, or hasn’t landed yet.',
+    low: 'Nobody else would have noticed.',
   };
   const rows = IMPACT.filter(([k]) => meaning[k]).map(([k, label]) => {
     return `<div class="impact-row">${impSw(k)}<b>${label}</b><span>${meaning[k]}</span></div>`;
   }).join('');
-  return picker('impact', 'How impact is estimated', '<span aria-hidden="true">?</span>', `${rows}<hr><p>Fetch estimates impact from what changed for others. Hours don’t count.</p>`, 'impact-help');
+  return picker('impact', 'How impact is estimated', '<span aria-hidden="true">?</span>', `${rows}<hr><p>Fetch estimates how far the result travels. Hours don’t count.</p>`, 'impact-help');
 }
 /** Tools and their counts, each with its card: where the done to-dos were closed, where what came in came from. */
 const tally = (pairs, kind, words, lead = '') => {
@@ -1920,7 +1939,10 @@ function compareHTML(P) {
   // other half, and that area's row says "Most open" (or "Most done") itself.
   const long = (r) => { const s = name(r); return s.length > 44 || s.split(/\s+/).some((w) => w.length > 20); };
   const both = topDone && topOpen && topDone !== topOpen, tag = both && long(topOpen) && !long(topDone) ? { row: topOpen, words: 'Most open' } : both && long(topDone) && !long(topOpen) ? { row: topDone, words: 'Most done' } : null;
-  const words = tag ? (tag.row === topOpen ? `Most done in ${esc(name(topDone))}` : `Most open in ${esc(name(topOpen))}`) : topDone && topOpen ? (topDone === topOpen ? `Most done and most open in ${esc(name(topDone))}` : `Most done in ${esc(name(topDone))}, most open in ${esc(name(topOpen))}`) : topDone ? `Most done in ${esc(name(topDone))}` : `Most open in ${esc(name(topOpen))}`;
+  // an area the claim names carries its team's colour cut before its name, once (areaCut), as a group's heading
+  // carries its mark; nothing for an area with no team. The cut never ends a line: the start of the name stays with it.
+  const say = (r) => { const cut = areaCut(r.label), n = [...name(r)], lead = Math.min(6, name(r).match(/^\S*/)[0].length); return cut && lead ? `<span class="cut-keep">${cut}${esc(n.slice(0, lead).join(''))}</span>${esc(n.slice(lead).join(''))}` : cut + esc(name(r)); };
+  const words = tag ? (tag.row === topOpen ? `Most done in ${say(topDone)}` : `Most open in ${say(topOpen)}`) : topDone && topOpen ? (topDone === topOpen ? `Most done and most open in ${say(topDone)}` : `Most done in ${say(topDone)}, most open in ${say(topOpen)}`) : topDone ? `Most done in ${say(topDone)}` : `Most open in ${say(topOpen)}`;
   return pagePart('compare', `${claim('compare', words)}<div class="wings">${wingHTML(P, 'area', { done: topDone, open: topOpen, tag })}${wingHTML(P, 'type')}</div>`);
 }
 

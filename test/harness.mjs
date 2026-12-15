@@ -115,6 +115,7 @@ export async function harness({ intercept, prefixed = false, unlisted = false, d
   return {
     win, src, app, logs, adopts, statuses, tick, tables, change, changeAll, undo, add, named,
     get docs() { return win.__dbDocs; },
+    returnToTab: async () => { doc.dispatchEvent(new Event('visibilitychange')); await tick(30000); },
     refresh: async (ms = 15000) => { src.refresh(); await tick(ms); },
     arm: (p) => { plan = p; writes = 0; }, disarm: () => { plan = null; },
     get current() { return current; }, get now() { return time; },

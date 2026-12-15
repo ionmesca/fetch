@@ -31,13 +31,14 @@ Beside the open count a small track shows the shape of the open work by the grou
 it was by area alone, and only in the card). Hover, focus or tap Work for the same track whole, with a key: a line a
 group, its mark, name and count, in the list's order. Segment width shows the count. Its colour is the one the page
 already draws the group in: an area's folder paper, a person's doodle paper, the late flag's red, the ink of the today
-sun, each state's box; Priority and Work type have no hue on the page, so they run from ink to pale. A group with no
+sun, each state's box; Priority, Work type and Team have no hue on the page, so they run from ink to pale. A group with no
 value is pale grey. Pressing a line of the key unfolds that group and brings it to the top of the list (clearing the
 ball's filter). Escape dismisses the card. The count stays the same when the ball filters the list. An area opened from Quick action or Track progress
 keeps its own name, folder, count and clear button.
 
 The sliders appear with the grouping pills. Focus, Person, Area and Priority start visible. Work type and Status
-are optional. In **List controls**, check a pill to show it. At least one stays on. Drag a grip, use Up and Down
+are optional, and so is Team where the edition brings teams: it is offered after Priority, off until it is checked.
+In **List controls**, check a pill to show it. At least one stays on. Drag a grip, use Up and Down
 on it, or press two grips in turn. Home and End move to the ends. Open with picks the starting group. Order
 sorts within each group by Smart or Priority. Latest activity is optional. The page keeps these choices per
 person on this device. No time yet has independent choices.
@@ -58,6 +59,13 @@ else. Two colleagues with the same first name share a group.
 Every grouping adds up to the open count. Snoozed and Done in the last 7 days start folded below a divider.
 The seven days include today and are independent of Track progress. Not mine stays out.
 
+**Team** is a grouping only on a page whose edition brings teams (decided 14 Dec 2026). The open edition brings
+none, so it has no such pill and nothing below is drawn. A to-do's team is its area's, as the record names it
+(`Area team`, [adr/0018](adr/0018-a-team-is-text-on-the-to-dos-area.md)). A team is a group, the largest first. Its
+heading wears the team's colour cut where a person's face would be, in a heading the same height as any other. A
+team the edition did not bring is grouped under its name with no drawing. To-dos whose area has no team come last,
+under No team. Unchecking Team while it is in use goes back to the first pill.
+
 **Go through** starts a walk through the group's remaining actions in list order, including rows beyond Show more.
 The heading shows the group count once. The quiet ghost button is the words Go through alone (decided 13 Dec 2026).
 Where a pointer hovers, it shows when the heading is hovered or holds keyboard focus, in room always kept for it, so
@@ -76,10 +84,10 @@ no sticker. Smart sorts Late, Due today, Today, then the rest. Within each, plan
 then high priority. Priority puts the priority levels first and uses Smart to break ties. Dragging belongs in Plan ahead.
 
 A row carries no type, area, person or tool (decided 12 Dec 2026): "On <name>" while it waits is the only name on it.
-Grouped by area, type or person, the group's heading wears the area's folder, the type's icon or the person's face;
-the opened to-do shows them all. Every other heading wears a mark its rows show (decided 13 Dec 2026): in Focus the
+Grouped by area, type, person or team, the group's heading wears the area's folder, the type's icon, the person's
+face or the team's colour cut; the opened to-do shows area, type and people. Every other heading wears a mark its rows show (decided 13 Dec 2026): in Focus the
 late flag in its red, the today sun, then each state's box; by Priority the bars at their level; Snoozed its moon and
-Done its tick. A group with no value (No area, No priority, Just me) has none. Every mark takes the same slot, so
+Done its tick. A group with no value (No area, No priority, No team, Just me) has none. Every mark takes the same slot, so
 the names of one list's groups start on one line. A walk through a group wears the group's mark before its title. With the latest activity on, a line under the title says who spoke
 (their face, or the pup for Fetch) and where (the tool's mark), what was said, and how long ago.
 
@@ -336,7 +344,11 @@ say, the page says so or leaves the part out.
    project shows three and the rest open it, and a pill for each kind of work filters the list. **Related work &
    links** lists once everything those to-dos point at (tickets and pull requests, then links), in Work's rows;
    past five, a pill for each tool counts them. On a sheet under 400 px every folder's count and chevron go under
-   its name, so the row's labels share their lines.
+   its name, so the row's labels share their lines. Where an area has a team the edition brings, these folders
+   are the only ones that wear the team's colour cut, by their place: the spotlight's and every folder of the row
+   under it, however small, in place of the line picture. A folder laid out under 48 px (a phone's row in a heavy
+   fortnight) wears the cut smaller and higher, so the faces at its foot cover little of it. The panel an area
+   opens carries the cut once, after the area's name at its head, smaller than the folder beside it.
 2. **The shelf.** Every done to-do is a sticker (its area's folder, a paw with no area, a star when it mattered) in
    one stack for its day, from the line up by impact: the high ones on a green plate, the medium on a grey plate, the
    low faint with no plate, what has no rating greyed. A sticker keeps its area's colour, so a day spread over many
@@ -356,7 +368,7 @@ say, the page says so or leaves the part out.
    different times the rows are spans. A to-do with no first day is Unknown, never Same day.
 5. **Done against open** by area and by work type: a small folder a to-do, filled when done, an outline while open,
    either side of the area's own folder. The rows the claim names stand out: their name heavier, the side it speaks
-   of drawn larger. Past twelve to a side the picture is to scale (see below). An open folder is an outline with a
+   of drawn larger. An area the claim names carries its team's colour cut before its name, on the line of the name. Past twelve to a side the picture is to scale (see below). An open folder is an outline with a
    tint of its paper, on an edge mixed toward the paper so it counts on the dark sheet too; one with no area takes the
    neutral edge. When a named row's name is too long for the claim (over 44 letters, or a word over 20), the claim
    names the other row and this one carries "Most open" or "Most done" beside its name; its card has the whole name,
@@ -423,7 +435,7 @@ what was done since. Nothing loops. Keyboard navigation and reduced motion skip 
 ## The drawn sets
 
 Beside the pup, three sets are drawn for the page (`app/sets.mjs`), on one palette of eight paper and ink pairs whose
-papers also fill the ready stickers:
+papers also fill the ready stickers. A fourth, teams, is an edition's to bring:
 
 - **Areas are folders**: 72 with a picture, nine rows of eight motifs, each column one pair, and the plain folder in
   the same eight pairs. An area wears the picture its record sticker (one emoji) names; else the one a whole word of
@@ -438,6 +450,18 @@ papers also fill the ready stickers:
   picture wins, and a broken one falls back to the doodle). Each is cut by its circle, with no line round it. Nothing
   about a person is read from their name.
 - **Types are icons** from the icon set (main.js, `typeIcon`); a type the page does not know keeps the tag.
+- **Teams are an edition's** (decided 14 Dec 2026; the open edition brings none). A team is a name, a colour cut (a
+  small full-colour drawing, made to read at 16 to 24 px) and a folder picture (one colour, drawn as the page's own:
+  one of the pictures above by name, or one path the edition brings). The colour cut stands in three kinds of place
+  and nowhere else: the heading of the team's group in Work by Team (and that grouping's lines in the title's card),
+  the big folders at the top of Track progress, and beside an area's name at the head of its panel and in the
+  done-against-open claim. Every other folder of an area that has a team (the shelf, the runs and lists, Work by
+  Area, a to-do's properties, Search) wears the team's folder picture, in the colour the area's folder had: two
+  areas of one team stay apart by colour, and a team changes no area's colour. An area with no team, or with a team
+  the edition did not bring, keeps the folder it has. Beside the team's own name a cut is decoration; beside an
+  area with another name it says the team to a screen reader ("Lighthouse team"). A cut is drawn in a dark line, so
+  on the dark page a thin line of the page's ink goes round it; on a folder there is none, a folder's paper being
+  light on both themes. To see teams on the stand-in, add `?teams` (five made-up ones, `host/teams.mjs`).
 
 The key's **Every mark** opens one small page with each set whole: the boxes, the ready stickers, the record's areas and
 every folder, the 24 doodles, the types and the tools.
@@ -511,4 +535,4 @@ minutes, one ending at 22:30), four all-day events, 1,284 to-dos, exactly one, a
 
 No length limit exists anywhere: Notion takes 2,000 characters in a title and 100 in a select option, and neither the
 automation nor the page cuts. On the stand-in, append `?data=worst`, `?data=many`, `?data=one`, `?data=first` or `?data=empty` to try
-the invented records. The default demo owner last opened the to-dos three hours ago.
+the invented records, and `?teams` (alone, or after `&`) for the made-up teams. The default demo owner last opened the to-dos three hours ago.

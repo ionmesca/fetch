@@ -29,7 +29,7 @@ below change Fetch's shared repository and template for everyone.**
 | Fonts, icons, colours, tool marks | `brand/` (the brand seam; `brand/open/` is the only adapter here) | inside the built page |
 | The design kit | `vendor/kit/`, copied by `scripts/vendor-kit.mjs`; `VENDOR.json` and `vendor/kit.patch` record every local change | inside the built page |
 | The open-source guard | `scripts/check-open.mjs` (licensed names, private strings, absolute paths, live IDs in tracked files) | the first step of `pnpm check` |
-| The stand-in for Claude's artifact runtime | `host/` (an invented record in `host/fixtures.mjs`) | the browser checks and the demo, never a person's page |
+| The stand-in for Claude's artifact runtime | `host/` (an invented record in `host/fixtures.mjs`, made-up teams in `host/teams.mjs`) | the browser checks and the demo, never a person's page |
 
 ## Build and check
 
@@ -44,9 +44,9 @@ Node 24 or later and pnpm. Run `npx playwright install chromium` once.
   together. Commit rebuilt files with the source that changed them; a change there with no source change means the
   committed build was stale.
 - `pnpm validate` runs `claude plugin validate --strict` on the marketplace and the plugin. Run it after any change
-  under `.claude-plugin/` or `plugins/`. Until [docs/OPEN.md](docs/OPEN.md) items 1 and 4 close (licence and plugin
-  icon), `pnpm validate` exits 0 (`Validation passed`) with expected directory-submission warnings for `LICENSE` and the
-  icon; those do not fail the check.
+  under `.claude-plugin/` or `plugins/`.
+- After a clean build run `pnpm check:release` to check the staged generated files, versions, licences and hashes.
+  For directory submission run `claude plugin validate ./plugins/fetch --profile directory` too.
 - Screenshots go to `shots/` (git-ignored). Look at them after any change to how the page looks.
 
 ## Routes
@@ -74,6 +74,9 @@ seconds, a new row about a minute); a stand-in that answers at once hides the bu
 template (what writes it), `app/record/shape.mjs` (what the page reads and writes) and `host/fixtures.mjs`. Existing
 records take an addition as a `record` change in `CHANGES.md`.
 
+**Editing, shortening or moving setup, update or scheduled instructions?** Follow
+[the instruction checks](docs/instruction-checks.md) before editing and compare the results afterward.
+
 **Change what the scheduled agent does.** Edit `automation-work-template.md`. Add the change to `CHANGES.md` under the
 next template version as exact **Before** and **After** pairs that `/fetch:update` can merge into a person's copy; keep
 each pair to the lines it edits and the fewest unchanged lines around them needed to find the place exactly once (a
@@ -86,7 +89,8 @@ first (when installed in your environment). Every instruction change gets a revi
 (`/fetch:setup` in a fresh chat), the way a person arrives: a test that reads the skill file directly passes while the
 command is broken. Keep model invocation on for both skills; with it off, the command could not load the skill.
 
-**Release.** One commit: the source change, the rebuilt page files and `SHA256SUMS`, a `CHANGES.md` entry under a new
+**Release.** A plugin-only change to set-up or update instructions raises the plugin version without changing the
+template version when no change to an installed record, automation or page is needed. A template release is one commit: the source change, the rebuilt page files and `SHA256SUMS`, a `CHANGES.md` entry under a new
 template version (a released version never gains entries; new ones open the next version), `template_version` in the
 automation template's Settings, and `version` in `plugins/fetch/.claude-plugin/plugin.json`. The plugin's version pins
 what people get: a commit that does not bump it reaches nobody. Steps: [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -110,8 +114,8 @@ and checks the copies' hashes first.
 **Change the brand.** Edit `brand/open/`. Everything there must be openly licensed and named in [NOTICE](NOTICE). A
 build with another brand points `FETCH_BRAND` at an adapter module outside this repository; the interface is at the top
 of `brand/index.mjs`, with what an edition may also change (the pup's drawings, extra CSS, folder pictures for its
-own areas, the colleague directory through `FETCH_PEOPLE`) and why it builds in a copy of the repository, never in a
-checkout.
+own areas, its teams, the colleague directory through `FETCH_PEOPLE`) and why it builds in a copy of the repository,
+never in a checkout. The open edition brings no teams; to see or check them, open the stand-in with `?teams`.
 
 ## Rules that hold (must never break)
 

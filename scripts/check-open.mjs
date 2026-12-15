@@ -1,9 +1,9 @@
 // CHECK OPEN. Every file git tracks, read for what must never be in this repository: a real person's full name,
-// absolute paths of one machine, live Notion, artifact, scheduled-task and Slack IDs, and email addresses outside the
+// absolute paths of one machine, live Notion, artifact, Claude session, scheduled-task and Slack IDs, and email addresses outside the
 // example domains. Example content is invented (example.com, company.com, made-up IDs such as 0123456789abcdef…, the
 // made-up record's people in INVENTED), so none of these has a reason to be here.
 //   node scripts/check-open.mjs
-// Prints one line per rule, "ok" or "FAIL" with each file:line that broke it, and exits 1 on any FAIL. Binary files
+// Prints one line per rule, "ok" or "FAIL" with file:line only, never the matched data, and exits 1 on any FAIL. Binary files
 // (fonts, pictures) are skipped.
 // The words one maintainer must keep out (names of their company, its private repositories and licensed assets, their
 // own handle) would name them if written here, so they live in private/check-open.local.json, which git ignores:
@@ -49,6 +49,7 @@ const RULES = [
   ["no real person's full name (only the made-up record's people)", { match: fullName }],
   ["no absolute path of one machine", /\/Users\/[a-z]|\/home\/[a-z]+\/|[A-Z]:\\Users\\/],
   ['no scheduled-task ID', /\btrig_[A-Za-z0-9]{10,}/],
+  ['no Claude session link', /claude\.ai\/code\/session_[a-z0-9_-]{10,}/i],
   ['no artifact link', /claude\.ai\/(?:public\/)?artifacts?\/[0-9a-f]{8}-/],
   ['no Notion page or data source ID', /notion\.so\/(?:[^\s/)'"`]*[-/])?(?!0123456789abcdef|0{8})[0-9a-f]{32}\b|collection:\/\/(?!00000000-0000-4000-8000-)[0-9a-f]{8}-[0-9a-f]{4}-/],
   ['no Slack channel or user ID', /\b[CDU]0[A-Z0-9]{8,10}\b/],
@@ -63,7 +64,7 @@ for (const f of files) {
   if (buf.includes(0)) continue;
   const lines = buf.toString('utf8').split('\n');
   lines.forEach((line, i) => {
-    RULES.forEach(([, rule], r) => { const m = rule instanceof RegExp ? line.match(rule) : rule.match(line); if (m) found[r].push(`${f}:${i + 1} (${m[0].slice(0, 40)})`); });
+    RULES.forEach(([, rule], r) => { const m = rule instanceof RegExp ? line.match(rule) : rule.match(line); if (m) found[r].push(`${f}:${i + 1}`); });
   });
 }
 console.log(local ? `private word list: ${local.rules?.length || 0} rules from private/check-open.local.json` : 'private word list: none (private/check-open.local.json is absent), generic rules only');

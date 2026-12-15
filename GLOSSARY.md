@@ -128,7 +128,9 @@ Every ticket and pull request named in open **to-dos**' **related work**, each o
 _Avoid_: issue list, tracked items
 
 **Thread list**:
-Every **Waiting** or **snoozed** **to-do**, with the thread or ticket it waits on.
+Every **Waiting** or **snoozed** **to-do** that has a thread or ticket to check, with its link (omitting to-dos whose
+source has no thread to read, such as meeting notes, a calendar event or the owner's own entry, when they carry no
+thread or ticket link).
 _Avoid_: follow-up list, watch list
 
 **Personal channel**:
@@ -217,6 +219,26 @@ the **page** draws that folder (any other sticker draws a plain folder). Kept eq
 rows.
 _Avoid_: emoji, icon, badge; never the **ball** or the **fetched** groups' marks
 
+**Team**:
+The group of people an **area**'s work belongs to, by its name. An area has one team or none, and a team may hold
+several areas; a **to-do**'s team is its area's. An **edition** brings its teams to the **page**, each with a **colour
+cut** and a folder picture; the open edition brings none, and its page shows no teams.
+_Avoid_: squad, group (a **Work** group is a heading and its rows), owner (the **owner** is the person a **copy**
+belongs to), department; never a **person**'s team (the record does not say whom a person works with)
+
+**Area team**:
+The **team**'s name as the **record** keeps it for an **area**: text beside `Area` on each **to-do**, as the **area
+sticker** is, because the **page** cannot read **settings**. The page reads it for the area whole, so rows that
+leave it empty still belong to their area's team.
+_Avoid_: team (alone, for the property), owner, group
+
+**Colour cut**:
+A **team**'s small full-colour drawing, brought by an **edition**. It heads the team's group in **Work** and stands
+on the big folders at the top of **Track progress**, at the head of an area's panel and in one claim there; every
+other folder of the team's **areas** wears the team's folder picture, a line drawing.
+_Avoid_: sticker (the **area sticker** is an emoji in the record, the **ready sticker** says what is prepared), logo,
+icon, avatar
+
 **Type**:
 What kind of work a **to-do** is (deep work, review, decision, communication, meeting prep, planning, admin,
 automation), orthogonal to **area** — the same type appears in every area. The owner may tailor the list.
@@ -234,9 +256,11 @@ travels with the project on each **to-do** so the **page** can show it.
 _Avoid_: type (a **type** is a kind of work), category
 
 **Impact**:
-How much a finished **to-do** mattered, estimated by what changed for others (not size or hours): High, Medium or Low,
-set by the **automation** when closed and re-rated for 14 days on new evidence unless locked. **Track progress** weighs
-done work by it.
+How much a finished **to-do** mattered, estimated by how far the result travels rather than hours or size: High when
+delivered so customers or the team live with it or when it unblocked or decided something that mattered, Medium when it
+helped one person or a small group or is a step toward work not landed yet, and Low when nobody else would have
+noticed. The **automation** sets it when closed and re-rates it for 14 days on new evidence unless locked; **Track
+progress** weighs done work by it.
 _Avoid_: value, importance, priority (that is how soon, not how much)
 
 **Side**:
@@ -470,9 +494,10 @@ The default **Work** grouping. The first matching group takes the to-do. Late or
 Ready or planned today, In flight, Up next, Waiting on others and Maybe. A suggestion alone does not count as a plan.
 
 **Pill**:
-A choice of grouping below the list bar. In **Work** the choices are Focus, Person, Area, Priority, Work type and Status.
+A choice of grouping below the list bar. In **Work** the choices are Focus, Person, Area, Priority, Work type and Status,
+and Team where the **edition** brings **teams**.
 Person groups a to-do once under one person: whom it waits on, else the first of its people. Just me means no
-other people.
+other people. Team groups a to-do under its **area**'s team; No team comes last.
 
 **On Today**:
 A **to-do** whose **do on** or **plan** is today, or that has a Ready **draft**. On a Saturday or a Sunday it is still
@@ -679,6 +704,12 @@ The released code the **page** runs, published only from the released **template
 hashes.
 _Avoid_: bundle, assets
 
+**Edition**:
+A build of the **page** with one brand: its fonts, icons and colours, and what it may bring besides (a colleague
+directory, folder pictures for its own **areas**, its **teams**). The open edition is the one this repository
+builds; any other is built from it with material kept outside it.
+_Avoid_: fork, flavour, white label, version (a **template version** is a number), theme (light and dark)
+
 **Legacy name**:
 A name from Fetch's first life as Today that stays recognised because it lives in owners' **hubs**, pages and stored
 **page preferences**.
@@ -690,6 +721,7 @@ _Avoid_: old name, alias
 - The **hub** holds the **record** and the **settings**; the **automation** carries the same **settings**.
 - A **run** belongs to one **automation**, reads from **since** and the **fixed windows**, and ends with exactly one
   **heartbeat**. A **lead** may start several **readers**; each read has exactly one reader.
+- An **area** has zero or one **team**, named on its to-dos by the **area team**; a team may hold several areas.
 - A **to-do** has one **state**, one **area** (with its **area sticker**), one **type**, one **side**, one **origin**,
   one **entry source** and one **external key**; zero or one **impact** (once done); zero or more **parts**, **follow-ups**, **related work** lines,
   **links**, **drafts**, **agent sessions** and **events**; zero or one **meeting** it preps for.

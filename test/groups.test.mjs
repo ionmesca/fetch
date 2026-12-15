@@ -160,6 +160,15 @@ test('by Area and by Work type: the largest first, a tie by name, what has none 
   assert.equal(group(types, 'type', { which: 'pool' })[0].key, 'pool:type:Decision', 'No time yet keeps its own folds');
 });
 
+test('by Team: a to-do under its team as the record names it, the largest first, a tie by name, No team last', () => {
+  const items = [todo('a', { team: 'Harbour' }), todo('b', { team: 'Lantern' }), todo('c', { team: 'Lantern' }), todo('d', { team: null }), todo('e'), todo('f', { team: '' }), todo('g', { team: 'Anvil' }), todo('h', { team: 'Lantern', done: 'Done' })];
+  assert.deepEqual(shape(group(items, 'team')), [['Lantern', ['b', 'c']], ['Anvil', ['g']], ['Harbour', ['a']], ['No team', ['d', 'e', 'f']]]);
+  const groups = group(items, 'team');
+  assert.deepEqual(groups.map((g) => [g.id, g.key, g.by, g.missing]), [['Lantern', 'work:team:Lantern', 'team', false], ['Anvil', 'work:team:Anvil', 'team', false], ['Harbour', 'work:team:Harbour', 'team', false], ['', 'work:team:', 'team', true]], 'a group knows its team by name: the page draws the team\'s cut from it, or none for a team its edition did not bring');
+  assert.deepEqual(shape(group([todo('a'), todo('b', { team: null })], 'team')), [['No team', ['a', 'b']]], 'a record with no teams is one group');
+  assert.deepEqual(shape(group([todo('a', { team: 'Harbour' }), todo('b'), todo('c'), todo('d')], 'team')), [['Harbour', ['a']], ['No team', ['b', 'c', 'd']]], 'No team is last however large');
+});
+
 test('by Priority and by Status: each in its own order, whatever the sizes', () => {
   const list = [todo('a'), todo('b'), todo('c', { pri: 'low' }), todo('d', { pri: 'high' }), todo('e', { pri: 'medium' })];
   assert.deepEqual(shape(group(list, 'priority')), [['High', ['d']], ['Medium', ['e']], ['Low', ['c']], ['No priority', ['a', 'b']]]);
@@ -192,6 +201,25 @@ test('stored list controls: unknown keys dropped, missing ones filled in, the st
   assert.deepEqual(listControls('pool', { pills: ['focus', 'type'], sequence: ['type', 'focus'] }), { pills: ['type'], sequence: ['type', 'area', 'state'], first: 'type', order: 'smart', activity: false });
   // with no stored sequence, the pills shown lead it
   assert.deepEqual(listControls('work', { pills: ['priority', 'focus'] }).sequence, ['priority', 'focus', 'person', 'area', 'type', 'state']);
+});
+
+test('Team is a choice only where the edition brings teams: after Priority, off until ticked, and dropped where it is not offered', () => {
+  assert.equal(GROUPS.team, 'Team');
+  assert.deepEqual(Object.keys(GROUPS), ['focus', 'person', 'area', 'priority', 'team', 'type', 'state']);
+  // not offered (the open edition): never a pill, never in the sequence, whatever is stored
+  for (const stored of [undefined, { pills: ['team', 'area'], sequence: ['team', 'area', 'focus'], first: 'team' }]) {
+    const c = listControls('work', stored);
+    assert.ok(!c.pills.includes('team') && !c.sequence.includes('team') && c.first !== 'team', JSON.stringify(stored));
+  }
+  assert.deepEqual(listControls('work', { pills: ['team'], first: 'team' }), listControls('work', undefined), 'a stored Team alone leaves the defaults');
+  // offered: in the sequence after Priority, not a pill until the person ticks it
+  assert.deepEqual(listControls('work', undefined, { team: true }), { pills: ['focus', 'person', 'area', 'priority'], sequence: ['focus', 'person', 'area', 'priority', 'team', 'type', 'state'], first: 'focus', order: 'smart', activity: false });
+  assert.deepEqual(listControls('work', { pills: ['area', 'priority'], sequence: ['state', 'priority', 'area', 'focus', 'person', 'type'], first: 'area' }, { team: true }).sequence, ['state', 'priority', 'team', 'area', 'focus', 'person', 'type'], 'a sequence stored before teams: Team right after Priority, wherever the person moved Priority');
+  assert.deepEqual(listControls('work', { pills: ['area'], sequence: ['state', 'priority', 'area', 'focus', 'person', 'type'] }, { team: true }).pills, ['area'], 'and still off');
+  // ticked, moved and chosen to open with: kept as stored
+  const mine = listControls('work', { pills: ['team', 'focus'], sequence: ['team', 'focus', 'person', 'area', 'priority', 'type', 'state'], first: 'team' }, { team: true });
+  assert.deepEqual([mine.pills, mine.sequence, mine.first], [['team', 'focus'], ['team', 'focus', 'person', 'area', 'priority', 'type', 'state'], 'team']);
+  assert.deepEqual(listControls('pool', { pills: ['team', 'area'] }, { team: true }), { pills: ['area'], sequence: ['area', 'state', 'type'], first: 'area', order: 'smart', activity: false }, 'No time yet has no Team');
 });
 
 test('folds a version 7 page stored are read as the groups they meant, when a name can mean only one', () => {

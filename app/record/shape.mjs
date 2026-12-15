@@ -185,17 +185,21 @@ const oneMark = (s) => { const first = SEG.segment(String(s || '').trim())[Symbo
  * carry; with no open row carrying one, the one most of its rows carry. Of two as common, the one on the row changed
  * last (`Last updated`, else when it was created). An area whose rows carry none has null: the page then goes by
  * the area's name (sets.mjs, folderOf), the one place words become pictures.
+ *
+ * An area's team (`Area team`, text beside `Area` on every row, as the sticker is) is read by the same rule, `field`
+ * 'team': a team belongs to the area, so rows that disagree, or that were written before the record had the property,
+ * are one area with one team. A record with no such property gives every area null.
  */
-function areaStickers(rows) {
+function areaValues(rows, field = 'sticker') {
   const byArea = new Map(), when = (t) => Date.parse(t.updated || t.created || '') || 0, latest = (list) => list.reduce((a, b) => (when(b) > when(a) ? b : a));
   for (const t of rows) if (t.area) { let list = byArea.get(t.area); if (!list) byArea.set(t.area, list = []); list.push(t); }
   const common = (list) => {
-    const groups = new Map(); for (const t of list) groups.set(t.sticker, [...(groups.get(t.sticker) || []), t]);
+    const groups = new Map(); for (const t of list) groups.set(t[field], [...(groups.get(t[field]) || []), t]);
     return [...groups].sort(([x, a], [y, b]) => b.length - a.length || when(latest(b)) - when(latest(a)) || (x < y ? -1 : 1))[0][0];
   };
   const out = {};
   for (const [area, list] of byArea) {
-    const marked = list.filter((t) => t.sticker), open = marked.filter((t) => !CLOSED.has(t.state));
+    const marked = list.filter((t) => t[field]), open = marked.filter((t) => !CLOSED.has(t.state));
     out[area] = marked.length ? common(open.length ? open : marked) : null;
   }
   return out;
@@ -210,7 +214,7 @@ function todoOf(r) {
     id: pageId(r.url), url: https(r.url) || r.url || null, title: txt(r.Title) || 'Untitled', status, state: STATE_OF[String(status || '').toLowerCase()] || 'todo',
     priority: txt(r.Priority), urgent: yes(r.Urgent), urgentReason: txt(r['Urgent reason']), due: keyOf(date(r, 'Due')), doOn: keyOf(date(r, 'Do on')),
     planStart: date(r, 'Plan start'), planEnd: date(r, 'Plan end'), planBy: txt(r['Plan set by']), blockId: txt(r['Calendar block ID']), blockUrl: calendarLink(r['Calendar block URL']) ? r['Calendar block URL'] : null, estimate: num(r.Estimate),
-    area: txt(r.Area), sticker: oneMark(txt(r['Area sticker'])), type: txt(r.Type), project: txt(r.Project), projectKind: txt(r['Project kind']), impact: impactOf(r.Impact), side: txt(r.Side), origin: txt(r.Origin), source: txt(r.Source),
+    area: txt(r.Area), sticker: oneMark(txt(r['Area sticker'])), team: txt(r['Area team']), type: txt(r.Type), project: txt(r.Project), projectKind: txt(r['Project kind']), impact: impactOf(r.Impact), side: txt(r.Side), origin: txt(r.Origin), source: txt(r.Source),
     people: list(r.People), waitingOn: txt(r['Waiting on']), waitingSince: date(r, 'Waiting since'),
     snoozeUntil: date(r, 'Snooze until'), stateBefore: txt(r['State before snooze']), wake: txt(r['Wake reason']),
     next: txt(r['Next step']), context: txt(r.Context), decided: semis(r.Decided), open: semis(r['Still open']), outcome: txt(r.Outcome),
@@ -222,8 +226,8 @@ function todoOf(r) {
 }
 const preparedOf = (r) => ({ id: pageId(r.url), url: r.url, headline: txt(r.Headline), todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), text: r.Text == null ? '' : String(r.Text), to: txt(r.To), where: txt(r.Where), target: https(r['Target URL']), sendTo: txt(r['Send to']), state: txt(r.State), made: date(r, 'Made at'), expires: date(r, 'Expires at') });
 const sessionOf = (r) => ({ id: pageId(r.url), url: r.url, label: txt(r.Label) || 'Agent session', todo: list(r['To-do']).map(pageId)[0] || null, tool: txt(r.Tool), link: https(r.Link), state: txt(r.State), by: txt(r['Started by']), updated: date(r, 'Updated at'), result: txt(r.Result) });
-const eventOf = (r) => ({ id: pageId(r.url), what: txt(r.What) || '', todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), who: txt(r.Who), where: txt(r.Where), tool: txt(r.Tool), url: https(r['userDefined:URL'] ?? r.URL), when: date(r, 'When'), wrote: valid(r.createdTime) || date(r, 'When') });
-const meetingOf = (r) => ({ id: pageId(r.url), eventId: txt(r['Event ID']), title: txt(r.Title) || 'Busy', focus: /^focus$/i.test(txt(r.Kind) || ''), start: date(r, 'Start'), end: date(r, 'End'), allDay: yes(r['All day']), rsvp: txt(r.RSVP), attendees: list(r.Attendees), organizer: txt(r.Organizer), recurring: yes(r.Recurring), prep: txt(r.Prep), link: https(r['Meeting URL']), notes: https(r['Notes URL']) });
+const eventOf = (r) => ({ id: pageId(r.url), what: txt(r.What) || '', todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), who: txt(r.Who), where: txt(r.Where), tool: txt(r.Tool), url: referenceUrl(r['userDefined:URL'] ?? r.URL), when: date(r, 'When'), wrote: valid(r.createdTime) || date(r, 'When') });
+const meetingOf = (r) => ({ id: pageId(r.url), eventId: txt(r['Event ID']), title: txt(r.Title) || 'Busy', focus: /^focus$/i.test(txt(r.Kind) || ''), start: date(r, 'Start'), end: date(r, 'End'), allDay: yes(r['All day']), rsvp: txt(r.RSVP), attendees: list(r.Attendees), organizer: txt(r.Organizer), recurring: yes(r.Recurring), prep: txt(r.Prep), link: https(r['Meeting URL']), notes: referenceUrl(r['Notes URL']) });
 
 /* ---------- the page's data from the record ---------- */
 /** The automation's newest run, from its heartbeat row (automation-work-template.md, Step 7): when it ran, when the
@@ -239,7 +243,12 @@ function runOf(rows) {
 
 const first = (name) => String(name || '').trim().split(/\s+/)[0] || '';
 /** A to-do's Links: one per line, "Label | URL". A bare URL is its own label. */
-const linksOf = (rows) => rows.map((l) => { const [a, b] = l.includes('|') ? l.split('|').map((x) => x.trim()) : ['', l.trim()]; const url = https(b); return url ? { label: a || 'Link', url, logo: toolOf(url) } : null; }).filter(Boolean);
+const linksOf = rows => rows.map(line => {
+  const [label, target] = line.includes('|') ? line.split('|').map(s => s.trim()) : ['', line.trim()];
+  const url = referenceUrl(target);
+  if (!url) return null;
+  return { label: label || (target !== url && plainIn(target)) || 'Link', url, logo: toolOf(url) };
+}).filter(Boolean);
 /** A to-do's Related work: one per line, "kind | label | state | url". */
 const KID_STATE = { todo: 'todo', flight: 'flight', waiting: 'waiting', done: 'done' };
 /** A session's State (notion-schema.md, Sessions) as the mark the page has for it: running, it needs you, finished;
@@ -247,19 +256,28 @@ const KID_STATE = { todo: 'todo', flight: 'flight', waiting: 'waiting', done: 'd
 const RUN_STATE = { started: 'flight', running: 'flight', 'needs you': 'waiting', finished: 'done', failed: 'todo' };
 /** The pull requests a to-do shipped: its Related work lines of kind `pr` that are done and have a link. */
 const shippedOf = (rows) => relatedOf(rows).filter((k) => k.kind === 'pr' && k.state === 'done' && k.url).map(({ label, url }) => ({ label, url }));
-const relatedOf = (rows) => rows.map((l) => { const [kind, label, state, url] = l.split('|').map((x) => x.trim()); return label ? { kind: ['ticket', 'pr', 'doc'].includes(kind) ? kind : 'ticket', label, state: KID_STATE[String(state || '').toLowerCase()] || 'todo', url: https(url) } : null; }).filter(Boolean);
+const relatedOf = (rows) => rows.map((l) => { const [kind, label, state, url] = l.split('|').map((x) => x.trim()); return label ? { kind: ['ticket', 'pr', 'doc'].includes(kind) ? kind : 'ticket', label, state: KID_STATE[String(state || '').toLowerCase()] || 'todo', url: referenceUrl(url) } : null; }).filter(Boolean);
 /* ---------- links Notion turned into mentions ---------- */
 // A URL the automation writes into Links or Related work can come back from Notion as a mention (or a link on the
 // words), and Notion's SQL drops a mention's target: the line comes back with its label and no URL. The connector's
 // fetch of the row still has it, in Notion's markdown. So a row whose link line lost its URL is read again by its id,
 // and each such line takes its URL back from the fetched text (index.mjs, read).
 const LINKED = ['Links', 'Related work'];
-/** A line of the form "label | …" whose last part holds no https URL: a link that lost its target. */
-const lostLine = (l) => l.includes('|') && !/https:\/\//i.test(l.slice(l.lastIndexOf('|')));
-/** Whether a To-dos row (as SQL gives it) has a link line that lost its URL. */
-export const lostLink = (row) => LINKED.some((k) => lines(row[k]).some(lostLine));
-/** The first https URL in a line of Notion's markdown: a mention's url="…", a link's (…), or a bare one. */
-const urlIn = (m) => { const u = /url="(https:\/\/[^"]+)"/i.exec(m)?.[1] || /\]\((https:\/\/[^)\s]+)\)/i.exec(m)?.[1] || /(https:\/\/[^\s<>"|)\]]+)/i.exec(m)?.[1]; return u ? u.replace(/\\(.)/g, '$1').replace(/&amp;/g, '&') : null; };
+/** SQL may leave "label | " or just the label, even beside a working link. Check each line.
+ * A label prompts a read of the original row. Only a confirmed URL becomes a link. */
+export function lostLink(row) {
+  const missing = line => !referenceUrl(line.slice(line.lastIndexOf('|') + 1));
+  return lines(row.Links).some(missing) || lines(row['Related work']).some(line => line.includes('|') && missing(line));
+}
+/** A URL property or link column can already contain the complete mention. Only unwrap a link
+ * that fills the value. Never turn a URL mentioned in prose or in a link label into a destination. */
+function referenceUrl(value) {
+  const text = String(value ?? '').trim();
+  const match = /^<mention-page\b[^>]*?\surl="(https:\/\/[^"\s]+)"[^>]*(?:\/>|>[^<]*<\/mention-page>)$/i.exec(text)
+    || /^\[[^\]]*\]\((https:\/\/[^)\s]+)\)$/i.exec(text);
+  if (match) return match[1].replace(/\\(.)/g, '$1').replace(/&amp;/g, '&');
+  return /[\s<>]/.test(text) ? null : https(text);
+}
 /** A line of Notion's markdown as plain words: tags and a link's target gone, escapes undone. */
 const plainIn = (m) => m.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]+>/g, '').replace(/\\(.)/g, '$1').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
 /** A row's Links and Related work as the fetched row (`props`, the fetch's properties, in Notion's markdown) holds
@@ -270,8 +288,11 @@ export function mendLinks(row, props) {
   for (const k of LINKED) {
     if (props?.[k] == null) continue;
     out[k] = String(props[k]).split(/<br\s*\/?>|\r?\n/).map((m) => {
-      const u = urlIn(m), words = plainIn(m);
-      if (!u) return words;
+      const bar = m.lastIndexOf('|');
+      const target = m.slice(bar + 1).trim() || m.slice(0, bar).trim();
+      const u = referenceUrl(https(target) ? plainIn(target) : target);
+      const words = plainIn(m);
+      if (!u) return m.trim();
       if (!words.includes('|')) return words && words !== u ? `${words} | ${u}` : u;
       const parts = words.split('|').map((x) => x.trim()); parts[parts.length - 1] = u; return parts.join(' | ');
     }).filter(Boolean).join('\n');
@@ -561,12 +582,16 @@ export function toPage(raw, opts = {}) {
   const named = new Set([...items.flatMap((t) => [...t.people, t.start.to]), ...closed.flatMap((x) => [...x.people, x.moved?.who])].filter(Boolean));
   const mine = person && directory[first(person)] ? first(person) : person; // the person's own key in the directory: their picture is theirs too
   const people = Object.fromEntries([...named, mine].filter((n) => directory[n]).map((n) => [n, directory[n]]));
-  const areas = areaStickers([...todos, ...past]); // an area only earlier done work is in keeps its sticker too
+  const areas = areaValues([...todos, ...past]); // an area only earlier done work is in keeps its sticker too
+  // A to-do's team is its area's (ADR 0018): read for the area whole, then put on each to-do, open, closed and done
+  // earlier, so Work groups by it and Track progress draws it. No area, no team.
+  const teams = areaValues([...todos, ...past], 'team');
+  for (const x of [...items, ...ended, ...closed]) x.team = (x.area && teams[x.area]) || null;
   const readAt = opts.readAt || nowAt.toISOString();
   const run = runOf(raw.runs || []);
   return {
     today: t0, dateLine: dayLabel(t0), now: nowAt.getHours() * 60 + nowAt.getMinutes(), asOf: `${dayLabel(keyOf(readAt))}, ${tm(readAt)}`,
-    items, ended, days: everyDay.slice(0, 5), done, ahead: everyDay.slice(5), readTo, closed, met, people, areas, run, me: mine || null,
+    items, ended, days: everyDay.slice(0, 5), done, ahead: everyDay.slice(5), readTo, closed, met, people, areas, teams, run, me: mine || null,
   };
 }
 
