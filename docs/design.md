@@ -86,10 +86,13 @@ and returns to it, even from the end.
 **Spacing** in Fetch menus and lists uses xxs (4 px) between items, one xs (8 px) inset and s (12 px)
 between groups. The inset fills already give neighbouring task rows their gap. Only keyboard focus draws a ring.
 
-A square beside an open, awake to-do marks it done in Work, No time yet, a walk's index and every detail.
-The title opens the to-do. A round state mark belongs to a link or summary, including Next, calendar entries,
-Search, Track progress and finished work. It has no separate action. Open a finished to-do to use Put back
-where the page still holds it.
+A state is a square on every page. Beside an open, awake to-do the square marks it done: in Work, the calendar,
+No time yet, a walk's index and every detail. The title opens the to-do. In Search, Track progress and related
+work the whole line is one link, and its square only says the state. Open a finished to-do to use Put back where
+the page still holds it.
+
+In an open to-do the square, the title, the plan and the bar at the foot share one left edge, and the bar ends
+where the text does.
 
 A row of Work is its state's box (Maybe's dashed box holds a small question mark), the title, one sticker for what
 is ready, the time mark (Late, Due today or Today), and high priority. The sticker comes from the Prepared row's kind: a

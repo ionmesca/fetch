@@ -176,9 +176,7 @@ button.st:active{scale:96%}
 h1 .emo{inline-size:auto;margin-inline-end:var(--ls-space-xs);font-size:inherit}
 .pic .st{--b:var(--ls-leading-xs);--k-font:var(--ls-text-xxs)}
 ui-menu-item .pic{margin-inline-end:var(--ls-space-xs);vertical-align:middle}
-/* Only a square beside a to-do is a checkbox. A link or a record of what happened wears a round mark. */
-:is(.upnext,.blk,.todo-l,ui-command-item,.agob,.acted,.ix[data-acted],.row[data-done],span.st-pick,.rel-m,.kid) i.st{border-radius:50%}
-/* In a list or a detail its tick shows as the pointer comes over it. */
+/* Beside an open to-do the mark can be pressed, and that marks it done. Its tick shows as the pointer comes over it. */
 button.st{appearance:none;background-color:transparent;position:relative;z-index:1;padding:0;border:0;cursor:pointer;transition:background-color var(--ls-hover-out),box-shadow var(--ls-hover-out),scale var(--ls-duration) var(--ls-ease)}
 button.st::before{content:"";position:absolute;inset:calc(-1 * var(--ls-space-xxs))}
 button.st .ico{opacity:0;transition:opacity var(--ls-hover-out)}
@@ -213,7 +211,7 @@ button.st .ico{opacity:0;transition:opacity var(--ls-hover-out)}
 .f-top .count{min-inline-size:7ch;text-align:end;margin-inline-end:var(--ls-space-xs);color:var(--ls-neutral-8)}
 .f-sep{flex:none;inline-size:var(--ls-border-s);block-size:var(--ls-space-m);margin-inline:var(--ls-space-xxs);background:var(--ls-border-color)}
 /* Separate targets. The space after the box belongs to its hit area, never to the menu. */
-.state-tools{display:inline-flex;align-items:center;gap:var(--ls-space-xs)}
+.state-tools{display:inline-flex;align-items:center;gap:var(--ls-space-xxs)}
 .state-tools .k-button.st-pick{padding-inline:var(--ls-space-xs)}
 .state-tools .st:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
 .st-pick{--k-font:var(--ls-text-s);display:inline-flex;align-items:center;gap:var(--ls-space-xs);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-medium);color:var(--ls-neutral-10)}
@@ -229,11 +227,10 @@ span.st-pick{padding:var(--ls-space-xxs) var(--ls-space-s);white-space:nowrap}
 .meta .emo{inline-size:auto;font-size:var(--ls-text-s)}
 .card-state{align-self:flex-start;margin-block-end:calc(var(--ls-space-xs) - var(--k-gap))}
 .card-state>span.st-pick{margin-inline-start:calc(-1 * var(--ls-space-s))}
-.meta.plan{column-gap:var(--ls-space-s)}
 .meta.plan .block-line{flex-basis:100%;white-space:normal;text-wrap:pretty}
-.meta [data-do=plan]{white-space:normal;text-align:start;padding-inline:var(--ls-space-xxs)}
-/* Block this time, and the way to its event once blocked: beside the plan, lined up with it */
-.meta [data-do=block],.meta.plan>a.k-button{padding-inline:var(--ls-space-xxs)}
+.meta [data-do=plan]{white-space:normal;text-align:start}
+/* The plan, Today, and Block this time with the way to its event: each starts a line where the words above it start */
+.meta :is([data-do=plan],[data-do=onToday],[data-do=offToday],[data-do=block]),.meta.plan>a.k-button{padding-inline:var(--ls-space-xxs);margin-inline-start:calc(-1 * var(--ls-space-xxs))}
 .meta [data-do=block][data-variant=primary]{padding-inline:var(--ls-space-s)}
 .meta>span{overflow-wrap:anywhere;max-inline-size:100%}
 .due[data-over],.due[data-over] .ico{color:var(--ls-danger)}
@@ -288,7 +285,9 @@ dialog.planner{--gap:var(--ls-space-m);--width:calc(9 * var(--ls-space-xxl));pos
 .ev-h{--k-font:var(--ls-text-xs);display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--ls-space-xxs) var(--ls-space-xs);margin:0;min-inline-size:0;font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
 .ev-h b{min-inline-size:0;overflow-wrap:anywhere;font-weight:var(--ls-weight-medium);color:var(--ls-neutral-10)}
 .ev-w{flex:0 1 auto;max-inline-size:100%;display:inline-flex;align-items:center;gap:var(--ls-space-xxs);min-inline-size:0;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-9);text-decoration:none;white-space:nowrap}
-.ev-w>span{overflow:hidden;text-overflow:ellipsis}
+/* The words sit on the line the name sits on. The marks beside them take no part in its height. */
+.ev-w>:not(span){margin-block:calc(-1 * var(--ls-space-xxs))}
+.ev-w>span{align-self:baseline;overflow:hidden;text-overflow:ellipsis}
 .ev-w>.ico:last-child{color:var(--ls-neutral-8)}
 @media (hover:hover) and (pointer:fine){a.ev-w:hover{color:var(--ls-neutral-10);text-decoration-line:underline;text-underline-offset:var(--ls-space-xxs)}}
 .ev-t{flex:none;margin-inline-start:auto;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8);white-space:nowrap}
@@ -397,12 +396,14 @@ dialog.planner{--gap:var(--ls-space-m);--width:calc(9 * var(--ls-space-xxl));pos
    including the stage's bottom padding that the sticky bar covers. */
 .stage>.focus{flex:none;min-block-size:calc(100% - var(--ls-space-xxs) - var(--ls-space-m))}
 .stage>.focus>.f-body{flex-grow:1}
-.stage>.focus>.f-foot{position:sticky;inset-block-end:calc(-1 * var(--ls-space-xl));z-index:1;margin-block-start:var(--ls-space-s);padding-block-end:var(--ls-space-m);background:var(--ls-neutral-1)}
+.stage>.focus>.f-foot{position:sticky;inset-block-end:calc(-1 * var(--ls-space-xl));z-index:1;margin-block-start:var(--ls-space-s);padding-block-end:var(--ls-space-m)}
+/* the bar wears the sheet's own colour, so it has no edge of its own */
+.walk>.stage,.stage>.focus,.stage>.focus>.f-foot{background:inherit}
 /* A to-do open beside a list: its top bar and its foot stay; what is between them scrolls. */
 .panel{display:flex;flex-direction:column;gap:0;min-block-size:0;padding:0;overflow:hidden}
 .panel>.f-top{flex:none;padding:var(--ls-space-m) var(--ls-space-l) var(--ls-space-xs) var(--ls-space-xl)}
 .panel>.f-body{flex:1 1 auto;min-block-size:0;overflow-y:auto;overscroll-behavior:contain;padding:var(--ls-space-s) var(--ls-space-xl) var(--ls-space-xl)}
-.panel>.f-foot{flex:none;padding:var(--ls-space-xs) var(--ls-space-l) var(--ls-space-xs) var(--ls-space-xl)}
+.panel>.f-foot{flex:none;padding:var(--ls-space-xs) var(--ls-space-xl)}
 /* A fold is UI SDK's Collapsible (main.js, foldOf) around the page's own button and what it folds; its own parts take
    no box, so the button and the rows sit where they always did. (The kit's Collapsible, .k-collapsible, is a full-width
    row with a turning chevron and a height that animates: these keep the page's look.) */
@@ -439,7 +440,6 @@ ui-tooltip-content.tip:is([data-starting-style],[data-ending-style]){opacity:1;s
 .kid .st,.blk .st,.poolrow .st{--b:var(--ls-leading-xs);--k-font:var(--ls-text-xxs)}
 /* What is next, in the walk's bar: quiet, pressable, giving way to the arrows. */
 .upnext{flex:0 1 auto;min-inline-size:0;display:inline-flex;align-items:center;gap:var(--ls-space-xs);--k-size:var(--ls-space-xl);min-block-size:var(--k-size);padding:0 var(--ls-space-s);border:0;border-radius:var(--ls-radius-control,calc(var(--k-size) * var(--ls-pill-share) / 2));background:none;color:var(--ls-neutral-9);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);text-align:start;cursor:pointer}
-.upnext .st{--b:var(--ls-leading-xs);--k-font:var(--ls-text-xxs)}
 .upnext .soft{white-space:nowrap}
 .upnext-t,.acted-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-inline-size:0}
 .acteds{display:flex;flex-direction:column;margin-block-start:var(--ls-space-m)}
@@ -1541,9 +1541,9 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .listwrap>:is(.split-h,.nothing){display:none}
   .bands .rows{margin:0}
   .bands .row{align-items:center;gap:var(--ls-space-s);min-block-size:var(--bar);padding:var(--ls-space-xs) var(--ls-space-m);border-radius:0}
-  .state-tools{gap:var(--ls-space-s)}
-  .state-tools button.st::before,.poolrow button.st::before{inset:calc(-1 * var(--ls-space-s))}
-  .poolrow button.st::before{inset-inline-end:calc(-1 * var(--ls-space-xs))}
+  :is(.state-tools,.poolrow,.blk) button.st::before{inset:calc(-1 * var(--ls-space-s))}
+  :is(.state-tools,.poolrow) button.st::before{inset-inline-end:calc(-1 * var(--ls-space-xs))}
+  .blk button.st::before{inset-inline:calc(-1 * var(--ls-space-xs)) calc(-1 * var(--ls-space-xxs))}
   .bands .row button.st::before{inset:calc(-1 * var(--ls-space-m))}
   .row .row-a,.row-acts,.kb,.row-m:empty,.row-due:empty{display:none}
   .row-due{inline-size:auto}
@@ -1629,8 +1629,8 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .cal-days::-webkit-scrollbar{display:none}
   .cal-days>.col{min-inline-size:0;margin-inline-end:var(--ls-space-s);scroll-snap-align:start;scroll-snap-stop:always}
   .cal-p .blk{font-size:var(--ls-text-xs);min-block-size:calc(var(--h) / 2 - var(--ls-space-xxs))}
-  .cal-p .blk[data-kind=meeting]{padding-block:0;align-items:center}
-  .cal-p .blk[data-kind=meeting] .entry-open{align-items:center}
+  .cal-p .blk:is([data-kind=meeting],[data-kind=todo]){gap:var(--ls-space-xs);padding-block:0;align-items:center}
+  .cal-p .blk:is([data-kind=meeting],[data-kind=todo]) .entry-open{align-items:center}
   .cal-p .with{position:relative;min-inline-size:var(--tap);min-block-size:var(--tap);background:radial-gradient(circle closest-side,var(--ls-neutral-10) 44%,transparent 46%);margin-inline-end:calc(-1 * var(--ls-space-xs))}
   .cal-p .blk:active,.cal-p .with:active{opacity:.76}
   .cal-y>.legend{justify-content:center;padding:var(--ls-space-m) var(--ls-space-m) 0}
@@ -1667,8 +1667,9 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
 @container actions (width < 356px){
   .f-bar [data-do="done"] .ico,.f-bar [data-do="mine"] .ico{display:none}
   .f-bar .k-button{padding-inline:var(--ls-space-xs)}
+  .f-bar>ui-popover:first-child .k-button,.f-bar>.k-button:first-child{margin-inline-start:calc(-1 * var(--ls-space-xs))}
   .f-bar>.k-button:last-child:not([data-variant="ghost"]){padding-inline:var(--ls-space-s)}
-  .f-bar [data-snooze-for]{min-inline-size:var(--tap,var(--ls-space-xl));gap:0}
+  .f-bar [data-snooze-for]{min-inline-size:var(--tap,var(--ls-space-xl));justify-content:flex-start;gap:0}
   .f-bar [data-snooze-for] span{position:absolute;inline-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 }
 @container topline (width < 350px){
@@ -1692,7 +1693,6 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .doodle{display:block;inline-size:100%;block-size:100%;clip-path:circle(50%)}
 .k-avatar:has(.doodle){background:none}
 .faces .k-avatar+.k-avatar:has(.doodle){box-shadow:none}
-.meta-who .faces{margin-inline-end:var(--ls-space-xxs)}
 /* the activity line under a row: who spoke, then where */
 .row-who{display:inline-grid;inline-size:var(--ls-leading-xs);block-size:var(--ls-leading-xs)}
 .row-who .k-avatar{inline-size:100%;block-size:100%}
@@ -1783,6 +1783,8 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .entry-open::after{content:"";position:absolute;inset:0}
 .entry-open .art{flex:none;font-size:var(--ls-text-m);rotate:-5deg;filter:var(--lift)}
 .entry-open+.with{position:relative}
+.blk[data-kind="todo"] .entry-open{cursor:inherit}
+.blk>.grip{z-index:1}
 .cal>.col .entry-open[data-tall] .blk-n{display:block;overflow:hidden;text-overflow:ellipsis}
 .blk:has(.entry-open:focus-visible){outline:var(--ls-focus-ring);outline-offset:calc(-1 * var(--ls-border-m))}
 .blk[data-kind="meeting"][aria-current="true"]{box-shadow:inset 0 0 0 var(--ls-border-m) var(--ls-neutral-9);border:0;color:var(--ls-neutral-10)}
@@ -1812,6 +1814,8 @@ button.entry-day[aria-expanded="true"]{background:var(--ls-quiet-strong)}
   flex:none;min-block-size:calc(var(--ls-space-xxl) + var(--ls-space-m));padding:var(--ls-space-xs) var(--ls-space-m)
 }
 .main .merged h1,.pool-h h2,.walk-head{margin:0;font-size:var(--ls-text-m);line-height:var(--ls-leading-m);font-weight:var(--ls-weight-heavy);letter-spacing:normal}
+/* The square over an open to-do starts where its title does. */
+@media not (--phone){.listwrap .panel>.f-top{padding-inline-start:var(--ls-space-xl)}}
 .work-head h1,.glance-trigger{display:flex;align-items:baseline;gap:var(--ls-space-xs);min-inline-size:0}
 .work-head h1 .area-m{align-self:center}
 .glance-trigger{background:none;border:0;color:inherit;padding:var(--ls-space-xs);margin-inline:calc(-1 * var(--ls-space-xs));font:inherit;border-radius:var(--ls-radius-m);cursor:pointer}
@@ -2034,9 +2038,10 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
   .bands .row-act{inset-inline:calc(var(--ls-space-xs) * 2 + var(--ls-leading-s)) var(--ls-space-xs)}
   .calwrap[data-pool]>.pool{flex:1 1 0;min-block-size:0;border:0}
   .app .main>.sheet.walk{position:fixed;inset:auto 0 0;block-size:min(90dvh,100dvh - env(safe-area-inset-top,0px) - var(--ls-space-l));z-index:41;display:flex;flex-direction:column;background:var(--ls-neutral-1);border-radius:var(--ls-radius-xl) var(--ls-radius-xl) 0 0}
-  .walk-head{display:flex;flex:none;align-items:center;gap:var(--ls-space-xxs);padding:var(--ls-space-xs);touch-action:none;font-size:var(--ls-text-s)}
+  .walk-head{display:flex;flex:none;align-items:center;gap:var(--ls-space-xxs);padding:var(--ls-space-xs);padding-inline-start:var(--ls-space-m);touch-action:none;font-size:var(--ls-text-s)}
   .walk-head strong{flex:1;min-inline-size:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
   .walk-head .back{align-self:center}
+  .walk-head .walk-sign{display:none} /* the group's name needs the room */
   .walk-head .pager{gap:0;white-space:nowrap;font-size:var(--ls-text-xs)}
   .walk-head .count{order:-1}
   .walk-head .k-button{padding:var(--ls-space-xs);min-inline-size:var(--tap);min-block-size:var(--tap)}
@@ -2094,10 +2099,10 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
   .glance-trigger{align-items:center;margin-inline:0;padding-inline:0}
   .stats-key{row-gap:0}
   .glance-trigger:active,.k-menu ui-menu-item:active,.focus a.rel:active,.k-toast-action:active{background:var(--ls-quiet-strong)}
-  .focus a.ev-w{min-block-size:var(--tap);margin-block:calc(-1 * var(--ls-space-xs))}
+  .focus a.ev-w{padding-block:calc((var(--tap) - var(--ls-leading-xs)) / 2);margin-block:calc(-1 * var(--ls-space-xs))}
   .focus a.ev-w:active{opacity:.7}
   ui-toast.k-toast{align-items:center}
-  .walk .track .f-body{padding-inline:var(--ls-space-xs)}
+  .walk .track :is(.f-top,.f-body){padding-inline:var(--ls-space-xs)}
   .walk .track>.focus{gap:var(--ls-space-xs)}
   .track>.focus[inert] .state-tools{visibility:hidden}
   .prog .stk{min-block-size:var(--tap)}

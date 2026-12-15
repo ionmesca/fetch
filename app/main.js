@@ -256,7 +256,7 @@ const out = (label, url, variant = 'secondary') => `<a class="k-button" data-var
 function planned(t) {
   const sl = slotOf(t);
   const label = sl ? `${sl.day === D.today ? 'Today' : dayShort(sl.day)} · ${hm(sl.s)} · ${span(sl.e - sl.s)}` : 'Plan';
-  return `<button type="button" class="k-button" data-variant="ghost" data-size="s" aria-haspopup="dialog" data-do="plan" data-id="${esc(t.id)}">${icon('calendar')}${label}${icon('chevron-down')}</button>${blockBtn(t)}`;
+  return `<button type="button" class="k-button" data-variant="ghost" data-size="s" aria-haspopup="dialog" data-do="plan" data-id="${esc(t.id)}">${icon('calendar')}${label}${icon('chevron-down')}</button>`;
 }
 const canBlock = t => {
   const sl = slotOf(t);
@@ -542,7 +542,7 @@ function meta(t) {
   const bits = [t.area ? `<span>${areaMark(t.area)}${esc(t.area)}</span>` : '', t.type ? `<span>${typeIcon(t.type)}${esc(t.type)}</span>` : '', t.people.length ? `<span class="meta-who">${avatars(t)}${esc(t.people.map((p) => D.people[p]?.name || p).join(', '))}</span>` : '', t.pri === 'high' ? `<span>${priMark('high')}High</span>` : ''].filter(Boolean);
   const due = t.due ? `<span class="due"${overdue(t) && live(t) ? ' data-over' : ''}>${icon('flag')}${esc(t.due.text.replace(/^Was due/, 'Due'))}</span>` : '';
   const estimate = t.est ? `<span>${icon('clock')}${span(t.est)}</span>` : '';
-  const time = live(t) ? `<div class="meta plan">${estimate}${planned(t)}${todayToggle(t)}${due}</div>` : '';
+  const time = live(t) ? `<div class="meta plan">${estimate}${planned(t)}${todayToggle(t)}${due}${blockBtn(t)}</div>` : '';
   if (!live(t) && estimate) bits.push(estimate);
   return `${bits.length ? `<p class="meta">${bits.join('')}</p>` : ''}${time || (due && !t.done && !t.gone ? `<p class="meta">${due}</p>` : '')}`;
 }
@@ -901,7 +901,7 @@ function dayCol(d) {
   return `<div class="col" data-drop="${d.key}" style="--lanes:${lanes.length}">${today ? `<i class="past" style="--l:${Math.min(H1 - H0, Math.max(0, (S.now - H0 * 60) / 60))}"></i>${S.now >= H0 * 60 && S.now <= H1 * 60 ? `<i class="nowl" style="--s:${(S.now - H0 * 60) / 60}"></i>` : ''}` : ''}${blocks.map((b) => {
     if (b.focus) return `<div class="blk" data-kind="focus"${today && b.e <= S.now ? ' data-past' : ''}${b.cal && S.meeting === entryKey(b.cal) ? ' aria-current="true"' : ''} style="${pos(b)}" title="${esc(b.at)}–${hm(b.e)} ${esc(b.title)}">${entryOpen(b, `<span class="blk-t"><b>${esc(b.at)}</b> <span class="blk-n">${esc(b.title)}</span></span>`)}</div>`;
     if (b.m) return meetingBlock(b, today);
-    return `<button type="button" class="blk" data-kind="todo"${b.set ? '' : ' data-suggested'}${S.sel === b.t.id ? ' aria-current="true"' : ''} style="${pos(b)}"${S.phone ? '' : ` draggable="true" data-drag="${esc(b.t.id)}"`} data-do="show" data-id="${esc(b.t.id)}" title="${b.set ? '' : 'Suggested · '}${hm(b.s)}–${hm(b.e)}">${markOf(b.t)}<span class="blk-t">${esc(b.t.title)}</span>${S.phone ? '' : `<i class="grip" data-grip="${esc(b.t.id)}" aria-hidden="true"></i>`}</button>`;
+    return `<div class="blk" data-kind="todo" data-id="${esc(b.t.id)}"${b.set ? '' : ' data-suggested'}${S.sel === b.t.id ? ' aria-current="true"' : ''} style="${pos(b)}"${S.phone ? '' : ` draggable="true" data-drag="${esc(b.t.id)}"`} title="${b.set ? '' : 'Suggested · '}${hm(b.s)}–${hm(b.e)}">${markOf(b.t, { press: true })}<button type="button" class="entry-open" data-do="show" data-id="${esc(b.t.id)}"><span class="blk-t">${esc(b.t.title)}</span></button>${S.phone ? '' : `<i class="grip" data-grip="${esc(b.t.id)}" aria-hidden="true"></i>`}</div>`;
   }).join('')}</div>`;
 }
 /** A day's all-day entries, each a badge that opens its side panel (one the record gives no id stays a badge). */
@@ -946,7 +946,7 @@ function renderWalk() {
   const side = S.phone ? '' : `<nav class="index" data-pane="index" aria-label="This walk">${all.map(entry).join('')}</nav>`;
   const flight = DB.items.filter((x) => live(x) && x.state === 'flight').length, waiting = DB.items.filter((x) => live(x) && x.state === 'waiting').length, nm = TODAY.meetings.find((x) => x.s > S.now);
   // Desktop steps also name the next to-do.
-  const steps = `<span class="soft count">${i < 0 ? `${num(left.length)} to go` : `${num(i + 1)} of ${num(left.length)}`}</span>${next ? `<button type="button" class="upnext" data-do="jump" data-id="${esc(next.id)}"><span class="soft">Next</span>${markOf(next)}<span class="upnext-t">${esc(next.title)}</span></button>` : ''}<span class="grow"></span>${iconBtn('Previous to-do', 'step', '', icon('chevron-up'), { arg: '-1', off: i <= 0 })}${iconBtn('Next to-do', 'step', '', icon('chevron-down'), { arg: '1', off: !next })}`;
+  const steps = `<span class="soft count">${i < 0 ? `${num(left.length)} to go` : `${num(i + 1)} of ${num(left.length)}`}</span>${next ? `<button type="button" class="upnext" data-do="jump" data-id="${esc(next.id)}"><span class="soft">Next</span><span class="upnext-t">${esc(next.title)}</span></button>` : ''}<span class="grow"></span>${iconBtn('Previous to-do', 'step', '', icon('chevron-up'), { arg: '-1', off: i <= 0 })}${iconBtn('Next to-do', 'step', '', icon('chevron-down'), { arg: '1', off: !next })}`;
   // On a phone: every to-do of the walk as a card in a row to swipe, and under the row what does not move with it:
   // the focused card’s main button. The position and arrows live in the header.
   const cards = !t || left.includes(t) ? left : [t, ...left];
@@ -3748,7 +3748,7 @@ function stepIds() {
   if (S.view === 'walk') return walkList().filter(remains).map((t) => t.id);
   if (S.view === 'calendar' && S.page >= 0 && S.sel) {
     if (S.poolOrder?.includes(S.sel)) return S.poolOrder.filter(item);
-    return [...document.querySelectorAll('.col .blk[data-do="show"]')].map(r => r.dataset.id);
+    return [...document.querySelectorAll('.col .blk[data-kind="todo"]')].map(r => r.dataset.id);
   }
   if (!['work', 'calendar'].includes(S.view)) return [];
   return [...new Set([...document.querySelectorAll('#view :is(.bands,.cal,.cal-p,.pool,.ago) [data-do="show"][data-id]')].map((r) => r.dataset.id))];
