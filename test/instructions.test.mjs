@@ -43,7 +43,7 @@ test('the task keeps the settings that locate an existing copy and resume update
   for (const [group, keys] of Object.entries({
     person: ['name', 'timezone', 'working_hours'],
     notion: ['hub_page_url', 'todos_ds_id', 'prepared_ds_id', 'sessions_ds_id', 'events_ds_id', 'meetings_ds_id', 'rollup_ds_id'],
-    setup: ['task_id', 'task_name', 'template_version', 'skipped', 'page_url']
+    setup: ['task_id', 'instructions_url', 'task_name', 'template_version', 'skipped', 'page_url']
   })) {
     const block = settings.split(new RegExp('^' + group + ':.*$', 'm'))[1]?.split(/^\w/m)[0] || '';
     for (const key of keys) assert.match(block, new RegExp('^  ' + key + ':', 'm'), 'Missing ' + group + '.' + key);

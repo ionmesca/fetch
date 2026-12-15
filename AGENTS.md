@@ -23,7 +23,7 @@ below change Fetch's shared repository and template for everyone.**
 | Part | Source | Reaches people as |
 | --- | --- | --- |
 | The page | `app/` (views, state, styles), `app/record/` (reading and saving Notion), `pup/` (the drawings) | `pnpm build` writes the template into `plugins/fetch/skills/setup/assets/fetch-page/` with `SHA256SUMS`; committed |
-| The scheduled agent's instructions | `plugins/fetch/skills/setup/references/automation-work-template.md` | each person's scheduled task, filled by `/fetch:setup` |
+| The scheduled agent's instructions | `plugins/fetch/skills/setup/references/automation-work-template.md`; the task's pointer to them is `automation-pointer.md` beside it | each person's private instructions page under their hub, filled by `/fetch:setup`; their scheduled task holds the pointer ([ADR 0020](docs/adr/0020-the-instructions-live-on-a-notion-page.md)) |
 | The record's schema | `plugins/fetch/skills/setup/references/notion-schema.md` (single source); the same schema in code is `app/record/shape.mjs` | six Notion databases per person |
 | Set-up and update | `plugins/fetch/skills/setup/`, `plugins/fetch/skills/update/` (`CHANGES.md` holds every template version) | the plugin, through the marketplace in `.claude-plugin/` |
 | Fonts, icons, colours, tool marks | `brand/` (the brand seam; `brand/open/` is the only adapter here) | inside the built page |

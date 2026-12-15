@@ -38,7 +38,7 @@ _Avoid_: marker, fingerprint
 **Settings**:
 The owner's saved choices that the **automation** and an **update** both read: who they are, where the **record** is,
 which **sources** are on, their **areas** and **types**, options and set-up facts. One block, kept identical on the
-**hub** and in the **automation**.
+**hub** and on the **instructions page**.
 _Avoid_: config, page config, preferences
 
 **Page preferences**:
@@ -54,6 +54,15 @@ _Avoid_: artifact (that is its hosting), app page, dashboard
 The owner's scheduled agent that reads their **sources** and brings the **record** in line with them. It writes only to
 the record and sends nothing.
 _Avoid_: scheduled task (the host's object that runs it), trigger, Work Sync, sync, the agent, bot, runner
+
+**Instructions page**:
+The private child page of the **hub** that holds the **automation**'s full instructions, **Settings** included, as
+plain text. Instruction to the automation alone; to **set-up** and **update** it is text to write and compare.
+_Avoid_: prompt page, config page, task text
+
+**Pointer**:
+The few lines the scheduled task holds: fetch the **instructions page**, check it, follow it.
+_Avoid_: bootstrap, loader, stub, prompt
 
 **Run**:
 One execution of the **automation**, from loading the **window** to writing its **heartbeat**.

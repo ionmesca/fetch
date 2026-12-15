@@ -14,7 +14,7 @@ Each change is written as:
 
 Each text sits in a fence of four backticks, so that a heading or a list inside it stays text; the fence is not part of the text. A change may hold more than one **Before** and **After** pair; they go in together or not at all. Keep each pair to the lines it edits and the fewest unchanged lines around them needed to find the place exactly once: a large **Before** block turns any personal edit inside it into a conflict. An entry that requires earlier changes lists them in `**Needs:** <ids>` (transitively: needed changes must already be in the copy or taken with it).
 
-A `record` change gives the property, option or view to add in place of the two texts.
+A `record` change gives the property, option or view to add in place of the two texts. An `automation` change that moves where the instructions are kept, rather than editing them, gives its steps in place of the two texts.
 
 A `page` change to the app itself gives `**Files:**` in place of the two texts: the app's files to publish again from this plugin's own copy (`setup`'s `assets/fetch-page/`, refreshed with `SHA256SUMS` by `pnpm build` in a local clone), checked against their hashes, under the same names. The three app files (`app.css`, `app.js`, `kit-assets.js`) always travel together as one bundle; `today-people.js` is published only when a taken entry names it, and the person's own `index.html`, which holds their settings, stays as it is. A `**Then:**` line after the files is one more step, done right after the files are published.
 
@@ -1097,6 +1097,12 @@ Add the Text (`RICH_TEXT`) property `Area team` to the To-dos database. Existing
 
 ### 10-34 · page · Start in agent opens Claude Code with the to-do typed in, for you to check and send. Once Claude has opened, the to-do is In flight, with Undo; if Fetch stays in view, choose Mark started. Copy prompt gives the words to any other agent, with your unsent draft when there is one. Open in Notion now works from the menu on the web too.
 **Files:** `app.css`, `app.js`, `kit-assets.js`
+
+### 10-39 · automation · Keeps your automation's full instructions on a private page under your hub, so the scheduled task holds only a short pointer to it, however long the instructions grow
+Scheduled tasks refuse instructions over 65,536 bytes, and Version 10's instructions are larger: without this change, a copy whose merged instructions are over 60,000 bytes cannot be saved to its task. Done once, as Step 6 of the update skill says:
+1. Create the private child page of the hub `Fetch instructions (do not edit)`, set `setup.instructions_url` in both Settings blocks, and write the merged instructions there, verified by script, as [the instructions page](../setup/references/instructions-page.md) says. The page holds the instructions at any length.
+2. Replace the task's instructions with the filled [pointer](../setup/references/automation-pointer.md), leaving its model, schedule and connections as they are, and verify it by script.
+From then on `/fetch:update` and `/fetch:setup` change the instructions on that page and leave the task alone.
 
 ## Version 9 (draft, alpha)
 

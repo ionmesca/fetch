@@ -97,6 +97,7 @@ options:
 setup:                                  # Read by /fetch:setup and /fetch:update; the run itself ignores this group
   task_name: "Fetch — Work Sync"
   task_id: ""                           # Scheduled task ID, stored once created; /fetch:setup and /fetch:update look it up directly
+  instructions_url: ""                  # This text's private Notion page under the hub; the scheduled task holds only a pointer to it
   schedule: "<Weekdays at HH:MM [and HH:MM], IANA timezone>"   # e.g. Weekdays at 07:38 and 17:38, Europe/Zurich (once a day is fine too)
   page_url: ""                          # The person's Fetch page, once published
   model: "Claude Opus 5.5"              # The scheduled task's model

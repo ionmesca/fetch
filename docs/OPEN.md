@@ -30,7 +30,9 @@ known, and what would close it. Decisions already taken are in [adr/](adr/); how
 10. **Set-up from other surfaces.** Untested: whether a chat's scheduled-task tool takes both times in one schedule line
    and takes the model; the question tool, the scheduled-task tool and the publish tool in Cowork and the web app;
    publishing the app's files by path from the plugin's folder in Cowork. All testing so far was in Claude Code and
-   one desktop-app session.
+   one desktop-app session. Also untested on a live workspace: the instructions page's round trip (about 60 code
+   blocks, a few over Notion's public 2,000-character text run, read back exactly by `instructions-page.py`), and a scheduled run
+   following the pointer to it ([ADR 0020](adr/0020-the-instructions-live-on-a-notion-page.md)).
 11. **Why the skills need model invocation on.** With it off, the command could not load the skill. Other plugins use
     that pattern and reportedly work; the difference is unexplained.
 12. **Update coverage.** Rehearse a multi-version update with a changed page, a rule conflict, an added

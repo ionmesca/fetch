@@ -4,6 +4,12 @@ The scheduled agent in plain words, for a person using Fetch and for contributor
 [automation-work-template.md](../plugins/fetch/skills/setup/references/automation-work-template.md): that file decides;
 this page explains.
 
+Each person's filled-in copy lives on a private Notion page under their hub, `Fetch instructions (do not edit)`. The
+scheduled task holds only a short [pointer](../plugins/fetch/skills/setup/references/automation-pointer.md): it fetches
+that page, checks that it is the hub's child and arrived whole with its end line, and follows it. When a check fails, the
+run changes nothing but one heartbeat naming the failure, which the page shows as a missed read. Only that page is
+instruction; the rest of Notion stays material. Why: [ADR 0020](adr/0020-the-instructions-live-on-a-notion-page.md).
+
 ## What it reads and what it writes
 
 It reads, from what changed since the last run across whichever sources are enabled: chat (such as watched Slack
@@ -116,7 +122,7 @@ once a day is a fine choice, and the page promises no next run.
 
 ## Settings
 
-The `Settings` block at the top of the template, filled by set-up and saved both in the task's instructions and on the
+The `Settings` block at the top of the template, filled by set-up and saved both on the instructions page and on the
 hub page. `/fetch:setup update` changes both together.
 
 | Key | Default | Meaning |
@@ -150,9 +156,10 @@ hub page. `/fetch:setup update` changes both together.
 | `options.prep_lookahead_working_days` | `2` | How many working days ahead (in `working_hours`) a meeting gets prep |
 | `options.open_todo_target` | `0` | Above 0, the report names the open to-dos beyond this many, oldest first |
 | `options.team_pulse_people` | `[]` | Teammates whose work shared for review is listed in the week's first report |
-| `options.own_rules` | `[]` | Standing rules added on top of the template's rules, one sentence each (where one clashes, the template rule stands; to narrow or change triage, edit the source's `scope` or the task's rule directly) |
+| `options.own_rules` | `[]` | Standing rules added on top of the template's rules, one sentence each (where one clashes, the template rule stands; to narrow or change triage, edit the source's `scope` or the rule on the instructions page directly) |
 | `setup.task_name`, `schedule`, `page_url`, `model` | `Fetch — Work Sync`, from the interview | Read by set-up and update; the run ignores this group |
 | `setup.task_id` | `""` | Stored scheduled task ID once created, so set-up and update look it up directly |
+| `setup.instructions_url` | `""` | The private instructions page under the hub; the scheduled task holds only a pointer to it |
 | `setup.template_version` | `10` | The template version this copy is on; `/fetch:update` raises it |
 | `setup.skipped` | `[]` | One-line list in `setup` of template change ids you chose not to take |
 

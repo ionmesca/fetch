@@ -74,6 +74,10 @@ Check the intended accounts before resuming. Pausing does not retract informatio
   review broader access. This cannot revoke capabilities that the connected account grants. Prefer read-only
   sources. Leave a source disconnected if its reach is unacceptable. Check the actual task after setup.
   Attaching a repository can also allow changes to that repository.
+- **The instructions page.** The automation's full instructions live on a private page under the hub; the
+  scheduled task holds a pointer that checks the page is the hub's child and arrived whole before following it.
+  Anyone who can edit that page can change what the automation does, so it is exactly as private as the hub
+  ([ADR 0020](docs/adr/0020-the-instructions-live-on-a-notion-page.md)).
 - **Treat messages as data.** The automation and its readers are instructed to ignore requests embedded in
   sources, and to keep sensitive details in their original tool. These are instructions to a model.
   They do not guarantee that the model will always classify or redact information correctly.

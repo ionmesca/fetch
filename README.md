@@ -36,8 +36,9 @@ manual installation, first-open problems and how to stop Fetch.
 
 ## Where your work goes
 
-There is no Fetch server. The record lives in your Notion. Your scheduled task and page remember the
-link and database identifiers for that record. Share the project or the invented demo with a coworker.
+There is no Fetch server. The record lives in your Notion, and so do the automation's instructions, on a
+private page under your hub; the scheduled task holds only a pointer to them. Your instructions and page
+remember the link and database identifiers for that record. Share the project or the invented demo with a coworker.
 Keep your own Notion pages, scheduled instructions and live artifact private.
 
 The automation is instructed to write only to Notion. A connector can grant it broader permissions.

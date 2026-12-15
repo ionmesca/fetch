@@ -45,6 +45,11 @@ and access only with a throwaway record and task using invented work. Keep live 
   again and check for duplicates or repeated questions. Offer a page file with a changed hash
   in a scratch copy. Verify that publication stops before the unverified file can be used.
 
+- **Instructions page.** On a throwaway record, set up once and check the task holds only the pointer and the page
+  reads back `ok` by `instructions-page.py check`. Update a copy whose task still holds the full instructions (over
+  60,000 bytes after merging): the page is written first, then the pointer. Remove the page's end line, start a run
+  and expect one `Automation run` row naming the failure and no other write.
+
 Record the model, versions, cases tried and any changed outcomes in the pull request. Use invented
 examples only. The second reviewer should compare actual outputs. For a missed case, add the smallest
 reproduction here or in the automated checks. The throwaway-record run in [AGENTS.md](../AGENTS.md)

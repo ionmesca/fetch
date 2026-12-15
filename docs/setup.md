@@ -65,7 +65,8 @@ Start a fresh Claude Code chat and run `/fetch:setup`. For the short guide use `
      into the automation's rules) — all kept as yours when `/fetch:update` runs later.
 4. **Creates the record:** a private `Fetch` page in your Notion with six databases, their relations and views.
 5. **Creates the automation:** fills the template's Settings with your answers, saves the Settings block on the hub
-   page, and creates the scheduled task `Fetch — Work Sync` with that text.
+   page, writes the filled instructions to a private page under the hub (`Fetch instructions (do not edit)`), and
+   creates the scheduled task `Fetch — Work Sync` holding a short pointer to that page.
 6. **Publishes your page:** fills its config block with your values, checks the app's files against the released
    hashes, publishes it as a private artifact, and checks again what it serves. Depending on your session's permission
    mode, declaring the page's Notion access may show one approval prompt (or none).
@@ -76,7 +77,8 @@ Start a fresh Claude Code chat and run `/fetch:setup`. For the short guide use `
 
 ## When a step needs your hands
 
-**The scheduled task.** If the chat cannot create a task, the skill hands you the whole filled text in one code block.
+**The scheduled task.** If the chat cannot create a task, the skill hands you the task's short pointer in one code block
+(the full instructions are already on the instructions page).
 Open **Scheduled tasks** in Claude on the web (`claude.ai/code`, or cloud Scheduled tasks in Claude Desktop — not
 local-only tasks, which pause when your computer sleeps), choose **New scheduled task**, name it `Fetch — Work Sync`,
 set weekdays at your two times (or one, if the form takes one), turn on the connectors for your sources, choose the
@@ -110,8 +112,8 @@ Once a meeting has notes, run `/fetch:setup update` and say *turn on meeting not
 ## Later
 
 - **Change your settings or rules:** `/fetch:setup update`, then say what changes (a source, a channel, an area, a
-  project, the schedule, draft tone or a rule). It updates `Settings` on the hub and the task together without
-  overwriting other customisations you made to the automation; area renames, merges, removals and sticker changes
+  project, the schedule, draft tone or a rule). It updates `Settings` on the hub and the instructions page together
+  without overwriting other customisations you made to the automation; area renames, merges, removals and sticker changes
   rewrite existing open and done to-dos safely with a backup and before/after counts, and project renames, merges or
   kind changes rewrite existing rows in place.
 - **Change your page or rebuild from source:** give Claude your page's link in any chat on your account and say what
@@ -140,8 +142,8 @@ Once a meeting has notes, run `/fetch:setup update` and say *turn on meeting not
 
 1. Pause the task in **Scheduled tasks** and check for a run already in progress. Delete the scheduled task
    if you want to prevent future runs, including manual starts. Removing the plugin alone leaves the task running.
-2. Keep or export any work you want. Remove the private artifact and archive your own Fetch page and any
-   separately created databases in Notion when ready. Check Slack and Gmail for private drafts you saved there.
+2. Keep or export any work you want. Remove the private artifact and archive your own Fetch page (with its
+   instructions page) and any separately created databases in Notion when ready. Check Slack and Gmail for private drafts you saved there.
    Remove any calendar blocks you no longer want in Google Calendar.
 3. Uninstall Fetch in `/plugin`. Review the connectors you granted. Disconnecting an account can affect other
    tasks that use it, so check those first.

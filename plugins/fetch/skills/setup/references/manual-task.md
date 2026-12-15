@@ -1,9 +1,8 @@
 # Manual scheduled task
 
-Explain what blocked the save. If the editor also rejects the full text, stop and report the limit.
-Never truncate the task. Give the owner the complete instructions in one four-backtick block. Preserve
-the inner Settings fence, custom rules and final lines. For a new task check it ends with Step 7's
-**Done when** paragraph.
+Explain what blocked the save. The task's instructions are the filled [pointer](./automation-pointer.md) alone;
+the full instructions stay on the [instructions page](./instructions-page.md), written and verified there first.
+Give the owner the pointer in one four-backtick block, exactly as filled.
 
 - **New task.** Open Scheduled tasks at `claude.ai/code` or in Claude Desktop (cloud). Choose New scheduled
   task. Provide the exact name, local days and times, model if offered, and only the selected connectors.
@@ -12,5 +11,5 @@ the inner Settings fence, custom rules and final lines. For a new task check it 
   Leave the schedule, model and connections alone unless the owner requested changes. Specify any such edits.
 
 Ask for confirmation and the displayed times. Verify the saved task and its connections where possible.
-For setup, record the task ID when available and save the matching Settings on the hub. Return to the
-calling step. Report anything that could not be verified.
+For setup, record the task ID when available and save the matching Settings on the hub and the instructions page.
+Return to the calling step. Report anything that could not be verified.
