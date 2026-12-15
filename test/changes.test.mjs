@@ -29,6 +29,18 @@ test('sent: it waits on whom the message went to, from now, and keeps its line',
   assert.deepEqual(t.start, { kind: 'do', label: 'Waiting for', text: 'Mo to answer', act: 'They replied' }, 'the draft is no longer its next step');
 });
 
+test('a start taken back leaves a message sent before it sent, and a plan given since', () => {
+  const t = message('a');
+  edit.remember(t); edit.sent(t, '2026-12-04T09:40:00.000Z');
+  edit.remember(t); edit.started(t, 'Claude Code');
+  const slot = { day: '2026-12-07', s: 600, e: 660, set: true }; Object.assign(t, { day: '2026-12-07', slot });
+  edit.putBack(t);
+  assert.deepEqual([t.state, t.waitingOn, t.waitingSince, t.acted, t.flightBy, t.day], ['waiting', 'Mo', '2026-12-04T09:40:00.000Z', 'Sent · waiting on Mo', null, '2026-12-07']);
+  assert.equal(t.slot, slot);
+  edit.putBack(t);
+  assert.equal(t.start.kind, 'message', 'its earlier line still has its own Undo');
+});
+
 test('started: in flight, by the owner, with its line', () => {
   const t = todo('a'); edit.started(t);
   assert.deepEqual([t.state, t.flightBy, t.acted], ['flight', 'you', 'Started · in flight']);

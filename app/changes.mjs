@@ -36,8 +36,13 @@ export function sent(x, at = new Date().toISOString()) {
   const s = x.start;
   x.state = 'waiting'; x.waitingOn = s.to; x.waitingSince = at; x.acted = `Sent · waiting on ${s.to}`; x.start = { kind: 'do', label: 'Waiting for', text: `${s.to} to answer`, act: 'They replied' };
 }
+const STARTED = 'Started · in flight';
 /** `where`: the tool it was started in, when the page knows (it opened it, or the brief names it). */
-export function started(x, where = null) { x.state = 'flight'; x.flightBy = 'you'; x.startedIn = where; x.acted = 'Started · in flight'; }
+export function started(x, where = null) {
+  // as it was just before, for a start taken back alone: a message sent earlier stays sent
+  x.from = { state: x.state, waitingOn: x.waitingOn, waitingSince: x.waitingSince, start: x.start, startedIn: x.startedIn ?? null, flightBy: x.flightBy ?? null, acted: x.acted ?? null };
+  x.state = 'flight'; x.flightBy = 'you'; x.startedIn = where; x.acted = STARTED;
+}
 /** A state from the menu wakes the to-do and drops its line; only Waiting keeps whom it waits on, from now. */
 export function setState(x, state, at = new Date().toISOString()) {
   if (x.start.ask) mine(x); // choosing an open state answers “Is this yours?” too
@@ -68,14 +73,14 @@ export function blocked(x, slot, ev, today) { plan(x, slot, today); x.block = { 
  * it the line, the session it started too (a to-do started here had none). */
 export function putBack(x) {
   if (x.done || x.gone) Object.assign(x, { done: null, doneAt: null, gone: false, snz: null, ended: false });
-  else if (x.flightBy && x.was && !x.was.flightBy) unstart(x);
+  else if (x.acted === STARTED && x.from && !x.from.flightBy) unstart(x);
   else Object.assign(x, x.was || {}, { snz: null, acted: null, was: undefined });
 }
 /** A start taken back: only what starting changed. A plan or a day given since stays. What it started from comes back
  * too (the record reads a used brief as none), unless something newer is ready. */
 function unstart(x) {
-  const { state, waitingOn, waitingSince, start, flightBy, startedIn } = x.was;
-  Object.assign(x, { state, waitingOn, waitingSince, flightBy, startedIn, start: x.start?.prep ? x.start : start, snz: null, acted: null, was: undefined });
+  const { state, waitingOn, waitingSince, start, flightBy, startedIn, acted } = x.from;
+  Object.assign(x, { state, waitingOn, waitingSince, flightBy, startedIn, start: x.start?.prep ? x.start : start, snz: null, acted, from: undefined, ...(acted ? {} : { was: undefined }) });
 }
 
 /* ---------- a read taken into the sitting ---------- */
@@ -90,7 +95,7 @@ function unstart(x) {
  */
 export function merge(held, read, first) {
   const old = new Map(held.map((t) => [t.id, t])), closed = new Set(read.closed.map((x) => x.id).filter(Boolean));
-  const items = read.items.map((t) => { const o = old.get(t.id); return { ...t, slot: t.slot?.set ? t.slot : null, ...(o?.acted ? { acted: o.acted, was: o.was } : {}), ...(o?.cleared && !t.slot?.set && !t.day ? { ready: false, cleared: true } : {}) }; });
+  const items = read.items.map((t) => { const o = old.get(t.id); return { ...t, slot: t.slot?.set ? t.slot : null, ...(o?.acted ? { acted: o.acted, was: o.was, from: o.from } : {}), ...(o?.cleared && !t.slot?.set && !t.day ? { ready: false, cleared: true } : {}) }; });
   const ids = new Set(items.map((t) => t.id));
   // closed in the record: as it was closed in this sitting while its line is shown, else as the record has it
   const ended = (read.ended || []).filter((t) => !ids.has(t.id)).map((t) => { const o = old.get(t.id); return o?.acted && (o.done || o.gone) ? o : { ...t, slot: null }; });
