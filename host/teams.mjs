@@ -17,7 +17,7 @@ export const MADE_UP = [
   { name: 'Lighthouse', // a custom folder picture: one path on the 24 grid
     cut: cut(`<path d="M2 6.5L6.5 8M2 12.5L6.5 11M22 6.5L17.5 8M22 12.5L17.5 11" stroke="#815518"/><path d="M8.6 12L7 22H17L15.4 12Z" fill="${CREAM}"/><path d="M8.1 15.2H15.9L16.4 18.6H7.6Z" fill="${RED}"/><path d="M8.3 7H15.7V12H8.3Z" fill="${GOLD}"/><path d="M7 7L12 2.5L17 7Z" fill="${RED}"/><path d="M6.6 12H17.4"/>`),
     folder: { d: 'M9 11L7.5 21H16.5L15 11ZM8.5 6H15.5V11H8.5ZM7 6L12 2L17 6M8.4 15.5H15.6M3 6L5.5 7.5M21 6L18.5 7.5' } },
-  { name: 'Paper Boats', // one of the page's own pictures, by name
+  { name: 'Boats & Kites', // one of the page's own pictures, by name
     cut: cut(`<path d="M12 3L18.5 13H12Z" fill="#A9D6FA"/><path d="M12 6L6.5 13H12Z" fill="${CREAM}"/><path d="M3 13H21L17.5 19H6.5Z" fill="${RED}"/><path d="M2 22Q4.5 20 7 22T12 22T17 22T22 22" stroke="#255883"/>`),
     folder: 'Boat' },
   { name: 'Orchard',
@@ -31,4 +31,4 @@ export const MADE_UP = [
     folder: 'People' },
 ];
 export const TEAMS = editionTeams(MADE_UP);
-export const AREA_TEAMS = { 'Design system': 'Lighthouse', Dashboard: 'Lighthouse', Website: 'Paper Boats', Planning: 'Orchard', 'Help centre': 'Night Owls', Hiring: 'Hiring', Feedback: 'Welcome Crew' };
+export const AREA_TEAMS = { 'Design system': 'Lighthouse', Dashboard: 'Lighthouse', Website: 'Boats & Kites', Planning: 'Orchard', 'Help centre': 'Night Owls', Hiring: 'Hiring', Feedback: 'Welcome Crew' };

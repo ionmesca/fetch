@@ -399,7 +399,7 @@ check('teams in Work and Track progress', async () => {
   for (const t of [plain, onRecord]) { await shut(t); await toProgress(t); }
   const was = await drawn(plain), still = await drawn(onRecord);
   say('no teams brought: a record with `Area team` draws every folder as one without it does, and no cut anywhere',
-    was.folders.length > 40 && was.folders.join() === still.folders.join() && was.cuts === 0 && still.cuts === 0 && Object.values(was.teams).every((x) => x === null) && still.teams.Website === 'Paper Boats' && still.teams.Other === null);
+    was.folders.length > 40 && was.folders.join() === still.folders.join() && was.cuts === 0 && still.cuts === 0 && Object.values(was.teams).every((x) => x === null) && still.teams.Website === 'Boats & Kites' && still.teams.Other === null);
   await plain.close(); await onRecord.close();
 
   /* teams brought to a record without the property: Team is offered, and everything is No team */
@@ -488,10 +488,9 @@ check('teams in Work and Track progress', async () => {
     lower.cuts === 0 && lower.shelf.length > 10 && lower.shelf.filter((d) => d === TEAMS[0].folder.d).length > 2 && Object.keys(AREA_TEAMS).filter(known).every((a) => lower.wings[a]?.[0] === lineOf(a, AREA_TEAMS[a])) &&
     lower.wings['Design system'][0] === lower.wings.Dashboard[0] && lower.wings['Design system'][1] !== lower.wings.Dashboard[1] && lower.wings.Feedback[0] !== '' && !TEAMS.some((x) => lineOf('Feedback', x.name) === lower.wings.Feedback[0] && x.name !== 'Hiring'));
   await t.screenshot({ path: here(`../shots/polish/teams-progress-${tag}.png`) });
-  // the headline: the cut before each area it names that has a team, on the line of its name
-  const claim = await t.locator('#pg-compare .claim').evaluate((h) => ({ text: h.textContent, cuts: [...h.querySelectorAll('.cut-m')].map((m) => { const i = m.querySelector('img'), keep = m.closest('.cut-keep'); return { alt: i.alt, ok: i.complete && i.naturalWidth > 0, hidden: m.hasAttribute('aria-hidden'), lines: keep ? keep.getClientRects().length : 0, lead: keep?.firstElementChild === m && keep.textContent.length > 0, h: m.offsetHeight, line: parseFloat(getComputedStyle(h).lineHeight), size: parseFloat(getComputedStyle(h).fontSize), next: m.nextSibling?.textContent || '' }; }) }));
-  say('Track progress: the headline carries the colour cut before each area it names that has a team, once, on the line of the name, and its words are unchanged',
-    claim.text === 'Most done in Design system, most open in Website' && claim.cuts.length === 2 && claim.cuts.map((c) => c.alt).join('|') === 'Lighthouse team|Paper Boats team' && claim.cuts.every((c) => c.ok && !c.hidden && c.lines === 1 && c.lead && c.h < c.size && c.h <= c.line) && 'Design system'.startsWith(claim.cuts[0].next) && 'Website'.startsWith(claim.cuts[1].next));
+  // the headline is words alone, whatever teams its areas have
+  const claim = await t.locator('#pg-compare .claim').evaluate((h) => ({ text: h.textContent, drawn: h.querySelectorAll('img, svg').length }));
+  say('Track progress: the headline names its areas in words alone, with no drawing', claim.text === 'Most done in Design system, most open in Website' && claim.drawn === 0);
   // the panel an area's name opens: the cut beside the name at its head
   const head = async (area) => {
     await t.locator('.pk-name', { hasText: area }).first().click(); await settle(t, 600);

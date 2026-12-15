@@ -127,6 +127,12 @@ test('an edition\'s teams, checked: a name, a colour cut made an image\'s addres
   assert.deepEqual(OWN_TEAMS, [], 'the open build brings none');
 });
 
+test('a team\'s name may hold an ampersand, and it stays as written', () => {
+  const [team] = editionTeams([{ ...HARBOUR, name: 'Boats & Kites' }]);
+  assert.equal(team.name, 'Boats & Kites');
+  assert.equal(folderSet([], [team]).cutOf('boats & kites'), team.cut);
+});
+
 test('a bad team stops the build, by its name', () => {
   const bad = (over, why) => assert.throws(() => editionTeams([{ ...HARBOUR, ...over }]), why);
   bad({ name: '' }, /team number 1: its name must be plain text/); bad({ name: '<b>' }, /team number 1: its name/); bad({ name: '!!!' }, /team number 1/); bad({ name: 'x'.repeat(61) }, /team number 1/); bad({ name: 7 }, /team number 1/);
@@ -202,7 +208,7 @@ test('a team\'s colour cut: on a folder and a jacket in the picture\'s place, an
 test('the stand-in\'s made-up teams pass the build\'s own check, and its record names them', () => {
   assert.equal(MADE_UP.length, 5);
   assert.deepEqual(TEAMS, editionTeams(MADE_UP));
-  assert.deepEqual(TEAMS.map((t) => t.name), ['Lighthouse', 'Paper Boats', 'Orchard', 'Night Owls', 'Hiring']);
+  assert.deepEqual(TEAMS.map((t) => t.name), ['Lighthouse', 'Boats & Kites', 'Orchard', 'Night Owls', 'Hiring']);
   assert.ok(TEAMS.some((t) => typeof t.folder === 'string') && TEAMS.some((t) => typeof t.folder === 'object'), 'both ways of bringing a folder picture');
   const set = folderSet([], TEAMS), known = Object.values(AREA_TEAMS).filter((t) => set.cutOf(t));
   assert.equal(new Set(known).size, 5, 'every made-up team has an area');

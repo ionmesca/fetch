@@ -1696,10 +1696,10 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .art-f .folder{inline-size:100%;block-size:100%}
 /* A team's colour cut (an edition brings teams: sets.mjs, folderSet; the open edition has none, and draws none of
    this). Beside words it is the drawing alone in a box (main.js, cutMark): in the heading of a group of Work by Team
-   the box a person's face takes there; after an area's name at the head of its panel and before it in a claim of
-   Track progress, the height of the name's capitals and a little more, so it reads as part of the line and never as
-   a second folder. A cut is drawn in a dark line, which a dark page swallows: there a thin line of the page's ink goes
-   round it. It is no picture to save or drag away: a long press on a phone brings no menu for it. */
+   the box a person's face takes there; after an area's name at the head of its panel, the height of the name's
+   capitals and a little more, so it reads as part of the line and never as a second folder. A cut is drawn in a dark line,
+   which a dark page swallows: there a thin line of the page's ink goes round it. It is no picture to save or drag
+   away: a long press on a phone brings no menu for it. */
 .cut-m{--cut-key:none;flex:none;display:inline-grid;place-items:center;inline-size:var(--art,var(--ls-leading-s));block-size:var(--art,var(--ls-leading-s));line-height:0;-webkit-touch-callout:none}
 .cut-m>img{display:block;inline-size:100%;block-size:100%;filter:var(--cut-key)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cut-m{--cut-key:drop-shadow(0 0 .5px var(--ls-neutral-10)) drop-shadow(0 0 .5px var(--ls-neutral-10)) drop-shadow(0 0 .5px var(--ls-neutral-10))}}
@@ -1707,8 +1707,6 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .bh-fold>.cut-m{--art:calc(var(--ls-leading-s) + var(--ls-space-xxs))}
 .stats-m>.cut-m{--art:100%}
 .op-h>.cut-m{--art:1.15em}
-.claim .cut-m{--art:.82em;display:inline-grid;vertical-align:-.08em;margin-inline-end:.16em}
-.cut-keep{white-space:nowrap}
 /* On a folder the cut is part of the drawing (sets.mjs, folder and jacket: a square 21 wide at 9.5, 10 of the 40
    drawing, a little high, so the faces at a big folder's foot cover little of it). Only the folders at the top of
    Track progress wear it, by their place (main.js, pocket). Faces stand over the lowest 16 px of such a folder however
