@@ -2783,13 +2783,16 @@ function openSearch({ add = false } = {}) {
 }
 command.addEventListener('action', e => runCommand(e.detail.value), true);
 /** Adds a to-do typed in Quick action as one new row in To-dos, behind the screen (SRC.add): it shows at once, opened
- * beside the list (on the phone, as its sheet), says it is being added, and says "Saved" only once Notion holds it. */
+ * beside the list (on the phone, as its sheet), says it is being added, and says "Saved" only once Notion holds it. Plan
+ * ahead opens it where it is; a view that opens no to-do beside it (an earlier week there lists only what was done)
+ * gives way to Work. */
 function addTyped(typed) {
   const p = parseCapture(typed, { today: addToday() });
   if (!p.title || !D) return;
   const t = SRC.add({ title: p.title, due: p.due, doOn: p.doOn });
   changes.add(t);
-  S.sel = S.cur = t.id; render();
+  if (!SHEETS.has(S.view) || (S.view === 'calendar' && S.page < 0)) RUN.view('work');
+  Object.assign(S, { sel: t.id, cur: t.id, meeting: null }); render();
   toast(`Adding “${t.title}” to Notion…`, { id: `save:${t.id}`, duration: Infinity });
 }
 function runCommand(v) {
@@ -3909,9 +3912,9 @@ function keepFocus(draw) {
 let freeTimer = 0;
 const renderFree = () => { clearTimeout(freeTimer); if (busy()) freeTimer = setTimeout(renderFree, 500); else keepFocus(render); };
 // A message from the source, by its id when it has one (a later one with the same id takes its place): an error stays
-// until it is dismissed, with Retry when there is something to try again; a note stays until it is answered; "ok" is a
+// until it is dismissed, with Retry (or the word it gives, `label`) when there is something to try again; a note stays until it is answered; "ok" is a
 // passing success.
-const say = (s) => toast(s.title, { tone: s.kind === 'ok' ? 'success' : s.kind === 'error' ? 'error' : undefined, ...(s.id ? { id: s.id } : {}), ...(s.kind === 'note' ? { duration: Infinity } : {}), ...(s.retry ? { action: { label: 'Retry', onAction: s.retry } } : {}) });
+const say = (s) => toast(s.title, { tone: s.kind === 'ok' ? 'success' : s.kind === 'error' ? 'error' : undefined, ...(s.id ? { id: s.id } : {}), ...(s.kind === 'note' ? { duration: Infinity } : {}), ...(s.retry ? { action: { label: s.label || 'Retry', onAction: s.retry } } : {}) });
 SRC.start({
   adopt: (d) => { adopt(d); renderFree(); },
   redraw: () => renderFree(),

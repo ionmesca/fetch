@@ -1155,6 +1155,79 @@ for (const mode of ['fail', 'hang', 'late']) {
   const r = await addCell((w) => (w === 1 ? mode : undefined));
   ok(`Adding a to-do, the create ${mode}: never "Saved" before Notion holds it, the screen as Notion has it, and Retry ends with one row`, r.honest && r.truthful && r.whole, addWhy(r));
 }
+/* A create that reaches Notion after the page stopped waiting for it, or whose answer names no page. Each check here fails
+   on the build where one empty lookup 90 s after sending was taken for proof (c3eef2a). `press`: the person presses what
+   the page offers within a second of its being offered, every time; `said` is everything the page told them. */
+const NOTHING = { payload: { pages: [] }, content: [{ type: 'text', text: '{"pages":[]}' }] };
+async function lateAdd(plan, { press = true, ms = 10 * MIN, hopts } = {}) {
+  const h = await harness(hopts); let sent = 0;
+  h.arm((w) => { sent++; return plan(w); });
+  const t = h.add({ title: ADDED }), t0 = h.now, said = [], pressed = new Set();
+  let honest = true, most = 0;
+  for (let at = 0; at < ms; at += 1000) {
+    await h.tick(1000);
+    const s = lastSay(h, t.id); most = Math.max(most, addedRows(h).length);
+    if (s && said.at(-1)?.s !== s) { said.push({ s, at: h.now - t0 }); if (s.kind === 'ok' && addedRows(h).length !== 1) honest = false; }
+    if (s?.retry && !pressed.has(s) && press) { pressed.add(s); s.retry(); s.retry(); }
+  }
+  await h.refresh(); await h.refresh();
+  const ids = h.current.items.filter((x) => x.title === ADDED).map((x) => x.id), last = lastSay(h, t.id), saved = said.find((x) => x.s.kind === 'ok');
+  return { h, t, said, honest, most, rows: addedRows(h).length, sent, last, saved, ids, once: honest && most === 1 && last?.kind === 'ok' && ids.length === 1 && ids[0] === pageId(addedRows(h)[0]?.url) };
+}
+const lateWhy = (r) => `rows ${r.rows} creates ${r.sent} ids ${r.ids.length}: ${r.said.map((x) => `${Math.round(x.at / 1000)} s ${x.s.kind}${x.s.retry ? ` [${x.s.label || 'Retry'}]` : ''} "${x.s.title}"`).join(' | ')}`;
+{
+  const r = await lateAdd((w) => (w === 1 ? { lands: 50e3 } : undefined));
+  ok('Adding a to-do, landing 50 s late with no answer, Retry pressed the moment it is offered: one create, one row, then Saved', r.once && r.sent === 1, lateWhy(r));
+}
+{
+  const r = await lateAdd((w) => (w === 1 ? { lands: 50e3, answers: 51e3 } : undefined));
+  ok('Adding a to-do, its answer 51 s late: the late answer settles it at once (it names the page), before any lookup could', r.once && r.sent === 1 && r.saved?.at < 55e3, lateWhy(r));
+}
+for (const [what, plan, want] of [
+  ['and nothing was made', { answers: 100, with: NOTHING }, 2],
+  ['though the row was made', { lands: 50, answers: 100, with: NOTHING }, 1],
+]) {
+  const r = await lateAdd((w) => (w === 1 ? plan : undefined));
+  ok(`Adding a to-do, an answer that names no page ${what}: not Saved until Notion is seen to hold it, and one row in the end`, r.once && r.sent === want, lateWhy(r));
+}
+{ // an answer that only gives back what was asked names the data source and the key, not a page
+  const r = await lateAdd((w) => (w === 1 ? { answers: 100, with: { payload: { parent: { data_source_id: dsOf('todos').slice('collection://'.length) } } } } : undefined), { press: false });
+  ok('Adding a to-do, an answer with the data source’s id alone: that is no page, so never Saved', r.honest && !r.saved && r.rows === 0, lateWhy(r));
+}
+{ // the page gave up and left the choice to the person, who chose nothing; then the answer came
+  const r = await lateAdd((w) => (w === 1 ? { lands: 5.5 * MIN, answers: 5.5 * MIN + 1000 } : undefined), { press: false });
+  ok('Adding a to-do, answered after the page gave up: the late answer settles it, Saved and on screen under its own id, with one create', r.once && r.sent === 1 && r.said.some((x) => x.s.kind === 'error' && x.at < 5 * MIN), lateWhy(r));
+}
+{ // never answered: no lookup can prove it will not land, so the page says so and the person decides
+  const r = await lateAdd((w) => (w === 1 ? { lands: 8 * MIN } : undefined), { press: false, ms: 7 * MIN }), ask = r.said.at(-1);
+  ok('Adding a to-do, never answered: no second create by itself, and the choice is the person’s, its risk said (Add again, could be there twice)', r.sent === 1 && ask.s.kind === 'error' && ask.s.label === 'Add again' && /twice/.test(ask.s.title) && ask.at >= 220e3, lateWhy(r));
+  await r.h.tick(3 * MIN); lastSay(r.h, r.t.id).retry(); await r.h.tick(MIN);
+  ok('… and Add again looks first: one that has landed meanwhile is found, not made again', addedRows(r.h).length === 1 && lastSay(r.h, r.t.id)?.kind === 'ok', JSON.stringify(lastSay(r.h, r.t.id)));
+}
+{ // Notion cannot be read while it is looked for: nothing is known, so nothing is made again
+  let deaf = true;
+  const r = await lateAdd((w) => (w === 1 ? { lands: 50e3 } : undefined), { hopts: { intercept: (call, tool, input) => (deaf && tool === 'query-data-sources' && input.data.query.includes('"External key" = ?') ? Promise.reject(Object.assign(new Error('down'), { code: 'upstream_error' })) : call(tool, input)) }, ms: 6 * MIN });
+  const sent = r.sent; deaf = false; lastSay(r.h, r.t.id)?.retry?.(); await r.h.tick(MIN);
+  ok('Adding a to-do, landing late while Notion cannot be read: Retry only checks, and ends on the one row', sent === 1 && !r.saved && addedRows(r.h).length === 1 && lastSay(r.h, r.t.id)?.kind === 'ok', lateWhy(r));
+}
+/* The same create makes an agent session and an activity line, found by their Action ID. */
+for (const [what, nth, of] of [['session', 2, (h, id) => mine(h, id).length], ['activity line', 4, events]]) for (const [how, plan, want] of [
+  ['lands 50 s late, unanswered', { lands: 50e3 }, 1],
+  ['lands and answers after the page gave up', { lands: 150e3, answers: 151e3 }, 1],
+  ['is answered with no page named, and was not made', { answers: 100, with: NOTHING }, 2],
+]) {
+  const a = A['Mark started'], { h, t } = await ready(a), id = t.id, had = of(h, id), asked = [];
+  // each create asked for, by its Action ID: the one that went wrong, and any made again for it
+  h.arm((w, tool, input) => { asked[w] = input.pages?.[0].properties['Action ID']; return w === nth ? plan : undefined; }); a.act(h, t);
+  const pressed = new Set(); let honest = true;
+  for (let at = 0; at < 10 * MIN; at += 1000) {
+    await h.tick(1000); const s = lastSay(h, id);
+    if (s?.kind === 'ok' && of(h, id) - had !== 1) honest = false;
+    if (s?.retry && !pressed.has(s)) { pressed.add(s); s.retry(); s.retry(); }
+  }
+  const held = of(h, id) - had, sent = asked.filter((k) => k && k === asked[nth]).length;
+  ok(`Mark started, its ${what} ${how}: Retry pressed the moment it is offered ends with one, and Saved`, honest && held === 1 && sent === want && lastSay(h, id)?.kind === 'ok', `${held} held, ${sent} sent, honest ${honest}: ${h.statuses.filter((s) => s.id === `save:${id}`).map((s) => `${s.kind} "${s.title}"`).join(' | ')}`);
+}
 { // once Notion made it, the added to-do is a to-do like any other: a change to it is saved under its own id
   const h = await harness(), t = h.add({ title: ADDED }); await h.tick(5000);
   const id = h.current.items.find((x) => x.title === ADDED)?.id;

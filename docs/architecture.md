@@ -209,6 +209,15 @@ its own with one part, the create: it carries an `External key` (`fetch:<random 
 (`keyQuery`) before it is made again, shows under a temporary id until Notion gives it a page, and is held over
 Notion's lagging lists like any row the page created.
 
+A create counts as made when its answer names the new page, or a lookup finds its row. An answer that names none is a
+lost answer. The page waits 20 s for an answer but still takes one that comes later (`answered`), which settles the
+create whatever the page has said since. A lookup is SQL, where a new row shows only after about a minute, and the
+fetch that does not lag needs an id the page lacks, so an empty lookup says a create did not land only 90 s (`LOOK`)
+after Notion refused it, or, unanswered, 90 s after the 130 s (`LAND`) Claude's runtime gives a call: 3 min 40 s from
+sending. Before that, Retry only looks. After it, an unanswered create may in theory still land: a to-do is added again
+only on the person's Add again, with that said; a session or a line of activity on Retry (two sessions with one
+`Action ID` show as one, and the page says so).
+
 When a part is refused or does not answer, the page reads what Notion holds, shows it, says the change is not
 finished, and offers Retry; Retry reads first and sends only what is missing. "Saved" is said only when Notion holds
 every part. `test/save-checks.mjs` holds the page to this with three questions per change: truthful (the screen

@@ -11,7 +11,7 @@
 //                                  the reader's own day when the zone is missing or unknown
 //
 // The rules, so the page never guesses where it cannot tell:
-//   - "by", "due", "due by" or "before" and a day set Due; "on" and a day sets Do on.
+//   - "by", "before", or "due" (alone, or as "due by" or "due on") and a day set Due; "on" alone and a day sets Do on.
 //   - A day with no word before it sets Do on only at the start or the end of the line ("tomorrow call Sam", "Call Sam
 //     Mon"): in the middle it is part of the title ("Prepare Friday demo").
 //   - The days: today, tonight, tomorrow, next week (its Monday), a weekday (the next one after today: "Friday" said on
@@ -79,7 +79,7 @@ export function parseCapture(text, { today }) {
   const found = [];
   for (const m of line.matchAll(KEYED)) {
     const day = dayOf(m, 2, today); if (!day) continue;
-    found.push({ field: /^on$|^due\s+on$/i.test(m[1]) ? 'doOn' : 'due', text: m[0], day, at: m.index, end: m.index + m[0].length });
+    found.push({ field: /^on$/i.test(m[1]) ? 'doOn' : 'due', text: m[0], day, at: m.index, end: m.index + m[0].length });
   }
   // the last phrase of each field stands; an earlier one stays in the title
   const last = (f) => found.filter((x) => x.field === f).pop();

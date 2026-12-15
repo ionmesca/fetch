@@ -22,6 +22,9 @@ export const dsOf = (key) => `collection://00000000-0000-4000-8000-00000000000${
  *   plan(write, tool, input, win) → 'fail' | 'hang' | 'late' | undefined, for each write call (`write` counts from 1
  *   once armed; `win.__notionRows` is the record, for another writer's change just before it):
  *     fail: Notion refuses it; hang: it never answers and never lands; late: it lands but never answers
+ *     or { lands, answers, with }: the write reaches Notion `lands` ms after it was sent (left out: never), and the
+ *     page gets its answer `answers` ms after (left out: never): what Notion gave for it, or `with` in its place (an
+ *     answer that names no page)
  *   intercept(callTool, tool, input, win) → a promise, for anything else (a read changed between two pages)
  *   prefixed: the connector names every tool with `notion-` in front (`notion-query-data-sources`, `notion-fetch`), as
  *   some accounts' Notion connector does, and lists them with listTools; `named` holds each name the page called
@@ -57,6 +60,10 @@ export async function harness({ intercept, prefixed = false, unlisted = false, d
       if (what === 'fail') return Promise.reject(Object.assign(new Error('refused'), { code: 'upstream_error' }));
       if (what === 'hang') { win.__notionCalls?.push({ tool, input: structuredClone(input), hung: true }); return new Promise(() => {}); }
       if (what === 'late') { real.callTool('Notion', tool, input, opts); return new Promise(() => {}); }
+      if (what) {
+        const asked = structuredClone(input), landed = what.lands == null ? null : new Promise((r) => later(() => r(real.callTool('Notion', tool, asked, opts)), what.lands));
+        return new Promise((r) => { if (what.answers != null) later(() => r(what.with ? structuredClone(what.with) : landed), what.answers); });
+      }
     }
     return intercept ? intercept((t, i) => real.callTool('Notion', t, i, opts), tool, input, win) : real.callTool('Notion', tool, input, opts);
   };

@@ -14,6 +14,16 @@ test('"by" and a day set Due, and the phrase leaves the title', () => {
   assert.deepEqual(read('Book the room before 3 Jan'), { title: 'Book the room', due: '2027-01-03', doOn: null });
 });
 
+test('"due on" a day is a deadline like "due" a day; "on" alone is the day to do it', () => {
+  for (const w of ['due on Friday', 'due Friday', 'due by Friday', 'Due On fri', 'due  on 18 Dec']) assert.deepEqual(read(`Send the deck ${w}`), { title: 'Send the deck', due: FRI, doOn: null }, w);
+  assert.deepEqual(read('Send the deck on Friday'), { title: 'Send the deck', due: null, doOn: FRI });
+  assert.deepEqual(read('Due on Friday: send the deck'), { title: 'send the deck', due: FRI, doOn: null });
+  assert.deepEqual(read('Send the deck on Wed, due on Friday'), { title: 'Send the deck', due: FRI, doOn: '2026-12-16' });
+  assert.deepEqual(read('Send the deck due on Tue by Friday'), { title: 'Send the deck due on Tue', due: FRI, doOn: null }, 'two deadlines: the last stands');
+  assert.deepEqual(read('Send the deck due on Friday', FRI), { title: 'Send the deck', due: '2026-12-25', doOn: null }, 'said on a Friday, the next one');
+  assert.equal(saidOf(parseCapture('Send the deck due on Friday', { today: MON }), MON), 'Due Fri 18 Dec');
+});
+
 test('a bare day at either end, or "on" and a day, sets Do on', () => {
   assert.deepEqual(read('Call Sam tomorrow'), { title: 'Call Sam', due: null, doOn: '2026-12-15' });
   assert.deepEqual(read('tomorrow call Sam'), { title: 'call Sam', due: null, doOn: '2026-12-15' });

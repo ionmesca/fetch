@@ -149,6 +149,49 @@ check('a save Notion refuses: not shown as saved, then Retry adds it once', asyn
   say('… and, read again, in what the page reads once', (await itemsNamed(q, T)).length === 1, JSON.stringify(await itemsNamed(q, T)));
   await c.close();
 });
+/* a save Notion never answers: the person is told it may still arrive, and decides */
+check('a save Notion never answers: it may still arrive, so the page asks before it adds it again', async () => {
+  const { q, c } = await fresh();
+  const T = 'Thank the invented printer', from = await mark(q);
+  await q.evaluate(() => { window.__notionDelay = { 'notion-create-pages': 864e5 }; });
+  await q.keyboard.press('n'); await pass(q, 150); await q.keyboard.type(T); await pass(q, 150); await q.keyboard.press('Enter');
+  await tick(q, 150e3);
+  say('two and a half minutes on, it is still looking: no Retry that could add it twice, and not Saved', (await toasts(q)).some((t) => /Checking whether Notion took it/.test(t)) && (await q.locator('ui-toast button', { hasText: /Retry|Add again/ }).count()) === 0 && (await creates(q, from)).length === 1, (await toasts(q)).join(' | '));
+  const asked = await until(q, async () => (await q.locator('ui-toast button', { hasText: 'Add again' }).count()) === 1, 120e3);
+  say('… then it says the to-do may still arrive and could be there twice, with Add again', asked && (await toasts(q)).some((t) => t.includes(`“${T}”`) && /may still arrive/.test(t) && /twice/.test(t)), (await toasts(q)).join(' | '));
+  await q.screenshot({ path: here('../shots/capture/desktop-unanswered-light.png') });
+  await q.evaluate(() => { window.__notionDelay = {}; });
+  await q.locator('ui-toast button', { hasText: 'Add again' }).click();
+  const saved = await until(q, async () => (await toasts(q)).some((t) => t.includes('Saved to Notion')), 30e3);
+  say('Add again adds it: Saved, one row in Notion', saved && (await creates(q, from)).length === 2 && (await rowsKeyed(q)).filter((r) => r.title === T).length === 1);
+  await c.close();
+});
+/* from every view: the to-do opens where design.md says (Plan ahead in place, anywhere else in Work) */
+for (const phone of [false, true]) check(`added from a view that is not Work, ${phone ? 'phone' : 'desktop'}: the to-do opens`, async () => {
+  const { q, c } = await fresh(phone ? { viewport: { width: 390, height: 844 }, touch: true } : {});
+  const at = () => q.evaluate(() => ({ view: document.getElementById('view').dataset.view, card: document.getElementById('card-title')?.textContent || null, sheet: !!document.querySelector('#view article.panel[aria-modal]') }));
+  const to = async (value) => { await q.keyboard.press('Control+k'); await pass(q, 250); await q.locator(`#command ui-command-item[value="${value}"]`).click(); await pass(q, 800); };
+  let n = 0;
+  for (const [name, go, view] of [
+    ['Track progress', () => to('view:progress'), 'work'],
+    ['Plan ahead', () => to('view:calendar'), 'calendar'],
+    ['an earlier week of Plan ahead', async () => { await to('view:calendar'); await q.locator('[data-do="page"][data-arg="-1"]').first().click(); await pass(q, 400); }, 'work'],
+  ]) {
+    const T = `Book the invented venue ${++n}`;
+    await go();
+    const was = await q.evaluate(() => document.querySelector('#view h1')?.textContent);
+    if (phone) await q.locator('.tray-add').tap(); else await q.keyboard.press('n');
+    await pass(q, 400); await typeIn(q, `${T} due on Friday`);
+    if (n === 1) say(`${phone ? 'phone' : 'desktop'}: “due on Friday” is said back as the Due day`, (await addOf(q))?.hint === 'due Fri 11 Dec', JSON.stringify(await addOf(q)));
+    await q.locator('#command ui-command-item[value^="add:"]').click(); await pass(q, 900);
+    const now = await at();
+    say(`${phone ? 'phone' : 'desktop'}, from ${name}: the to-do opens ${view === 'work' ? 'in Work' : 'in Plan ahead'}${phone ? ', in its sheet' : ''}`, now.view === view && now.card === T && now.sheet === phone, JSON.stringify({ was, ...now }));
+    if (n === 1) await shot(q, `from-settings-${phone ? 'phone' : 'desktop'}`);
+    await tick(q, 4000);
+    if (phone) { await q.locator('#card [data-do="close"], #view .scrim').first().click({ position: { x: 8, y: 8 } }).catch(() => {}); await pass(q, 600); }
+  }
+  await c.close();
+});
 /* the phone (390 and 320 wide), light and dark, and the desktop in dark: the tray's + and Quick action */
 for (const [width, theme] of [[390, 'light'], [390, 'dark'], [320, 'light']]) check(`the phone, ${width} wide, ${theme}: the tray's + and Quick action`, async () => {
   const { q, c } = await fresh({ viewport: { width, height: 844 }, theme, touch: true });
