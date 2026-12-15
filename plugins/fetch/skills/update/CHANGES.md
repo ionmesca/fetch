@@ -970,7 +970,7 @@ Check every open to-do from Step 1 against Step 2's signals by rules 1 to 9, and
 ````
 **After:**
 ````
-1. **Deduplicate first:** match open and 14-day-closed to-dos by `External key` or thread or issue URL, then by subject: a signal for an open to-do extends it by Step 4 and attaches its link (a typed to-do wins: keep its `External key`). Before creating any row, check older `To-dos` for candidate keys in one batched SQL `IN (…)` query and recheck (rows mode if supported, since SQL lags) for a recent typed row (`fetch:`) about the same work; if uncertain, do not create: leave it for the next run. For a `Done` to-do, apply **One to-do, one deliverable** (Step 4 rule 10 for reopens; a new to-do in `Follows` for follow-ups).
+1. **Deduplicate first:** match open and 14-day-closed to-dos by `External key` or thread or issue URL, then by subject: a signal for an open to-do extends it by Step 4 and attaches its link (a typed to-do wins: keep its `External key`). Before creating any row, check older `To-dos` for candidate keys in one batched SQL `IN (…)` query and recheck (rows mode if supported, since SQL lags) for a recent typed row (`fetch:`) about the same work; if unsure it is the same work, create the new one: a missed ask costs more than a second to-do. For a `Done` to-do, apply **One to-do, one deliverable** (Step 4 rule 10 for reopens; a new to-do in `Follows` for follow-ups).
 ````
 **Before:**
 ````
