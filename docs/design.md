@@ -277,13 +277,19 @@ reads top to bottom as the story so far (the Briefing, chosen on 12 Dec 2026 fro
   sessions, and its links, each a row with its tool's mark.
 - **On a phone** the latest word stands alone over what is ready. Everything said, and the related work and links, fold
   under their names and counts below it. The views give way to the to-do's own bar, in the same place and shape: a
-  circle for Snooze (Wake now), the main action in the middle, and a circle for More (Start in agent, Block this time,
-  Not mine, Open in Notion). On a maybe, Not mine and It's mine share the middle.
+  circle for Snooze (Wake now), the main action in the middle, and a circle for More (Start in agent, Copy prompt,
+  Block this time, Not mine, Open in Notion). On a maybe, Not mine and It's mine share the middle.
 - **One the person added** says so, with the time, where its activity would start. Until the automation has run since,
   the pup says that it fills in the rest on its next run.
-- **A bar at its foot:** Snooze (Wake now on a snoozed one), Start in agent with the Claude mark (copies the to-do for an
-  agent when no brief is ready, then Mark started), and Mark done at its end; on a maybe, Not mine and It's mine; on a
+- **A bar at its foot:** Snooze (Wake now on a snoozed one), Start in agent with the Claude mark, Copy prompt beside it, and Mark done at its end; on a maybe, Not mine and It's mine; on a
   closed one, Put back.
+
+**Start in agent** opens a new Claude Code session with the to-do typed in: its title, next step, the ask and the last two
+messages, links and its page in Notion. Claude sends nothing until the person does. The to-do is in flight from the press, with Undo. The
+page cannot know who has Claude Code, so **Copy prompt** is always beside it, with the same words whole, for any agent. An
+address over 2,000 characters does not open in every browser: a long to-do ends at the last paragraph that fits and says
+where the rest is. Its words travel in that address, so they are in the browser's history too. A brief offers Start in
+agent beside Copy brief. Every way out of the page is a pressed link: a window opened by script is refused in most viewers.
 
 Only what the record holds is shown: nothing is summarised or previewed. `node checks/detail-shots.mjs` (`--dark`,
 `--phone`) pictures every kind in `shots/detail/`, with a contact sheet of each set.

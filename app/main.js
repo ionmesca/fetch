@@ -668,7 +668,7 @@ const footer = (rest, edit, line, id) => `<div class="f-acts prep-acts"><span cl
 function sheetActs(t, k) {
   const s = t.start, id = t.id, copied = S.copied[id] === copyKey(t), lead = ['brief', 'copy'].includes(leadKind(t));
   const prep = k === 'prep' && t.meet && s.prep && meetingPreps().find((p) => p.draft === s.prep);
-  return footer(`${mainAct(copied && s.then ? s.then : s.act, 'main', id, { also: [s.act, s.then], lead })}${prep ? readButton(prep) : ''}`, '', '', id);
+  return footer(`${mainAct(copied && s.then ? s.then : s.act, 'main', id, { also: [s.act, s.then], lead })}${s.sheet === 'brief' && !copied && canStart(t) ? quietAct('Start in agent', 'agent', id) : ''}${prep ? readButton(prep) : ''}`, '', '', id);
 }
 /** What a draft saved in Slack or Gmail came to, when it did not: one line in the card, never a code. */
 const DRAFT_SAY = { consent: (a) => `Allow ${a} when Claude asks.`, disconnected: (a) => `Reconnect ${a} in Claude.`, refused: (a) => `${a} didn’t save the draft.`, policy: (a) => `This page can’t save ${a} drafts. Copy it instead.`, unsure: () => 'Not sure it saved. Check your drafts before saving again.', changed: () => 'Draft changed before saving. Nothing saved.', gone: () => 'This draft was replaced or closed. Nothing saved.', unread: () => 'Couldn’t check Notion. Nothing saved.' };
@@ -755,9 +755,25 @@ function relatedRows(t) {
   const head = work.length && t.links.length ? 'Related work &amp; links' : work.length ? 'Related work' : 'Links';
   return { head, n, list: `<ul class="rels" role="list">${work.map((k) => relRow(k.logo ? tool(k.logo) || mark(k.state) : mark(k.state), k.label, k.kind === 'part' || k.kind === 'follows' ? null : k.state, k.url)).join('')}${t.links.map((x) => relRow(toolOr(x.logo), x.label, null, x.url)).join('')}</ul>` };
 }
-/** The words to start an agent with, when no brief is ready: the to-do, its next step, what was said last, and where
- * its work is. Copy always takes the whole text, links and all. */
-const handoff = (t) => [t.title, t.start.text && !t.start.ask ? `Next step: ${t.start.text}` : '', t.ctx || '', ...(t.trail || []).slice(-2).map((x) => `${x.who ? `${x.who}, ` : ''}${x.where}: ${x.text}${x.url ? `\n${x.url}` : ''}`), ...t.kids.filter((k) => k.url).map((k) => `${k.label}: ${k.url}`), ...t.links.map((x) => `${x.label}: ${x.url}`)].filter(Boolean).join('\n\n');
+/** The words to start an agent with, when no brief is ready: the to-do, its next step, the ask and the last two things
+ * said, and where its work is. Copy always takes the whole text, links and all. */
+const handoff = (t) => [t.title, t.start.text && !t.start.ask ? `Next step: ${t.start.text}` : '', t.ctx || '', ...(t.trail || []).filter((_, i, all) => !i || i >= all.length - 2).map((x) => `${x.who ? `${x.who}, ` : ''}${x.where}: ${x.text}${x.url ? `\n${x.url}` : ''}`), ...t.kids.filter((k) => k.url).map((k) => `${k.label}: ${k.url}`), ...t.links.map((x) => `${x.label}: ${x.url}`)].filter(Boolean).join('\n\n');
+/** The words an agent starts with: the brief prepared for it, else the to-do (handoff); then the to-do in Notion. */
+const promptOf = (t) => [t.start.sheet === 'brief' && t.start.copy ? t.start.copy : handoff(t), t.notion ? `This to-do in Notion: ${t.notion}` : ''].filter(Boolean).join('\n\n');
+/** A new Claude Code session with those words typed in and not sent (code.claude.com/docs/en/mobile.md). An address longer
+ * than AGENT_URL does not open in every browser, so a long one ends at the last paragraph that fits and says where the
+ * rest is. */
+const AGENT_URL = 2000;
+function agentLink(t) {
+  const url = (text) => `https://claude.ai/code/new?q=${encodeURIComponent(text)}`, whole = promptOf(t);
+  if (url(whole).length <= AGENT_URL) return url(whole);
+  const end = t.notion ? `Read the rest of this to-do in Notion: ${t.notion}` : 'The rest did not fit: ask for it.', parts = whole.split(/\n\n+/), kept = [];
+  for (const p of parts) { if (url([...kept, p, end].join('\n\n')).length > AGENT_URL) break; kept.push(p); }
+  if (!kept.length) kept.push([...parts[0]].slice(0, 120).join(''));
+  return url([...kept, end].join('\n\n'));
+}
+/** Whether an agent can be started on a to-do, with its brief or without one: it is open and no session is under way. */
+const canStart = (t) => agentable(t) || (live(t) && t.start.sheet === 'brief' && !(t.state === 'flight' && t.flightBy) && !(t.runs || []).some((r) => !['finished', 'failed'].includes(r.state)));
 /** Whether the bar at the foot offers Start in agent: an open to-do with no brief of its own to start from and no
  * session under way. */
 const agentable = (t) => live(t) && !t.start.ask && t.start.sheet !== 'brief' && !(t.runs || []).some((r) => !['finished', 'failed'].includes(r.state)) && !(t.state === 'flight' && t.flightBy);
@@ -769,8 +785,7 @@ function foot(t) {
   if (t.done || t.gone) return `<div class="f-bar"><span class="grow"></span>${btn('Put back', 'revert', id, { variant: 'secondary', size: 's', ico: icon('arrow-left'), lead: true })}</div>`;
   const first = t.snz ? btn('Wake now', 'wake', id, { variant: 'ghost', size: 's', ico: icon('sun-bright') }) : snooze(t);
   if (t.start.ask && !t.snz) return `<div class="f-bar">${first}${btn('Not mine', 'gone', id, { variant: 'ghost', size: 's', ico: icon('user-xmark') })}<span class="grow"></span>${btn('It’s mine', 'mine', id, { variant: 'accent', size: 's', ico: icon('check'), lead: true })}</div>`;
-  const started = S.copied[id] === `agent:${handoff(t)}`;
-  const agent = agentable(t) ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="agent" data-id="${esc(id)}">${tool('claude')}<span class="swap"><span>${started ? 'Mark started' : 'Start in agent'}</span><span aria-hidden="true">${started ? 'Start in agent' : 'Mark started'}</span></span></button>` : '';
+  const agent = agentable(t) ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="agent" data-id="${esc(id)}">${tool('claude')}Start in agent</button>${iconBtn('Copy prompt', 'prompt', id, icon('copy'))}` : '';
   return `<div class="f-bar">${first}${agent}<span class="grow"></span>${btn('Mark done', 'done', id, { variant: 'secondary', size: 's', ico: icon('check'), lead: live(t) && leadKind(t) === 'done' })}</div>`;
 }
 /** The same on a phone, where it stands in for the views while a to-do is open and has their shape: a circle (Snooze, or
@@ -781,8 +796,8 @@ function footPhone(t) {
   const first = t.snz ? `<button type="button" class="act-o k-material-float" data-do="wake" data-id="${esc(id)}" aria-label="Wake now">${icon('sun-bright')}</button>`
     : snooze(t).replace('class="k-button" data-variant="ghost" data-size="s" title="Snooze (S)"', 'class="act-o k-material-float" aria-label="Snooze"').replace('<span>Snooze</span>', '');
   if (t.start.ask && !t.snz) return `<div class="f-bar acts">${first}${main('Not mine', 'gone')}${main('It’s mine', 'mine', icon('check'))}</div>`;
-  const started = S.copied[id] === `agent:${handoff(t)}`, row = (value, sign, label) => `<ui-menu-item value="${value}">${mi(sign)}${label}</ui-menu-item>`;
-  const rest = [agentable(t) && row('agent', tool('claude'), started ? 'Mark started' : 'Start in agent'), blockable(t) && row('block', icon('calendar'), 'Block this time'), row('gone', icon('user-xmark'), 'Not mine'), t.notion && row('notion', tool('notion') || icon('arrow-up-right'), 'Open in Notion')].filter(Boolean).join('');
+  const row = (value, sign, label) => `<ui-menu-item value="${value}">${mi(sign)}${label}</ui-menu-item>`;
+  const rest = [agentable(t) && row('agent', tool('claude'), 'Start in agent'), agentable(t) && row('prompt', icon('copy'), 'Copy prompt'), blockable(t) && row('block', icon('calendar'), 'Block this time'), row('gone', icon('user-xmark'), 'Not mine'), t.notion && row('notion', tool('notion') || icon('arrow-up-right'), 'Open in Notion')].filter(Boolean).join('');
   return `<div class="f-bar acts">${first}${main('Mark done', 'done', icon('check'))}<ui-menu data-for="${esc(id)}" class="act-more"><ui-menu-trigger><button type="button" class="act-o k-material-float" aria-label="More actions">${icon('ellipsis')}</button></ui-menu-trigger><ui-menu-content class="k-menu" hidden>${rest}</ui-menu-content></ui-menu></div>`;
 }
 /** The side panel: the one frame anything opened beside Work or Plan ahead is drawn in, a to-do (card) or a calendar
@@ -3307,17 +3322,23 @@ async function main(id) {
   }
   else change(id, 'Started. It is in flight.', edit.started, 'success', () => true);
 }
-/** Start in agent, from the bar at a to-do's foot when no brief is ready: the first press copies the to-do for an
- * agent (handoff), the second says it was started. */
-async function agent(id) {
-  const t = still(id, agentable); if (!t) return;
-  const text = handoff(t), key = `agent:${text}`;
-  if (S.copied[id] !== key) {
-    if (!(await copy(text))) { toast('Couldn’t copy from here.', { tone: 'error' }); return; }
-    S.copied[id] = key; render(); focusSoon(`[data-do="agent"][data-id="${CSS.escape(id)}"]`);
-    toast('Copied for your agent. Paste it into Claude, then mark it started.'); return;
-  }
-  change(id, 'Started. It is in flight.', edit.started, 'success');
+/** Opens an address outside the page. A pressed link is what every viewer of an artifact lets through; a window opened by
+ * script is refused in most. */
+function openOut(url) {
+  const a = Object.assign(document.createElement('a'), { href: url, target: '_blank', rel: 'noopener noreferrer' });
+  document.body.append(a); a.click(); a.remove();
+}
+/** Start in agent: a new Claude session opens with the to-do typed in (agentLink). Claude waits for the person to send it.
+ * The to-do is in flight from the press, with Undo. */
+function agent(id) {
+  const t = still(id, canStart); if (!t) return;
+  openOut(agentLink(t)); change(id, 'Opened in Claude. It is in flight.', edit.started, 'success', canStart);
+}
+/** Copy prompt: the same words whole, for any agent, and for when Claude Code is not there. */
+async function prompt(id) {
+  const t = still(id, canStart); if (!t) return;
+  if (!(await copy(promptOf(t)))) { toast('Couldn’t copy from here.', { tone: 'error' }); return; }
+  toast('Prompt copied', { action: { label: 'Mark started', onAction: () => change(id, 'Started. It is in flight.', edit.started, 'success', canStart) } });
 }
 /* ---------- a message's words, edited where they are read ---------- */
 // ED: Prepared row id → { todo, prep, base, buf, status, latest, was }. An edit belongs to one draft (its Prepared
@@ -3674,7 +3695,7 @@ const RUN = {
   offToday: (a, id) => { const card = !!document.activeElement?.closest?.('#card'); PICK.delete(id); HAND = HAND.filter((x) => x !== id); keepToday(); render(); todayFocus(id, card ? '#card [data-do="onToday"]' : `.row-t[data-id="${CSS.escape(id)}"]`); },
   orderTop: (a, id) => moveToday(id, 0), orderUp: (a, id) => moveToday(id, 'up'), orderDown: (a, id) => moveToday(id, 'down'),
   fold: (a) => { S.open[a] = !S.open[a]; render(); },
-  main: (a, id) => main(id), agent: (a, id) => agent(id),
+  main: (a, id) => main(id), agent: (a, id) => agent(id), prompt: (a, id) => prompt(id),
   wake: (a, id) => change(id, 'Awake now', edit.wake),
   mine: (a, id) => change(id, 'It’s yours now', edit.mine, undefined, (t) => isOpen(t) && !!t.start.ask),
   replied: (a, id) => change(id, 'Back with you', edit.replied, undefined, (t) => isOpen(t) && t.state === 'waiting'),
@@ -3778,7 +3799,7 @@ document.addEventListener('action', (e) => {
   const m = e.target.closest?.('ui-menu[data-for]'); if (!m) return;
   const id = m.dataset.for, v = String(e.detail?.value ?? '');
   setTimeout(() => {
-    if (v === 'notion') { const url = item(id)?.notion; if (url) window.open(url, '_blank', 'noopener'); }
+    if (v === 'notion') { const url = item(id)?.notion; if (url) openOut(url); }
     else if (v.startsWith('state:')) {
       const state = v.slice(6);
       change(id, `Set to ${NAME[state].toLowerCase()}`, x => edit.setState(x, state), undefined, live);

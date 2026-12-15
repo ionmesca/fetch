@@ -13,6 +13,8 @@ export async function installClock(q, opts = {}, { poll = false } = {}) {
   const time = opts.time ?? Date.now();
   await q.clock.install({ ...opts, time });
   await q.clock.pauseAt(time);
+  // a check never leaves the page: a link to a new Claude session is kept (window.__opened) instead of followed
+  await q.addInitScript(() => { window.__opened = []; document.addEventListener('click', (e) => { const a = e.target.closest?.('a[href^="https://claude.ai/"]'); if (a) { e.preventDefault(); window.__opened.push(a.href); } }, true); });
   if (!poll) await q.addInitScript((every) => {
     const orig = window.setInterval;
     window.setInterval = (fn, ms, ...a) => (Number(ms) === every ? 0 : orig.call(window, fn, ms, ...a));

@@ -330,7 +330,11 @@ if (phone) check('phone: an open to-do folds and has its own bar', async () => {
   await folds.first().tap(); await settle(q);
   say('phone: Activity opens in place, every word in order', await q.locator('#card .fold-s .ev').count() === 3 && await folds.first().getAttribute('aria-expanded') === 'true');
   await q.locator('#card .act-more button').tap(); await settle(q, 300);
-  say('phone: More holds Start in agent, Block this time, Not mine and Notion', (await q.locator('#card .act-more ui-menu-item').allInnerTexts()).map((x) => x.trim()).join('|') === 'Start in agent|Block this time|Not mine|Open in Notion');
+  say('phone: More holds Start in agent, Copy prompt, Block this time, Not mine and Notion', (await q.locator('#card .act-more ui-menu-item').allInnerTexts()).map((x) => x.trim()).join('|') === 'Start in agent|Copy prompt|Block this time|Not mine|Open in Notion');
+  await q.locator('#card ui-menu-item[value=agent]').tap(); await settle(q, 600);
+  const opened = await q.evaluate(() => window.__opened), words = opened.length === 1 ? new URL(opened[0]).searchParams.get('q') : '';
+  say('phone: Start in agent opens one new Claude session with the to-do typed in, short enough for every browser', /^https:\/\/claude\.ai\/code\/new\?q=/.test(opened[0] || '') && opened[0].length <= 2000 && words.startsWith('Answer Juno about the chart colours') && /Which palette for Monday/.test(words) && /in Notion: https:\/\//.test(words), `${opened.length} opened, ${opened[0]?.length} long: ${words.slice(-90)}`);
+  say('phone: … and the to-do is in flight, with Undo', await q.locator('#card .st-pick').innerText() === 'In flight' && /Opened in Claude.*Undo/s.test(await q.locator('ui-toast').first().innerText()));
   await own.close();
 });
 /* On a phone, Block this time: five seconds to undo in the sheet, closing it cancels, and a link not saved is retried
