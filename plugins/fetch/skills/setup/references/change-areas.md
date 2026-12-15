@@ -22,7 +22,7 @@ Confirm the exact plan with the person: every rename, merge, new, retired or rem
      - For a move out of `Other` (or another area) into a new or existing area: collect the exact list of approved row IDs.
    - **Check `Person-locked fields` on each row:** a row whose `Area` is in `Person-locked fields` (or `Area sticker`, for a sticker-only change) is re-filed **only** when the person's approval named that move (for example, they approved renaming or merging that area, changing its sticker, or moving those rows). When you rewrite such a row, **keep its `Person-locked fields` untouched** so the lock stays. Leave any unapproved locked row untouched and do not remove its `Area` option in Step 5.
    - Record the before counts per area.
-   - **Save a backup where the person can get it back:** write every affected row's page ID, `Title`, current `Area` and current `Area sticker` — plus the previous `areas:` block from `Settings` — to `area-backup-YYYY-MM-DD-HHMM.json` in the working folder and tell the person its path. When this session has no local folder the person can reach, print the backup in one compact code block in chat before making any write.
+   - **Save a backup where the person can get it back:** write every affected row's page ID, `Title`, current `Area`, current `Area sticker` and current `Area team` — plus the previous `areas:` block from `Settings` — to `area-backup-YYYY-MM-DD-HHMM.json` in the working folder and tell the person its path. When this session has no local folder the person can reach, print the backup in one compact code block in chat before making any write.
 
 2. **Add new `Area` select options first.**
    - If the change introduces any area name not already in `To-dos.Area`, update `todos_ds_id` with `notion-update-data-source`:
@@ -32,7 +32,7 @@ Confirm the exact plan with the person: every rename, merge, new, retired or rem
 
 3. **Rewrite `Area` and `Area sticker` on every affected row (open and done).**
    - For every affected row from Step 1 (open and closed), update it with `notion-update-page`:
-     - On a rename, merge, removal or move out of `Other`: set both `Area` (the new area name) and `Area sticker` (that area's sticker from the new `areas:` list).
+     - On a rename, merge, removal or move out of `Other`: set `Area` to the new area name, `Area sticker` to that area's sticker from the new `areas:` list, and `Area team` to that area's `team` from the new `areas:` list or empty when it has none.
      - On a sticker change or mixed-sticker fix: set `Area sticker` to the area's sticker on every row of that area whose `Area sticker` differs.
    - Keep `Person-locked fields` unchanged on every row. Do not write `Events` rows for area changes.
    - Retry any failed write. If any row still fails to update, note it and **do not remove its old `Area` option in Step 5**.
@@ -49,7 +49,7 @@ Confirm the exact plan with the person: every rename, merge, new, retired or rem
    - If any row still holds an old option (a write failed or a locked row stayed), leave that option in place and tell the person why.
 
 6. **Update `Settings` on both hub and task, and prove both by script.**
-   - By script (never retyping a block from what was read), build the new `Settings` block once in a file — updating `areas:` (`name`, `sticker`, `covers`, plus `keep: true` where kept, dropping any retired area and keeping `Other` last) and any type `covers` in `types:` (`{ name, covers }`) — and splice that file's text into the task's read instructions to make a task file.
+   - By script (never retyping a block from what was read), build the new `Settings` block once in a file — updating `areas:` (`name`, `sticker`, `covers`, plus optional `team` and `keep: true` where set, dropping any retired area and keeping `Other` last) and any type `covers` in `types:` (`{ name, covers }`) — and splice that file's text into the task's read instructions to make a task file.
    - Send the `Settings` file's text to the hub page and the task file's text to the scheduled task (keeping its full config — schedule, model and connectors — untouched). Without a scheduled-task tool, hand over the task file's text as `setup` Phase 3 step 4 describes ([its SKILL.md](../SKILL.md)), and save hub `Settings` once the person confirms it is pasted.
    - Make a separate read-back of each (never rely on an update response) and compare each to its file by script (never by eye), the task's whole stored text included (exact characters and line endings, including blank and final lines). Fix any difference and re-read until both match.
 

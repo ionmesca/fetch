@@ -1,5 +1,5 @@
 // What an edition's build may change, and what it may not reach (brand/index.mjs, build/people.mjs,
-// build/folders.mjs, pup/pup.mjs).
+// build/folders.mjs, pup/pup.mjs): the pup's drawings, the directory, folder pictures for its areas, and its teams.
 // Made-up values only.
 //   node --test test/edition.test.mjs
 import test from 'node:test';
@@ -10,9 +10,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { directory } from '../build/people.mjs';
-import { editionFolders, foldersModule } from '../build/folders.mjs';
+import { editionFolders, editionTeams, foldersModule } from '../build/folders.mjs';
 import { pup } from '../pup/pup.mjs';
-import { MOTIF_NAMES, OWN, OWN_PICTURES, PICTURES, PLAIN, folderOf, folderSet, hash, palette } from '../app/sets.mjs';
+import { MOTIF_NAMES, OWN, OWN_PICTURES, OWN_TEAMS, PICTURES, PLAIN, folder, folderOf, folderSet, hash, jacket, pairOf, palette, teamKey } from '../app/sets.mjs';
+import { AREA_TEAMS, MADE_UP, TEAMS } from '../host/teams.mjs';
 import { areaPictures, written } from '../scripts/area-pictures.mjs';
 
 test('the pup: an adapter is handed each drawing and what it returns is packed', () => {
@@ -77,7 +78,7 @@ test('an edition\'s folder pictures: worn by the areas that name them, and by no
 
 test('an edition\'s folder pictures reach the page through the build alone, and the instructions\' table lists them', () => {
   assert.deepEqual(editionFolders(undefined), []); assert.deepEqual(OWN_PICTURES, [], 'the open build has none');
-  assert.equal(readFileSync(new URL('../app/folders.gen.mjs', import.meta.url), 'utf8'), foldersModule([]), 'app/folders.gen.mjs is the open build\'s');
+  assert.equal(readFileSync(new URL('../app/folders.gen.mjs', import.meta.url), 'utf8'), foldersModule([], []), 'app/folders.gen.mjs is the open build\'s');
   const own = editionFolders([ROCKETRY, TIDE]);
   assert.deepEqual(own, [{ ...ROCKETRY }, { ...TIDE }]);
   assert.match(foldersModule(own), /^\/\/ GENERATED[^]*export const EDITION_FOLDERS = \[\{"name":"Rocketry","d":"M4 20L12 3L20 20ZM8 14H16","words":\["rocketry"\]/);
@@ -108,4 +109,103 @@ test('a bad folder stops the build, by its name', () => {
     assert.notEqual(kept.status, 0); assert.match(kept.stderr, /brings folder pictures[^]*copy of the repository/); assert.equal(kept.stdout, '', 'nothing was built');
   }
   assert.equal(readFileSync(new URL('../app/folders.gen.mjs', import.meta.url), 'utf8'), before, 'the tracked module is as it was');
+});
+
+/* ---------- an edition's teams ---------- */
+const SVG = (shapes) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">${shapes}</svg>`;
+const HARBOUR = { name: 'Harbour', cut: SVG('<circle cx="12" cy="12" r="9" fill="#A9D6FA" stroke="#20283C"/>'), folder: 'Anchor' };
+const LANTERN = { name: 'Lantern Makers', cut: SVG('<path d="M6 4H18V20H6Z" fill="#FFD878"/>'), folder: { d: 'M6 4H18V20H6ZM12 4V20' } };
+
+test('an edition\'s teams, checked: a name, a colour cut made an image\'s address, and a folder picture by name or by path', () => {
+  assert.deepEqual(editionTeams(undefined), []);
+  const teams = editionTeams([HARBOUR, { ...LANTERN, name: '  Lantern Makers ', cut: `<!-- drawn by hand -->\n${LANTERN.cut}\n` }]);
+  assert.deepEqual(teams.map((t) => [t.name, t.folder]), [['Harbour', 'Anchor'], ['Lantern Makers', { d: 'M6 4H18V20H6ZM12 4V20' }]]);
+  assert.equal(teams[0].cut, `data:image/svg+xml,${encodeURIComponent(HARBOUR.cut)}`);
+  assert.equal(decodeURIComponent(teams[1].cut.slice('data:image/svg+xml,'.length)), LANTERN.cut, 'comments and the space round it are left out');
+  assert.ok(teams.every((t) => /^data:image\/svg\+xml,[A-Za-z0-9%.,;:!*'()~_-]+$/.test(t.cut)), 'an address that can stand in an attribute: no quote, bracket or space');
+  assert.match(foldersModule([], teams), /^\/\/ GENERATED[^]*export const EDITION_FOLDERS = \[\];\nexport const EDITION_TEAMS = \[\{"name":"Harbour","cut":"data:image\/svg\+xml,%3Csvg[^"]*","folder":"Anchor"\},\{"name":"Lantern Makers"/);
+  assert.deepEqual(OWN_TEAMS, [], 'the open build brings none');
+});
+
+test('a bad team stops the build, by its name', () => {
+  const bad = (over, why) => assert.throws(() => editionTeams([{ ...HARBOUR, ...over }]), why);
+  bad({ name: '' }, /team number 1: its name must be plain text/); bad({ name: '<b>' }, /team number 1: its name/); bad({ name: '!!!' }, /team number 1/); bad({ name: 'x'.repeat(61) }, /team number 1/); bad({ name: 7 }, /team number 1/);
+  assert.throws(() => editionTeams([HARBOUR, { ...LANTERN, name: 'HARBOUR!' }]), /team "HARBOUR!": its name is also "Harbour"'s, case and marks aside/);
+  bad({ cut: 12 }, /team "Harbour": its cut must be SVG text/); bad({ cut: SVG('<path d="M0 0"/>'.repeat(1200)) }, /its cut must be SVG text of 16000 characters at most/);
+  bad({ cut: '<circle r="4"/>' }, /its cut must be one <svg>/); bad({ cut: `${HARBOUR.cut}${HARBOUR.cut}` }, /one <svg>/); bad({ cut: SVG(SVG('<path d="M0 0"/>')) }, /one <svg>/);
+  bad({ cut: '<svg viewBox="0 0 24 24"><path d="M0 0"/></svg>' }, /must carry xmlns="http:\/\/www\.w3\.org\/2000\/svg" and a viewBox/); bad({ cut: '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>' }, /and a viewBox/);
+  for (const [inner, tag] of [['<script>alert(1)</script>', 'script'], ['<image href="https://example.com/a.png"/>', 'image'], ['<text>Harbour</text>', 'text'], ['<style>*{fill:red}</style>', 'style'], ['<use href="#a"/>', 'use'], ['<foreignObject><b>x</b></foreignObject>', 'foreignObject'], ['<a href="https://example.com"><path d="M0 0"/></a>', 'a'], ['<linearGradient id="g"/>', 'linearGradient'], ['<animate attributeName="x"/>', 'animate']]) bad({ cut: SVG(inner) }, new RegExp(`team "Harbour": its cut holds <${tag}>: shapes only`));
+  for (const inner of ['<path d="M0 0" onclick="alert(1)"/>', '<path d="M0 0" style="fill:red"/>', '<path d="M0 0" fill="url(#g)"/>', '<path d="M0 0" fill="&#x72;ed"/>', '<path d="M0 0" xlink:href="#a"/>', '<path d="M0 0" fill="\\72 ed"/>']) bad({ cut: SVG(inner) }, /its cut holds more than shapes and their paint/);
+  bad({ cut: `<?xml version="1.0"?>${HARBOUR.cut}` }, /one <svg>/); bad({ cut: SVG('<![CDATA[x]]><path d="M0 0"/>') }, /more than shapes/);
+  bad({ folder: 'Lighthouse' }, /team "Harbour": its folder must be the name of one of the page's pictures, or \{ d \}/); bad({ folder: undefined }, /its folder must be/); bad({ folder: 'anchor' }, /its folder must be/); bad({ folder: { d: 'M0 0"/><script>' } }, /its folder must be/); bad({ folder: { d: '4 20L12 3' } }, /a move first/); bad({ folder: { d: `M0 0${'L1 1'.repeat(200)}` } }, /its folder's d is 804 characters, over the 600/);
+  assert.throws(() => editionTeams({ Harbour: HARBOUR }), /"teams" is not a list/);
+  // the build itself: a bad team builds nothing, and good teams build only in a copy of the repository
+  const dir = mkdtempSync(join(tmpdir(), 'fetch-teams-')), open = new URL('../brand/open/index.mjs', import.meta.url).href, script = new URL('../build/page.mjs', import.meta.url).pathname;
+  const adapter = (name, teams) => { const file = join(dir, `${name}.mjs`); writeFileSync(file, `import open from ${JSON.stringify(open)};\nexport default { ...open, name: 'A made-up edition', teams: ${JSON.stringify(teams)} };\n`); return file; };
+  const build = (file) => spawnSync(process.execPath, [script], { env: { ...process.env, FETCH_BRAND: file, FETCH_PEOPLE: '' }, encoding: 'utf8' });
+  const before = readFileSync(new URL('../app/folders.gen.mjs', import.meta.url), 'utf8');
+  const stopped = build(adapter('bad', [{ ...HARBOUR, cut: SVG('<script>alert(1)</script>') }]));
+  assert.notEqual(stopped.status, 0); assert.match(stopped.stderr, /team "Harbour": its cut holds <script>/); assert.equal(stopped.stdout, '', 'nothing was built');
+  const unlisted = build(adapter('unlisted', { Harbour: HARBOUR }));
+  assert.notEqual(unlisted.status, 0); assert.match(unlisted.stderr, /has "teams" that is not a list/);
+  if (existsSync(new URL('../.git', import.meta.url))) {
+    const kept = build(adapter('good', [HARBOUR]));
+    assert.notEqual(kept.status, 0); assert.match(kept.stderr, /brings folder pictures or teams[^]*copy of the repository/); assert.equal(kept.stdout, '', 'nothing was built');
+  }
+  assert.equal(readFileSync(new URL('../app/folders.gen.mjs', import.meta.url), 'utf8'), before, 'the tracked module is as it was');
+});
+
+test('an area with a team wears the team\'s folder picture in its own colour; without teams every folder is as it was', () => {
+  const teams = editionTeams([HARBOUR, LANTERN]), set = folderSet([], teams), plain = folderSet([]);
+  assert.equal(set.teams, 2); assert.equal(plain.teams, 0);
+  const areas = ['Billing', 'Design system', 'Help centre', 'Other', 'Zq7 vx49', 'Harbour'];
+  // no team, or a team the edition did not bring: the folder it had
+  for (const area of areas) for (const sticker of ['', '💰', '📁']) for (const team of ['', undefined, null, 'Welcome Crew']) assert.equal(set.folderOf(area, sticker, team), folderOf(area, sticker), `${area} ${sticker} ${team}`);
+  for (const area of areas) assert.equal(plain.folderOf(area, '', 'Harbour'), folderOf(area), 'a build with no teams ignores the record\'s team');
+  // its team: the team's picture, drawn by the page from its own (Anchor) or from the path it brought, in the area's own colour
+  const drawn = (i, s = set) => s.folder(i).match(/<path d="([^"]+)" fill="none"/)?.[1];
+  for (const area of areas) {
+    const base = folderOf(area), worn = set.folderOf(area, '', 'Harbour'), custom = set.folderOf(area, '', 'Lantern Makers');
+    assert.ok(worn >= OWN && custom >= OWN && worn !== custom, area);
+    assert.deepEqual([set.pairOf(worn), set.pairOf(custom)], [pairOf(base), pairOf(base)], `${area}: the colour it had`);
+    assert.equal(drawn(worn), drawn(MOTIF_NAMES.indexOf('Anchor'), plain), `${area}: the page's own Anchor`);
+    assert.equal(drawn(custom), 'M6 4H18V20H6ZM12 4V20');
+    assert.ok(set.folder(worn).includes(`fill="${palette[pairOf(base)][1]}"`) && set.jacket(custom).front.includes('<path d="M6 4H18V20H6ZM12 4V20" fill="none"'));
+    assert.equal(set.nameOf(worn), 'Harbour');
+  }
+  assert.notEqual(set.pairOf(set.folderOf('Billing', '', 'Harbour')), set.pairOf(set.folderOf('Design system', '', 'Harbour')), 'two areas of one team stay apart by colour');
+  assert.equal(set.folderOf('Billing', '💰', 'harbour'), set.folderOf('Billing', '💰', '  HARBOUR '), 'a team is matched with case and marks aside');
+  assert.deepEqual(['Night Owls', 'night-owls', ' NIGHT  OWLS ', 'Nîght Öwls'].map(teamKey), Array(4).fill('night owls'));
+  // beside an edition's own pictures: a team's folders are numbered after them, and its team comes before an area's own picture
+  const both = folderSet(editionFolders([ROCKETRY]), teams), rocket = both.folderOf('Rocketry', '', 'Harbour');
+  assert.deepEqual([both.folderOf('Rocketry'), both.nameOf(both.folderOf('Rocketry')), rocket > OWN, both.nameOf(rocket), both.pairOf(rocket)], [OWN, 'Rocketry', true, 'Harbour', both.pairOf(OWN)]);
+  // every folder a build without teams draws is the same markup in a build with them
+  for (let i = 0; i < OWN; i++) assert.equal(set.folder(i), folder(i), `folder ${i}`);
+  assert.deepEqual(set.jacket(3), jacket(3));
+});
+
+test('a team\'s colour cut: on a folder and a jacket in the picture\'s place, and none for a team the edition did not bring', () => {
+  const teams = editionTeams([HARBOUR, LANTERN]), set = folderSet([], teams), cut = set.cutOf('Harbour');
+  assert.equal(cut, teams[0].cut); assert.equal(set.cutOf('LANTERN MAKERS'), teams[1].cut);
+  assert.deepEqual(['', null, undefined, 'Welcome Crew', 'Harbours'].map(set.cutOf), ['', '', '', '', '']);
+  assert.equal(folderSet([]).cutOf('Harbour'), '', 'a build with no teams has no cut');
+  const worn = set.folderOf('Billing', '', 'Harbour'), on = set.folder(worn, '', '', cut);
+  assert.ok(on.includes(`<image class="cut" href="${cut}" x="9.5" y="10" width="21" height="21"/>`), 'a square 21 wide at 9.5, 10 of the 40 drawing');
+  assert.equal(on.match(/<path/g).length, 1, 'the cut stands in the line picture\'s place: the folder alone is drawn under it');
+  assert.ok(!on.includes('foreignObject') && !set.folder(worn).includes('<image'), 'part of the drawing itself, and only where it is asked for');
+  const big = set.jacket(worn, cut);
+  assert.ok(big.front.includes(`<image class="cut" href="${cut}" x="75" y="55" width="70" height="70"/>`) && big.front.match(/<path/g).length === 1 && !big.back.includes('<image'));
+  // the page writes a cut into its markup, so it draws only what is an SVG image's address
+  for (const c of ['javascript:alert(1)', 'https://example.com/a.svg', 'data:text/html,<b>x</b>', 'data:image/svg+xml,"><script>alert(1)</script>', 'data:image/svg+xml,a b', '', 7]) assert.equal(folderSet([], [{ ...teams[0], cut: c }]).cutOf('Harbour'), '', String(c));
+});
+
+test('the stand-in\'s made-up teams pass the build\'s own check, and its record names them', () => {
+  assert.equal(MADE_UP.length, 5);
+  assert.deepEqual(TEAMS, editionTeams(MADE_UP));
+  assert.deepEqual(TEAMS.map((t) => t.name), ['Lighthouse', 'Paper Boats', 'Orchard', 'Night Owls', 'Hiring']);
+  assert.ok(TEAMS.some((t) => typeof t.folder === 'string') && TEAMS.some((t) => typeof t.folder === 'object'), 'both ways of bringing a folder picture');
+  const set = folderSet([], TEAMS), known = Object.values(AREA_TEAMS).filter((t) => set.cutOf(t));
+  assert.equal(new Set(known).size, 5, 'every made-up team has an area');
+  assert.deepEqual(Object.entries(AREA_TEAMS).filter(([, t]) => !set.cutOf(t)), [['Feedback', 'Welcome Crew']], 'and one area names a team no edition brings');
+  assert.ok(Object.entries(AREA_TEAMS).some(([a, t]) => teamKey(a) === teamKey(t)) && new Set(known).size < known.length, 'an area named as its team, and two areas of one team');
 });
