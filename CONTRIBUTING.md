@@ -51,8 +51,9 @@ case in `checks/writes.mjs` is a `check(name, async () => { const { q, c } = awa
 block beside the ones it belongs with (`checks/cases.mjs` runs them side by side and prints each one's lines together);
 `node checks/writes.mjs --only=<words of its name>` runs it alone.
 
-Not in the gate yet: a compare of the committed page files with a fresh build, and the worst-case datasets
-([docs/OPEN.md](docs/OPEN.md)). After a change to how the page draws long or many things, look at it against the
+On every pull request, GitHub runs `pnpm check` and then compares the committed page files with the fresh build it
+made (`.github/workflows/check.yml`; a difference means the committed build was stale). Not in the gate yet: the
+worst-case datasets ([docs/OPEN.md](docs/OPEN.md)). After a change to how the page draws long or many things, look at it against the
 worst cases listed in [docs/design.md](docs/design.md) by hand.
 
 ## Data
