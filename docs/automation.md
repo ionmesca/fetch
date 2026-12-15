@@ -138,7 +138,7 @@ hub page. `/fetch:setup update` changes both together.
 | `sources.github.enabled`, `username`, `repos` | off | Pull requests and issues in those repositories |
 | `sources.work_gmail.enabled` | off | Turn on only when real asks arrive by email |
 | `sources.personal_sheet.*` | off | The personal channel (below) |
-| `sources.other` | `[]` | Any other connected tool (Jira, Microsoft Teams, Outlook, Granola, etc.), each with `name`, `enabled` (missing means on), an optional short `summary` for the page, `kind`, `scope` and read-only `read` instruction |
+| `sources.other` | `[]` | Any other connected tool (Jira, Microsoft Teams, Outlook, Granola, etc.), each with `name`, `enabled` (missing means on), `kind`, `scope` and read-only `read` instruction |
 | `areas` | four examples | Your areas of work (what the work is for, never a kind of work), each with a drawable sticker from `area-pictures.md`, a `covers` line, and an optional `team` matching your edition's team name; `Other` last |
 | `types` | eight defaults | The allowed `Type` options |
 | `projects` | `[]` | Optional list of named projects with an end (`name`, `kind`, `covers`); empty skips project filing |

@@ -1165,7 +1165,7 @@ Read each source with `enabled: true` in **Settings**, and each `sources.other` 
 ### 10-34 · page · Start in agent opens Claude Code with the to-do typed in, for you to check and send. Once Claude has opened, the to-do is In flight, with Undo; if Fetch stays in view, choose Mark started. Copy prompt gives the words to any other agent, with your unsent draft when there is one. Open in Notion now works from the menu on the web too.
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
-### 10-35 · page · Settings shows every source the same way: each other connected tool is a row with its name, one short line of what is read and a switch, like Slack or Linear, instead of its kind and "Always read". Meeting notes says what they come from in words (such as Notion AI meeting notes)
+### 10-35 · page · Settings shows every source the same way: each other connected tool is a row with its name and a switch, like Slack or Linear, instead of its kind, its scope and "Always read". Meeting notes says what they come from in words (such as Notion AI meeting notes)
 **Needs:** 10-24, 10-31
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 

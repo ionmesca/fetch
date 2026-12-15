@@ -129,9 +129,7 @@ check('another connected tool: a row like any source, switched off and back with
   say('each other tool has a switch, on when its entry has no enabled', await figma.locator('ui-switch[data-set-match="Figma"]').count() === 1 && await board.locator('ui-switch[data-set-match="Hiring board"]').count() === 1 && await figma.locator('ui-switch[default-checked]').count() === 1);
   const words = `${await rowText('other-Figma')}\n${await rowText('other-Hiring board')}`, all = await p.locator('section[aria-labelledby="set-h-sources"]').innerText();
   say('no "Always read", and no kind', !/Always read/.test(all) && !/\bother\b|\btickets\b|\bnotes\b|·/.test(words), words);
-  say('the summary is the line', (await rowText('other-Hiring board')).includes('Your pending reviews') && !(await rowText('other-Hiring board')).includes('scorecards'));
-  const clamp = await figma.locator('.sg-what').evaluate((e) => ({ one: e.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(e).lineHeight), cut: e.scrollWidth > e.clientWidth, title: e.title }));
-  say('with no summary, the scope on one line, the whole of it on hover', clamp.one && clamp.cut && /newest first$/.test(clamp.title), JSON.stringify(clamp));
+  say('another tool shows only its name and its switch', await figma.locator('.sg-what').count() === 0 && await board.locator('.sg-what').count() === 0 && !/scorecards|Robin owns/.test(words), words);
   say('meeting notes say where they come from in words', (await rowText('src-transcripts')).includes('Notion AI meeting notes') && !(await rowText('src-transcripts')).includes('_'));
 
   const was = await hub(), from = await at();

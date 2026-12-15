@@ -64,7 +64,7 @@ export function settingsHTML(st, h) {
   // on unless it says enabled: false (an entry written before it could be switched off has no `enabled`); found by its name
   const other = (Array.isArray(src.other) ? src.other : []).filter((x) => x && typeof x === 'object').map((x) => {
     const name = String(x.name || 'Another tool');
-    return row(name, what(String(x.summary || x.scope || '')), { act: sw(x.enabled !== false, 'sources.other.enabled', `Read ${name}`, !x.name || busy('sources'), x.name ? String(x.name) : null), id: `other-${name}` });
+    return row(name, what(''), { act: sw(x.enabled !== false, 'sources.other.enabled', `Read ${name}`, !x.name || busy('sources'), x.name ? String(x.name) : null), id: `other-${name}` });
   });
   const sources = group('sources', 'Sources', 'Where Fetch looks for your work. Turn one off to stop reading it.', `<div class="sg-rows">${[...tools, ...other].join('')}</div>`);
 

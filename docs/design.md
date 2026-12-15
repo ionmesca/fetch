@@ -325,9 +325,8 @@ From the sidebar's foot (a gear above the sidebar toggle) and ⌘K's Go to; on a
 
 - **You:** working hours, the only field to change (Change, two times, Save); name, role, email and time zone shown.
   Time zone is the page's own too, so `/fetch:setup` changes it.
-- **Sources:** every tool in `Settings` alike, built-in or another connected tool (`sources.other`): its name, one
-  line of what it reads (another tool's `summary`, else its `scope`, cut to one line with the whole of it on hover;
-  never its kind) and a switch. A built-in tool not set up yet cannot be turned on and says to run `/fetch:setup`.
+- **Sources:** every tool in `Settings` alike, built-in or another connected tool (`sources.other`): its name, a
+  line of what a built-in reads (another connected tool shows none, and never its kind) and a switch. A built-in tool not set up yet cannot be turned on and says to run `/fetch:setup`.
 - **Options:** switches for drafts and own work, a value with Change for tone, nudge, meeting prep and open to-do target.
 - **Your rules:** the owner's `own_rules`, each with Change (and Remove in its form), and Add a rule.
 - Folded, each with one line on who keeps it: Areas, Kinds of work, Projects, Key people ("Fetch keeps this up to

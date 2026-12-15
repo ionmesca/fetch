@@ -301,7 +301,6 @@ sources:
       read: "Read comments since \`since\`."
     - name: "Hiring board"
       enabled: true                     # Written by set-up; false switches it off
-      summary: "Your pending reviews"
       kind: "tickets"
       scope: "Robin's own pending hiring tasks: scorecards and interview feedback due, and candidates waiting on Robin's decision"
       read: "Read the pending tasks assigned to Robin and every candidate on the ticket list in full."

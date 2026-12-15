@@ -60,7 +60,6 @@ sources:
   other: []                             # Optional: any other connected tool (e.g. Jira via Atlassian, Microsoft Teams, Outlook, Granola)
   #   - name: "Jira"                    # Tool name (added to To-dos.Source and Events.Tool in Notion)
   #     enabled: true                   # false switches it off like a built-in source; a missing value means true
-  #     summary: "Your Jira tickets"    # Optional: a few words the page shows for it
   #     kind: "tickets"                 # chat | calendar | mail | tickets | code | notes | other
   #     scope: "project PROJ, assigned to or mentioning Maya Chen"
   #     read: "Read issues updated since `since` and every Jira ticket on the ticket list in full."
