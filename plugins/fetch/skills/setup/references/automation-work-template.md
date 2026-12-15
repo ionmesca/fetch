@@ -100,7 +100,7 @@ setup:                                  # Read by /fetch:setup and /fetch:update
   schedule: "<Weekdays at HH:MM [and HH:MM], IANA timezone>"   # e.g. Weekdays at 07:38 and 17:38, Europe/Zurich (once a day is fine too)
   page_url: ""                          # The person's Fetch page, once published
   model: "Claude Opus 5.5"              # The scheduled task's model
-  template_version: "9"                 # The template this set-up was made from; /fetch:update reads and raises it
+  template_version: "10"                # The template this set-up was made from; /fetch:update reads and raises it
   skipped: []                           # Skipped /fetch:update change ids on one line, e.g. ["5-2", "page-at-6"]
 ```
 
