@@ -3342,7 +3342,7 @@ async function main(id) {
     const now = item(id); if (!now || now.start.kind !== 'message' || now.start.prep !== s.prep || !credited(now)) { renderFree(); return; }
     change(id, `Sent. Now waiting on ${now.start.to}.`, (x) => edit.sent(x), 'success', () => true);
   }
-  else change(id, 'Started. It is in flight.', (x) => edit.started(x, s.to), 'success', () => true);
+  else begin(id, 'Started. It is in flight.', s.to, () => true);
 }
 /** Opens an address outside the page. A pressed link is what every viewer of an artifact lets through; a window opened by
  * script is refused in most. */
@@ -3350,36 +3350,39 @@ function openOut(url) {
   const a = Object.assign(document.createElement('a'), { href: url, target: '_blank', rel: 'noopener noreferrer' });
   document.body.append(a); a.click(); a.remove();
 }
+/** A to-do started by the person: in flight, with Undo. `where`: the tool, when the page knows it. */
+function begin(id, message, where, fits = canStart) { launch = null; change(id, message, (x) => edit.started(x, where), 'success', fits); }
 /** Start in agent: a new Claude session opens with the to-do typed in (agentLink), for the person to send. The to-do is in
- * flight once the page is seen to give way to it, with Undo. A page that stays in view may have opened nothing: it offers
- * Mark started, and marks nothing itself. `launch` is the one press still waiting to be seen: a newer press, Mark started
- * or the page giving way ends it. `away` is the to-do that was marked as the page gave way: Undo is said again when the
- * person is back. It puts that to-do back by its own line (changes.mjs), so a read taken in meanwhile does not matter. */
-const GIVES_WAY = 4000;
+ * flight once the page is seen to give way to it. A page that stays in view may have opened nothing: it offers Mark
+ * started, and marks nothing itself. `launch` is the press still waiting to be seen; anything else the person does on the
+ * page ends it, as they are still here. `away` is the to-do marked as the page gave way: Undo is said again when the
+ * person is back. It takes back that start alone (changes.mjs, putBack), whatever was read or changed meanwhile. */
+const GIVES_WAY = 4000, OPENED = 'Opened in Claude. It is in flight.';
 let launch = null, away = null;
 function agent(id) {
   const t = still(id, canStart); if (!t) return;
-  const start = () => { launch = null; change(id, 'Opened in Claude. It is in flight.', (x) => edit.started(x, 'Claude Code'), 'success', canStart); };
-  launch = { id, at: Date.now(), start };
-  toast('Opening Claude…', { id: 'k-change', action: { label: 'Mark started', onAction: start, dismiss: false } });
+  launch = { id, at: Date.now() };
+  toast('Opening Claude…', { id: 'k-change', action: { label: 'Mark started', onAction: () => begin(id, OPENED, 'Claude Code'), dismiss: false } });
   openOut(agentLink(t));
 }
+for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, () => { launch = null; }, true);
 const startedHere = (t) => live(t) && t.state === 'flight' && !!t.flightBy && !!t.acted && !!t.was;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    const l = launch; launch = null;
-    if (!l || Date.now() - l.at > GIVES_WAY || !item(l.id) || !canStart(item(l.id))) return;
-    l.start(); away = l.id;
+    const l = launch, t = l && item(l.id); launch = null;
+    if (!t || Date.now() - l.at > GIVES_WAY || !canStart(t)) return;
+    begin(l.id, OPENED, 'Claude Code'); away = l.id;
     return;
   }
   const id = away, t = id && item(id); away = null;
-  if (t && startedHere(t)) toast('Opened in Claude. It is in flight.', { id: 'k-change', tone: 'success', action: { label: 'Undo', onAction: () => { if (still(id, startedHere)) revert(id); }, dismiss: false } });
+  if (!t || !startedHere(t)) return;
+  toast(OPENED, { id: 'k-change', tone: 'success', action: { label: 'Undo', dismiss: false, onAction: () => { if (still(id, startedHere)) revert(id); else toast('It changed in Notion since, so it is left as it is', { id: 'k-change' }); } } });
 });
 /** Copy prompt: the same words whole, for any agent, and for when Claude Code is not there. */
 async function prompt(id) {
   const t = still(id, canStart); if (!t) return;
   if (!(await copy(promptOf(t)))) { toast('Couldn’t copy from here.', { tone: 'error' }); return; }
-  toast('Prompt copied', { action: { label: 'Mark started', onAction: () => change(id, 'Started. It is in flight.', (x) => edit.started(x), 'success', canStart) } });
+  toast('Prompt copied', { action: { label: 'Mark started', onAction: () => begin(id, 'Started. It is in flight.') } });
 }
 /* ---------- a message's words, edited where they are read ---------- */
 // ED: Prepared row id → { todo, prep, base, buf, status, latest, was }. An edit belongs to one draft (its Prepared

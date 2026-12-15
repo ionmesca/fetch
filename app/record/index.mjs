@@ -937,20 +937,24 @@ function change(b, a, calendarLink = false) {
   const run = async () => {
     const h = held.get(id);
     if (h && h.phase !== 'open') { h.wait.then(() => enqueue(run)); return; } // after the change before it is settled
-    // A start undone while nobody can say whether its session was made: it is looked for until that can be told, so the
-    // undo has the session to cancel. The session is never made again for it.
-    if (h && b.flightBy && !a.flightBy && h.parts.some((p) => p.op.key?.startsWith('session:') && limbo(p) && !(p.lookedAt >= tellsAt(p)))) {
-      h.phase = 'checking'; h.wait = new Promise((r) => { h.release = r; });
-      app.status({ kind: 'note', id: say(h), title: 'Undone here. Checking whether Notion made the agent session…' });
-      seek(h, () => { h.phase = 'open'; h.release(); });
+    // A start undone while nobody can say whether its session was made: it is looked for until it is found or a lookup
+    // that answered tells it is not there, so the undo has the session to cancel. A lookup that fails tells nothing: the
+    // page looks again. The session is never made again for it.
+    if (h && b.flightBy && !a.flightBy && h.parts.some((p) => p.op.key?.startsWith('session:') && limbo(p) && !absent(p))) {
+      const again = h.undone;
+      Object.assign(h, { phase: 'checking', undone: true }); h.wait = new Promise((r) => { h.release = r; });
+      if (!again) app.status({ kind: 'note', id: say(h), title: 'Undone here. Checking whether Notion made the agent session…' });
+      const look = () => seek(h, () => { h.phase = 'open'; h.release(); });
+      if (again) sleep(AGAIN).then(look); else look();
       h.wait.then(() => enqueue(run)); return;
     }
     // its message (with a Retry that would now do nothing) gives way to one that says so
-    if (h) { held.delete(id); app.status({ kind: 'error', id: say(h), title: 'An earlier change of this to-do was not finished in Notion. Your newer change takes its place.' }); }
+    if (h) held.delete(id);
+    if (h && !h.undone) { app.status({ kind: 'error', id: say(h), title: 'An earlier change of this to-do was not finished in Notion. Your newer change takes its place.' }); }
     // worked out now, not when the change was made: the saves before it have made their rows
     const ops = toWrites([b], [a], ctx());
     if (!ops.length) return;
-    const u = { todo: id, calendarLink, parts: ops.map((op) => ({ op, state: 'new' })), phase: 'running', wasClosed: closedOf(statusOf(b)), willClose: closedOf(statusOf(a)), wants: statusOf(a) };
+    const u = { todo: id, calendarLink, parts: ops.map((op) => ({ op, state: 'new' })), phase: 'running', wasClosed: closedOf(statusOf(b)), willClose: closedOf(statusOf(a)), wants: statusOf(a), checked: !!h?.undone };
     u.wait = new Promise((r) => { u.release = r; });
     held.set(id, u);
     await drive(u);

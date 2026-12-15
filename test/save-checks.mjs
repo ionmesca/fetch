@@ -377,15 +377,26 @@ if (inScope('fourth review and plain use')) {
   const said = lastSay(h, t.id);
   ok('fourth review C: a Retry finds the to-do changed elsewhere since its write was confirmed: no "Saved", nothing more sent, the screen shows Notion', !saysOf(h, t.id).slice(-3).some((s) => s.kind === 'ok') && /changed in Notion/i.test(said?.title || '') && writesSince(h, n).length === 0 && rowOf(h, t.id).Status === 'Not started' && screen(h, t.id) === truth(h, t.id), `${said?.kind} ${said?.title}; ${writesSince(h, n).length} writes`);
 }
-{ // C2. A start undone while nobody knows whether its session was made, which then lands: it is found and cancelled
+for (const how of ['every lookup answers', 'lookups fail from 2 to 6 minutes']) { // C2. A start undone while nobody knows whether its session was made, which then lands: it is found and cancelled
+  let t0 = Infinity, h = null;
+  h = await harness({ intercept: (call, tool, input) => (how !== 'every lookup answers' && tool === 'query-data-sources' && input.data.query.includes('"Action ID" = ?') && h && h.now - t0 > 2 * MIN && h.now - t0 < 6 * MIN ? Promise.reject(Object.assign(new Error('down'), { code: 'upstream_error' })) : call(tool, input)) });
+  const t = h.current.items.find(brief), S = dsOf('sessions').replace('collection://', '');
+  let sent2 = 0;
+  h.arm((n, tool, input) => (tool === 'notion-create-pages' && input.parent.data_source_id === S && ++sent2 === 1 ? { lands: how === 'every lookup answers' ? 50e3 : 100e3, answers: 100, error: 'upstream_error' } : undefined));
+  t0 = h.now; h.change(t.id, start); await h.tick(1500);
+  h.changeAll((items) => edit.putBack(one(items, t.id)));
+  await h.tick(10 * MIN); h.disarm(); await h.refresh();
+  const s = mine(h, t.id), now = h.item(t.id), brf = h.tables().prepared.find((x) => pageId(x.url) === t.start.prep), last = lastSay(h, t.id);
+  ok(`a start undone while its session may still land (${how}): one session, found and marked Failed, the brief Ready, the to-do free to start again, and said saved`, sent2 === 1 && s.length === 1 && s[0].State === 'Failed' && brf.State === 'Ready' && rowOf(h, t.id).Status === 'Not started' && !now.flightBy && last?.kind === 'ok', `${sent2} creates, ${s.map((x) => x.State)}, brief ${brf.State}, ${rowOf(h, t.id).Status}, ${now.flightBy}: ${saysOf(h, t.id).map((x) => x.title).join(' | ')}`);
+}
+{ // C3. … and one that never lands: no session, no second create, and the undo is said saved
   const h = await harness(), t = h.current.items.find(brief), S = dsOf('sessions').replace('collection://', '');
   let sent2 = 0;
-  h.arm((n, tool, input) => (tool === 'notion-create-pages' && input.parent.data_source_id === S && ++sent2 === 1 ? { lands: 50e3, answers: 100, error: 'upstream_error' } : undefined));
+  h.arm((n, tool, input) => (tool === 'notion-create-pages' && input.parent.data_source_id === S && ++sent2 ? { answers: 100, error: 'upstream_error' } : undefined));
   h.change(t.id, start); await h.tick(1500);
   h.changeAll((items) => edit.putBack(one(items, t.id)));
   await h.tick(8 * MIN); h.disarm(); await h.refresh();
-  const s = mine(h, t.id), now = h.item(t.id), brf = h.tables().prepared.find((x) => pageId(x.url) === t.start.prep);
-  ok('a start undone while its session may still land: one session, found and marked Failed, the brief Ready, the to-do free to start again', sent2 === 1 && s.length === 1 && s[0].State === 'Failed' && brf.State === 'Ready' && rowOf(h, t.id).Status === 'Not started' && !now.flightBy, `${sent2} creates, ${s.map((x) => x.State)}, brief ${brf.State}, ${rowOf(h, t.id).Status}, ${now.flightBy}: ${saysOf(h, t.id).map((x) => x.title).join(' | ')}`);
+  ok('a start undone whose session never lands: none made, none made again, the to-do free to start again', sent2 === 1 && mine(h, t.id).length === 0 && rowOf(h, t.id).Status === 'Not started' && !h.item(t.id).flightBy && lastSay(h, t.id)?.kind === 'ok', `${sent2} ${saysOf(h, t.id).map((x) => x.title).join(' | ')}`);
 }
 { // D. A Retry whose reads fail sends nothing, and Retry stays offered
   let bad = false;

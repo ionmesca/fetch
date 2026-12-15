@@ -1120,11 +1120,15 @@ check('Start in agent: one press, one start, and Undo on the way back', async ()
   const undo = (q) => q.locator('ui-toast button', { hasText: 'Undo' }).first();
   let { q, c } = await begin();
   const was = await held(q, AUDIT);
-  await press(q, AUDIT); await away(q, true); await tick(q, 35e3);
+  await press(q, AUDIT); await away(q, true); await tick(q, 5000);
+  // planned in Notion while the person is away
+  await q.evaluate((title) => Object.assign(Object.values(window.__notionRows).flat().find((r) => r.Title === title), { 'date:Plan start:start': '2026-12-07T10:00:00.000Z', 'date:Plan start:is_datetime': 1, 'date:Plan end:start': '2026-12-07T11:00:00.000Z', 'date:Plan end:is_datetime': 1, 'Plan set by': 'Person', 'date:Do on:start': '2026-12-07' }), AUDIT);
+  await tick(q, 30e3);
   const gone = await held(q, AUDIT);
   await away(q, false); await tick(q, 2000);
   await undo(q).click(); await tick(q, 90e3);
-  const back = await held(q, AUDIT);
+  const back = await held(q, AUDIT), plan = await q.evaluate((title) => { const r = Object.values(window.__notionRows).flat().find((x) => x.Title === title); return [r['date:Plan start:start'], r['Plan set by'], r['date:Do on:start']].join(); }, AUDIT);
+  say('… and leaves the plan it was given meanwhile', plan === '2026-12-07T10:00:00.000Z,Person,2026-12-07', plan);
   say('back from Claude after the page read Notion again, Undo takes the start back: the to-do, its session and its brief', gone.status === 'In flight' && gone.sessions === 'Started' && back.status === was.status && back.sessions === 'Failed' && back.brief === was.brief, JSON.stringify({ was, gone, back }));
   await c.close();
   ({ q, c } = await begin());
@@ -1138,6 +1142,14 @@ check('Start in agent: one press, one start, and Undo on the way back', async ()
   await undo(q).click(); await pass(q, 300); await away(q, true); await tick(q, 90e3);
   const once = await held(q, SHIP);
   say('Mark started by hand keeps its Undo, and the page giving way after that starts nothing again', offered && once.status !== 'In flight' && once.sessions === 'Failed', JSON.stringify({ offered, once }));
+  await c.close();
+  ({ q, c } = await begin());
+  await press(q, AUDIT); await q.locator('.row-t', { hasText: SHIP }).first().click(); await pass(q, 300);
+  await q.locator('#card [data-do="prompt"]').first().click(); await pass(q, 300);
+  await q.locator('ui-toast', { hasText: 'Prompt copied' }).locator('button', { hasText: 'Mark started' }).click(); await pass(q, 300);
+  await away(q, true); await tick(q, 5000);
+  const other = [await held(q, AUDIT), await held(q, SHIP)];
+  say('a start that opened nothing, then another to-do started from Copy prompt: the page giving way starts nothing more', other[0].status !== 'In flight' && !other[0].sessions && other[1].sessions === 'Started', JSON.stringify(other));
   await c.close();
 });
 

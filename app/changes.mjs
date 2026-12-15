@@ -68,7 +68,14 @@ export function blocked(x, slot, ev, today) { plan(x, slot, today); x.block = { 
  * it the line, the session it started too (a to-do started here had none). */
 export function putBack(x) {
   if (x.done || x.gone) Object.assign(x, { done: null, doneAt: null, gone: false, snz: null, ended: false });
+  else if (x.flightBy && x.was && !x.was.flightBy) unstart(x);
   else Object.assign(x, x.was || {}, { snz: null, acted: null, was: undefined });
+}
+/** A start taken back: only what starting changed. A plan or a day given since stays. What it started from comes back
+ * too (the record reads a used brief as none), unless something newer is ready. */
+function unstart(x) {
+  const { state, waitingOn, waitingSince, start, flightBy, startedIn } = x.was;
+  Object.assign(x, { state, waitingOn, waitingSince, flightBy, startedIn, start: x.start?.prep ? x.start : start, snz: null, acted: null, was: undefined });
 }
 
 /* ---------- a read taken into the sitting ---------- */
