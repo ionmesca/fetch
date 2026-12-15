@@ -124,8 +124,8 @@ action holds the words in its own name) and ends it otherwise, one up arrow from
 keyboard is free, and the + beside the phone's tray, open Quick action ready to add: its line empty, the add row first
 with a hint ("like “Send the deck by Friday”"), and it stays first as the line is typed.
 
-- "by", "due", "due by" or "before" a day sets **Due**; "on" a day, or a day alone at the start or the end of the line,
-  sets **Do on**. A day inside the title stays in it ("Prepare Friday demo"). Of two phrases for one field the last
+- "by", "before" or "due" a day ("due Friday", "due by Friday", "due on Friday") sets **Due**; "on" alone and a day, or
+  a day alone at the start or the end of the line, sets **Do on**. A day inside the title stays in it ("Prepare Friday demo"). Of two phrases for one field the last
   stands. The words left are the title.
 - A day is today, tonight, tomorrow, next week (the Monday), a weekday (the next one after today; "next Fri" the one
   in next week), "in 3 days", "in 2 weeks", "3 Jan", "Jan 3rd" or a date like 2027-01-04. A date without a year is
@@ -134,9 +134,13 @@ with a hint ("like “Send the deck by Friday”"), and it stays first as the li
 - Enter on the add row saves it as one new to-do (Not started, Self-started, Source Manual, its days locked as the
   person's). Quick action closes, and the to-do shows at once, opened beside the list (on a phone, in its sheet),
   "Adding to Notion…" on its row, and the toast says "Saved to Notion" only once Notion holds it. Until then nothing
-  else can be done to it, and the page says why. A save Notion refuses or never answers is said as "not in Notion"
-  with Retry, and the to-do is not shown until Notion holds it; Retry first looks for it (by its External key), so it
-  is never added twice.
+  else can be done to it, and the page says why.
+- Added from Plan ahead, it opens there, on the right as any to-do does (on a phone, in the same sheet). From anywhere
+  else (Track progress, Settings, an earlier week of Plan ahead, a walk) the page goes to Work and opens it there.
+- A save Notion refuses is said as "not in Notion" with Retry, and the to-do is not shown until Notion holds it; Retry
+  looks for it first (by its External key). When Notion does not answer, the page keeps looking for it for up to four
+  minutes before it says anything else. If it is still not there, the page says it may still arrive and could be there
+  twice, with **Add again**: the choice is the person's. An answer that comes later still settles it.
 - It has no Undo: taking it back would delete a row in Notion. Mark it Not mine instead.
 
 ## Plan ahead
