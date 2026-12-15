@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { apply, blockOf, editsOf, holds, hoursOf, hoursText, inverse, read } from '../app/record/settings.mjs';
+import { settingsHTML } from '../app/settings-view.mjs';
 import { hubOf } from '../host/fixtures.mjs';
 
 const TEMPLATE = readFileSync(new URL('../plugins/fetch/skills/setup/references/automation-work-template.md', import.meta.url), 'utf8');
@@ -136,6 +137,7 @@ test('holds, moot and inverse: a value to hold, never a step to repeat', () => {
   assert.equal(holds(after, op), true);
   assert.equal(apply(after, op).text, after);
   assert.equal(apply(after, inverse(t, op)).text, t);
+  assert.deepEqual(inverse(t, op), { kind: 'set', path: op.path, value: 2, was: 3 }, 'Undo says what it takes back');
   const path = ['options', 'own_rules'], add = { kind: 'item', path, match: null, to: 'New rule.' };
   const added = apply(t, add).text;
   assert.equal(holds(added, add), true, 'a rule already there is held, not added twice');
@@ -172,4 +174,118 @@ test('every editable field round-trips on the template’s own block', () => {
     assert.ok(holds(block(out), op), op.path.join('.'));
     assert.equal(written(out, inverse(block(md), op)), md, `${op.path.join('.')} undone`);
   }
+});
+
+/* ---------- an edit changes its own lines or nothing ---------- */
+const NUDGE = ['options', 'nudge_after_working_days'];
+/** Every edit the page can make on the made-up hub, with the value the page shows. */
+const OPS = [
+  { kind: 'set', path: ['person', 'working_hours'], value: '08:00-17:00', was: '09:00-18:00' },
+  { kind: 'set', path: NUDGE, value: 3, was: 2 },
+  { kind: 'set', path: ['options', 'open_todo_target'], value: 30, was: 0 },
+  { kind: 'set', path: ['options', 'draft_tone'], value: 'brief', was: 'short, direct, friendly' },
+  { kind: 'set', path: ['sources', 'work_gmail', 'enabled'], value: true, was: false },
+  { kind: 'item', path: ['options', 'own_rules'], match: null, to: 'One more rule.' },
+  { kind: 'item', path: ['options', 'own_rules'], match: 'Asks in #faq-crew start as Maybe unless they name Robin.', to: null },
+];
+
+test('each changed line is matched whole, line breaks and all, and the next line only by its first character', () => {
+  for (const op of OPS) {
+    const before = block(HUB.md), [e] = editsOf(HUB.md, before, apply(before, op).text), page = lines(HUB.md);
+    const [none, ...was] = lines(e.old_str), next = was.pop();
+    assert.equal(none, '');
+    assert.ok(was.filter(Boolean).every((l) => page.includes(l)), `whole lines: ${e.old_str}`);
+    assert.match(next, /^ *\S$/);
+    assert.ok(e.new_str.startsWith('\n') && e.new_str.endsWith(`\n${next}`), 'what stands around stays');
+    assert.ok(was.filter(Boolean).length <= 2, `the smallest: ${e.old_str}`);
+  }
+});
+
+test('a value changed to a longer one after the read is not found, so nothing is replaced', () => {
+  for (const [from, to] of [['nudge_after_working_days: 2', 'nudge_after_working_days: 20'], ['nudge_after_working_days: 2', 'nudge_after_working_days: 2.5'], ['nudge_after_working_days: 2', 'xnudge_after_working_days: 2']]) {
+    const before = block(HUB.md), [e] = editsOf(HUB.md, before, apply(before, OPS[1]).text), later = HUB.md.replace(from, to);
+    assert.notEqual(later, HUB.md);
+    assert.equal(later.split(e.old_str).length, 1, `${to}: the edit must not match`);
+  }
+});
+
+test('the same key under another source is never the one changed, whatever is turned on or off meanwhile', () => {
+  const op = { kind: 'set', path: ['sources', 'github', 'enabled'], value: true, was: false }, before = block(HUB.md), [e] = editsOf(HUB.md, before, apply(before, op).text);
+  assert.equal(e.old_str, '\n  github:\n    enabled: false\n    u');
+  // GitHub turned on and Slack turned off by somebody else, after the read
+  const later = HUB.md.replace('github:\n    enabled: false', 'github:\n    enabled: true').replace(/slack:\n {4}enabled: true.*/, 'slack:\n    enabled: false');
+  assert.equal(later.split(e.old_str).length, 1);
+});
+
+test('the first and the last line of the block: the fence ends them, and tells them from the same words below it', () => {
+  const md = '# Hub\n\n## Settings\n\n```yaml\nnudge: 2\nx:\n  y: 2\n```\n\nnudge: 2\n  y: 2\n', before = block(md);
+  for (const [path, want] of [[['nudge'], /^\n```yaml\nnudge: 2\nx$/], [['x', 'y'], /^\nx:\n {2}y: 2\n`$/]]) {
+    const out = apply(before, { kind: 'set', path, value: 3, was: 2 }), [e] = editsOf(md, before, out.text);
+    assert.match(e.old_str, want);
+    assert.equal(block(md.replace(e.old_str, () => e.new_str)), out.text);
+    assert.equal(md.replace(/2/g, '20').split(e.old_str).length, 1);
+  }
+  const one = '## Settings\n```yaml\na: 2\n```\n', [e] = editsOf(one, 'a: 2\n', 'a: 3\n');
+  assert.deepEqual(e, { old_str: '\na: 2\n`', new_str: '\na: 3\n`' });
+});
+
+test('an empty value takes its space after the colon, and Undo empties it again', () => {
+  for (const [line, want] of [['draft_tone:', 'draft_tone: "short"'], ['draft_tone:          # Optional', 'draft_tone: "short"  # Optional'], ['draft_tone: ""', 'draft_tone: "short"'], ['draft_tone: ~', 'draft_tone: "short"']]) {
+    const md = `## Settings\n\`\`\`yaml\noptions:\n  ${line}\n  x: 1\n\`\`\`\n`, op = { kind: 'set', path: ['options', 'draft_tone'], value: 'short', was: read(block(md)).options.draft_tone };
+    const out = written(md, op);
+    assert.equal(lines(out)[3], `  ${want}`);
+    assert.deepEqual(read(block(out)).options, { draft_tone: 'short', x: 1 });
+    assert.deepEqual(read(block(written(out, inverse(block(md), op)))), read(block(md)));
+  }
+});
+
+test('a result that does not read as this one edit is not given', () => {
+  // a key written twice: the first is the one changed, and the block reads the last
+  const t = 'options:\n  nudge: 2\n  nudge: 5\n';
+  assert.equal(apply(t, { kind: 'set', path: ['options', 'nudge'], value: 3 }).moot, 'unsafe');
+  assert.throws(() => editsOf(HUB.md, 'person:\n', 'x:\n'), { code: 'settings_unsafe' });
+});
+
+test('the value the person saw: where the block holds neither it nor theirs, nothing changes', () => {
+  const t = block(HUB.md), op = { kind: 'set', path: NUDGE, value: 3, was: 2 }, at = (v) => t.replace('nudge_after_working_days: 2', `nudge_after_working_days: ${v}`);
+  assert.ok(apply(t, op).text.includes('nudge_after_working_days: 3'));
+  assert.deepEqual(apply(at(7), op), { moot: 'changed', held: 7 });
+  assert.equal(apply(at(3), op).text, at(3), 'theirs already: nothing to write');
+  assert.deepEqual(apply(at(''), op), { moot: 'changed', held: null });
+  assert.equal(apply(at(7), inverse(t, op)).moot, 'changed', 'Undo looks first too');
+  const path = ['options', 'own_rules'], rule = 'Asks in #faq-crew start as Maybe unless they name Robin.';
+  assert.equal(apply(t.replace(rule, 'Theirs.'), { kind: 'item', path, match: rule, to: 'Mine.' }).moot, 'gone');
+});
+
+test('Undo puts back exactly what was there: a key that was missing goes, a rule returns to its place', () => {
+  const md = '## Settings\n```yaml\noptions:\n  own_rules:\n    - "A"\n    - "B"\n    - "C"\n```\n';
+  for (const op of [{ kind: 'set', path: ['options', 'open_todo_target'], value: 20, was: null }, { kind: 'item', path: ['options', 'own_rules'], match: 'B', to: null }, { kind: 'item', path: ['options', 'own_rules'], match: 'A', to: 'Z' }]) {
+    assert.equal(written(written(md, op), inverse(block(md), op)), md);
+  }
+});
+
+test('rules written by hand: without quotes, on one line, or twice', () => {
+  const at = (body) => `## Settings\n\`\`\`yaml\noptions:\n  own_rules:${body}\n  x: 1\n\`\`\`\n`, path = ['options', 'own_rules'], rules = (md) => read(block(md)).options.own_rules;
+  assert.deepEqual(rules(written(at('\n    - Invoices: Admin\n    - 7'), { kind: 'item', path, match: null, to: 'New.' })), [{ Invoices: 'Admin' }, 7, 'New.']);
+  assert.deepEqual(rules(written(at('\n    - Invoices: Admin\n    - 7'), { kind: 'item', path, match: '7', to: 'Seven.' })), [{ Invoices: 'Admin' }, 'Seven.']);
+  assert.deepEqual(rules(written(at(' ["A", "B"]  # mine'), { kind: 'item', path, match: 'A', to: 'Z' })), ['Z', 'B']);
+  assert.deepEqual(rules(written(at('\n    - "A"\n    - "B"\n    - "A"'), { kind: 'item', path, match: 'A', to: null })), ['B']);
+});
+
+/* ---------- the view over Settings of another shape ---------- */
+test('the view shows what it can of any shape, and never throws', () => {
+  const good = read(block(HUB.md)), pieces = { icon: () => '', folder: (name) => `[${name}]`, typeMark: (name) => `[${name}]`, phone: false };
+  const draw = (data, more = {}) => settingsHTML({ phase: 'ready', hub: { url: 'https://example.com/hub', data }, saves: {}, drafts: {}, open: { areas: 1, types: 1, projects: 1, people: 1, setup: 1 }, ...more }, pieces);
+  const odd = [null, '', 'PUP', 0, 7, true, [], ['a'], [['b']], [{ name: ['c'] }], {}, { name: 'd' }, { e: { f: 'g' } }];
+  const put = (o, path, v) => { const c = structuredClone(o); path.slice(0, -1).reduce((x, k) => x[k], c)[path.at(-1)] = v; return c; };
+  const paths = [];
+  (function walk(o, at) { for (const [k, v] of Object.entries(o)) { paths.push([...at, k]); if (v && typeof v === 'object') walk(v, [...at, k]); } })(good, []);
+  for (const path of paths) for (const v of odd) assert.match(draw(put(good, path, v)), /Your rules/, `${path.join('.')} = ${JSON.stringify(v)}`);
+  for (const v of odd) assert.match(draw(v), /Your rules/);
+  assert.match(draw(put(good, ['sources', 'linear', 'team_keys'], 'PUP')), /PUP/);
+  assert.doesNotMatch(draw(put(good, ['areas'], [{ e: { f: 'g' } }])), /object Object/);
+  // a read that failed: nothing can be changed
+  const stale = draw(good, { stale: { title: 'T', text: 'X.', at: 'at 09:40' } });
+  assert.match(stale, /last read at 09:40/); assert.doesNotMatch(stale, /data-do="setedit" data-arg="[^"]*">/);
+  assert.match(settingsHTML({ phase: 'error', url: 'https://example.com/hub', err: { title: 'T', text: 'X' }, saves: {}, drafts: {}, open: {} }, pieces), /Open in Notion[\s\S]*Try again/);
 });

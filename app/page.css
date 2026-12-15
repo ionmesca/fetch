@@ -794,8 +794,8 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
 .prog{container:prog/inline-size;--paper:var(--ls-neutral-3);--edge:var(--ls-neutral-7)}
 .app :is(.report>.prog,.sheet.prog){min-inline-size:0;min-block-size:0;block-size:100%;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;font-variant-numeric:tabular-nums}
 /* The sheet itself scrolls, and a card's two rim layers (::before, ::after, a sheet tall) would scroll with what is
-   in it, a faint line through the page: this one sheet goes without them. Its head, shadow and corners are as ever. */
-.app .sheet.prog::before,.app .sheet.prog::after{content:none}
+   in it, a faint line through the page: these two go without them. Head, shadow and corners are as ever. */
+.app .sheet:is(.prog,.your-settings)::before,.app .sheet:is(.prog,.your-settings)::after{content:none}
 /* How far a drawing moves under the pointer, pinned and pressed. With reduced motion nothing grows or lifts: the fill says it. */
 .prog{--grow:1.1;--pin:1.14;--give:.96;--rise:calc(-1 * var(--ls-space-xxs))}
 @media (prefers-reduced-motion:reduce){.prog{--grow:1;--pin:1;--give:1;--rise:0px}}
@@ -1392,14 +1392,15 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
 .sg-f .k-field{flex:1 1 calc(var(--ls-space-xxl) * 3);min-inline-size:0}
 .sg-f textarea{resize:vertical;inline-size:100%}
 .sg-fa{display:flex;flex-wrap:wrap;gap:var(--ls-space-xs)}
-.sg-bad{flex-basis:100%;margin:0;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-danger-text)}
 .sg-say{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-xs) var(--ls-space-s);margin:0;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8)}
-.sg-say[data-phase="saved"]::before{content:"";inline-size:var(--ls-space-xs);block-size:var(--ls-space-xs);border-radius:var(--ls-radius-full);background:var(--ls-success)}
-.sg-say[data-phase="error"]{color:var(--ls-neutral-10)}
+.sg-say[data-phase="error"]{color:var(--ls-danger)}
+.sg-r>.sg-say{grid-column:2/-1}
+.sg-r:has(>.sg-a ui-switch)>.sg-say{justify-content:flex-end;text-align:end}
 .sg-list{list-style:none;margin:0;padding:0}
-.sg-rule{display:flex;align-items:center;gap:var(--ls-space-m);padding-block:var(--ls-space-s);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
-.sg-rule>span{flex:1 1 auto;min-inline-size:0;text-wrap:pretty}
-.sg-rule>.sg-f{flex:1 1 auto}
+.sg-rule{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--ls-space-xs) var(--ls-space-m);padding-block:var(--ls-space-s);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
+.sg-rt{min-inline-size:0;text-wrap:pretty}
+.sg-rule>:is(.sg-v,.sg-say){grid-column:1/-1}
+.sg-rules{display:flex;flex-direction:column;gap:var(--ls-space-s)}
 .sg-empty{margin:0;font-size:var(--ls-text-s)}
 .sg-add .k-button{margin-inline-start:calc(-1 * var(--ls-space-m))}
 .sg-folds{display:flex;flex-direction:column;border-block-start:var(--ls-border-s) solid var(--ls-neutral-3)}
@@ -1584,6 +1585,8 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .sg-r{grid-template-columns:minmax(0,1fr) auto}
   .sg-r .sg-v{grid-column:1;grid-row:2}
   .sg-r .sg-a{grid-column:2;grid-row:1/3}
+  .sg-r>.sg-say{grid-column:1/-1}
+  .sg-rule .k-field{flex-basis:100%}
   .sg-r:has(.sg-v:empty) .sg-l{grid-column:1}
   .part{grid-template-columns:minmax(0,1fr);gap:var(--ls-space-xs)}
 
@@ -1702,7 +1705,7 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .app .main>.sheet.prog{overflow-y:auto;overscroll-behavior:contain}
 
   /* Leave room only at the end, including when a focused row scrolls into view. */
-  .app :is(.bands,.pool-body,.cal-y,.agos,.report>.prog,.sheet.prog,.sheet.parts,.track .f-body,.walk>.stage:not(:has(.track))),#cmdk ui-command-list{
+  .app :is(.bands,.pool-body,.cal-y,.agos,.report>.prog,.sheet.prog,.sheet.parts,.sheet.your-settings,.track .f-body,.walk>.stage:not(:has(.track))),#cmdk ui-command-list{
     padding-block-end:calc(var(--tray-clear) + var(--walk-actions,0px));
     scroll-padding-block-end:calc(var(--tray-clear) + var(--walk-actions,0px));
   }

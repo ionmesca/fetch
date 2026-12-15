@@ -5,17 +5,24 @@
 //                            gives plain data. Reads the YAML subset Fetch writes: nested maps by indent, block lists
 //                            ("- "), flow lists and maps ([…], { … }), quoted and plain scalars, comments
 //   apply(text, op)          the block with one edit made → { text } (the same text when the block already holds
-//                            it), or { moot } when the edit no longer fits what the block holds
+//                            it), or { moot: why, held } when the edit does not fit what the block holds: 'changed'
+//                            (somebody else gave the field another value: `held`), 'gone' (the item is not there),
+//                            'taken' (another item has that name), 'group' (no place for it), 'shape' (written in a way
+//                            the page does not change) or 'unsafe' (the result would not read as this one edit)
 //   holds(text, op)          the block already holds the edit
 //   editsOf(md, old, new)    the edit as exact old → new text that occurs once in the page (notion-update-page's
-//                            update_content), the fewest lines around the change that find its place
-//   inverse(text, op)        the edit that puts back what `text` held (Undo)
+//                            update_content): the changed lines whole, and the fewest lines around them that find
+//                            their place
+//   inverse(text, op)        the edit that puts back what `text` held (Undo), good only while the block holds `op`
 // An edit changes only the lines it is about: every comment, blank line, key order and comment column stays.
 // The edits (`op`):
-//   { kind: 'set', path: ['options', 'prepare_drafts'], value }       one value; a key the block lacks is added
-//   { kind: 'item', path: ['projects'], match: 'Name' | null, to: {…} | 'text' | null, patch: {…} }
+//   { kind: 'set', path: ['options', 'prepare_drafts'], value, was }  one value; a key the block lacks is added, and
+//       taken out again by `value: undefined`. `was`: the value the person saw (null: none). Where the block holds
+//       neither it nor `value`, somebody else changed it, and theirs is kept
+//   { kind: 'item', path: ['projects'], match: 'Name' | null, to: {…} | 'text' | null, patch: {…}, at }
 //       one item of a list, found by its name (an object's `name`, or a string itself): added (match null), changed
-//       (`patch`: these fields, the rest as the block holds them; or `to`: the whole item), or removed (to null)
+//       (`patch`: these fields, the rest as the block holds them; or `to`: the whole item), or removed (to null).
+//       `at`: where an added one goes (the end without it)
 
 /* ---------- the block on the hub page ---------- */
 const FENCE = /^ {0,3}(`{3,}|~{3,})[ \t]*([\w-]*)[^\n]*$/;
@@ -196,23 +203,30 @@ function keyOnly(line, tail) {
   return k.comment < 0 ? line.slice(0, colon) + tail : put(line, colon, end, tail);
 }
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const nameOf = (x) => (x && typeof x === 'object' ? x.name : x);
-const moot = (why) => ({ moot: why });
+const nameOf = (x) => { const n = x && typeof x === 'object' ? x.name : x; return n == null ? n : String(n); };
+const moot = (why, held) => ({ moot: why, held });
 
-/** The block with `path` set to `value`. A key the block lacks is added after the last line of its group. */
-function setAt(text, path, value) {
+/** The block with `path` set to `value`, where it holds `was` (undefined: whatever it holds). A key the block lacks is
+ * added after the last line of its group. */
+function setAt(text, path, value, was) {
   const tree = parse(text), lines = text.split('\n'), n = nodeAt(tree, path);
+  if (n && (n.t !== 'val' || (n.value && typeof n.value === 'object'))) return moot('shape');
+  const now = n?.value ?? null;
+  if (same(now, value ?? null)) return { text };
+  if (was !== undefined && !same(now, was)) return moot('changed', now);
+  const done = () => ({ text: lines.join('\n'), next: value });
   if (n) {
-    if (n.t !== 'val' || (n.value && typeof n.value === 'object')) return moot('not a single value');
-    if (same(n.value, value)) return { text };
-    lines[n.line] = put(lines[n.line], n.from, n.to, fmt(value));
-    return { text: lines.join('\n') };
+    const l = lines[n.line];
+    if (value === undefined) lines.splice(n.line, 1);
+    else if (value === null) lines[n.line] = put(l, n.from, n.to, '').trimEnd();
+    else lines[n.line] = put(l, n.from, n.to, `${l[n.from - 1] === ':' ? ' ' : ''}${fmt(value)}`); // an empty value starts right after its colon
+    return done();
   }
   const parent = path.length > 1 ? nodeAt(tree, path.slice(0, -1)) : tree;
-  if (parent?.t !== 'map' || !parent.entries.length) return moot('its group is not in Settings');
+  if (parent?.t !== 'map' || !parent.entries.length) return moot('group');
   const last = parent.entries.at(-1), end = lastLine(last.node, last.line), indent = scan(lines[last.line]).indent;
   lines.splice(end + 1, 0, `${' '.repeat(indent)}${path.at(-1)}: ${fmt(value)}`);
-  return { text: lines.join('\n') };
+  return done();
 }
 const lastLine = (node, line) => (node.t === 'map' ? Math.max(line, ...node.entries.map((e) => lastLine(e.node, e.line))) : node.t === 'list' ? Math.max(line, ...node.items.map((x) => lastLine(x.node, x.line))) : node.line ?? line);
 
@@ -220,28 +234,24 @@ const lastLine = (node, line) => (node.t === 'map' ? Math.max(line, ...node.entr
  * stay at its start and its end). A flow list becomes a block list once it holds items; an empty one is `[]`. */
 function listAt(text, path, next) {
   const tree = parse(text), lines = text.split('\n'), n = nodeAt(tree, path);
-  if (!n) return moot('not in Settings');
-  const old = toPlain(n);
-  if (!Array.isArray(old ?? [])) return moot('not a list');
-  const was = old ?? [];
+  const was = toPlain(n) ?? [], done = () => ({ text: lines.join('\n'), next });
   if (same(was, next)) return { text };
   const keyLine = n.line;
   const keyIndent = scan(lines[keyLine]).indent;
   if (n.t === 'val') { // `key: []` (or empty): the items go under it, one a line
-    if (!next.length) { lines[keyLine] = put(lines[keyLine], n.from, n.to, '[]'); return { text: lines.join('\n') }; }
-    if (was.length) return moot('a list written on one line'); // Fetch writes lists of items one a line
+    if (was.length) { lines[keyLine] = put(lines[keyLine], n.from, n.to, fmt(next)); return done(); } // written on one line, it stays so
     lines[keyLine] = keyOnly(lines[keyLine], '');
     lines.splice(keyLine + 1, 0, ...next.map((v) => `${' '.repeat(keyIndent + 2)}- ${fmt(v)}`));
-    return { text: lines.join('\n') };
+    return done();
   }
-  if (n.items.some((x) => x.node.t !== 'val')) return moot('a list of groups');
   let p = 0; while (p < was.length && p < next.length && same(was[p], next[p])) p++;
   let s = 0; while (s < was.length - p && s < next.length - p && same(was[was.length - 1 - s], next[next.length - 1 - s])) s++;
   const oldMid = n.items.slice(p, was.length - s), newMid = next.slice(p, next.length - s);
+  if (oldMid.some((x) => x.node.t !== 'val')) return moot('shape'); // an item over several lines
   if (!next.length) { // the last item goes: the key says `[]` again
     for (const x of [...n.items].reverse()) lines.splice(x.line, 1);
     lines[keyLine] = keyOnly(lines[keyLine], ' []');
-    return { text: lines.join('\n') };
+    return done();
   }
   const dash = n.indent;
   // replaced in place, one for one; then the rest removed, or added after the last item before them
@@ -249,19 +259,19 @@ function listAt(text, path, next) {
   for (let i = 0; i < both; i++) { const x = oldMid[i].node; lines[x.line] = put(lines[x.line], x.from, x.to, fmt(newMid[i])); }
   for (const x of oldMid.slice(both).reverse()) lines.splice(x.line, 1);
   if (newMid.length > both) {
-    const before = p + both > 0 ? n.items[p + both - 1].line : null, after = n.items[p + both]?.line;
+    const prev = n.items[p + both - 1], before = prev ? lastLine(prev.node, prev.line) : null, after = n.items[p + both]?.line;
     const at = before != null ? before + 1 : after != null ? after : keyLine + 1;
     lines.splice(at, 0, ...newMid.slice(both).map((v) => `${' '.repeat(dash)}- ${fmt(v)}`));
   }
-  return { text: lines.join('\n') };
+  return done();
 }
 
 /** One item of the list at `path`, found by name: added, changed or removed (see the top). */
 function itemAt(text, op) {
   const n = nodeAt(parse(text), op.path);
-  if (!n) return op.to === null ? { text } : moot('its list is not in Settings');
+  if (!n) return op.to === null ? { text } : moot('group');
   const items = toPlain(n) ?? [];
-  if (!Array.isArray(items)) return moot('not a list');
+  if (!Array.isArray(items)) return moot('shape');
   const at = op.match == null ? -1 : items.findIndex((x) => nameOf(x) === op.match);
   let to = op.to;
   if (op.patch) {
@@ -277,50 +287,63 @@ function itemAt(text, op) {
     return moot('gone');
   }
   if (twin >= 0) return twin >= 0 && at < 0 && same(items[twin], to) ? { text } : moot('taken');
-  const next = to == null ? items.filter((_, i) => i !== at) : at < 0 ? [...items, to] : items.map((x, i) => (i === at ? to : x));
+  // an item written twice is one to the person: changed or removed, both go
+  const next = at < 0 ? items.toSpliced(op.at ?? items.length, 0, to) : items.flatMap((x, i) => (i === at && to != null ? [to] : nameOf(x) === op.match ? [] : [x]));
   return listAt(text, op.path, next);
 }
 
-/** The block with one edit made: { text }, or { moot: why } when the edit no longer fits what it holds. */
+/** Whether `after` reads as `before` with `path` holding `next` (undefined: the key gone) and nothing else changed. */
+function only(before, after, path, next) {
+  const want = read(before), at = path.slice(0, -1).reduce((o, k) => o[k], want), k = path.at(-1);
+  if (next === undefined) delete at[k]; else at[k] = next;
+  return same(read(after), want);
+}
+/** The block with one edit made: { text }, or { moot: why } when the edit does not fit what it holds. What comes back
+ * has been read again: only the edit's own field differs. */
 export function apply(text, op) {
   const t = String(text ?? '');
   try {
-    if (op.kind === 'set') return setAt(t, op.path, op.value);
-    if (op.kind === 'item') return itemAt(t, op);
-  } catch (e) { return moot(e.message); }
-  return moot('an edit the page does not know');
+    const out = op.kind === 'set' ? setAt(t, op.path, op.value, op.was) : itemAt(t, op);
+    return out.moot || out.text === t || only(t, out.text, op.path, out.next) ? out : moot('unsafe');
+  } catch { return moot('unsafe'); }
 }
 /** Whether the block already holds the edit. */
 export const holds = (text, op) => { const r = apply(text, op); return !r.moot && r.text === String(text ?? ''); };
 /** The edit that puts back what `text` holds, once `op` is made over it (Undo). */
 export function inverse(text, op) {
   const data = read(text), at = (p) => p.reduce((o, k) => (o == null ? o : o[k]), data);
-  if (op.kind === 'set') return { kind: 'set', path: op.path, value: at(op.path) ?? null };
+  if (op.kind === 'set') return { kind: 'set', path: op.path, value: at(op.path), was: op.value };
   const items = at(op.path) || [], cur = op.match == null ? null : items.find((x) => nameOf(x) === op.match) ?? null;
   if (op.match == null) return { kind: 'item', path: op.path, match: nameOf(op.to), to: null };
-  if (op.to === null) return { kind: 'item', path: op.path, match: null, to: cur };
+  if (op.to === null) return { kind: 'item', path: op.path, match: null, to: cur, at: items.findIndex((x) => nameOf(x) === op.match) };
   if (op.patch) return { kind: 'item', path: op.path, match: op.match, patch: Object.fromEntries(Object.keys(op.patch).map((k) => [k, cur && typeof cur === 'object' ? cur[k] ?? '' : ''])) };
   return { kind: 'item', path: op.path, match: nameOf(op.to), to: cur };
 }
 
-/** The change from the block `before` to `after`, as text that occurs exactly once in the page `md`: the lines that
- * changed and the fewest unchanged lines around them that find the place. [{ old_str, new_str }] */
+/** The change from the block `before` to `after`, as text that occurs exactly once in the page `md`: [{ old_str,
+ * new_str }]. Each changed line is matched whole, whatever the page holds when the text is written: the text starts with
+ * the line break before the lines and goes on past the one after them, to the first character of the next line with
+ * words ("after: 2" is never found inside "after: 20"). It does not end in the line break itself, which a tool may trim,
+ * and does not hold the rest of that next line, which somebody else may be changing. At the block's ends the line break
+ * and the character are its fence's. Whole lines join, one at a time, only until the place is found once, and by its
+ * keys: the `enabled` under `github:` takes that line with it, whatever the other sources are turned to meanwhile. */
 export function editsOf(md, before, after) {
-  const a = before.split('\n'), b = after.split('\n');
+  const lost = () => Object.assign(new Error('Settings: the block is not found once in the hub'), { code: 'settings_unsafe' });
+  const at = blockOf(md); if (at?.text !== before) throw lost();
+  const page = md.slice(0, at.start) + after + md.slice(at.end);
+  if (blockOf(page)?.text !== after) throw lost();
+  const open = md.slice(0, at.start).split('\n').at(-2), shut = md.slice(at.end).split('\n')[0]; // the fence
+  const a = [open, ...before.split('\n').slice(0, -1)], b = [open, ...after.split('\n').slice(0, -1)];
   let p = 0; while (p < a.length && p < b.length && a[p] === b[p]) p++;
   let s = 0; while (s < a.length - p && s < b.length - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
-  const count = (str) => (str ? md.split(str).length - 1 : 0);
-  // a line removed or added alone takes a neighbour with it, so its line break goes or comes with it
-  const bare = p === a.length - s || p === b.length - s;
-  for (let up = bare && p > 0 ? 1 : 0, down = bare && p === 0 ? 1 : 0; ; ) {
-    const lo = Math.max(0, p - up), hi = Math.min(a.length, a.length - s + down);
-    const old = a.slice(lo, hi).join('\n'), now = b.slice(lo, b.length - (a.length - hi)).join('\n');
-    if (old.trim() && count(old) === 1) return [{ old_str: old, new_str: now }];
-    if (lo === 0 && hi === a.length) {
-      if (count(before) === 1) return [{ old_str: before, new_str: after }];
-      throw Object.assign(new Error('Settings: the block is not found once in the hub'), { code: 'settings_unreadable' });
-    }
-    if (up <= down && lo > 0) up++; else if (hi < a.length) down++; else up++;
+  const times = (str) => md.split(str).length - 1, key = p < a.length - s ? /^\s*(?!- )[^\s:"'#][^:]*:|.*/.exec(a[p])[0] : '';
+  for (let lo = p, hi = a.length - s; ; ) { // the old lines lo to hi (hi not among them)
+    const next = /^\s*\S/.exec([...a.slice(hi), shut].join('\n'))[0];
+    const text = (lines) => ['', ...lines, next].join('\n'), old = text(a.slice(lo, hi));
+    const placed = times(['', ...a.slice(lo, p), key].join('\n')) === 1 || (!key && hi > lo);
+    if (placed && times(old) === 1) return [{ old_str: old, new_str: text(b.slice(lo, b.length - (a.length - hi))) }];
+    if (!lo && (!placed || hi === a.length)) throw lost();
+    if (lo && (!placed || p - lo <= hi - (a.length - s) || hi === a.length)) lo--; else hi++;
   }
 }
 

@@ -42,7 +42,7 @@
 //   retryLink             retry only the Notion association.
 //   readFailed()         the last read failed in whole or in part
 //   hours()              the owner's working hours ("09:00-18:00"): as the hub last held them, else the config's
-//   settings             the owner's Settings on their hub (hub.mjs): read(), and save(edit, tell) of one edit
+//   settings             the owner's Settings on their hub (hub.mjs): read(), save(edit, tell) of one edit, and url()
 //   start(app)           called once, with the page's hooks: { adopt(data), status(s), prefs(), asOf(), drop(s), redraw(),
 //                        added(was, { id, url }) };
 //                        until the first adopt the page shows that it is reading; adopt takes the data in at once
@@ -1395,7 +1395,7 @@ return {
   save,
   add,
   zone: () => (typeof CFG.timezone === 'string' && CFG.timezone && !CFG.timezone.startsWith('__') ? CFG.timezone : null),
-  settings: openHub({ call, config: CFG, sleep }),
+  settings: openHub({ call, config: CFG, sleep, trouble }),
   hours: () => priv.hours ?? CFG.workingHours,
   readFailed: () => readFailed,
   edit,
