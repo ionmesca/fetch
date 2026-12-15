@@ -27,6 +27,7 @@ app/                               the page's source
   folders.gen.mjs                  an edition's own folder pictures and its teams (generated, committed; the open
                                    build has neither)
   days.mjs                         every date: day keys, the injectable clock, the page's reckoning
+  capture.mjs                      a to-do typed in Quick action read into a title and its days, pure
   signals.mjs                      the rules Track progress counts by, pure
   progress.mjs                     what Track progress shows, counted from plain lists, pure
   fetched.mjs                      what counts as fetched since the last look, pure
@@ -45,8 +46,8 @@ brand/                             the brand seam: index.mjs picks the adapter; 
 build/                             page.mjs (one build, writes dist/), plugin.mjs (the template into the plugin), people.mjs (an edition's directory),
                                    folders.mjs (an edition's folder pictures and teams, checked)
 vendor/kit/                        the design kit's slice, copied by scripts/vendor-kit.mjs; VENDOR.json; vendor/kit.patch
-test/                              node --test: days, signals, progress, fetched, changes, groups, text, shape, the save checks
-checks/                            browser checks over the stand-in: look, writes, phone shots, phone board, detail shots
+test/                              node --test: days, capture, signals, progress, fetched, changes, groups, text, shape, the save checks
+checks/                            browser checks over the stand-in: look, writes, capture, phone shots, phone board, detail shots
 scripts/                           vendor-kit.mjs (copy the kit, or --verify it), check-open.mjs (the open-source guard),
                                    area-pictures.mjs (the instructions' table of folder pictures)
 private/                           git-ignored; one person's own settings
@@ -138,10 +139,11 @@ record store other than Notion has no second adapter in sight; `shape.mjs` stays
 
 | Module | Interface | What it hides |
 | --- | --- | --- |
-| `app/record/index.mjs` | `openRecord(host, config, { directory })` → the page's source: `now()`, `pref`, `setPref`, `seen`, `save(before, after)`, `edit(prep, text, base)`, `draftable(via)`, `deliver(route, snap)`, `freezeBlock(t, slot)`, `block(snap, current)`, `retryLink(id)`, `calendarAccount()`, `rememberBlock(id, value)`, `relistCalendar()`, `refresh()`, `retry()`, `readFailed()`, `start(app)` | Reading (paging, the call cache, side-by-side reads, retries), the save queue and its checks, private prefs, Notion's lag |
+| `app/record/index.mjs` | `openRecord(host, config, { directory })` → the page's source: `now()`, `pref`, `setPref`, `seen`, `save(before, after)`, `edit(prep, text, base)`, `draftable(via)`, `deliver(route, snap)`, `add({ title, due, doOn })`, `zone()`, `freezeBlock(t, slot)`, `block(snap, current)`, `retryLink(id)`, `calendarAccount()`, `rememberBlock(id, value)`, `relistCalendar()`, `refresh()`, `retry()`, `readFailed()`, `start(app)` | Reading (paging, the call cache, side-by-side reads, retries), the save queue and its checks, private prefs, Notion's lag |
 | `app/record/send.mjs` | `routeOf(sendTo, kind, target)`, `slackLink(url)`, `draftCall(route, snapshot)`, `subjectOf(route)`, `VIA`, `DRAFT_TOOLS`, `draftNames(via)` | A message draft's route from its `Send to` JSON, refused rather than guessed, and the input of the one draft tool Save draft calls. Pure; `deliver` in index.mjs makes the call, once, and never sends (ADR 0016) |
 | `app/record/calendar.mjs` | `blockCall(slot, { title, timeZone })`, `eventOf(payload)`, `acceptsBlock(schema, input)`, `matchesBlock(event, input, start, end)`, `zoneOf(tz)`, `calendarLink(url)` | A planned slot as the Google Calendar call that makes a private busy event, and the event's id and link from its answer. Pure; `block` in index.mjs makes the call, once (ADR 0017) |
-| `app/record/shape.mjs` | `queries`, `rowQuery`, `actionQuery`, `inputOf`, `answer`, `toPage`, `toWrites`, `clearWake`, `statusOf`, `STATUS`, `lostLink`, `mendLinks`, and the value writers (`pageId`, `iso`, `list`, `multi`, `dsUrl`, `dsId`) | The schema: which rows the page reads and the SQL for them, rows to page data, a change to the writes that save it. Pure. Its `answer` is what lets the stand-in reply exactly as Notion's SQL would |
+| `app/record/shape.mjs` | `queries`, `rowQuery`, `actionQuery`, `keyQuery`, `addTodo`, `inputOf`, `answer`, `toPage`, `toWrites`, `clearWake`, `statusOf`, `STATUS`, `lostLink`, `mendLinks`, and the value writers (`pageId`, `iso`, `list`, `multi`, `dsUrl`, `dsId`) | The schema: which rows the page reads and the SQL for them, rows to page data, a change to the writes that save it. Pure. Its `answer` is what lets the stand-in reply exactly as Notion's SQL would |
+| `app/capture.mjs` | `parseCapture(text, { today })`, `saidOf(parsed, today)`, `todayIn(zone)` | How a to-do typed in Quick action is read: which words are a due day, which a day to do it on, the title left, and that said back. Pure; days are day keys |
 | `app/days.mjs` | day keys, `now()`, `setNow()`, `todayKey()`, and the reckoning (`fit`, `parseSnooze`, `whenText`, `busyMinutes`, `earlierPages`) | Time zones and the clock; every reckoning takes "now" as an argument so it is tested without waiting |
 | `app/sets.mjs` | `palette`, `hash`, `folderOf`, `folder`, `jacket`, `THEMES`, `MOTIF_NAMES`, `PICTURES`, `PLAIN_STICKERS`, `NEUTRAL`, `PLAIN`, `pairOf`, `nameOf`, `folderSet`, `OWN`, `OWN_PICTURES`, `OWN_TEAMS`, `teamKey`, `doodle`, `doodleAt`, `doodlePaper`, `DOODLES` | The drawn sets: an area's folder (its team's picture where the edition brings that team, else the picture its sticker or a word of its name names, the one place words and emoji become pictures), a team's colour cut, and a person's doodle, picked from names, on one palette. `hash` is the stable number they are picked by, and with `exact` the number a meeting prep's read mark is kept under. Pure |
 | `app/play.mjs` | `playPup()` → `{ react, schedule }` | The big pup of an empty place: following the pointer, the throw and the catch, its answers to a to-do done |
@@ -202,7 +204,19 @@ the write, never from its own copy.
 A change is one unit per to-do, its parts in order: the to-do's own write, the rows that belong to its meaning (a
 draft marked used, a session started or cancelled), its line in `Events`. Units run one at a time, each worked out by
 `toWrites` only when its turn comes. A to-do gone, or closed or reopened elsewhere since the page read it, stops the
-change and the page says so. A created row carries an `Action ID` and is looked for by it before it is made again.
+change and the page says so. A created row carries an `Action ID` and is looked for by it before it is made again. A to-do added in Quick action is a unit of
+its own with one part, the create: it carries an `External key` (`fetch:<random id>`), is looked for by it
+(`keyQuery`) before it is made again, shows under a temporary id until Notion gives it a page, and is held over
+Notion's lagging lists like any row the page created.
+
+A create counts as made when its answer names the new page, or a lookup finds its row. An answer that names none is a
+lost answer. The page waits 20 s for an answer but still takes one that comes later (`answered`), which settles the
+create whatever the page has said since. A lookup is SQL, where a new row shows only after about a minute, and the
+fetch that does not lag needs an id the page lacks, so an empty lookup says a create did not land only 90 s (`LOOK`)
+after Notion refused it, or, unanswered, 90 s after the 130 s (`LAND`) Claude's runtime gives a call: 3 min 40 s from
+sending. Before that, Retry only looks. After it, an unanswered create may in theory still land: a to-do is added again
+only on the person's Add again, with that said; a session or a line of activity on Retry (two sessions with one
+`Action ID` show as one, and the page says so).
 
 When a part is refused or does not answer, the page reads what Notion holds, shows it, says the change is not
 finished, and offers Retry; Retry reads first and sends only what is missing. "Saved" is said only when Notion holds

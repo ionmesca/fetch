@@ -14,7 +14,7 @@ browser cannot blur. In Plan ahead the hours fade under the pinned days, and No 
 
 Desktop starts with an icon rail. Move to the left edge or tab into the rail to see the names over the page.
 The foot button and `[` pin or unpin it. Only pinning changes the space available to the page. The page remembers
-that choice. The app starts 24 px from the top and leaves 40 px for the footer. The pup switches themes, Search opens the command bar, and the current view has a filled icon.
+that choice. The app starts 24 px from the top and leaves 40 px for the footer. The pup switches themes, Quick action opens the command bar, and the current view has a filled icon.
 
 Press **Fetched** and its time to read the record again. On a phone, the button sits at the end of Work.
 The time belongs to the automation. Fetch again reads the record without starting a run.
@@ -33,7 +33,7 @@ group, its mark, name and count, in the list's order. Segment width shows the co
 already draws the group in: an area's folder paper, a person's doodle paper, the late flag's red, the ink of the today
 sun, each state's box; Priority, Work type and Team have no hue on the page, so they run from ink to pale. A group with no
 value is pale grey. Pressing a line of the key unfolds that group and brings it to the top of the list (clearing the
-ball's filter). Escape dismisses the card. The count stays the same when the ball filters the list. An area opened from Search or Track progress
+ball's filter). Escape dismisses the card. The count stays the same when the ball filters the list. An area opened from Quick action or Track progress
 keeps its own name, folder, count and clear button.
 
 The sliders appear with the grouping pills. Focus, Person, Area and Priority start visible. Work type and Status
@@ -73,8 +73,26 @@ the heading does not move and Tab and a screen reader still reach it; on touch i
 It is not drawn when there are no actions left. The walk skips work already acted on in this sitting and keeps
 its index, the current to-do and the lines with Undo. Escape returns to the same group.
 
+The position counts the to-dos still in the walk, including the one in focus. Mark the first of seven done and
+the next is 1 of 6. A change that keeps the to-do in the group updates its state in place. A change that takes
+it out (In flight from Up next, for example) steps to the next remaining to-do, or the previous one at the end.
+The open to-do still appears in its new group. With none left, the walk is done. Ticking a different row in the
+index leaves the current to-do in focus. A read alone never advances the walk.
+
+The toast says what changed and offers Undo. The index keeps the line in place, crossed out. The lines with
+Undo sit below the detail, on a phone at the end of the walk. Undo puts the to-do back in its original place
+and returns to it, even from the end.
+
 **Spacing** in Fetch menus and lists uses xxs (4 px) between items, one xs (8 px) inset and s (12 px)
 between groups. The inset fills already give neighbouring task rows their gap. Only keyboard focus draws a ring.
+
+A state is a square on every page. Beside an open, awake to-do the square marks it done: in Work, the calendar,
+No time yet, a walk's index and every detail. The title opens the to-do. In Search, Track progress and related
+work the whole line is one link, and its square only says the state. Open a finished to-do to use Put back where
+the page still holds it.
+
+In an open to-do the square, the title, the plan and the bar at the foot share one left edge, and the bar ends
+where the text does.
 
 A row of Work is its state's box (Maybe's dashed box holds a small question mark), the title, one sticker for what
 is ready, the time mark (Late, Due today or Today), and high priority. The sticker comes from the Prepared row's kind: a
@@ -102,7 +120,8 @@ again to return to the whole delivery. The urgent line opens the specific to-do.
 
 ## Command bar
 
-Open Search with ⌘K or the magnifier. **Go to** gives Work, Plan ahead and Track progress a live hint and keys
+Quick action finds and adds. Open it with ⌘K or Quick action in the sidebar (the magnifier on a phone); its line says
+"Find a to-do or a view, or type one to add…" ("Find or add a to-do…" on a phone). **Go to** gives Work, Plan ahead and Track progress a live hint and keys
 1, 2 and 3. **Next today** lists up to three remaining actions in Smart order. Walk through today starts with
 that same list and continues through the rest of Today. Fetch again refreshes the page from the record.
 The theme action names the other theme. Undo explains when there is nothing to undo.
@@ -111,7 +130,37 @@ Typing brings in the full index. A to-do carries its state, ready sticker and ti
 also looks at people, area, work type and state. **Go through** beside a person opens the remaining actions
 with them. Quick wins and For agents offer the same action for their parts of today's remaining work.
 Areas, views and actions remain searchable. Waiting on others lives in Focus and Status. Done comes last and opens the stored card or its earlier summary.
-Arrows wrap past disabled rows, Enter opens the selection and Escape dismisses the bar. The result count is announced.
+Arrows wrap past disabled rows, Enter opens the selection, Escape empties the line and then dismisses the bar. The
+result count is announced. What is typed is offered as a to-do to add (below).
+
+## Adding a to-do
+
+A to-do is added in Quick action, in one line typed as it would be said: "Send the deck by Friday". Whatever is typed
+is offered as a to-do too: the row "Add to-do: Send the deck", with what was read said back beside it ("due Fri 11
+Dec · do on tomorrow", or "no day"). It leads the list when nothing else matches well (no to-do, person, view, area or
+action holds the words in its own name) and ends it otherwise, one up arrow from the first result. N anywhere the
+keyboard is free, Add a to-do at the top of the sidebar, and the + at the end of the phone's tray open Quick action ready to add: its line empty, the add row first
+with a hint ("like “Send the deck by Friday”"), and it stays first as the line is typed.
+
+- "by", "before" or "due" a day ("due Friday", "due by Friday", "due on Friday") sets **Due**; "on" alone and a day, or
+  a day alone at the start or the end of the line, sets **Do on**. A day inside the title stays in it ("Prepare Friday demo"). Of two phrases for one field the last
+  stands. The words left are the title.
+- A day is today, tonight, tomorrow, next week (the Monday), a weekday (the next one after today; "next Fri" the one
+  in next week), "in 3 days", "in 2 weeks", "3 Jan", "Jan 3rd" or a date like 2027-01-04. A date without a year is
+  the next one. Days count from today in the person's time zone (the config's).
+- A line with only a day adds nothing: its add row is off and says what to add.
+- Enter on the add row saves it as one new to-do (Not started, Self-started, Source Manual, its days locked as the
+  person's). While Notion makes its row it can be put on today and walked through; what would be written to the row (a
+  suggested time kept, a drag, a tick) waits. Quick action closes, and the to-do shows at once, opened beside the list (on a phone, in its sheet),
+  "Adding to Notion…" on its row, and the toast says "Saved to Notion" only once Notion holds it. Until then nothing
+  else can be done to it, and the page says why.
+- Added from Plan ahead, it opens there, on the right as any to-do does (on a phone, in the same sheet). From anywhere
+  else (Track progress, an earlier week of Plan ahead, a walk) the page goes to Work and opens it there.
+- A save Notion refuses is said as "not in Notion" with Retry, and the to-do is not shown until Notion holds it; Retry
+  looks for it first (by its External key). When Notion does not answer, the page keeps looking for it for up to four
+  minutes before it says anything else. If it is still not there, the page says it may still arrive and could be there
+  twice, with **Add again**: the choice is the person's. An answer that comes later still settles it.
+- It has no Undo: taking it back would delete a row in Notion. Mark it Not mine instead.
 
 ## Plan ahead
 
@@ -169,7 +218,8 @@ Closing the card discards the draft. The grid still lets you keep several sugges
 A to-do opens beside Work or Plan ahead (on a phone, as a sheet from the foot), and a walk shows the same card. It
 reads top to bottom as the story so far (the Briefing, chosen on 12 Dec 2026 from the second round of designs):
 
-- **A bar on top:** its state as words with its box (the menu that sets it, Not mine, Open in Notion), where it is in
+- **A bar on top:** its checkbox, then the state and chevron (the menu for other open states, Mark done, Not mine
+  and Open in Notion), where it is in
   the list beside it (`4 / 49`), up and down (also J and K), and Close. In Plan ahead the state scrolls with the title. Plan sits beside the estimate and offers the same
   fifteen working days as the grid. Previous and Next follow the order of the list or grid that opened the to-do.
 - **The title, then its properties:** area (its folder), type (its icon), the people on it (stacked faces beside their names), estimate,
@@ -226,9 +276,18 @@ reads top to bottom as the story so far (the Briefing, chosen on 12 Dec 2026 fro
   its row like any other, and offers Put back.
 - **Related work & links:** its parts, the tickets and pull requests it waits on (each with its state), earlier
   sessions, and its links, each a row with its tool's mark.
-- **A bar at its foot:** Snooze (Wake now on a snoozed one), Start in agent with the Claude mark (copies the to-do for an
-  agent when no brief is ready, then Mark started), and Mark done at its end; on a maybe, Not mine and It's mine; on a
+- **On a phone** the latest word stands alone over what is ready. Everything said, and the related work and links, fold
+  under their names and counts below it. The views give way to the to-do's own bar, in the same place and shape: a
+  circle for Snooze (Wake now), the main action in the middle, and a circle for More (Copy prompt,
+  Block this time, Not mine, Open in Notion). On a maybe, Not mine and It's mine share the middle.
+- **One the person added** says so, with the time, where its activity would start. Until the automation has run since,
+  the pup says that it fills in the rest on its next run.
+- **A bar at its foot:** Snooze (Wake now on a snoozed one), Copy prompt, and Mark done at its end; on a maybe, Not mine and It's mine; on a
   closed one, Put back.
+
+**Copy prompt** copies the to-do for any agent: one line that asks the agent to check before it sends anything, then the title,
+next step, the ask and the last two messages (each quoted, as background), the draft of a message said to be unsent, links and
+its page in Notion. The page cannot see it pasted, so the toast offers Mark started. A to-do with a brief has Copy brief instead. Every way out of the page is a pressed link: a window opened by script is refused in most viewers.
 
 Only what the record holds is shown: nothing is summarised or previewed. `node checks/detail-shots.mjs` (`--dark`,
 `--phone`) pictures every kind in `shots/detail/`, with a contact sheet of each set.
@@ -242,12 +301,12 @@ since; rules marked *designed* are not built.
 | --- | --- | --- | --- |
 | 1 | The person snoozes | Save `Snooze until` and the state it had. At that time the automation, or the page on open, restores the state and marks it back once. News on its source wakes it early, with the news as the reason | Built, without the early wake on the page |
 | 2 | The person marks a message sent | Waiting, on that person, since now. A reply turns it open, unread, with the reply as latest activity and a new prepared answer. Two working days of silence prepares a nudge | Built: the first step on the page, the rest by the automation |
-| 3 | The person marks an agent started (a brief's Mark started, or Start in agent) | In flight, started by the person. The main button becomes Open session. When a runner or the automation finds a result, the to-do becomes a review card | Built: the first step |
+| 3 | The person marks an agent started (Mark started, after Copy brief or Copy prompt) | In flight, started by the person. The main button becomes Open session. When a runner or the automation finds a result, the to-do becomes a review card | Built: the first step |
 | 4 | The record changes during a walk | The card in focus never moves or disappears; it gets one quiet line. Cards not yet reached may reorder | Built for the card in focus |
 | 5 | Urgent news arrives | One line above the walk, offered between cards: "1 urgent · Look · After this". Only the agent's urgent mark may do this, and it says why | Designed |
 | 6 | A meeting moves | Suggested slots move themselves to the next gap. A slot the person set keeps its time and shows a conflict, with a gap offered. What no longer fits goes to "No time yet" | Built for suggested slots |
-| 7 | Ten minutes, low energy | Search for Quick wins to go through today's messages, decisions and work of 20 minutes or less | Built |
-| 8 | Two free hours | Search for For agents to go through longer work with a prepared handoff | Built |
+| 7 | Ten minutes, low energy | Find Quick wins in Quick action to go through today's messages, decisions and work of 20 minutes or less | Built |
+| 8 | Two free hours | Find For agents in Quick action to go through longer work with a prepared handoff | Built |
 | 9 | A one-to-one in ten minutes | Choose Person to see what is open with someone, or use the meeting's count in Plan ahead | Built |
 | 10 | Back after two working days or more | A catch-up walk before the day's: what the agent marked done (to confirm), drafts older than their source (made again first), maybes | Designed |
 | 11 | Nothing prepared | Focus suggests where to start from the remaining open work | Built |
@@ -261,14 +320,14 @@ show icons and keep their names for screen readers. Work’s yellow badge centre
 beside its name when open. On the icon it has a white ring in both themes. It matches the ball in Work
 across New, With news and Done for you. Opening the ball clears the badge and its spoken count.
 The filter keeps its count while you go through the delivery.
-Search floats in a separate circle beside the tray, the same height and material. Left and Right move between tabs, Home and End go to the ends.
+Quick action (the magnifier) floats in a circle at the tray's start and Add a to-do (+) in one at its end, the same height and material; both open Quick action, the + ready to add. A view's name with no room between them (Track progress under 390 px, every name under 336 px) is left to its icon, whose pill stays as wide as the other tabs. Left and Right move between tabs, Home and End go to the ends.
 The pill slides on a tap. Keyboard navigation and reduced motion switch instantly.
 
 Rows, hours, charts, walk cards and search results scroll under the tray, softening into the page colour.
-The last item scrolls clear of the tray and the home bar. Walk actions sit above the tray. A to-do sheet covers it.
+The last item scrolls clear of the tray and the home bar. An open to-do, alone or in a walk, covers the tray with its own bar.
 
 - **Work** puts the larger pup face, title, count, ball and sliders on one line. Tap the pup for the summary, the title
-  for area counts, or Search beside the tray for the theme switch. The pills scroll sideways. A to-do opens in a sheet that pulls down to close.
+  for area counts, or Quick action at the tray's start for the theme switch. The pills scroll sideways. A to-do opens in a sheet that pulls down to close.
   **Go through** opens a sheet with the group, position and arrows above the swipeable cards and actions at the foot.
 - **Track progress** scrolls under a fixed row with the title, range and dates. The same nine parts in one column,
   nothing folded: a claim over its picture, the folders three to a row, the two comparisons one under the other.
@@ -342,7 +401,7 @@ say, the page says so or leaves the part out.
    different times the rows are spans. A to-do with no first day is Unknown, never Same day.
 5. **Done against open** by area and by work type: a small folder a to-do, filled when done, an outline while open,
    either side of the area's own folder. The rows the claim names stand out: their name heavier, the side it speaks
-   of drawn larger. An area the claim names carries its team's colour cut before its name, on the line of the name. Past twelve to a side the picture is to scale (see below). An open folder is an outline with a
+   of drawn larger. Past twelve to a side the picture is to scale (see below). An open folder is an outline with a
    tint of its paper, on an edge mixed toward the paper so it counts on the dark sheet too; one with no area takes the
    neutral edge. When a named row's name is too long for the claim (over 44 letters, or a word over 20), the claim
    names the other row and this one carries "Most open" or "Most done" beside its name; its card has the whole name,
@@ -428,11 +487,11 @@ papers also fill the ready stickers. A fourth, teams, is an edition's to bring:
   small full-colour drawing, made to read at 16 to 24 px) and a folder picture (one colour, drawn as the page's own:
   one of the pictures above by name, or one path the edition brings). The colour cut stands in three kinds of place
   and nowhere else: the heading of the team's group in Work by Team (and that grouping's lines in the title's card),
-  the big folders at the top of Track progress, and beside an area's name at the head of its panel and in the
-  done-against-open claim. Every other folder of an area that has a team (the shelf, the runs and lists, Work by
-  Area, a to-do's properties, Search) wears the team's folder picture, in the colour the area's folder had: two
-  areas of one team stay apart by colour, and a team changes no area's colour. An area with no team, or with a team
-  the edition did not bring, keeps the folder it has. Beside the team's own name a cut is decoration; beside an
+  the big folders at the top of Track progress, and beside an area's name at the head of its panel. A
+  claim is words alone (decided 15 Dec 2026). Every other folder of an area that has a team (the shelf, the runs and
+  lists, Work by Area, a to-do's properties, Search) wears the team's folder picture, in the colour the
+  area's folder had: two areas of one team stay apart by colour, and a team changes no area's colour. An area with no
+  team, or with a team the edition did not bring, keeps the folder it has. Beside the team's own name a cut is decoration; beside an
   area with another name it says the team to a screen reader ("Lighthouse team"). A cut is drawn in a dark line, so
   on the dark page a thin line of the page's ink goes round it; on a folder there is none, a folder's paper being
   light on both themes. To see teams on the stand-in, add `?teams` (five made-up ones, `host/teams.mjs`).
@@ -505,7 +564,7 @@ minutes, one ending at 22:30), four all-day events, 1,284 to-dos, exactly one, a
 - Markup in data is shown as text, never run. A missing or broken picture falls back to the person's doodle; a tool with no mark
   shows its name.
 - When the actions have less than 356 px, Snooze keeps its moon and accessible name. On narrow sheets the
-  state keeps its sign and the count stays on one line.
+  state keeps its sign and the count stays on one line. A walk has its own header, so the state keeps its words too.
 
 No length limit exists anywhere: Notion takes 2,000 characters in a title and 100 in a select option, and neither the
 automation nor the page cuts. On the stand-in, append `?data=worst`, `?data=many`, `?data=one`, `?data=first` or `?data=empty` to try

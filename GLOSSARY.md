@@ -506,6 +506,8 @@ _Avoid_: ready, today's
 
 **Walk**:
 Going through one group's remaining actions in list order. **Go through** starts the walk.
+The position counts the actions still in the walk. A change of **state** that keeps the **to-do** in the group
+keeps it in focus. Finishing it or moving it out steps on. Undo returns to the restored **to-do**.
 The group heading carries the count. The button is the words alone; where a pointer hovers, it shows on hover or
 keyboard focus.
 _Avoid_: queue, flow, focus mode
@@ -513,6 +515,7 @@ _Avoid_: queue, flow, focus mode
 **Detail**:
 One **to-do** opened beside **Work** or **Plan ahead**, or in a **walk**: its state, title and properties, its
 **latest activity**, what is ready, related work and links, and a bar of its actions at its foot.
+On an open, awake **to-do**, the checkbox marks it **Done**. The state name and chevron open its menu.
 _Avoid_: card (in prose), panel, drawer, details
 
 **Side panel**:
@@ -526,9 +529,10 @@ In the **detail**, who said what, where and when: the ask that started a **to-do
 activity opening the **events** between them.
 _Avoid_: trail, timeline, history
 
-**Start in agent**:
-The **detail**'s action that copies a **to-do** for an agent when no **brief** is ready, then marks it started.
-_Avoid_: hand off, launch, Claude Code (the button wears the Claude mark)
+**Copy prompt**:
+The **detail**'s action that copies a **to-do** for an agent when no **brief** is ready. Mark started, offered once it is
+copied, puts the to-do **In flight**.
+_Avoid_: Start in agent, hand off, launch
 
 **List controls**:
 The sliders beside a list. Choose which grouping **pills** to show, their sequence, which to open with and
@@ -542,21 +546,26 @@ What the owner's day calls for now: a **meeting** about to start, or a gap betwe
 _Avoid_: context, mode
 
 **Command bar**:
-Search (⌘K). It opens a view, a **to-do** or a page action. **Go through** starts a **walk** for a person,
+Quick action (⌘K). It opens a view, a **to-do** or a page action, and adds what is typed as a new **to-do**. **Go through** starts a **walk** for a person,
 Quick wins or For agents.
 _Avoid_: command palette
+
+**Add a to-do**:
+In Quick action (N opens it ready to add): one line typed as it would be said, its **Due** and **Do on** days read from
+its words, saved as one new **to-do** the owner started. Its row says "Add to-do:" and the title.
+_Avoid_: quick capture, quick add, inbox, new task
 
 **Plan sheet**:
 One card for choosing a day, start and length for a **to-do**. **No time yet** clears the plan.
 _Avoid_: scheduler
 
 **Fetch again**:
-Read the record again by pressing the **fetched** time or choosing Fetch again in Search.
+Read the record again by pressing the **fetched** time or choosing Fetch again in Quick action.
 **Try again** appears when the page could not read all of the record.
 _Avoid_: Refresh
 
 **Tab tray**:
-The phone’s three views. Search floats beside the tray in its own circle. The badge on **Work** shows the full **fetched** count since the
+The phone’s three views. Add a to-do (+) and Quick action float beside the tray, each in its own circle. The badge on **Work** shows the full **fetched** count since the
 last **look**. Opening the **ball** clears the badge.
 _Avoid_: dock
 

@@ -21,7 +21,7 @@ await page.locator('.bands').evaluate((el) => { el.scrollTop = 0; });
 await page.locator('.bands .row .row-t').first().tap(); await w(700); await shot('5-sheet');
 await page.locator('.panel .f-body').evaluate((el) => { el.scrollTop = el.scrollHeight; }); await w(500); await shot('6-sheet-details');
 await page.locator('.panel [data-do="close"]').tap(); await w(600); await shot('7-sheet-closed');
-await page.locator('.tray-search').tap(); await w(500); await page.keyboard.type('zzzz'); await shot('8-search-nothing');
+await page.locator('.tray-search').tap(); await w(500); await page.keyboard.type('Water the plants by Fri'); await w(200); await shot('8-quick-action-add');
 await page.locator('.cmdk-x').tap(); await w(400);
 await page.locator('.work-head [data-do=fetched]').tap(); await w(600); await shot('9-fetched');
 // acted on: a to-do marked done from its sheet (the sheet goes, a toast says so), then the ready group to its end

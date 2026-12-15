@@ -27,7 +27,7 @@
  * an Undo never reaches back past the line it is on (a message sent and since answered stays sent). */
 export function remember(x) {
   if (x.was && (x.acted || x.snz || x.done || x.gone)) return;
-  x.was = { state: x.state, waitingOn: x.waitingOn, waitingSince: x.waitingSince, start: x.start, ready: x.ready, day: x.day, slot: x.slot, flightBy: x.flightBy ?? null };
+  x.was = { state: x.state, waitingOn: x.waitingOn, waitingSince: x.waitingSince, start: x.start, ready: x.ready, day: x.day, slot: x.slot, flightBy: x.flightBy ?? null, startedIn: x.startedIn ?? null };
 }
 export function done(x, at = Date.now()) { x.done = 'Done'; x.doneAt = at; }
 export function notMine(x) { x.gone = true; }
@@ -36,9 +36,11 @@ export function sent(x, at = new Date().toISOString()) {
   const s = x.start;
   x.state = 'waiting'; x.waitingOn = s.to; x.waitingSince = at; x.acted = `Sent · waiting on ${s.to}`; x.start = { kind: 'do', label: 'Waiting for', text: `${s.to} to answer`, act: 'They replied' };
 }
-export function started(x) { x.state = 'flight'; x.flightBy = 'you'; x.acted = 'Started · in flight'; }
+/** `where`: the tool it was started in, when the page knows (the brief names it). */
+export function started(x, where = null) { x.state = 'flight'; x.flightBy = 'you'; x.startedIn = where; x.acted = 'Started · in flight'; }
 /** A state from the menu wakes the to-do and drops its line; only Waiting keeps whom it waits on, from now. */
 export function setState(x, state, at = new Date().toISOString()) {
+  if (x.start.ask) mine(x); // choosing an open state answers “Is this yours?” too
   x.state = state; x.snz = null; x.acted = null; x.waitingSince = x.state === 'waiting' ? at : null; if (x.state !== 'waiting') x.waitingOn = null;
 }
 export function mine(x) {
@@ -66,7 +68,14 @@ export function blocked(x, slot, ev, today) { plan(x, slot, today); x.block = { 
  * it the line, the session it started too (a to-do started here had none). */
 export function putBack(x) {
   if (x.done || x.gone) Object.assign(x, { done: null, doneAt: null, gone: false, snz: null, ended: false });
+  else if (x.flightBy && x.was && !x.was.flightBy) unstart(x);
   else Object.assign(x, x.was || {}, { snz: null, acted: null, was: undefined });
+}
+/** A start taken back: only what starting changed. A plan or a day given since stays. What it started from comes back
+ * too (the record reads a used brief as none), unless something newer is ready. */
+function unstart(x) {
+  const { state, waitingOn, waitingSince, start, flightBy, startedIn } = x.was;
+  Object.assign(x, { state, waitingOn, waitingSince, flightBy, startedIn, start: x.start?.prep ? x.start : start, snz: null, acted: null, was: undefined });
 }
 
 /* ---------- a read taken into the sitting ---------- */

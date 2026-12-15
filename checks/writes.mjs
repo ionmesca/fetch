@@ -527,8 +527,9 @@ check('first live build review: findings 1 to 13', async () => {
   t = 'Prep the roadmap check-in'; url = await urlOf(t); const pid = await idOf(t);
   await walkReady(page); await w();
   await page.evaluate((i) => document.querySelector(`[data-do="jump"][data-id="${CSS.escape(i)}"]`)?.click(), pid); await w(400);
-  await page.locator('#card [data-do="agent"]').first().click(); await w();
-  await page.locator('#card [data-do="agent"]').first().click(); await w(1500);
+  // a prep sheet is read, not started: this one is started by Copy prompt in the bar at its foot
+  await page.locator('#card [data-do="prompt"]').first().click(); await w(300);
+  await page.locator('ui-toast button', { hasText: 'Mark started' }).first().click(); await w(1500);
   await readNow();
   const keptRun = (await data()).items.find((x) => x.id === pid)?.flightBy === 'you';
   from = await mark();

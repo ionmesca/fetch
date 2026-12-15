@@ -1,6 +1,6 @@
 // FETCH CHECK RUNNER. One entry point for both the fast agent loop (`pnpm check:quick`) and the full pre-merge gate
 // (`pnpm check`), with concise output on pass and actionable failure lines + rerun commands on fail.
-//   node scripts/check.mjs           full gate: check:open, build, test, build:stand-in, check:browser (7 runs), validate
+//   node scripts/check.mjs           full gate: check:open, build, test, build:stand-in, check:browser (8 runs), validate
 //   node scripts/check.mjs --quick   fast loop: check:open + unit tests (~4 s), plus targeted browser smoke
 //                                    (desktop Work list/rail/split, calendar panel keyboard, dark Teams cut,
 //                                    320 px impact help + Work/snooze/search, and split build) when any file under

@@ -15,6 +15,7 @@
 //   GROUPS, FOCUS, PRI       the groupings' names, Focus's groups in their order, the priorities' names
 //   focusKey(t, today, picked)  the Focus group that takes a to-do: on today by hand (`picked`, a Set of ids), else the first that matches
 //   personKey(t, known)      the Person group that takes a to-do: whom it waits on, else the first of its people
+//   groupId(t, by, today, picked, people)  the group a live to-do belongs to
 //   byDay(today, slotOf)     the order of a day, as a comparator
 //   groupsOf(list, { which, by, order, today, slotOf, people })  the list as groups, each { id, key, by, label, items,
 //                            missing }, in the grouping's order; by Person a group's id is its person's name, by Team
@@ -111,6 +112,11 @@ export function personKey(t, known = []) {
   }
   return people[0] || '';
 }
+/** Work and a walk through one of its groups use the same test for membership. */
+export function groupId(t, by, today, picked, people) {
+  return by === 'focus' ? focusKey(t, today, picked) : by === 'state' ? partOf(t) : by === 'priority' ? t.pri || '' :
+    by === 'person' ? personKey(t, people) : t[by] || '';
+}
 /**
  * A list as groups, by the grouping `by` (a key of GROUPS): the live to-dos of `list`, each in one group. Person
  * groups a to-do under one person alone (personKey); who else is on it shows in the opened to-do. `which` ('work' or 'pool', No time yet) goes into each group's
@@ -124,8 +130,7 @@ export function groupsOf(list, { which = 'work', by, order = 'smart', today, slo
   const groups = new Map();
   for (const t of list) {
     if (!live(t)) continue;
-    const id = by === 'focus' ? focusKey(t, today, picked) : by === 'state' ? partOf(t) : by === 'priority' ? t.pri || '' :
-      by === 'person' ? personKey(t, people) : t[by] || '';
+    const id = groupId(t, by, today, picked, people);
     if (!groups.has(id)) {
       const label = by === 'focus' ? FOCUS[id] : by === 'state' ? NAME[id] : by === 'priority' ? PRI[id] || 'No priority' :
         by === 'person' ? id || 'Just me' : id || 'No ' + by;

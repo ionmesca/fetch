@@ -29,12 +29,12 @@ One row per to-do. Subtasks (`Parts`) and follow-ups (`Follows`) are rows in thi
 
 | Property | Notion type | Allowed values / format | Written by | Needed on page for |
 | --- | --- | --- | --- | --- |
-| `Title` | Title | Short action-oriented title | Automation, Person | Row title, card heading, ⌘K search |
+| `Title` | Title | Short action-oriented title | Automation, Page (a to-do added on the page), Person | Row title, card heading, ⌘K search |
 | `Status` | Select | `Maybe`, `Not started`, `In flight`, `Waiting`, `Done`, `Not mine` | Automation, Page, Person | Status box, All work bands, Progress, walks. Uses `Select` (not Notion `Status`) so all six states are created cleanly via MCP |
 | `Priority` | Select | `High`, `Medium`, `Low`. A deadline makes a to-do `High` only when it is the person's to do (`Not started`, `In flight`, `Waiting`); a `Maybe` to-do is never raised for a deadline alone | Automation (default), Person (locks) | Priority bars, list ordering |
 | `Urgent` | Checkbox | `true` / `false` | Automation only | Mid-walk urgent banner (separate from Priority and Due) |
 | `Urgent reason` | Text | One sentence naming the deadline or incident; required when `Urgent` is `true`, empty when `false`. Urgent means a live incident, a same-day escalation, or a deadline within the next four working hours counted from the run | Automation only | Urgent banner text |
-| `Due` | Date | `YYYY-MM-DD` | Automation, Person | `Late` (red when `< today`), `Due today`, `Due <day>` |
+| `Due` | Date | `YYYY-MM-DD` | Automation, Page (a to-do added on the page), Person | `Late` (red when `< today`), `Due today`, `Due <day>` |
 | `Do on` | Date | `YYYY-MM-DD`; empty for undated open work | Automation (dated work only), Page, Person | On today (the day's sentence) and Calendar placement; slipped badge when `< today` |
 | `Plan start` | Date (with time) | ISO 8601 datetime | Page, Automation (suggestions) | Calendar block start; Fix my calendar |
 | `Plan end` | Date (with time) | ISO 8601 datetime | Page, Automation (suggestions) | Calendar block end; Fix my calendar |
@@ -51,8 +51,8 @@ One row per to-do. Subtasks (`Parts`) and follow-ups (`Follows`) are rows in thi
 | `Project` | Text | Name of one project from `projects:` in `Settings`, or empty (a to-do has one project or none; a project may span areas). Text rather than Select so replacing the list loses nothing; kept on old rows after a project ends | Automation (from `Settings` by best fit, never creating one), Page, Person | Track progress project grouping inside an area, Details |
 | `Project kind` | Text | The project's `kind` from `Settings` (free text, e.g. `Epic`, `Goal`, `Roadmap item`, `Project`), or empty. Travels with `Project` on every row so the page can show it without reading `Settings`; needs no lock of its own | Automation (matching `Settings`), Person | Project kind label on Track progress |
 | `Impact` | Select | `High`, `Medium`, `Low`. Estimated from how far the result travels; hours and size do not count. `High` when delivered so customers or the team live with it (once the result reaches them, proof of delivery is enough, with no reaction needed) or when it unblocked or decided something that mattered; a launch counts once on the to-do that put it live. Otherwise `Medium` if one person or a small group such as a colleague or small pilot would have noticed without it, and `Low` if nobody else would have noticed or nothing changed. Set when closed and re-rated for 14 days on new evidence unless locked; empty on to-dos done before the record had it | Automation, Person | Track progress "What mattered?" (done work weighted by impact) |
-| `Side` | Select | `Work`, `Personal` | Automation (`Work`; `Personal` for personal Sheet rows) | Separates work items from personal-channel items |
-| `Origin` | Select | `Asked`, `Self-started` | Automation | Progress "More signals" (who sets the agenda) |
+| `Side` | Select | `Work`, `Personal` | Automation (`Work`; `Personal` for personal Sheet rows), Page (`Work`) | Separates work items from personal-channel items |
+| `Origin` | Select | `Asked`, `Self-started` | Automation, Page (`Self-started`, on a to-do added on the page) | Progress "More signals" (who sets the agenda) |
 | `Source` | Select | `Slack`, `Notion`, `Linear`, `GitHub`, `Calendar`, `Gmail`, `Personal Sheet`, `Manual` (plus any tool names added from `sources.other`) | Automation, Page (`Manual`) | Progress "More signals" (where work enters) |
 | `Sources` | Multi-select | Same options as `Source` | Automation | Tool marks across every place the to-do surfaced |
 | `People` | Multi-select | Canonical full names (e.g. `Maya Chen`, `Sam Patel`), lead first (who asked, or whom it is for or handed to) | Automation, Person | Grouping by person (by first name), avatars, meeting moment |
@@ -78,7 +78,7 @@ One row per to-do. Subtasks (`Parts`) and follow-ups (`Follows`) are rows in thi
 | `Created at` | Date (with time) | ISO 8601 datetime with time; set once on creation, never overwritten. On a to-do logged for work already finished, the time its source shows | Automation, Page | Progress "came in" and age columns |
 | `Done at` | Date (with time) | ISO 8601 datetime, always with the time, never a bare date (a row that holds only a day is rewritten as noon of that day); when the work finished: from the automation, the time its source shows (the message, merge or close), not the time of the run; otherwise the moment `Status` becomes `Done` or `Not mine` | Automation, Page, Person | Progress "done", Calendar earlier weeks, 14-day window cutoff |
 | `Last updated` | Date (with time) | ISO 8601 datetime, always with the time, never a bare date; updated on every change | Every writer | Window queries and freshness |
-| `External key` | Text | Stable source dedup key (`slack:<channel>:<ts>`, `linear:<id>`, `gh:<repo>#<num>`, `sheet:<id>`, `notion:<page_id>`, or `<tool>:<id>` for `sources.other` such as `jira:PROJ-42`) | Automation | Idempotent upsert; prevents duplicates across runs and personal Sheet syncs |
+| `External key` | Text | Stable source dedup key (`slack:<channel>:<ts>`, `linear:<id>`, `gh:<repo>#<num>`, `sheet:<id>`, `notion:<page_id>`, or `<tool>:<id>` for `sources.other` such as `jira:PROJ-42`, or `fetch:<random id>` on a to-do the person added on the page) | Automation, Page (`fetch:`) | Idempotent upsert; prevents duplicates across runs and personal Sheet syncs |
 
 ---
 

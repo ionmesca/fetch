@@ -934,6 +934,53 @@ Check every open to-do from Step 1 against Step 2's signals by rules 1 to 9, and
    - How many pieces of own work were logged, how many closed to-dos were rated or re-rated for `Impact` (with how many unrated remain in the 14-day window), and, when any were, how many to-dos were filed to a project.
 ````
 
+### 10-21 · page · Search becomes Quick action (⌘K), and adds a to-do too: type it as you would say it, like "Send the deck by Friday", with any day it read shown beside it ("by", "due" or "before" sets its due day; a day alone at the start or end sets the day to do it). Choose Add to-do and press Enter: it shows at once and says "Saved" once Notion holds it. Press N, or + on a phone, to put Add first.
+**Files:** `app.css`, `app.js`
+
+### 10-22 · automation · For a to-do you add on the page, Fetch keeps your words and dates, fills in details it can verify, and links matching updates to the same to-do. It also checks each to-do's deadline, people and missing details before updating.
+**Needs:** 10-3, 10-11, 10-17, 10-20
+**Before:**
+````
+- **Write idempotently.** Match to-dos by `External key` (or an unambiguous thread or ticket link), meetings by `Event ID` and daily roll-ups by `Day`. Give every `Events` row a deterministic `Action ID` (`run-<YYYY-MM-DDTHH:MM>-<todo-id-or-run>-<kind>`, with the run's start time in `person.timezone`), so a retried run never creates duplicates.
+````
+**After:**
+````
+- **Write idempotently.** Match to-dos by `External key` (or an unambiguous thread or ticket link), meetings by `Event ID` and daily roll-ups by `Day`. Give every `Events` row a deterministic `Action ID` (`run-<YYYY-MM-DDTHH:MM>-<todo-id-or-run>-<kind>`, with the run's start time in `person.timezone`), so a retried run never creates duplicates.
+- **A to-do added on the page is the person's own.** A **typed to-do** (`External key` starting `fetch:`) keeps the person's words, every day they set, `Origin = Self-started`, `Source = Manual` and its `External key` (a missing `Do on` may still be suggested). One closed or set aside (`Done` or `Not mine`) before the first run keeps that outcome. Fill an open one's missing fields from its title and this run's reads (Step 4, rule 9), leaving empty what neither supports: never invent a person, link or background.
+````
+**Before:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Calendar block ID`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**After:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `Origin`, `External key`, `Person-locked fields`, `Status`, `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Type`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `People IDs`, `Waiting on`, `Waiting since`, `Due`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Calendar block ID`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**Before:**
+````
+9. **Fill missing sizing:** fill whichever of `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Type` and `Origin` an open to-do lacks by **Size every open to-do**, with the reasoning in `Field reasons`, and rewrite an `Area sticker` that differs from its area's sticker in **Settings**. When `projects:` is non-empty, apply **File to the project it most likely belongs to** to every open to-do and every `Status = Done` to-do from the last 14 days whose `Project` is empty (at most 20 existing rows filed per run, newest `Done at` or `Last updated` first, so later runs pick up the rest), and, on new evidence from this run's reads, to any open or 14-day `Done` row whose `Project` has its own `Project:` line; rewrite a `Project kind` that differs from its project's `kind` in **Settings**. Give an open to-do with a `Due` a `Do on` by Step 5's dating rule when its `Do on` is empty or its `Due` changed. Sizing fills, project updates, sticker matches and priority changes are recorded in `Field reasons` only; they are not material changes and get no `Events` row.
+````
+**After:**
+````
+9. **Fill missing sizing:** fill whichever of `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Type` and `Origin` an open to-do lacks by **Size every open to-do**, with the reasoning in `Field reasons`, and rewrite an `Area sticker` that differs from its area's sticker in **Settings**. When `projects:` is non-empty, apply **File to the project it most likely belongs to** to every open to-do and every `Status = Done` to-do from the last 14 days whose `Project` is empty (at most 20 existing rows filed per run, newest `Done at` or `Last updated` first, so later runs pick up the rest), and, on new evidence from this run's reads, to any open or 14-day `Done` row whose `Project` has its own `Project:` line; rewrite a `Project kind` that differs from its project's `kind` in **Settings**. Give an open to-do with a `Due` a `Do on` by Step 5's dating rule when its `Do on` is empty or its `Due` changed. Run this on every open typed to-do even with no signal, also filling `Next step` and any supported field it lacks (Step 5, point 5). Sizing fills, project updates, sticker matches and priority changes are recorded in `Field reasons` only; they are not material changes and get no `Events` row.
+````
+**Before:**
+````
+1. **Deduplicate first:** match against open and 14-day-closed to-dos by `External key` or thread or issue URL, then by subject: a signal about the same deliverable as an open to-do extends it, so update that to-do by the Step 4 rules and add the new thread to `Links`. With no match in the window, check older `To-dos` rows for every candidate `External key` in one batched SQL `IN (…)` query (not one query per candidate) before creating new rows. For a signal about a `Done` to-do, apply **One to-do, one deliverable**: Step 4 rule 10 handles reopens, and a follow-up is a new to-do linked in `Follows`.
+````
+**After:**
+````
+1. **Deduplicate first:** match open and 14-day-closed to-dos by `External key` or thread or issue URL, then by subject: a signal for an open to-do extends it by Step 4 and attaches its link (a typed to-do wins: keep its `External key`). Before creating any row, check older `To-dos` for candidate keys in one batched SQL `IN (…)` query and recheck (rows mode if supported, since SQL lags) for a recent typed row (`fetch:`) about the same work; if unsure it is the same work, create the new one: a missed ask costs more than a second to-do. For a `Done` to-do, apply **One to-do, one deliverable** (Step 4 rule 10 for reopens; a new to-do in `Follows` for follow-ups).
+````
+**Before:**
+````
+4. **Sync Personal Sheet (if enabled):** upsert each Sheet row by `External key = sheet:<id>` with `Side = Personal` and `Source = Personal Sheet`. Copy only a concise `Title` and `Next step`, dates, priority, estimate and links, keeping sensitive personal details out of work Notion. A personal row the person marked `Done` in Notion stays `Done`.
+````
+**After:**
+````
+4. **Sync Personal Sheet (if enabled):** when a Sheet row matches a typed to-do, update it (keep its `Title` and `External key`, attach any link, note `sheet:<id>` in `Field reasons` and match by it from then on) and never upsert a second; else upsert by `External key = sheet:<id>` with `Side = Personal` and `Source = Personal Sheet`. Copy only concise `Title`, `Next step`, dates, priority, estimate and links, keeping sensitive personal details out of work Notion. A personal row marked `Done` in Notion stays `Done`.
+````
+
 ### 10-25 · automation · Rates impact on finished to-dos by how far the result travels: work delivered to customers or the team counts as High without waiting for a reaction, a launch counts once, and desk work, routine updates, unlanded pieces and work closed with no outcome stay Medium or Low
 **Needs:** 8-5, 8-20, 8-24, 10-16
 **Before:**
@@ -970,14 +1017,14 @@ Check every open to-do from Step 1 against Step 2's signals by rules 1 to 9, and
 ````
 
 ### 10-26 · automation · Stops reporting a source error ("Waiting not fully read") for Waiting or snoozed to-dos whose source has no thread to read (meeting notes, calendar events or your own entries), while still catching missing or unread thread links
-**Needs:** 5-6, 10-3
+**Needs:** 5-6, 10-3, 10-22
 **Before:**
 ````
-2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Calendar block ID`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `Origin`, `External key`, `Person-locked fields`, `Status`, `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Type`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `People IDs`, `Waiting on`, `Waiting since`, `Due`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Calendar block ID`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
 ````
 **After:**
 ````
-2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `Source`, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Calendar block ID`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `Origin`, `Source`, `External key`, `Person-locked fields`, `Status`, `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Type`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `People IDs`, `Waiting on`, `Waiting since`, `Due`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Calendar block ID`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
 ````
 **Before:**
 ````
@@ -1000,7 +1047,7 @@ Check every open to-do from Step 1 against Step 2's signals by rules 1 to 9, and
 Add the Text (`RICH_TEXT`) property `Area team` to the To-dos database. Existing to-dos keep it empty.
 
 ### 10-28 · automation · Copies each area's optional team from Settings into Area team whenever the automation sets, changes or updates a to-do, leaving it empty when an area has no team and leaving it alone when Area is locked
-**Needs:** 10-11, 10-20, 10-25, 10-26, 10-27
+**Needs:** 10-11, 10-20, 10-22, 10-25, 10-26, 10-27
 **Before:**
 ````
 - **Size every open to-do.** Every open to-do you create or update carries `Priority`, `Estimate` (minutes), `Effort` (`Light` or `Deep`), `Who can do it` (`Me`, `Delegate` or `Agent`), `Area`, `Area sticker`, `Type`, `Origin`, `Source`, and `Field reasons` for choices that are not obvious (priority, estimate, urgent, status). Choose `Area` and `Type` by their `covers` in **Settings** (or by name when `covers` is absent), using `Other` only when no area fits, and copy that area's sticker into `Area sticker`; never create an unlisted area, type or option. Keep existing lines in `Field reasons`, replacing only an earlier line about the same field (`Impact:` and `Moved:` are separate lines).
@@ -1011,19 +1058,19 @@ Add the Text (`RICH_TEXT`) property `Area team` to the To-dos database. Existing
 ````
 **Before:**
 ````
-2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `Source`, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Calendar block ID`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `Origin`, `Source`, `External key`, `Person-locked fields`, `Status`, `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Type`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `People IDs`, `Waiting on`, `Waiting since`, `Due`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Calendar block ID`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
 ````
 **After:**
 ````
-2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `Source`, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Area team`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Calendar block ID`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `Origin`, `Source`, `External key`, `Person-locked fields`, `Status`, `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Area team`, `Type`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `People IDs`, `Waiting on`, `Waiting since`, `Due`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Calendar block ID`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
 ````
 **Before:**
 ````
-9. **Fill missing sizing:** fill whichever of `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Type` and `Origin` an open to-do lacks by **Size every open to-do**, with the reasoning in `Field reasons`, and rewrite an `Area sticker` that differs from its area's sticker in **Settings**. When `projects:` is non-empty, apply **File to the project it most likely belongs to** to every open to-do and every `Status = Done` to-do from the last 14 days whose `Project` is empty (at most 20 existing rows filed per run, newest `Done at` or `Last updated` first, so later runs pick up the rest), and, on new evidence from this run's reads, to any open or 14-day `Done` row whose `Project` has its own `Project:` line; rewrite a `Project kind` that differs from its project's `kind` in **Settings**. Give an open to-do with a `Due` a `Do on` by Step 5's dating rule when its `Do on` is empty or its `Due` changed. Sizing fills, project updates, sticker matches and priority changes are recorded in `Field reasons` only; they are not material changes and get no `Events` row.
+9. **Fill missing sizing:** fill whichever of `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Type` and `Origin` an open to-do lacks by **Size every open to-do**, with the reasoning in `Field reasons`, and rewrite an `Area sticker` that differs from its area's sticker in **Settings**. When `projects:` is non-empty, apply **File to the project it most likely belongs to** to every open to-do and every `Status = Done` to-do from the last 14 days whose `Project` is empty (at most 20 existing rows filed per run, newest `Done at` or `Last updated` first, so later runs pick up the rest), and, on new evidence from this run's reads, to any open or 14-day `Done` row whose `Project` has its own `Project:` line; rewrite a `Project kind` that differs from its project's `kind` in **Settings**. Give an open to-do with a `Due` a `Do on` by Step 5's dating rule when its `Do on` is empty or its `Due` changed. Run this on every open typed to-do even with no signal, also filling `Next step` and any supported field it lacks (Step 5, point 5). Sizing fills, project updates, sticker matches and priority changes are recorded in `Field reasons` only; they are not material changes and get no `Events` row.
 ````
 **After:**
 ````
-9. **Fill missing sizing:** fill whichever of `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Area team`, `Type` and `Origin` an open to-do lacks by **Size every open to-do**, with the reasoning in `Field reasons`, and rewrite an `Area sticker` that differs from its area's sticker in **Settings** and an `Area team` that differs from its area's `team` in **Settings**. When `projects:` is non-empty, apply **File to the project it most likely belongs to** to every open to-do and every `Status = Done` to-do from the last 14 days whose `Project` is empty (at most 20 existing rows filed per run, newest `Done at` or `Last updated` first, so later runs pick up the rest), and, on new evidence from this run's reads, to any open or 14-day `Done` row whose `Project` has its own `Project:` line; rewrite a `Project kind` that differs from its project's `kind` in **Settings**. Give an open to-do with a `Due` a `Do on` by Step 5's dating rule when its `Do on` is empty or its `Due` changed. Sizing fills, project updates, area sticker and team matches, and priority changes are recorded in `Field reasons` only; they are not material changes and get no `Events` row.
+9. **Fill missing sizing:** fill whichever of `Priority`, `Estimate`, `Effort`, `Who can do it`, `Area`, `Area sticker`, `Area team`, `Type` and `Origin` an open to-do lacks by **Size every open to-do**, with the reasoning in `Field reasons`, and rewrite an `Area sticker` that differs from its area's sticker in **Settings** and an `Area team` that differs from its area's `team` in **Settings**. When `projects:` is non-empty, apply **File to the project it most likely belongs to** to every open to-do and every `Status = Done` to-do from the last 14 days whose `Project` is empty (at most 20 existing rows filed per run, newest `Done at` or `Last updated` first, so later runs pick up the rest), and, on new evidence from this run's reads, to any open or 14-day `Done` row whose `Project` has its own `Project:` line; rewrite a `Project kind` that differs from its project's `kind` in **Settings**. Give an open to-do with a `Due` a `Do on` by Step 5's dating rule when its `Do on` is empty or its `Due` changed. Run this on every open typed to-do even with no signal, also filling `Next step` and any supported field it lacks (Step 5, point 5). Sizing fills, project updates, area sticker and team matches, and priority changes are recorded in `Field reasons` only; they are not material changes and get no `Events` row.
 ````
 **Before:**
 ````
@@ -1039,6 +1086,16 @@ Add the Text (`RICH_TEXT`) property `Area team` to the To-dos database. Existing
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ### 10-30 · page · Fetch again checks a Notion link even when only its destination changed. Meeting notes and activity can open links returned as mentions.
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+
+### 10-32 · page · Tick an active to-do in Work, Plan ahead or a group to finish it. Undo brings it back. In an opened to-do, the square, title and plan line up on the left.
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+
+### 10-33 · page · On a phone, Search and + sit either side of the views. Open a to-do for its actions, latest message and any draft. Expand Activity or links for more.
+**Needs:** 10-21, 10-22
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+
+### 10-34 · page · Start in agent is now Copy prompt, as it copies the to-do for any agent to start from: what was said is quoted, and a reply you have not sent is marked as a draft. Then choose Mark started. Open in Notion now works from the menu on the web too.
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ## Version 9 (draft, alpha)
