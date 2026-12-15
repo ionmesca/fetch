@@ -49,6 +49,15 @@ export async function openStandIn(browser, {
       if (s) window.__dbSeed = { 'data/users/u-stand-in/today': s };
     }, [dbDelay, seed]);
   }
+  // Every page of one browser shares its clipboard, and cases run side by side: a page reads back what it copied itself.
+  if (clipboard) {
+    await page.addInitScript(() => {
+      const c = navigator.clipboard; if (!c) return;
+      const write = c.writeText.bind(c); let own = '';
+      c.writeText = async (text) => { await write(text); own = text; };
+      c.readText = async () => own;
+    });
+  }
   if (init) await page.addInitScript(init);
   await page.goto(`file://${here(file)}${query}`);
   if (ready) await until(page, ready, { state: readyState });
