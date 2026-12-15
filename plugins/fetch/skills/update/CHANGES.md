@@ -937,7 +937,7 @@ Check every open to-do from Step 1 against Step 2's signals by rules 1 to 9, and
 ### 10-21 · page · Search becomes Quick action (⌘K), and adds a to-do too: type it as you would say it, like "Send the deck by Friday", and the first row offers "Add to-do: Send the deck", with the day it read beside it. "by", "due" or "before" a day sets its due day, a day alone at the start or end ("tomorrow", "Mon", "on 3 Jan") the day to do it. Enter adds it: it shows at once and says "Saved" once Notion holds it. N, or the + on the phone's bar, opens Quick action ready to add
 **Files:** `app.css`, `app.js`
 
-### 10-22 · automation · Treats a to-do you added on the page as your own: keeps its title, days and key, fills what it lacks (priority, estimate, area and the rest) and never creates a second to-do for the same work
+### 10-22 · automation · Treats a to-do you added on the page as your own: keeps what you typed and every day you set, makes it as complete as one Fetch found (never inventing a fact), and never creates a second to-do for the same work
 **Needs:** 10-21
 **Before:**
 ````
@@ -946,7 +946,7 @@ Check every open to-do from Step 1 against Step 2's signals by rules 1 to 9, and
 **After:**
 ````
 - **Write idempotently.** Match to-dos by `External key` (or an unambiguous thread or ticket link), meetings by `Event ID` and daily roll-ups by `Day`. Give every `Events` row a deterministic `Action ID` (`run-<YYYY-MM-DDTHH:MM>-<todo-id-or-run>-<kind>`, with the run's start time in `person.timezone`), so a retried run never creates duplicates.
-- **A to-do added on the page is the person's own.** A row whose `External key` starts `fetch:` is one the person typed on the page (`Origin = Self-started`, `Source = Manual`), with no source behind it. Keep its `Title`, `Due`, `Do on`, `Origin`, `Source` and `External key` as written, fill what it lacks by Step 4 rule 9, and never create a second to-do for the same work: a signal about it extends this row (Step 5, point 1).
+- **A to-do added on the page is the person's own.** A row whose `External key` starts `fetch:` was typed on the page (`Origin = Self-started`, `Source = Manual`). Keep what the person typed as typed (including every day they gave it) and keep its `Origin`, `Source` and `External key`; a `Do on` they left out may be suggested as for any other to-do. In the first run that reads it, make it as complete as one you created: fill every field it lacks the way a new to-do's are filled (Step 5, point 5), from its title and this run's reads, and leave empty what neither supports (never invent a person, a link or a background). A signal about it extends this row (Step 5, point 1), never making a second.
 ````
 
 ### 10-25 · automation · Rates impact on finished to-dos by how far the result travels: work delivered to customers or the team counts as High without waiting for a reaction, a launch counts once, and desk work, routine updates, unlanded pieces and work closed with no outcome stay Medium or Low
@@ -1054,6 +1054,27 @@ Add the Text (`RICH_TEXT`) property `Area team` to the To-dos database. Existing
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ### 10-30 · page · Fetch again checks a Notion link even when only its destination changed. Meeting notes and activity can open links returned as mentions.
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+
+### 10-31 · automation · Reads each to-do's due day and the people on it at the start of a run, so it fills only what is missing and keeps what you set
+**Needs:** 10-22, 10-26, 10-28
+**Before:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `Source`, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Area team`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `Waiting on`, `Waiting since`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Calendar block ID`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+**After:**
+````
+2. From `To-dos`, read every row where `Status` is not in (`Done`, `Not mine`), plus every row where `Done at >= today - 14 days`. Keep each row's ID, `Title`, `Next step`, `Context`, `Source`, `External key`, `Person-locked fields`, `Status`, `Area`, `Area sticker`, `Area team`, `Project`, `Project kind`, `Created at`, `Snooze until`, `People`, `People IDs`, `Waiting on`, `Waiting since`, `Due`, `Do on`, `Plan start`, `Plan end`, `Plan set by`, `Calendar block ID`, `Meeting`, `Part of`, `Follows`, `Related work`, `Links`, and `Field reasons`, plus `Outcome`, `Done at`, and `Impact` on closed rows. SQL mode can drop the link targets inside `Links`, so read `Links` in `query-data-sources` rows mode (or with `fetch`) when you need the URLs or will rewrite the field.
+````
+
+### 10-32 · page · The square finishes a to-do wherever you see one: in Work, in Plan ahead's list and calendar, and in an opened to-do. While you go through a group the next one follows, and Undo brings it back. The state's name opens the menu, which now has Mark done. In an opened to-do everything starts on one line
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+
+### 10-33 · page · On a phone, search sits left of the views and + right of them. An opened to-do has its own bar instead: Snooze, Mark done, and More for the rest. It shows the latest message and what is ready, with Activity and Related work & links folded below. On a computer, Add a to-do is at the top of the sidebar. A to-do you typed says so, and that Fetch fills in the rest on its next run
+**Needs:** 10-21, 10-22
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+
+### 10-34 · page · Start in agent opens Claude Code with the to-do typed in, for you to check and send, and marks it In flight with Undo. Copy prompt is beside it for any other agent. Open in Notion now works from the menu on the web too
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ## Version 9 (draft, alpha)
