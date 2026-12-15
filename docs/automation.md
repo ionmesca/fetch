@@ -43,9 +43,11 @@ It writes to the six Notion databases only. Every other source is read-only to i
 - **Idempotent writes.** To-dos match by `External key`, meetings by event ID, roll-ups by day, and every `Events` row
   carries a deterministic `Action ID`, so a retried run creates no duplicates.
 - **Areas by `covers`, lead person first.** It files each to-do to the area in `Settings` whose `covers` fits (`Other`
-  only when none does, never creating an area or option), keeps open rows' `Area sticker` matching `Settings`, and lists
-  the lead person first in `People` (who asked, or whom the work is for or handed to) so Work's Person view groups under
-  them.
+  only when none does, never creating an area or option), keeps open rows' `Area sticker` matching `Settings`, and copies
+  that area's optional `team` from `Settings` into `Area team`, leaving `Area team` empty when the area has no team.
+  `Area team` travels with `Area`, is never chosen by judgement or taken from a source, has no lock of its own, and stays
+  unchanged when `Area` is locked. It also lists the lead person first in `People` (who asked, or whom the work is for or
+  handed to) so Work's Person view groups under them.
 - **Projects it most likely belongs to.** When `projects:` in `Settings` is empty it skips project filing at no cost.
   Otherwise it decides from what the row and run's reads already hold, filing each to-do under the one project in
   `Settings` it most likely belongs to on the balance of everything it can read, the way a colleague sorting a pile
@@ -137,7 +139,7 @@ hub page. `/fetch:setup update` changes both together.
 | `sources.work_gmail.enabled` | off | Turn on only when real asks arrive by email |
 | `sources.personal_sheet.*` | off | The personal channel (below) |
 | `sources.other` | `[]` | Any other connected tool (Jira, Microsoft Teams, Outlook, Granola, etc.), each with `name`, `kind`, `scope` and read-only `read` instruction |
-| `areas` | four examples | Your areas of work (what the work is for, never a kind of work), each with a drawable sticker from `area-pictures.md` and a `covers` line; `Other` last |
+| `areas` | four examples | Your areas of work (what the work is for, never a kind of work), each with a drawable sticker from `area-pictures.md`, a `covers` line, and an optional `team` matching your edition's team name; `Other` last |
 | `types` | eight defaults | The allowed `Type` options |
 | `projects` | `[]` | Optional list of named projects with an end (`name`, `kind`, `covers`); empty skips project filing |
 | `options.first_run_lookback_hours` | `48` | How far back a first run reads |
