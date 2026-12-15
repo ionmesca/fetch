@@ -115,7 +115,7 @@ html,.side,.f-body,.cal,.ago,.bands,.stage,.pool,.index,.sheet,.keys{scrollbar-w
 .ctx,.ev-x,.draft p{text-wrap:pretty}
 @media (hover:hover) and (pointer:fine){
   .blk:hover .grip::after{opacity:1;transition-duration:var(--ls-hover-in)}
-  .nav-i:hover:not([aria-current="page"]),.ix:hover:not([aria-current="true"]),.upnext:hover,.snz-pick:hover{background:var(--ls-quiet);transition-duration:var(--ls-hover-in)}
+  .nav-i:hover:not([aria-current="page"]),.ix:has(button.row-t:hover),.upnext:hover,.snz-pick:hover{background:var(--ls-quiet);transition-duration:var(--ls-hover-in)}
   .row:hover:not([aria-current="true"]){--fill:var(--row-bg)}
   .row-snz:hover,.row-grip:hover{color:var(--ls-neutral-10);background:var(--ls-quiet-strong)}
   :is(.bands,.bands-x) .bh:hover{background:var(--ls-quiet-strong)}
@@ -144,7 +144,7 @@ html,.side,.f-body,.cal,.ago,.bands,.stage,.pool,.index,.sheet,.keys{scrollbar-w
 /* Pressed: the answer a finger gets the moment it lands, since touch has no hover (and a mouse gets one step more
    than its hover). A fill for what has one, the tick gives a little, a plain word darkens. A row is pressed through
    its title, which covers it, so pressing its tick or its snooze does not light the row. */
-:is(.nav-i:not([aria-current="page"]),.ix:not([aria-current="true"]),.upnext,.snz-pick,.row-snz,.kb,.poolrow,.urgent-l,a.rel):active{background:var(--ls-quiet-strong);transition-duration:var(--ls-hover-in)}
+:is(.nav-i:not([aria-current="page"]),.ix:has(button.row-t),.upnext,.snz-pick,.row-snz,.kb,.poolrow,.urgent-l,a.rel):active{background:var(--ls-quiet-strong);transition-duration:var(--ls-hover-in)}
 .row:not([aria-current="true"]):has(button.row-t:active){--fill:var(--ls-quiet-strong)}
 :is(.bands,.bands-x) .bh:has(button.bh-fold:active){background:var(--ls-quiet-strong)}
 button.k-chip:active{background-color:var(--ls-neutral-5)}
@@ -176,7 +176,9 @@ button.st:active{scale:96%}
 h1 .emo{inline-size:auto;margin-inline-end:var(--ls-space-xs);font-size:inherit}
 .pic .st{--b:var(--ls-leading-xs);--k-font:var(--ls-text-xxs)}
 ui-menu-item .pic{margin-inline-end:var(--ls-space-xs);vertical-align:middle}
-/* In a list the mark can be pressed, and that marks the to-do done. Its tick shows as the pointer comes over it. */
+/* Only a square beside a to-do is a checkbox. A link or a record of what happened wears a round mark. */
+:is(.upnext,.blk,.todo-l,ui-command-item,.agob,.acted,.ix[data-acted],.row[data-done],span.st-pick,.rel-m,.kid) i.st{border-radius:50%}
+/* In a list or a detail its tick shows as the pointer comes over it. */
 button.st{appearance:none;background-color:transparent;position:relative;z-index:1;padding:0;border:0;cursor:pointer;transition:background-color var(--ls-hover-out),box-shadow var(--ls-hover-out),scale var(--ls-duration) var(--ls-ease)}
 button.st::before{content:"";position:absolute;inset:calc(-1 * var(--ls-space-xxs))}
 button.st .ico{opacity:0;transition:opacity var(--ls-hover-out)}
@@ -190,7 +192,7 @@ button.st .ico{opacity:0;transition:opacity var(--ls-hover-out)}
 .app .sheet.walk{display:grid;grid-template-columns:calc(var(--ls-space-xxl) * 7.5) minmax(0,1fr);align-items:stretch}
 .index{align-self:start;position:sticky;inset-block-start:0;max-block-size:100dvh;overflow-y:auto;overscroll-behavior:contain;padding:var(--ls-space-l)}
 .index{display:flex;flex-direction:column;gap:var(--ls-space-xxs)}
-.ix{display:flex;align-items:center;gap:var(--ls-space-xs);padding:var(--ls-space-xs) var(--ls-space-s);border:0;border-radius:calc((var(--ls-leading-s) + 2 * var(--ls-space-xs)) * var(--ls-pill-share) / 2);background:none;color:var(--ls-neutral-9);text-align:start;cursor:pointer;min-inline-size:0}
+.ix{display:flex;align-items:center;gap:var(--ls-space-xs);padding:var(--ls-space-xs) var(--ls-space-s);border:0;border-radius:calc((var(--ls-leading-s) + 2 * var(--ls-space-xs)) * var(--ls-pill-share) / 2);background:none;color:var(--ls-neutral-9);text-align:start;min-inline-size:0}
 .ix span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ix[aria-current="true"]{background:var(--ls-quiet-strong);color:var(--ls-neutral-10);font-weight:var(--ls-weight-medium)}
 .ix[data-acted]{color:var(--ls-neutral-7);text-decoration-line:line-through}
@@ -198,7 +200,7 @@ button.st .ico{opacity:0;transition:opacity var(--ls-hover-out)}
 /* ---------- the walk (kit gap: a walk-through: progress, one card in focus, what is next, what is behind) ---------- */
 .stage{display:flex;flex-direction:column;gap:var(--ls-space-m);min-inline-size:0;padding:var(--ls-space-l) var(--ls-space-xl) var(--ls-space-xl);border-inline-start:var(--ls-border-s) solid var(--ls-border-color)}
 /* As tall as its arrows (a small icon button), so the card under it never moves 4 px from one to-do to the next. */
-.walkbar{display:flex;align-items:center;gap:var(--ls-space-s);min-block-size:calc(var(--ls-space-xl) + var(--ls-space-xxs))}
+.walkbar{flex:none;display:flex;align-items:center;gap:var(--ls-space-s);min-block-size:calc(var(--ls-space-xl) + var(--ls-space-xxs))}
 .count{white-space:nowrap;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);font-variant-numeric:tabular-nums}
 /* ---------- a to-do in detail (kit gaps: a detail panel, a feed of what was said, a callout) ----------
    The Briefing: a bar with its state, where it is in the list and the way out; the title and its properties; Latest
@@ -210,9 +212,11 @@ button.st .ico{opacity:0;transition:opacity var(--ls-hover-out)}
 .f-top{container:topline/inline-size;display:flex;align-items:center;gap:var(--ls-space-xxs);min-block-size:var(--ls-space-xl)}
 .f-top .count{min-inline-size:7ch;text-align:end;margin-inline-end:var(--ls-space-xs);color:var(--ls-neutral-8)}
 .f-sep{flex:none;inline-size:var(--ls-border-s);block-size:var(--ls-space-m);margin-inline:var(--ls-space-xxs);background:var(--ls-border-color)}
-/* the state, and the menu that sets it: its box and its name, a quiet button that reads as a property */
+/* Separate targets. The space after the box belongs to its hit area, never to the menu. */
+.state-tools{display:inline-flex;align-items:center;gap:var(--ls-space-xs)}
+.state-tools .k-button.st-pick{padding-inline:var(--ls-space-xs)}
+.state-tools .st:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
 .st-pick{--k-font:var(--ls-text-s);display:inline-flex;align-items:center;gap:var(--ls-space-xs);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-medium);color:var(--ls-neutral-10)}
-.f-top .k-button.st-pick{padding-inline:var(--ls-space-s);margin-inline-start:calc(-1 * var(--ls-space-s))}
 span.st-pick{padding:var(--ls-space-xxs) var(--ls-space-s);white-space:nowrap}
 .st-pick .ico{color:var(--ls-neutral-8)}
 .focus .f-title{margin:0;font-size:var(--ls-text-l);line-height:var(--ls-leading-l);font-weight:var(--ls-weight-heavy);letter-spacing:var(--ls-tracking-tight);overflow-wrap:anywhere;text-wrap:balance;outline:none}
@@ -224,7 +228,7 @@ span.st-pick{padding:var(--ls-space-xxs) var(--ls-space-s);white-space:nowrap}
 .meta .ico{color:var(--ls-neutral-8)}
 .meta .emo{inline-size:auto;font-size:var(--ls-text-s)}
 .card-state{align-self:flex-start;margin-block-end:calc(var(--ls-space-xs) - var(--k-gap))}
-.card-state .st-pick{margin-inline-start:calc(-1 * var(--ls-space-s))}
+.card-state>span.st-pick{margin-inline-start:calc(-1 * var(--ls-space-s))}
 .meta.plan{column-gap:var(--ls-space-s)}
 .meta.plan .block-line{flex-basis:100%;white-space:normal;text-wrap:pretty}
 .meta [data-do=plan]{white-space:normal;text-align:start;padding-inline:var(--ls-space-xxs)}
@@ -389,7 +393,10 @@ dialog.planner{--gap:var(--ls-space-m);--width:calc(9 * var(--ls-space-xxl));pos
 .f-bar>ui-popover:first-child .k-button,.f-bar>.k-button:first-child{margin-inline-start:calc(-1 * var(--ls-space-s))}
 .f-bar>.k-button:last-child:not([data-variant="ghost"]){padding-inline:var(--ls-space-m)}
 .f-bar>.k-button[data-variant="ghost"],.f-bar ui-popover-trigger .k-button{color:var(--ls-neutral-9)}
-/* A walk's card ends with its bar, kept in sight as the card scrolls. */
+/* The bar stays at the same height from card to card. Fill the stage below the arrows and their gap,
+   including the stage's bottom padding that the sticky bar covers. */
+.stage>.focus{flex:none;min-block-size:calc(100% - var(--ls-space-xxs) - var(--ls-space-m))}
+.stage>.focus>.f-body{flex-grow:1}
 .stage>.focus>.f-foot{position:sticky;inset-block-end:calc(-1 * var(--ls-space-xl));z-index:1;margin-block-start:var(--ls-space-s);padding-block-end:var(--ls-space-m);background:var(--ls-neutral-1)}
 /* A to-do open beside a list: its top bar and its foot stay; what is between them scrolls. */
 .panel{display:flex;flex-direction:column;gap:0;min-block-size:0;padding:0;overflow:hidden}
@@ -713,7 +720,10 @@ ui-command-empty b{font-weight:var(--ls-weight-heavy)}
 .row{isolation:isolate}
 .row::before{content:"";position:absolute;z-index:-1;inset-block:calc(var(--ls-space-xxs) / 2);inset-inline:0;border-radius:inherit;background:var(--fill,transparent)}
 .row[aria-current="true"]{--fill:var(--ls-quiet-strong)}
-.row:has(.row-t:focus-visible){outline:var(--ls-focus-ring);outline-offset:calc(-1 * var(--ls-focus-offset))}
+.ix,.poolrow{position:relative;isolation:isolate}
+:is(.ix,.poolrow) .row-t{display:flex;font:inherit;color:inherit;cursor:inherit}
+.ix .row-t{cursor:pointer}
+:is(.row,.ix,.poolrow):has(.row-t:focus-visible){outline:var(--ls-focus-ring);outline-offset:calc(-1 * var(--ls-focus-offset))}
 /* New activity: a dot after the title, which is also set heavier. It takes no column of its own. */
 .unread{flex:none;inline-size:var(--ls-space-xs);block-size:var(--ls-space-xs);border-radius:var(--ls-radius-full);background:var(--ls-neutral-10)}
 .row-t{flex:0 1 auto;min-inline-size:0;padding:0;border:0;background:none;font-size:var(--ls-text-m);line-height:var(--ls-leading-m);text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;outline:none;cursor:pointer}
@@ -1531,6 +1541,9 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .listwrap>:is(.split-h,.nothing){display:none}
   .bands .rows{margin:0}
   .bands .row{align-items:center;gap:var(--ls-space-s);min-block-size:var(--bar);padding:var(--ls-space-xs) var(--ls-space-m);border-radius:0}
+  .state-tools{gap:var(--ls-space-s)}
+  .state-tools button.st::before,.poolrow button.st::before{inset:calc(-1 * var(--ls-space-s))}
+  .poolrow button.st::before{inset-inline-end:calc(-1 * var(--ls-space-xs))}
   .bands .row button.st::before{inset:calc(-1 * var(--ls-space-m))}
   .row .row-a,.row-acts,.kb,.row-m:empty,.row-due:empty{display:none}
   .row-due{inline-size:auto}
@@ -1659,12 +1672,11 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .f-bar [data-snooze-for] span{position:absolute;inline-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 }
 @container topline (width < 350px){
-  .f-top .k-button.st-pick{padding-inline:var(--ls-space-xs)}
   .f-top .f-sep{display:none}
   .f-top .count{margin:0}
 }
 @container topline (width < 320px){
-  .panel .f-top .st-pick>span:not(.pic){position:absolute;clip-path:inset(50%)}
+  .panel>.f-top .st-pick>span:not(.pic){position:absolute;clip-path:inset(50%)}
 }
 
 /* ---------- the drawn sets (app/sets.mjs): an area's folder, a person's doodle, a kind of work's icon ---------- */
@@ -2087,6 +2099,7 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
   ui-toast.k-toast{align-items:center}
   .walk .track .f-body{padding-inline:var(--ls-space-xs)}
   .walk .track>.focus{gap:var(--ls-space-xs)}
+  .track>.focus[inert] .state-tools{visibility:hidden}
   .prog .stk{min-block-size:var(--tap)}
   /* Seven 44px columns need the label space on a narrow phone. Put each
      label over its tier, keeping all seven days in the same picture. */

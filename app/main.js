@@ -15,7 +15,7 @@ import { playPup } from './play.mjs';
 import { fetchedOf, isOpeningDay, lookOf, nothingFetched, toolsOf } from './fetched.mjs';
 import * as edit from './changes.mjs';
 import { bareUrl, briefOf, shortUrl, webUrl } from './text.mjs';
-import { GROUPS, LISTS, NAME, PRI, RS, byDay as dayOrder, dayOf as dayOfTodo, focusKey, groupsOf, inWalk, listControls, live, oldFolds, onToday as isOnToday, overdue, partOf, readyOf, scopeOf, stateOf } from './groups.mjs';
+import { GROUPS, LISTS, NAME, PRI, RS, byDay as dayOrder, dayOf as dayOfTodo, focusKey, groupId, groupsOf, inWalk, listControls, live, oldFolds, onToday as isOnToday, overdue, partOf, readyOf, scopeOf, stateOf } from './groups.mjs';
 import { PUP_ICON, MARK_DEFS, SCENE_DEFS } from '../pup/scene-defs.gen.mjs';
 import { VIA, subjectOf } from './record/send.mjs';
 /** The kit's toast, with Dismiss on every error: an error stays until it is answered, so the person can always put it away. */
@@ -214,7 +214,7 @@ const mark = (s) => `<i class="st" data-state="${s}" role="img" aria-label="${NA
 const QUESTION = '<svg class="maybe-q" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 5.5a2.5 2.3 0 1 1 3.6 2.1L8 8.6v.6M8 11.6v.05" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 /** The same mark where words beside it already say the state: in a key, a chip, a menu item. */
 const pic = (s) => `<span class="pic" aria-hidden="true">${mark(s)}</span>`;
-/** A to-do's mark. At the start of a list row it is a checkbox (`press`): pressing it marks the to-do done. */
+/** A to-do's mark. In a row or a detail it can be a checkbox (`press`): pressing it marks the to-do done. */
 function markOf(t, { press = false } = {}) {
   const s = stateOf(t);
   return press && live(t) ? `<button type="button" class="st" data-state="${s}" role="checkbox" aria-checked="false" aria-label="Done: ${esc(t.title)}" data-do="done" data-id="${esc(t.id)}">${s === 'maybe' ? QUESTION : ''}${icon('check')}</button>` : mark(s);
@@ -496,8 +496,13 @@ const hostTool = (url) => { let h = ''; try { h = new URL(url).host; } catch { r
 const toolOr = (name) => tool(name) || icon('inbox');
 /** Small print for a time a stamp gives (stamp, days.mjs): one with no day is today's. */
 const onDay = (w) => (/^\d/.test(w || '') ? `Today ${w}` : w || '');
-/** A to-do's state as words with its box, at the start of its top bar: the menu that sets it, while it is open. */
-const statusPick = (t) => { const st = stateOf(t), face = `${pic(st)}<span>${NAME[st]}</span>`; return live(t) ? menu(t, `<button type="button" class="k-button st-pick" data-variant="ghost" data-size="s" aria-label="State: ${NAME[st]}. Change it">${face}${icon('chevron-down')}</button>`) : `<span class="st-pick">${face}</span>`; };
+/** The box finishes the to-do. Only the name and chevron open its menu. */
+function statusPick(t) {
+  const st = stateOf(t);
+  if (!live(t)) return `<span class="st-pick">${pic(st)}<span>${NAME[st]}</span></span>`;
+  const trigger = `<button type="button" class="k-button st-pick" data-variant="ghost" data-size="s" aria-label="State: ${NAME[st]}. Change it"><span>${NAME[st]}</span>${icon('chevron-down')}</button>`;
+  return `<div class="state-tools">${markOf(t, { press: true })}${menu(t, trigger)}</div>`;
+}
 const snoozeChoices = () => {
   const next = nextWorkday(D.today), monday = (() => { let d = addDays(D.today, 1); while (new Date(`${d}T12:00:00Z`).getUTCDay() !== 1) d = addDays(d, 1); return d; })();
   const list = [];
@@ -515,7 +520,7 @@ function snooze(t) {
 /** A menu item's sign: every item of a menu starts with one, in a column of its own. */
 const mi = (sign) => `<span class="mi" aria-hidden="true">${sign}</span>`;
 /** A to-do's menu, behind its state: the other states, Not mine, and the to-do in Notion. */
-const menu = (t, trigger) => `<ui-menu data-for="${esc(t.id)}"><ui-menu-trigger>${trigger}</ui-menu-trigger><ui-menu-content class="k-menu" hidden>${['todo', 'flight', 'waiting'].filter((s) => s !== stateOf(t)).map((s) => `<ui-menu-item value="state:${s}">${mi(mark(s))}Set to ${NAME[s].toLowerCase()}</ui-menu-item>`).join('')}<ui-menu-item value="gone">${mi(icon('user-xmark'))}Not mine</ui-menu-item>${t.notion ? `<ui-menu-item value="notion">${mi(tool('notion') || icon('arrow-up-right'))}Open in Notion</ui-menu-item>` : ''}</ui-menu-content></ui-menu>`;
+const menu = (t, trigger) => `<ui-menu data-for="${esc(t.id)}"><ui-menu-trigger>${trigger}</ui-menu-trigger><ui-menu-content class="k-menu" hidden>${['todo', 'flight', 'waiting'].filter((s) => s !== stateOf(t)).map((s) => `<ui-menu-item value="state:${s}">${mi(mark(s))}Set to ${NAME[s].toLowerCase()}</ui-menu-item>`).join('')}<ui-menu-item value="done">${mi(mark('done'))}Mark done</ui-menu-item><ui-menu-item value="gone">${mi(icon('user-xmark'))}Not mine</ui-menu-item>${t.notion ? `<ui-menu-item value="notion">${mi(tool('notion') || icon('arrow-up-right'))}Open in Notion</ui-menu-item>` : ''}</ui-menu-content></ui-menu>`;
 
 /* What a to-do's main button does: open its session, send its message, answer "is this yours", start its brief, copy
    its sheet, say they replied, or mark it done; a closed one, put back. */
@@ -771,10 +776,10 @@ function card(t, { panel = false, track = false, archive = false } = {}) {
     `${meta(t)}${cue(t)}${activity(t)}${settled(t)}${result(t)}${session(t)}${ready(t)}${next(t)}${!(t.trail || []).length && t.ctx && !t.done && !t.gone ? `<p class="ctx">${linked(t.ctx)}</p>` : ''}${related(t)}`;
   const body = `${calendar ? `<div class="card-state">${state}</div>` : ''}<h2 class="f-title"${cur ? ' id="card-title"' : ''} tabindex="-1">${esc(t.title)}</h2>${story}`;
   if (panel) return sidePanel({ id: 'card', pane: `card:${t.id}`, title: 'card-title', lead: calendar ? '' : state, steps: true, body, foot: archive ? '' : foot(t) });
-  if (track) return `<article class="focus k-card"${cur ? ' id="card" aria-current="true"' : ''} data-card="${esc(t.id)}" aria-label="${esc(t.title)}">${top}<div class="f-body">${body}</div></article>`;
+  if (track) return `<article class="focus k-card"${cur ? ' id="card" aria-current="true"' : ' inert'} data-card="${esc(t.id)}" aria-label="${esc(t.title)}">${top}<div class="f-body">${body}</div></article>`;
   return `<article class="focus" id="card" aria-labelledby="card-title">${top}<div class="f-body">${body}</div><div class="f-foot">${foot(t)}</div></article>`;
 }
-const actedLine = (t) => `<div class="acted">${markOf(t)}<span class="acted-t">${esc(t.title)}</span><span class="soft">${esc(t.acted || (t.snz ? `Back ${whenText(t.snz, D.today)}` : t.gone ? 'Not mine' : 'Done'))}</span><span class="grow"></span>${btn('Undo', 'revert', t.id, { variant: 'ghost', size: 's' })}</div>`;
+const actedLine = (t) => `<div class="acted">${markOf(t)}<span class="acted-t">${esc(t.title)}</span><span class="soft">${esc(t.acted || (t.snz ? `Back ${whenText(t.snz, D.today)}` : NAME[stateOf(t)]))}</span><span class="grow"></span>${btn('Undo', 'revert', t.id, { variant: 'ghost', size: 's' })}</div>`;
 
 /* ---------- the day by the hour ---------- */
 const pos = (b) => `--s:${(b.s - H0 * 60) / 60};--l:${(Math.min(b.e, H1 * 60) - b.s) / 60};--lane:${b.lane};--of:${b.of}`;
@@ -912,6 +917,11 @@ const shortWalks = {
   quick: { label: 'Quick wins', matches: quick },
   agents: { label: 'For agents', matches: t => !quick(t) && startable(t) }
 };
+// An open to-do can leave this group without being finished. It still belongs in Work and Plan ahead.
+function remains(t) {
+  const group = S.chunk?.group;
+  return inWalk(t) && (!group || groupId(t, group.by, D.today, PICK, group.by === 'person' ? Object.keys(D.people) : undefined) === group.id);
+}
 const walkList = () => (S.chunk ? S.chunk.ids.map(item).filter(Boolean) : []);
 /** Under a walk's cards on a phone: the bar of the one in view, then where it is, with a way to step. */
 const barHTML = t => `<div class="f-foot">${foot(t)}</div>`;
@@ -922,14 +932,18 @@ const pager = (i, count) => `<div class="pager">${iconBtn('Previous to-do', 'ste
  * again at every redraw of it. */
 let walkSaw = null;
 function renderWalk() {
-  const all = walkList(), left = all.filter(inWalk);
+  const all = walkList(), left = all.filter(remains);
   // a walk through one of Work's groups wears that group's mark in its title, as the group's heading does
   const sign = S.chunk.group ? signOf(S.chunk.group) : '', name = `${sign ? `<span class="walk-sign">${sign}</span>` : ''}${esc(S.chunk.label)}`;
   if (!left.some((t) => t.id === S.cur) && !(S.cur && S.cur === S.keep && item(S.cur))) S.cur = left[0]?.id || null;
-  const t = S.cur && item(S.cur), i = left.indexOf(t), next = left[i + 1], acted = all.filter((x) => !inWalk(x));
+  const t = S.cur && item(S.cur), i = left.indexOf(t), next = left[i + 1], acted = all.filter(hasLine);
   if (t && walkSaw !== t.id) { walkSaw = t.id; markSeen(t.id); }
   const head = `<header class="hello chunk"><button type="button" class="back" data-do="leave">${icon('arrow-left')}<span>${Object.fromEntries(VIEWS)[S.chunk.back] || 'Work'}</span></button><h1 class="k-display">${name}</h1></header>`;
-  const side = S.phone ? '' : `<nav class="index" data-pane="index" aria-label="This walk">${all.map((x) => `<button type="button" class="ix"${x.id === S.cur ? ' aria-current="true"' : ''}${inWalk(x) ? '' : ' data-acted'} data-do="jump" data-id="${esc(x.id)}">${markOf(x)}<span>${esc(x.title)}</span></button>`).join('')}</nav>`;
+  const entry = x => {
+    const open = remains(x), current = x.id === S.cur, title = `<span>${esc(x.title)}</span>`;
+    return `<div class="ix" data-id="${esc(x.id)}"${current ? ' aria-current="true"' : ''}${open ? '' : ' data-acted'}>${markOf(x, { press: open })}${open && !current ? `<button type="button" class="row-t" data-do="jump" data-id="${esc(x.id)}">${title}</button>` : title}</div>`;
+  };
+  const side = S.phone ? '' : `<nav class="index" data-pane="index" aria-label="This walk">${all.map(entry).join('')}</nav>`;
   const flight = DB.items.filter((x) => live(x) && x.state === 'flight').length, waiting = DB.items.filter((x) => live(x) && x.state === 'waiting').length, nm = TODAY.meetings.find((x) => x.s > S.now);
   // Desktop steps also name the next to-do.
   const steps = `<span class="soft count">${i < 0 ? `${num(left.length)} to go` : `${num(i + 1)} of ${num(left.length)}`}</span>${next ? `<button type="button" class="upnext" data-do="jump" data-id="${esc(next.id)}"><span class="soft">Next</span>${markOf(next)}<span class="upnext-t">${esc(next.title)}</span></button>` : ''}<span class="grow"></span>${iconBtn('Previous to-do', 'step', '', icon('chevron-up'), { arg: '-1', off: i <= 0 })}${iconBtn('Next to-do', 'step', '', icon('chevron-down'), { arg: '1', off: !next })}`;
@@ -940,7 +954,7 @@ function renderWalk() {
   const current = cards.indexOf(t);
   const draw = (x, j) => cards.length <= PAGE || Math.abs(current - j) <= 2 ? card(x, { track: true })
     : `<article class="focus k-card" data-card="${esc(x.id)}" aria-label="${esc(x.title)}"></article>`;
-  const stage = t && S.phone ? `<div class="track" data-n="${cards.length}" role="group" aria-label="${esc(S.chunk.label)}, one at a time">${cards.map(draw).join('')}</div><div class="bar" data-bar>${barHTML(t)}</div>`
+  const stage = t && S.phone ? `<div class="track" data-n="${S.chunk.ids.length}" role="group" aria-label="${esc(S.chunk.label)}, one at a time">${cards.map(draw).join('')}</div><div class="bar" data-bar>${barHTML(t)}</div>`
     : t ? `<div class="walkbar">${steps}</div>${card(t)}`
     // nothing left: the pup is glad
     : empty('done', 'This walk is done', `${[flight ? `${plural(flight, 'to-do')} in flight` : '', waiting ? `${num(waiting)} waiting on others` : ''].filter(Boolean).join(' and ') || 'Nothing is in flight or waiting'}${nm ? `. Next: ${esc(nm.title)} at ${hm(nm.s)}` : ''}.`, { variant: 'success', actions: `${btn('Back', 'leave', '', { variant: 'secondary', size: 's' })}` });
@@ -1047,7 +1061,7 @@ const dm = (k) => dayShort(k).split(' ').slice(1).join(' ');
 const rangeText = (a, b) => (a === b ? dm(a) : a.slice(0, 7) === b.slice(0, 7) ? `${Number(a.slice(8))}–${dm(b)}` : `${dm(a)} – ${dm(b)}`);
 const poolItems = () => DB.items.filter(t => inWalk(t) && !slotOf(t));
 function poolGroup(b, folded = false) {
-  const one = x => `<button type="button" class="poolrow"${S.phone ? '' : ` draggable="true" data-drag="${esc(x.id)}"`}${S.sel === x.id ? ' aria-current="true"' : ''} data-do="show" data-id="${esc(x.id)}">${markOf(x)}<span>${esc(x.title)}</span></button>`;
+  const one = x => `<div class="poolrow" data-id="${esc(x.id)}"${S.phone ? '' : ` draggable="true" data-drag="${esc(x.id)}"`}${S.sel === x.id ? ' aria-current="true"' : ''}>${markOf(x, { press: true })}<button type="button" class="row-t" data-do="show" data-id="${esc(x.id)}"><span>${esc(x.title)}</span></button></div>`;
   const { key, label, items } = b, sign = signOf(b);
   const selected = S.sel && items.some(x => x.id === S.sel);
   const open = !(S.shut[key] ?? (folded && !selected));
@@ -2785,7 +2799,7 @@ function adopt(next) {
   PAGES_AHEAD = Math.ceil(DAYS.length / 5) - 1;
   EARLIER = earlierPages(D.today, D.closed.map((x) => x.day).sort()[0] || null); PAGES_BACK = EARLIER.length;
   // Plan ahead on a week the record no longer reaches back to: the nearest week it has, and nothing selected in the old one
-  if (S.page < -PAGES_BACK || S.page > PAGES_AHEAD) { S.page = Math.max(-PAGES_BACK, Math.min(PAGES_AHEAD, S.page)); S.sel = S.cur = null; S.calDay = 0; }
+  if (S.page < -PAGES_BACK || S.page > PAGES_AHEAD) { S.page = Math.max(-PAGES_BACK, Math.min(PAGES_AHEAD, S.page)); if (S.view === 'calendar') S.sel = S.cur = null; S.calDay = 0; }
   // Slots are the page's to suggest (plan), from the clock it is shown at; a slot kept in the data is one the person set.
   setDB({ items: edit.merge(DB.items, D, first) });
   Object.assign(S.shut, oldFolds(S.shut, DB.items)); // folds kept by an earlier page, under the groups' old names
@@ -2977,9 +2991,9 @@ document.addEventListener('scroll', (e) => {
     }
   }
   const was = track.querySelector('[aria-current="true"]');
-  if (was) { was.removeAttribute('aria-current'); was.removeAttribute('id'); was.querySelector('.f-title')?.removeAttribute('id'); }
+  if (was) { was.inert = true; was.removeAttribute('aria-current'); was.removeAttribute('id'); was.querySelector('.f-title')?.removeAttribute('id'); }
   const current = cards[i];
-  current.setAttribute('aria-current', 'true'); current.id = 'card'; const h = current.querySelector('.f-title'); if (h) h.id = 'card-title';
+  current.inert = false; current.setAttribute('aria-current', 'true'); current.id = 'card'; const h = current.querySelector('.f-title'); if (h) h.id = 'card-title';
   S.cur = walkSaw = id; markSeen(id);
   const bar = document.querySelector('[data-bar]'); if (bar) bar.innerHTML = barHTML(item(id));
   document.querySelector('[data-position]').innerHTML = pager(i, cards.length);
@@ -3134,26 +3148,41 @@ function createItemChanges({ read: get, write, render: redraw, limit = 60, id = 
   });
   return api;
 }
-const changes = createItemChanges({ read: () => DB, write: (d) => { const before = DB; setDB(d); SRC.save(before, d); }, render });
+// Only a person's edit (including Undo and Redo) can move the walk. A read goes through adopt instead.
+// Keep the original order. Restoring a to-do returns to it, even from the end of the walk.
+function writeChange(d) {
+  const before = DB, previous = itemsById;
+  setDB(d);
+  if (S.view === 'walk' && S.chunk) {
+    const all = walkList(), changed = x => x !== previous.get(x.id);
+    const restored = all.find(x => changed(x) && remains(x) && !remains(previous.get(x.id)));
+    const i = all.findIndex(x => x.id === S.cur);
+    if (restored || (i >= 0 && changed(all[i]) && !remains(all[i]))) {
+      S.cur = (restored || all.slice(i + 1).find(remains) || all.slice(0, i).findLast(remains))?.id || null;
+      S.keep = null;
+      focusSoon(S.cur ? '#card-title' : '.walk [data-do="leave"]');
+    }
+  }
+  SRC.save(before, d);
+}
+const changes = createItemChanges({ read: () => DB, write: writeChange, render });
 /** The to-do a press is for, as the page holds it now. A press can outlive what it was drawn for: while a menu, the
  * snooze popover or a field holds a redraw back (renderFree), a read is still taken in at once. When that read took
  * the to-do away, or left it no longer one the press is for (`fits`: open, unless the caller says otherwise), nothing
  * is changed and the page is drawn as it now is. */
 const isOpen = (t) => !t.done && !t.gone;
 const still = (id, fits = isOpen) => { const t = item(id); if (t && fits(t)) return t; render(); return null; };
-/** One change to one to-do, with its toast and Undo. In a walk, acting on the one in focus moves on to the next. */
+/** One change to one to-do, with its toast and Undo. In a walk, acting on the one in focus can move the walk on (writeChange). */
 function change(id, message, fn, tone, fits) {
   if (!still(id, fits)) return;
-  const l = S.view === 'walk' && S.cur === id ? walkList().filter(inWalk) : null, i = l ? l.findIndex((x) => x.id === id) : -1, after = l ? (l[i + 1] || l[i - 1])?.id || null : null;
   changes.change(message, (db) => { const t = db.items[itemIndex.get(id)]; edit.remember(t); fn(t); }, { tone, ids: [id] });
-  if (l && !inWalk(item(id))) { S.cur = after; render(); focusSoon('#card-title'); }
-  else if (S.phone && SHEETS.has(S.view) && S.sel === id && !live(item(id))) RUN.close();
+  if (S.phone && SHEETS.has(S.view) && S.sel === id && !live(item(id))) RUN.close();
 }
 // Put back (changes.mjs): a closed to-do open again, one with a line as it was before it; what was copied for it is to
 // be copied again.
 const revert = (id) => changes.change('Put back', (db) => { edit.putBack(db.items[itemIndex.get(id)]); S.copied[id] = false; }, { ids: [id] });
 /** What Put back, or a line's Undo, is for: a closed to-do, or one with a line. */
-const hasLine = (t) => !!(t.done || t.gone || t.acted || t.snz);
+const hasLine = (t) => !!(t.done || t.gone || t.acted || t.snz || (S.view === 'walk' && t.was && !remains(t)));
 /** Any set of to-dos becomes a walk: one in focus, the rest a short index. Back returns to where it began. `group` is
  * the group of Work it goes through, when it is one ({ by, id }): its title wears the group's mark. */
 function walk(label, items, group = null) { const ids = items.filter(inWalk).map((t) => t.id); if (!ids.length) { toast('Nothing left to go through there'); return; } walkSaw = null; Object.assign(S, { chunk: { label, group, ids, back: S.chunk?.back || S.view, origin: S.origin }, view: 'walk', sel: null, cur: ids[0] }); render(); scrollTo(0, 0); focusSoon('#card-title'); }
@@ -3530,7 +3559,7 @@ const RUN = {
   person: (a) => walk(`With ${a}`, withPerson(a)),
   // on a phone a step is a swipe: the row of cards moves, and where it comes to rest is the one in focus
   leave, step: (a) => { const track = S.phone ? document.querySelector('.track') : null, el = track?.querySelector('[aria-current="true"]'), to = Number(a) < 0 ? el?.previousElementSibling : el?.nextElementSibling; if (to) track.scrollTo({ left: to.offsetLeft - track.firstElementChild.offsetLeft, behavior: duration('large') && !keyed() ? 'smooth' : 'auto' }); else if (!track) step(Number(a)); },
-  jump: (a, id) => { const t = item(id); if (!t || !inWalk(t)) return; S.cur = id; render(); },
+  jump: (a, id) => { const t = item(id); if (!t || !remains(t)) return; S.cur = id; render(); focusSoon('#card-title'); },
   show: (a, id) => {
     // Keep the order of No time yet when a narrow layout hides it behind the detail.
     S.poolOrder = S.view === 'calendar' && document.querySelector(`.pool .poolrow[data-id="${CSS.escape(id)}"]`)
@@ -3663,7 +3692,14 @@ document.addEventListener('openchange', (e) => {
 document.addEventListener('action', (e) => {
   const m = e.target.closest?.('ui-menu[data-for]'); if (!m) return;
   const id = m.dataset.for, v = String(e.detail?.value ?? '');
-  setTimeout(() => { if (v === 'notion') { const url = item(id)?.notion; if (url) window.open(url, '_blank', 'noopener'); } else if (v.startsWith('state:')) change(id, `Set to ${NAME[v.slice(6)].toLowerCase()}`, (x) => edit.setState(x, v.slice(6))); else RUN[v]?.('', id); }, 0);
+  setTimeout(() => {
+    if (v === 'notion') { const url = item(id)?.notion; if (url) window.open(url, '_blank', 'noopener'); }
+    else if (v.startsWith('state:')) {
+      const state = v.slice(6);
+      change(id, `Set to ${NAME[state].toLowerCase()}`, x => edit.setState(x, state), undefined, live);
+      if (keyed() && (S.sel || S.cur) === id) focusSoon('#card button.st-pick');
+    } else RUN[v]?.('', id);
+  }, 0);
 }, true);
 
 /* snooze: typed words are said back as an exact time before they are saved */
@@ -3693,7 +3729,7 @@ document.addEventListener('keydown', (e) => {
   const id = S.sel || S.cur;
   // J and K step through to-dos: an entry's panel has no steps, so they leave it alone
   if (e.key === 'j' || e.key === 'k') { if (!S.meeting) step(e.key === 'j' ? 1 : -1); }
-  else if (e.key === 'Enter' && (e.target === document.body || e.target.id === 'card-title') && S.cur) { if (S.view === 'work') RUN.show('', S.cur); else if (S.view === 'walk') document.querySelector('#card [data-lead]')?.click(); }
+  else if (e.key === 'Enter' && (e.target === document.body || e.target.id === 'card-title') && S.cur) { if (S.view === 'work') RUN.show('', S.cur); else if (S.view === 'walk') document.querySelector('#card [data-lead], .walk [data-bar] [data-lead]')?.click(); }
   else if (e.key === 's' && id) { const a = document.querySelector(`[data-snooze-for="${CSS.escape(id)}"]`); if (a) { e.preventDefault(); a.click(); } }
   else if (e.key === '?') RUN.keys();
   else if (['1', '2', '3'].includes(e.key)) RUN.view(VIEWS[e.key - 1][0]);
@@ -3709,7 +3745,7 @@ function markSeen(id) {
   if (why) t.woke = why;
 }
 function stepIds() {
-  if (S.view === 'walk') return walkList().filter(inWalk).map((t) => t.id);
+  if (S.view === 'walk') return walkList().filter(remains).map((t) => t.id);
   if (S.view === 'calendar' && S.page >= 0 && S.sel) {
     if (S.poolOrder?.includes(S.sel)) return S.poolOrder.filter(item);
     return [...document.querySelectorAll('.col .blk[data-do="show"]')].map(r => r.dataset.id);

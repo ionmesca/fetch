@@ -506,6 +506,8 @@ _Avoid_: ready, today's
 
 **Walk**:
 Going through one group's remaining actions in list order. **Go through** starts the walk.
+The position counts the actions still in the walk. A change of **state** that keeps the **to-do** in the group
+keeps it in focus. Finishing it or moving it out steps on. Undo returns to the restored **to-do**.
 The group heading carries the count. The button is the words alone; where a pointer hovers, it shows on hover or
 keyboard focus.
 _Avoid_: queue, flow, focus mode
@@ -513,6 +515,7 @@ _Avoid_: queue, flow, focus mode
 **Detail**:
 One **to-do** opened beside **Work** or **Plan ahead**, or in a **walk**: its state, title and properties, its
 **latest activity**, what is ready, related work and links, and a bar of its actions at its foot.
+On an open, awake **to-do**, the checkbox marks it **Done**. The state name and chevron open its menu.
 _Avoid_: card (in prose), panel, drawer, details
 
 **Side panel**:
