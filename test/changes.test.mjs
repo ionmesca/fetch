@@ -212,6 +212,50 @@ test('put back after a re-read: a to-do acted on returns to what it was, one clo
   assert.deepEqual([b.state, b.done, b.ended], ['todo', null, false]);
 });
 
+test('undo on a line after a read takes back only what the change gave it: a day or a plan from Notion stays', () => {
+  const plan = { day: '2026-12-08', s: 600, e: 660, set: true };
+  // sent, then Notion gives it a plan and a day: Undo takes the send back and keeps both
+  const [a] = edit.merge([make(message('a', { day: TODAY }), (x) => edit.sent(x, '2026-12-04T09:40:00.000Z'))], read({ items: [todo('a', { state: 'waiting', waitingOn: 'Mo', waitingSince: '2026-12-04T09:40:02.000Z', day: '2026-12-08', slot: plan })] }), false);
+  edit.putBack(a);
+  assert.deepEqual([a.state, a.waitingOn, a.start.kind, a.acted, a.day, a.slot], ['todo', null, 'message', null, '2026-12-08', plan]);
+  // snoozed, then Notion gives it a day: Undo wakes it and keeps the day
+  const [z] = edit.merge([make(todo('z', { day: TODAY }), (x) => edit.snooze(x, { day: '2026-12-07', min: 540 }))], read({ items: [todo('z', { day: '2026-12-09', snz: { day: '2026-12-07', min: 540 } })] }), false);
+  edit.putBack(z);
+  assert.deepEqual([z.snz, z.day, z.state], [null, '2026-12-09', 'todo']);
+  // started, then Notion gives it a plan: Undo takes the start back alone
+  const [s] = edit.merge([make(todo('s'), edit.started)], read({ items: [todo('s', { state: 'flight', day: '2026-12-08', slot: plan })] }), false);
+  edit.putBack(s);
+  assert.deepEqual([s.state, s.flightBy, s.acted, s.day, s.slot], ['todo', null, null, '2026-12-08', plan]);
+});
+
+test('a line goes once a read shows its to-do moved on in Notion, and nothing is taken back', () => {
+  // sent, then set to In flight in Notion
+  const [a] = edit.merge([make(message('a'), (x) => edit.sent(x, '2026-12-04T09:40:00.000Z'))], read({ items: [todo('a', { state: 'flight' })] }), false);
+  assert.deepEqual([a.acted, a.was, a.state], [undefined, undefined, 'flight'], 'sent, then In flight in Notion: no line');
+  // sent, then waiting on someone else in Notion
+  const [b] = edit.merge([make(message('b'), (x) => edit.sent(x, '2026-12-04T09:40:00.000Z'))], read({ items: [todo('b', { state: 'waiting', waitingOn: 'Lea', waitingSince: '2026-12-04T10:00:00.000Z' })] }), false);
+  assert.deepEqual([b.acted, b.was, b.waitingOn], [undefined, undefined, 'Lea']);
+  // started, then Waiting in Notion
+  const [s] = edit.merge([make(todo('s'), edit.started)], read({ items: [todo('s', { state: 'waiting', waitingOn: 'Lea' })] }), false);
+  assert.deepEqual([s.acted, s.was, s.from, s.state], [undefined, undefined, undefined, 'waiting']);
+  // snoozed, then woken in Notion: no line
+  const [w] = edit.merge([make(todo('w'), (x) => edit.snooze(x, { day: '2026-12-07', min: 540 }))], read({ items: [todo('w')] }), false);
+  assert.deepEqual([w.was, w.snz], [undefined, undefined]);
+  // snoozed, then snoozed to another time in Notion: still snoozed, so it keeps a line, whose Undo leaves it as it is
+  const later = { day: '2026-12-10', min: 600 };
+  const [z] = edit.merge([make(todo('z'), (x) => edit.snooze(x, { day: '2026-12-07', min: 540 }))], read({ items: [todo('z', { snz: later })] }), false);
+  assert.equal(edit.movedOn(z), true);
+  edit.putBack(z);
+  assert.deepEqual(z.snz, later, 'the newer snooze stays');
+  // it stays so through the next read, until the owner changes it again
+  const [z2] = edit.merge([z], read({ items: [todo('z', { snz: later })] }), false);
+  assert.equal(edit.movedOn(z2), true);
+  make(z2, edit.wake); assert.equal(edit.movedOn(z2), false);
+  // a line whose to-do still holds what was written keeps its Undo
+  const [k] = edit.merge([make(todo('k'), (x) => edit.snooze(x, { day: '2026-12-07', min: 540 }))], read({ items: [todo('k', { snz: { day: '2026-12-07', min: 540 } })] }), false);
+  assert.equal(edit.movedOn(k), false);
+});
+
 test('a to-do gone from the record lets go of the selection; one in the done list is kept', () => {
   const fresh = read({ items: [todo('a')], ended: [closedAs(todo('b'))], closed: [{ id: 'b' }, { id: 'old' }, { title: 'No id' }] });
   const items = edit.merge([todo('a'), todo('b'), todo('gone')], fresh, false);

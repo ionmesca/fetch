@@ -15,6 +15,7 @@ Fetch is public on GitHub under [Apache 2.0](../LICENSE). See [third-party notic
 - **#10. Setup in Cowork and on the web.** Check the interview, two daily run times, model selection and page publishing. In Cowork, verify that the publisher can read app files from the plugin folder by path.
 - **#11. Skill loading.** Keep model invocation enabled for both skills. Before changing it, verify both installed commands in a fresh chat. Disabling it has prevented command loading in Fetch.
 - **#12. Multi-version update rehearsal.** Rehearse a multi-version update combining a changed page, a rule conflict, an added property and an interrupted update, verifying saved state separately from read-only review.
+- **#43. Settings and guide round trips.** On a throwaway private hub prove the connector returns exact code blocks (including long lines), parent IDs and enough sharing evidence. Interrupt the move after page writes, refuse a task save, then resume and verify the same seven IDs. Check that unreadable Settings stops with one heartbeat and a truncated guide blocks only the work it covers. Confirm the final measured task saves in the cloud.
 - **#13. Rate limits across owners.** Setup offsets the cron minute by name length, though it is unknown whether that avoids rate limits at scale.
 - **#14. Connector call cache between visits.** The page requests cached list answers on open for instant load, though persistence between visits is unverified on a live page (if the footer never shows "Showing your last visit", a browser-stored fallback would be needed).
 - **#15. First-time setup with hash-checked publish on another account.** Hash-checked publish has run on throwaway pages and updates, not yet inside a full first-time setup on an independent account.
@@ -28,7 +29,7 @@ Fetch is public on GitHub under [Apache 2.0](../LICENSE). See [third-party notic
 ## To build
 
 - **#19. Permissions and privacy verification.** Verify the wider-access prompts and destination privacy checks across real accounts and tools. Instructions cannot enforce read-only connectors or detect later sharing changes ([SECURITY.md](../SECURITY.md)).
-- **#20. Remaining optional interview settings.** `prep_lookahead_working_days`, `open_todo_target` and `team_pulse_people` are not asked in the interview and keep their defaults unless requested.
+- **#20. Remaining optional interview settings.** `prep_lookahead`, `open_todo_target` and `team_pulse_people` are not asked in the interview and keep their defaults unless requested.
 - **#21. Two loosely worded Slack searches.** The template's DM search lacks an explicit query term (so runs invent one) and the 7-day own-messages search often uses day-level `after:` (dropping the first day). Both need exact Step 2 wording and a proving run.
 - **#22. Source coverage.** Check large attendee lists, the optional personal Sheet meetings tab and Google Drive transcripts against the scheduled instructions. Record any missing reads and the exact rule that needs correcting.
 - **#23. Failed-run alerts.** Check the newest heartbeat in `Events` and the page footer. A run can stop before it records an error. Decide whether to alert the owner when a scheduled run is missing.
@@ -37,7 +38,7 @@ Fetch is public on GitHub under [Apache 2.0](../LICENSE). See [third-party notic
 - **#26. Cross-platform build consistency.** Run `pnpm check:release` after rebuilding and verify generated output matches on Linux and macOS.
 - **#27. Upstream kit brand seam and wording.** Move `vendor/kit/lib/brand-source.mjs`, patches to `lib/kit.mjs` and `lib/theme.mjs`, theme/logo data tweaks and `WORDS` replacements upstream so Fetch vendors the kit unchanged.
 - **#28. Kit component and touch gaps.** Candidate upstream components from `app/main.js` and `app/page.css` include animated `choice`, `segments`, `movePill`, proportional `statsTrack`, peek/pin sidebar, phone tab shell, pull-down sheet, swipeable card row and snapping day strip. The kit also lacks a touch layer, switches `--ls-text-input` by width only and misses pressed states on toggle groups, tabs, collapsibles, checkboxes, radios and date-picker days (fine-pointer hover guards currently sit in `vendor/kit.patch`).
-- **#29. Colleague faces.** No directory ships. The page uses a doodle picked from the name, although the schema describes initials. A per-person directory built at setup outside `SHA256SUMS` is possible and unbuilt ([adr/0013](adr/0013-no-colleague-directory-ships.md)).
+- **#29. Colleague faces.** No directory ships. The page uses a doodle picked from the name. A per-person directory built at setup outside `SHA256SUMS` is possible and unbuilt ([adr/0013](adr/0013-no-colleague-directory-ships.md)).
 - **#30. Landing page alignment.** Keep the separately maintained public landing page prompt aligned with [START-PROMPT.md](../START-PROMPT.md) at each release.
 - **#31. Automated worst-case check.** The stand-in has `worst`, `empty`, `one`, `first` and `many` datasets ([design.md](design.md#worst-case-data)). Add an automated check failing on horizontal overflow, clipped text without fallback, `NaN`, broken plurals or rendered HTML from data.
 
@@ -45,7 +46,6 @@ Fetch is public on GitHub under [Apache 2.0](../LICENSE). See [third-party notic
 
 These differences are open questions. Preserve the current behaviour until a change is agreed.
 
-- **#32. Page read window.** `notion-schema.md` says the page loads to-dos closed in the last 14 days plus `Daily Roll-up`. The page actually skips `Daily Roll-up`, loads to-dos closed 15 to 35 days back as a separate `past` query and reads the last week's runs.
 - **#33. Urgent vs overdue.** The automation treats a passed deadline as `High`, not `Urgent`, whereas `app/record/shape.mjs` (`toPage`) marks every overdue to-do as urgent.
 - **#34. Unused schema fields and surfaces.** `notion-schema.md` says the page uses `Who can do it` and `Effort` for lenses and names "Fix my calendar". The page reads neither field and has no such surface (its **For agents** walk uses today's work with a brief outside Quick wins).
 - **#35. "Came in" timestamps.** Track progress counts when a to-do row was created in Notion, while `Daily Roll-up` counts `Created at` from the source. Joining the two disagrees at the seam.

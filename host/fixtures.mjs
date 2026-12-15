@@ -230,3 +230,36 @@ export function fixtures(now, { person = 'Robin Example', missed = false, data, 
   }
   return { todos, prepared, sessions, events, meetings, rollup };
 }
+
+/* ---------- the hub's pages ---------- */
+// The hub (the config's hubPageUrl) and its child pages, as the connector's fetch reads pages that are not rows: a
+// title, the page it sits under, and its body in Notion's markdown. Settings holds one yaml block (CONTRACT, the
+// Settings page), with this made-up person's choices and the areas the to-dos above are in.
+export const SETTINGS_URL = url(1, 0xa1), OUTSIDE_URL = url(2, 0xa1), GUIDE_URL = url(3, 0xa1), ELSEWHERE_URL = url(4, 0xa1);
+const COVERS = { 'Design system': 'components, tokens and the kit', Website: 'the marketing site and its copy', Dashboard: 'the analytics dashboard', Planning: 'sprints, roadmaps and check-ins', 'Help centre': 'help articles and release notes', Feedback: 'surveys and user voices', Hiring: 'interviews and hiring briefs' };
+export const settingsBody = () => `Change these on your Fetch page, or here. Fetch reads them at every run.
+
+\`\`\`yaml
+${[
+  'role: "Product designer, Growth"', 'hours: "09:00-18:00"', 'draft_kinds: ["reply","nudge","brief","decision","prep"]', 'draft_length: "normal"',
+  'nudge_after: 2', 'prep_lookahead: 2', 'one_to_one_prep: true', 'key_people: ["Mo Varga"]', 'team_asks: "maybe"', 'log_finished: "everything"',
+  'slack_channels: ["#site-relaunch (CEXAMPLE11)","#team-updates (CEXAMPLE12)","#charts-squad (CEXAMPLE13)"]', 'review_channels: []', 'maybe_channels: ["#user-voices (CEXAMPLE14)"]',
+  'name_keywords: []', 'user_groups: []', 'open_todo_target: 0', 'team_pulse_people: []', 'first_run_lookback_hours: 48', 'instructions: ""',
+  'areas:', ...Object.entries(AREAS).map(([name, sticker]) => `  - ${J({ name, sticker, covers: COVERS[name], team: '' })}`),
+  'types:', '  - {"name":"Review","covers":"feedback, edits or sign-off on someone else\'s work"}', 'projects: []',
+].join('\n')}
+\`\`\``;
+/** The hub's pages by id: `settings` 'hub' (Settings is the hub's child), 'none' (a copy that has not moved: the hub
+ * has no Settings page) or 'outside' (a page titled Settings that sits elsewhere, not under the hub). */
+export function hubPages(hubUrl, { settings = 'hub' } = {}) {
+  const hub = { url: hubUrl, title: 'Fetch', parent: null, body: '' };
+  // Settings first among the hub's child pages, as set-up makes it: the hub's own <page> must not take it in
+  const pages = { hub };
+  if (settings === 'hub') pages.settings = { url: SETTINGS_URL, title: 'Settings', parent: hubUrl, body: settingsBody() };
+  pages.guide = { url: GUIDE_URL, title: 'Guide: Briefs', parent: hubUrl, body: 'How to write a brief.\n\nEnd of guide, version 11.' };
+  if (settings === 'outside') {
+    pages.elsewhere = { url: ELSEWHERE_URL, title: 'Old notes', parent: null, body: '' };
+    pages.settings = { url: OUTSIDE_URL, title: 'Settings', parent: ELSEWHERE_URL, body: settingsBody() };
+  }
+  return pages;
+}

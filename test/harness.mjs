@@ -17,6 +17,7 @@ const sourceCache = new Map();
 const readSource = (p) => { if (!sourceCache.has(p)) sourceCache.set(p, readFile(p, 'utf8')); return sourceCache.get(p); };
 const READS = new Set(['query-data-sources', 'fetch']); // the connector's reads; every other call is a write
 const DS = ['todos', 'prepared', 'sessions', 'events', 'meetings', 'rollup'];
+export const HUB = 'https://www.notion.so/0123456789abcdef0123456789abcdef';
 export const dsOf = (key) => `collection://00000000-0000-4000-8000-00000000000${DS.indexOf(key) + 1}`;
 
 /**
@@ -39,17 +40,19 @@ export const dsOf = (key) => `collection://00000000-0000-4000-8000-00000000000${
  *   apps: the other servers listTools gives, by name, with their tools (the stand-in's Slack and Gmail draft tools by
  *   default); a call to one goes to the stand-in, which answers it only for a tool its declaration lists
  *   noList: the runtime has no listTools at all; send: the page config's `send`
+ *   settings: where the Settings page is ('hub', the default; 'none': the hub has none; 'outside': one titled
+ *   Settings sits elsewhere, fixtures.mjs, hubPages); `settingsCalls` counts the page's settings hook
  *   listing(server, all): listTools in place of the default (`all()` gives the default's answer); it may throw, as a
  *   listing that does not answer does, or answer differently from one call to the next
  */
 const APPS = { Slack: ['slack_send_message_draft'], Gmail: ['create_draft'] };
-export async function harness({ intercept, prefixed = false, unlisted = false, db = null, storage = null, early = null, apps = APPS, noList = false, send = null, listing = null } = {}) {
+export async function harness({ intercept, prefixed = false, unlisted = false, db = null, storage = null, early = null, apps = APPS, noList = false, send = null, listing = null, settings = 'hub' } = {}) {
   let time = Date.parse('2026-12-04T08:40:00Z'), serial = 0;
   const tasks = new Map(), logs = [], adopts = [], statuses = [];
   const later = (fn, ms = 0, ...args) => { const id = ++serial; tasks.set(id, { fn: () => fn(...args), at: time + (Number(ms) || 0) }); return id; };
   class ClockDate extends Date { constructor(...a) { super(...(a.length ? a : [time])); } static now() { return time; } }
   class CE extends Event { constructor(type, opts = {}) { super(type); this.detail = opts.detail; } }
-  const cfg = { personName: 'Robin Example', notion: Object.fromEntries(DS.map((k) => [`${k}DsId`, dsOf(k)])), ...(send ? { send } : {}) };
+  const cfg = { personName: 'Robin Example', workingHours: '09:00-18:00', notion: { hubPageUrl: HUB, ...Object.fromEntries(DS.map((k) => [`${k}DsId`, dsOf(k)])) }, ...(send ? { send } : {}) };
   const elements = {};
   const doc = Object.assign(new EventTarget(), { getElementById: (id) => elements[id], createElement: () => ({}), body: { append(el) { elements[el.id] = el; } }, hidden: false });
   const win = new EventTarget();
@@ -79,7 +82,7 @@ export async function harness({ intercept, prefixed = false, unlisted = false, d
   const standIn = await load(resolve(ROOT, 'host/stand-in.mjs')), record = await load(resolve(ROOT, 'app/record/index.mjs'));
   await standIn.evaluate(); await record.evaluate();
   // the stand-in as the host, its connector's writes going through the failure plan
-  const real = standIn.namespace.standIn(cfg);
+  const real = standIn.namespace.standIn(cfg, { settings });
   const named = [], TOOLS = ['query-data-sources', 'fetch', 'notion-update-page', 'notion-create-pages'];
   const listed = prefixed ? TOOLS.map((t) => (t.startsWith('notion-') ? t : `notion-${t}`)) : TOOLS;
   const own = (t) => (prefixed && READS.has(t.replace(/^notion-/, '')) ? t.replace(/^notion-/, '') : t);
@@ -95,7 +98,8 @@ export async function harness({ intercept, prefixed = false, unlisted = false, d
   let current;
   const hold = (data, items) => ({ ...data, items: items.filter((t) => !t.ended), ended: items.filter((t) => t.ended) });
   const held = () => (current ? [...current.items, ...current.ended] : []);
-  const app = { adopt(d) { const read = structuredClone(d); current = hold(read, merge(held(), read, !current)); adopts.push(current); }, status(s) { statuses.push(s); }, prefs() {},
+  let settingsCalls = 0;
+  const app = { settings() { settingsCalls++; }, adopt(d) { const read = structuredClone(d); current = hold(read, merge(held(), read, !current)); adopts.push(current); }, status(s) { statuses.push(s); }, prefs() {},
     // a to-do added in Quick action got its Notion page: the page holds it under that id, as main.js does
     added(was, { id, url }) { if (current) current = hold(current, held().map((t) => (t.id === was ? { ...t, id, notion: url, n: { ...t.n, url }, adding: false } : t))); } };
   // every queued promise step runs before the clock moves on
@@ -127,7 +131,7 @@ export async function harness({ intercept, prefixed = false, unlisted = false, d
     returnToTab: async () => { doc.dispatchEvent(new Event('visibilitychange')); await tick(30000); },
     refresh: async (ms = 15000) => { src.refresh(); await tick(ms); },
     arm: (p) => { plan = p; writes = 0; }, disarm: () => { plan = null; },
-    get current() { return current; }, get now() { return time; },
+    get current() { return current; }, get now() { return time; }, get settingsCalls() { return settingsCalls; },
     item: (id) => current.items.find((x) => x.id === id),
     calls: () => win.__notionCalls.filter((c) => !READS.has(c.tool)),
   };

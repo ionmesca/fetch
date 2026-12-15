@@ -232,13 +232,19 @@ const meetingOf = (r) => ({ id: pageId(r.url), eventId: txt(r['Event ID']), titl
 /* ---------- the page's data from the record ---------- */
 /** The automation's newest run, from its heartbeat row (automation-work-template.md, Step 7): when it ran, when the
  * run before it did (`prev`: what was written after that, the newest run brought; null with one run), and the sources
- * it could not read in full, each by its first word ("slack 6 channels (…)" is "Slack"). Null with no run. */
+ * it could not read in full, each by its first word ("slack 6 channels (…)" is "Slack"), and every source its coverage
+ * line names, the same way, in its order (`read`: "waiting threads", the run's own list, is no source). Null with no run. */
+/** The shortfalls a heartbeat names, one per source. A cause stands in brackets and may hold a `;` of its own, so only
+ * one outside them starts the next. */
+const shortfalls = (tail) => { let deep = 0, at = 0; const out = []; for (let i = 0; i <= tail.length; i++) { const c = tail[i]; if (c === '(') deep++; else if (c === ')') deep = Math.max(0, deep - 1); else if (c === undefined || (c === ';' && !deep)) { out.push(tail.slice(at, i).trim()); at = i + 1; } } return out; };
 function runOf(rows) {
   const runs = rows.map((r) => ({ what: txt(r.What) || '', when: date(r, 'When') })).filter((r) => r.when).sort((a, b) => String(a.when).localeCompare(String(b.when))), last = runs.pop();
   if (!last) return null;
   const tail = /;\s*errors:\s*(.+)$/i.exec(last.what), n = Number(/(\d+) source errors?/i.exec(last.what)?.[1] || 0);
-  const missed = tail ? [...new Set(tail[1].split(/;\s*/).map((x) => x.trim().split(/[\s(]/)[0]).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1).toLowerCase()))] : [];
-  return { at: last.when, prev: runs.pop()?.when || null, time: tm(last.when), day: keyOf(last.when), missed: missed.length ? missed : n ? ['A source'] : [] };
+  const missed = tail ? [...new Set(shortfalls(tail[1]).map((x) => x.split(/[\s(]/)[0]).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1).toLowerCase()))] : [];
+  const cover = /·\s*read:\s*(.*?)(?:;\s*errors:|$)/i.exec(last.what)?.[1] || '', word = (x) => x.split(/[\s(]/)[0];
+  const read = [...new Set(shortfalls(cover).map(word).filter((w) => w && !/^waiting$/i.test(w)).map((w) => w[0].toUpperCase() + w.slice(1).toLowerCase()))];
+  return { at: last.when, prev: runs.pop()?.when || null, time: tm(last.when), day: keyOf(last.when), missed: missed.length ? missed : n ? ['A source'] : [], read };
 }
 
 const first = (name) => String(name || '').trim().split(/\s+/)[0] || '';
@@ -344,9 +350,25 @@ export function toPage(raw, opts = {}) {
   const directory = opts.directory || {}, seen = opts.seen || {}, since = opts.since || null;
   const todos = (raw.todos || []).map(todoOf).filter((t) => t.id);
   const byId = new Map(todos.map((t) => [t.id, t]));
-  const notMe = (n) => n && first(n).toLowerCase() !== me && n.toLowerCase() !== person.toLowerCase();
-  /** A person as the page names them: the directory's key (a first name) when it knows them, else as written. */
-  const who = (n) => { if (!n) return null; const f = first(n); return directory[f] ? f : n.includes(' ') && /^[A-Z]/.test(f) ? f : n; };
+  const plain = (x) => String(x || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim(), last = (x) => plain(x).split(/\s+/).at(-1), isFull = (n) => /\s/.test(String(n || '').trim());
+  /** Two names that can be one person: the same first name, and the same surname where both give one. */
+  const sameOne = (a, b) => plain(first(a)) === plain(first(b)) && (!isFull(a) || !isFull(b) || last(a) === last(b));
+  // a colleague who shares the owner's first name is not the owner
+  const notMe = (n) => n && !sameOne(n, person);
+  // First names more than one person in this read goes by: each of them is named in full.
+  const byFirst = new Map();
+  for (const n of [person, ...(raw.todos || []).flatMap((r) => list(r.People)), ...(raw.meetings || []).flatMap((r) => list(r.Attendees))]) if (isFull(n)) { const f = plain(first(n)); byFirst.set(f, (byFirst.get(f) || new Set()).add(last(n))); }
+  const shared = (n) => (byFirst.get(plain(first(n)))?.size || 0) > 1;
+  /** A person as the page names them: the directory's key (a first name) when it knows them, else their first name, or
+   * as written when someone else goes by it too. A first name alone is taken as the directory's; a full name only when
+   * the surname agrees, so nobody gets someone else's face: whoever no entry answers to gets a drawn one. */
+  const byName = new Map(Object.entries(directory).map(([k, p]) => [plain(p.name), k]));
+  const who = (n) => {
+    if (!n) return null; const f = first(n), known = byName.get(plain(n));
+    if (known) return known;
+    if (directory[f]) return sameOne(directory[f].name, n) && (isFull(directory[f].name) || !isFull(n) || !shared(n)) ? f : n;
+    return isFull(n) && !shared(n) && /^\p{Lu}/u.test(f) ? f : n;
+  };
 
   const prepared = (raw.prepared || []).map(preparedOf).filter((p) => p.todo && /^ready$/i.test(p.state || '') && !(p.expires && new Date(p.expires) < nowAt))
     .sort((a, b) => String(b.made || '').localeCompare(String(a.made || '')));
@@ -583,7 +605,7 @@ export function toPage(raw, opts = {}) {
   }
 
   const named = new Set([...items.flatMap((t) => [...t.people, t.start.to]), ...closed.flatMap((x) => [...x.people, x.moved?.who])].filter(Boolean));
-  const mine = person && directory[first(person)] ? first(person) : person; // the person's own key in the directory: their picture is theirs too
+  const mine = person && directory[who(person)] ? who(person) : person; // the person's own key in the directory: their picture is theirs too
   const people = Object.fromEntries([...named, mine].filter((n) => directory[n]).map((n) => [n, directory[n]]));
   const areas = areaValues([...todos, ...past]); // an area only earlier done work is in keeps its sticker too
   // A to-do's team is its area's (ADR 0018): read for the area whole, then put on each to-do, open, closed and done
@@ -617,8 +639,9 @@ export const multi = (values) => JSON.stringify([...new Set(values)]);
  * items), the to-do's own properties (with Person-locked fields grown where the schema says an edit locks), the rows
  * of other databases it touches (a draft marked used, a session started), and one Events row.
  *   ctx  { person, nowIso, uid(): unique id, ds: { todos, prepared, events, sessions }, locked(id): fields this page
- *          already locked, session(id): the Sessions page this page started for the to-do, if any }
- * Returns [{ tool, input, todo, ds?, key?, main?, locks?, wake?, need?, copied?, copyOf?, cancel?, withCancel?, event? }], in the order they should
+ *          already locked, session(id): the Sessions page this page started for the to-do, if any, titled: id → the
+ *          title a rename was begun from, when a read may have brought another since }
+ * Returns [{ tool, input, todo, ds?, key?, main?, locks?, wake?, titled?, need?, copied?, copyOf?, cancel?, withCancel?, event? }], in the order they should
  * run: per to-do, its own write first (`main`: the change itself, `locks`: the fields it locks), then the other rows,
  * then its event (`event`). `ds` is the data source an update's row is in; `key` marks a created row whose id the
  * caller keeps (session:<to-do id>). Every created row (a session, an Events line) carries its own Action ID, by which a
@@ -641,7 +664,7 @@ export function toWrites(before, after, ctx) {
     // 1. ticked done, a state, not mine
     if (sb !== sa) {
       props.Status = sa; locks.push('Status');
-      if (closed(sa)) { setDate(props, 'Done at', nowIso); what.push(sa === STATUS.done ? 'Marked done' : 'Marked not mine'); }
+      if (closed(sa)) { setDate(props, 'Done at', nowIso); what.push(sa === STATUS.done ? 'Marked done' : a.removed ? 'Deleted on the page' : 'Marked not mine'); }
       else if (closed(sb)) { setDate(props, 'Done at', null); what.push(`Put back to ${sa}`); }
       else what.push(`Set to ${sa}`);
       if (sb === STATUS.waiting && sa !== STATUS.waiting && !closed(sa)) { props['Waiting on'] = null; setDate(props, 'Waiting since', null); }
@@ -694,6 +717,9 @@ export function toWrites(before, after, ctx) {
     if ((a.day || null) !== (b.day || null)) { setDate(props, 'Do on', a.day || null, { time: false }); locks.push('Do on'); if (!what.some((w) => w.startsWith('Planned'))) what.push(a.day ? `Moved to ${a.day}` : 'No day'); }
     // 6. edits to priority, area, type, due day, estimate
     const edit = (field, va, vb, value) => { if ((va ?? null) !== (vb ?? null)) { props[field] = value; locks.push(field); what.push(`Changed ${field.toLowerCase()}`); } };
+    // a run never rewrites the title of a to-do it finds, so a rename needs no lock; one renamed in Notion since keeps
+    // that title (`titled`: the one this change was begun from)
+    if (a.title !== b.title) { props.Title = a.title; what.push('Renamed'); }
     edit('Priority', a.pri, b.pri, a.pri ? a.pri[0].toUpperCase() + a.pri.slice(1) : null);
     edit('Area', a.area, b.area, a.area || null);
     edit('Type', a.type, b.type, a.type || null);
@@ -705,7 +731,7 @@ export function toWrites(before, after, ctx) {
       setDate(props, 'Last updated', nowIso);
       if (locks.length) props['Person-locked fields'] = multi([...(b.n?.locked || []), ...(ctx.locked?.(a.id) || []), ...locks]);
       // `wake`: the Wake reason this change saw; the source clears it only while Notion still holds that one
-      ops.push({ ...update(page, props, a.id, locks, ctx.ds?.todos), main: true, ...('Wake reason' in props ? { wake: b.n.wake } : {}) });
+      ops.push({ ...update(page, props, a.id, locks, ctx.ds?.todos), main: true, ...('Wake reason' in props ? { wake: b.n.wake } : {}), ...('Title' in props ? { titled: ctx.titled?.[a.id] ?? b.title } : {}) });
     }
     ops.push(...own);
     ops.push({ tool: 'notion-create-pages', todo: a.id, event: true, input: { parent: { data_source_id: ctx.ds.events }, pages: [{ properties: { What: what.join('; ') || 'Edited on the page', 'Action ID': `page-${ctx.uid()}`, 'To-do': [page], Kind: 'Person edit', Who: ctx.person || 'Person', Where: 'Page', Tool: 'Page', ...dates({ When: nowIso }) } }], allow_async: false } });

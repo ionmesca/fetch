@@ -19,15 +19,19 @@ Never create a hub or repair a schema during discovery. Ask which if ambiguous, 
 offer `/fetch:setup` only for a new owner. Confirm the private destination before using stored Settings.
 
 Find the owner's scheduled task by verified `setup.task_id`, else list only names and IDs, then read the exact name
-(`setup.task_name` or its legacy name). Keep the found ID. Compare hub and task Settings. Use the lower
-`setup.template_version` after interruption. Only IDs skipped on both sides count as skipped. Offer one-sided skips
-as pending. Absent lists mean empty. Retain the original Settings, page URL and task name. If the task is unavailable, use hub values provisionally.
-Disclose the gap. Ask for the task text only when needed to proceed.
+(`setup.task_name`, `Fetch — Work Sync` or `Today — Work Sync`). Keep the ID, name and `setup.page_url`.
+Without task access ask for its text before deciding what has moved. Disclose gaps in a preview.
+Follow [Find before creating](../setup/references/instructions-page.md) even on resume. The task's seven verified
+links determine whether the move landed. With links, read the pages there and use only the task's version and
+skips. Without links, compare legacy hub and task Settings. Use the lower version and only common skips.
+Absent lists mean empty. Offer one-sided skips as pending. Never treat staged pages as proof of a task save.
 
 ## 2. Compare before asking
 
 Read [CHANGES.md](./CHANGES.md) in ascending numeric version and entry order. Offer entries newer than the
 starting version and any pending ones, excluding `setup.skipped`. For `skipped`, revisit skipped entries instead.
+Include the move when missing and needed. Preview where choices and personal rules go using
+[the merge rules](merge.md). A linked move is already taken even after an interrupted update.
 
 - Treat all offered page **Files** as one current release from the sibling setup skill. Always include app.css, app.js and kit-assets.js
   together, adding today-people.js only when named. For `page-at-<V>` (legacy file IDs imply the version before
@@ -50,11 +54,12 @@ starting version and any pending ones, excluding `setup.skipped`. For `skipped`,
 **Review ends here.** Give up to three short groups in everyday language. Lead with the recommendation,
 separate independent improvements from decisions and say what remains unknown. No technical IDs unless asked.
 For an ordinary update with nothing to offer, mention unverified files or skips as applicable, run Step 8
-and stop. For `skipped` with nothing to offer, stop.
+and stop. If a linked task still has the old hub block, snapshot as in Step 4 and finish verification
+and cleanup in Step 7 first. For `skipped` with nothing to offer, stop.
 
 ## 3. Choose once
 
-Summarize the page by version, automation improvements by ID and required record additions together.
+Summarize the page by version, automation, move and guide improvements by ID and required record additions together.
 Use `AskUserQuestion` when available. Offer **Pick changes** and **Not now** (stop without writes).
 - Without replacement offer **Take all**. Keep an unsupported single-file page as a skipped bundle.
 - With replacement lead with **Keep my page, take other improvements** when applicable. Offer **Take all
@@ -62,22 +67,22 @@ Use `AskUserQuestion` when available. Offer **Pick changes** and **Not now** (st
   restore. A labeled replacement choice is enough. If picking changes or replying “take all” leaves
   replacement unclear, ask before replacing. Never infer consent from silence.
 
-Follow **Needs** transitively. Earlier unskipped entries are satisfied. Include required record additions.
-Ask before adding an unchosen automation dependency. Skipping a prerequisite skips its dependents too.
-If nothing remains, ask whether to remember the skips in both Settings blocks or leave everything untouched.
+Follow **Needs** transitively. Earlier unskipped entries are satisfied except an unverified move. Include required record additions.
+Ask before adding an unchosen dependency. Skipping a prerequisite skips its dependents too.
+If nothing remains, ask whether to remember the skips in the task or leave everything untouched.
 Keep entry-specific questions for Step 5.
 
 ## 4. Keep originals
 
-Before any write, snapshot hub Settings and the full scheduled task including configuration and all instruction
-fields. If needed, ask for the original instructions. Fetch schemas for affected record changes. For automation
-or record changes, capture the latest coverage line and each to-do's Links line count. Keep originals through
+Before any write, snapshot any legacy hub block, the seven pages and the full scheduled task including configuration and all instruction
+fields. If needed, ask for the original instructions. Fetch schemas for affected record changes. For changes beyond app files, capture the latest coverage line and each to-do's Links line count. Keep originals through
 verification. Recheck the target before publishing. Without a publishing tool mark a required replacement failed,
 never skipped by choice.
 
 ## 5. Merge in memory
 
-Use one working copy in entry order. Apply [the scripted merge rules](merge.md) for each automation entry.
+Apply [the scripted merge rules](merge.md) in order across **all** selected versions in private files.
+Include the move and guide entries. Never save an intermediate task, even on a copy several versions behind.
 Match record additions against the saved schemas. Mark only missing fields or options to add. Stop on incompatible
 types. Never overwrite an owner's existing property or data. Keep the page decision from Step 3.
 
@@ -91,27 +96,28 @@ Ask any required question separately before saving, even after “take all”. W
    Verify each addition by returned schema or fresh read. On failure omit dependents transitively and redo
    the merge from the original without them. Report what failed.
 2. **Page.** For a taken page follow [publish and verify](page.md), including **Then** when already current.
-3. **Settings.** Set `setup.template_version` to the latest version. For a failed addition or publication use the
-   lower of the starting version and the version before the oldest failure. Failed changes and their blocked
-   dependents stay pending. Match [the template](../setup/references/automation-work-template.md) for missing
-   `task_id` and `skipped` lines including comments. Save the verified ID and apply taken settings groups once.
-   Deduplicate skipped automation and record IDs, removing taken ones. Replace skipped page file IDs with
-   one `page-at-<V>` using the previous page version or starting version. Remove that marker and legacy
-   page skips when taken. Reconcile both blocks by script before saving. When the task reads live hub preferences,
-   use the merged task for `notion`, `setup`, `person.timezone` and missing or unreadable hub values. Keep other
-   hub preferences. For older tasks ask about conflicting edits if the intended value is unclear.
-   Save the agreed Settings to the hub.
-4. **Task.** If instructions differ, replace only those fields in the saved full configuration (`job_config`).
-   Preserve model, schedule and connections. Independently reread and compare exact text by script, including
-   line endings. Repair and reread differences. Always send the complete text with the task tool first,
-   whatever its length: only the tool's own refusal means it is too large. If the tool is unavailable or refuses it, restore the hub Settings,
-   use [manual handover](../setup/references/manual-task.md) for the existing task, and save the merged Settings
-   on the hub only after confirmed paste. Verify both copies before continuing.
+   With an approved move, publish only after point 5 verifies the task, so Settings never edits pages the task does not read.
+3. **Version and skips.** In the working task set `setup.template_version` to the latest version, or on
+   failure the lower of the starting version and the version before the oldest failure. Leave failed entries
+   and their dependents pending. Set the verified task ID. Deduplicate skipped IDs, removing taken ones.
+   Replace skipped page file IDs with `page-at-<V>` using the previous page version or starting version.
+   Remove this marker and legacy page skips when taken.
+4. **Settings and guides.** Only for a linked copy or an approved move, follow [the child page procedure](../setup/references/instructions-page.md).
+   Write only approved changes and verify all seven. On a move use **Link a new or moved task** there.
+   Keep the legacy hub block untouched. If the move was declined on an older copy, leave its layout
+   intact and save no change requiring the new layout.
+5. **Task last.** Recheck the task and legacy block for concurrent edits. Follow [Every task save](../setup/references/instructions-page.md#every-task-save).
+   If changed, save the final text **once** by ID, replacing only instructions in the original `job_config`.
+   Preserve model, connections and schedule. Independently reread and compare exact text by script including
+   line endings. On refusal or missing tool, use [manual handover](../setup/references/manual-task.md) only
+   within the size limit. Until verified, leave the original hub block and staged pages in place. Never
+   report success on a refusal or uncertain save. For an unmoved copy only, reconcile its legacy hub block
+   after a verified save.
 
 ## 7. Prove the update
 
-After writing automation or record changes, start one task run using the tool or Run now (also works while
-disabled). Wait for a new Automation run in Events after the start. Allow 5–20 minutes. A finished session
+After a task, guide or record change or a resumed move, start one task run using the tool or Run now
+(also works while disabled). Wait for a new Automation run in Events after the start. Allow 5–20 minutes. A finished session
 without that row failed. Require all four checks.
 
 - Full coverage of every enabled source ending in `0 source errors`.
@@ -119,16 +125,22 @@ without that row failed. Require all four checks.
 - No missing or reduced Links counts from Step 4.
 - Nothing sent. Verify the report and, where readable, the log for Notion-only writes.
 
-On failure restore the original task instructions and hub Settings and read both back. Report the reason
-and any unverified restoration. Already added fields, record writes and published files remain. Stop before
-Step 8. If an earlier run had the same error, explain that evidence without calling this run successful.
+After a successful move remove **only** the old Settings block from the hub by exact match. Verify the
+seven children, databases and all other content remain. Stop on concurrent edits. On interruption with a
+linked task verify the pages and proof before finishing cleanup, never move again.
+
+On proof failure restore changed originals only if still safe and unchanged since writing. Apply **Every task save**
+even on rollback. If the old task exceeds the limit, leave the verified links intact and offer
+repair or a pause. Verify restorations independently. Keep the original hub block and the seven pages on
+a failed move, and tell the owner that changes in the page's Settings count only once `/fetch:update` finishes. Report the reason, any earlier occurrence and any unverified restoration. Already added fields,
+record writes and published files remain. Stop before Step 8.
 
 For a taken page ask the owner to check their to-dos and edits in a fresh Claude session. Summarize what was
 taken, kept or skipped and any failed part. Mention `/fetch:update skipped` for remembered choices.
 
 ## 8. Review areas and types
 
-After a successful update or an ordinary up-to-date check, follow [area review](areas.md) silently.
+Only with verified child pages, after a successful update or an ordinary up-to-date check, follow [area review](areas.md) silently.
 Only speak if a change needs the owner's decision.
 
 ## How to use

@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { now, setNow } from '../app/days.mjs';
 import { fixtures } from '../host/fixtures.mjs';
+import * as edit from '../app/changes.mjs';
 import { STATUS, actionQuery, addTodo, clearWake, keyQuery, forTests, inputOf, iso, list, lostLink, mendLinks, pageId, queries, rowQuery, textOf, toPage, toWrites } from '../app/record/shape.mjs';
 
 const { linksOf, midnight, oneMark, relatedOf, runOf, shippedOf, todoOf } = forTests;
@@ -308,6 +309,40 @@ test('1. ticked done, set to a state, not mine: Status, Done at, the lock, and o
   assert.equal(props(change('Tidy the icon set', (x) => { x.state = 'flight'; }).ops)[0].Status, 'In flight');
   const gone = props(change('Tidy the icon set', (x) => { x.gone = true; }).ops)[0];
   assert.equal(gone.Status, STATUS.gone); assert.ok(gone['date:Done at:start']);
+});
+
+test('a rename writes the title and locks nothing; one the person typed and deleted is Not mine, and its event says so', () => {
+  const { ops } = change('Tidy the icon set', (x) => { edit.rename(x, 'Tidy the icons'); }), [p] = props(ops);
+  assert.equal(p.Title, 'Tidy the icons'); assert.ok(!('Person-locked fields' in p) && !('Status' in p)); assert.equal(event(ops).What, 'Renamed');
+  const off = change('Tidy the icon set', (x) => { edit.remove(x); }).ops;
+  assert.equal(props(off)[0].Status, STATUS.gone); assert.equal(event(off).What, 'Deleted on the page');
+  const back = change('Tidy the icon set', (x) => { edit.remove(x); edit.putBack(x); });
+  assert.deepEqual(back.ops, [], 'deleted and put back before it was saved: nothing to write');
+});
+
+test('a shortfall is a source; a semicolon inside its cause starts no other', () => {
+  const run = (what) => forTests.runOf([{ What: what, 'date:When:start': '2026-12-04T07:55:00.000Z', 'date:When:is_datetime': 1 }]).missed;
+  assert.deepEqual(run('+0 new, 1 source errors · read: slack 15/15 channels; errors: slack mention searches (nothing back for today; window covered by channel reads)'), ['Slack']);
+  assert.deepEqual(run('+0 new, 2 source errors · read: slack 9/15 channels; errors: slack 6 channels (channel_not_found); calendar (timeout)'), ['Slack', 'Calendar']);
+});
+
+test('two colleagues with one first name: each keeps their own face and name', () => {
+  const r = clone(raw), t = r.todos.find((x) => x.Title === 'Tidy the icon set'), other = ['Lea', 'Lind'].join(' '); t.People = JSON.stringify(['Lea Okafor', other, 'Lea', 'Théo Lind']);
+  const P = toPage(r, { person: PERSON, directory: { Lea: { name: 'Lea Okafor', img: 'data:,lea' }, Teddy: { name: 'Theo Lind', img: 'data:,theo' } } });
+  assert.deepEqual(P.items.find((x) => x.title === 'Tidy the icon set').people, ['Lea', other, 'Teddy']);
+  assert.ok(P.people.Lea && P.people.Teddy && !P.people[other]);
+});
+
+test('two colleagues with one first name and no directory: each is named in full; alone, by the first name', () => {
+  const r = clone(raw), t = r.todos.find((x) => x.Title === 'Tidy the icon set'), other = ['Lea', 'Lind'].join(' '); t.People = JSON.stringify(['Lea Okafor', other, 'Juno Brandt']);
+  assert.deepEqual(toPage(r, { person: PERSON, directory: {} }).items.find((x) => x.title === 'Tidy the icon set').people, ['Lea Okafor', other, 'Juno']);
+});
+
+test('a colleague with the owner’s first name is not the owner: their work shows, and the owner never gets their face', () => {
+  const r = clone(raw), t = r.todos.find((x) => x.Title === 'Tidy the icon set'), other = [PERSON.split(' ')[0], 'Lind'].join(' '), key = PERSON.split(' ')[0]; t.People = JSON.stringify([other, PERSON]);
+  const P = toPage(r, { person: PERSON, directory: { [key]: { name: other, img: 'data:,other' } } });
+  assert.deepEqual(P.items.find((x) => x.title === 'Tidy the icon set').people, [key]);
+  assert.equal(P.people[key].name, other); assert.equal(P.me, PERSON);
 });
 
 test('undo writes the old values back', () => {

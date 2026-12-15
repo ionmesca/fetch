@@ -1,6 +1,8 @@
 # Manual scheduled task
 
-Explain what blocked the save. If the editor also rejects the full text, stop and report the limit.
+Apply [Every task save](./instructions-page.md#every-task-save). Verify Settings and the guides for a linked task.
+Never offer an intermediate version or a task above 60,000 bytes. Keep any existing task and legacy hub
+block intact until the final task is confirmed. Explain what blocked the save. If the editor also rejects the full text, stop and report the limit.
 Never truncate the task. Give the owner the complete instructions in one four-backtick block. Preserve
 the inner Settings fence, custom rules and final lines. For a new task check it ends with Step 7's
 **Done when** paragraph.
@@ -12,5 +14,5 @@ the inner Settings fence, custom rules and final lines. For a new task check it 
   Leave the schedule, model and connections alone unless the owner requested changes. Specify any such edits.
 
 Ask for confirmation and the displayed times. Verify the saved task and its connections where possible.
-For setup, record the task ID when available and save the matching Settings on the hub. Return to the
+For setup, record the ID in the task when available, repeating the size check. Return to the
 calling step. Report anything that could not be verified.

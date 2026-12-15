@@ -29,7 +29,8 @@ app/                               page source
   changes.mjs                      pure owner mutations and read merging
   groups.mjs                       pure Work grouping, sorting and list-control normalisation
   text.mjs                         pure trail formatting and prep brief parsing
-  record/                          Notion host client (index.mjs), schema/SQL (shape.mjs), drafts (send.mjs), calendar (calendar.mjs)
+  settings.mjs, settings-view.mjs  the Settings catalogue (pure) and its dialog
+  record/                          Notion host client (index.mjs), schema/SQL (shape.mjs), drafts (send.mjs), calendar (calendar.mjs), Settings page lines (settings-page.mjs)
 pup/                               hand-drawn pup sheets (marks.html, scenes.html), stickers/, extractor (pup.mjs), generated scene-defs.gen.mjs
 host/                              artifact runtime stand-in (stand-in.mjs, stand-in-entry.mjs, invented fixtures.mjs, optional ?teams in teams.mjs)
 brand/                             brand seam (index.mjs selector, open/ adapter)
@@ -49,7 +50,7 @@ private/, dist/, shots/            git-ignored personal settings, build outputs 
 The page asks Claude's artifact runtime only for `host.use(name)` covering `mcp` (Notion and any approved Slack, Gmail or Calendar tools), `db` (per-viewer artifact storage) and `user`. Only `app/record/` touches the host.
 
 - **Claude's runtime.** `app/entry.mjs` passes `window.claude`.
-- **The stand-in.** `host/stand-in.mjs` executes `shape.mjs` SQL queries against invented rows in `host/fixtures.mjs`, applies writes, stores private state in memory and exposes fault hooks (`window.__notionFail`, `__notionDelay`, `__notionLag`, `__notionPropLag`, `__notionMarkdown`). It simulates measured Notion SQL lag (15 to 20 seconds for property edits, about 1 minute for new rows, immediate fetch by ID). `host/stand-in-entry.mjs` mounts it in the browser, and `test/harness.mjs` runs it in Node on a manual clock. Appending `?teams` loads five made-up teams from `host/teams.mjs` (`?teams=record` rows only, `?teams=brought` team definitions only).
+- **The stand-in.** `host/stand-in.mjs` executes `shape.mjs` SQL queries against invented rows in `host/fixtures.mjs`, applies writes, keeps the hub and its pages (`?no-settings`: a hub with no Settings page), stores private state in memory and exposes fault hooks (`window.__notionFail`, `__notionDelay`, `__notionLag`, `__notionPropLag`, `__notionMarkdown`). It simulates measured Notion SQL lag (15 to 20 seconds for property edits, about 1 minute for new rows, immediate fetch by ID). `host/stand-in-entry.mjs` mounts it in the browser, and `test/harness.mjs` runs it in Node on a manual clock. Appending `?teams` loads five made-up teams from `host/teams.mjs` (`?teams=record` rows only, `?teams=brought` team definitions only).
 
 All browser and save checks run over the stand-in, so no check requires an account.
 
@@ -85,6 +86,7 @@ The colleague directory is a build parameter (`{ directory }` passed to `openRec
 | Adding a to-do | [capture.mjs](../app/capture.mjs), [days.mjs](../app/days.mjs) | Parse dates and titles against a clock the tests can set. |
 | Work | [changes.mjs](../app/changes.mjs), [groups.mjs](../app/groups.mjs) | To-do state transitions, merging fresh reads, sort order and saved list preferences. |
 | Activity and drafts | [text.mjs](../app/text.mjs), [fetched.mjs](../app/fetched.mjs) | Parse activity and prep text. Classify New, With news and Done for you since the last look. |
+| Settings | [settings.mjs](../app/settings.mjs), [settings-view.mjs](../app/settings-view.mjs), [record/settings-page.mjs](../app/record/settings-page.mjs) | The catalogue of settings, the dialog, and the Settings page's yaml lines ([the Settings page](#the-settings-page)). |
 | Track progress | [progress.mjs](../app/progress.mjs), [signals.mjs](../app/signals.mjs) | Build chart data, parse evidence, score progress and size the shelf. |
 | Artwork | [sets.mjs](../app/sets.mjs), [pup.mjs](../pup/pup.mjs), [play.mjs](../app/play.mjs) | Choose folders, team cuts and doodles. Extract pup artwork and run the Catch interaction. |
 | Screen behaviour | [main.js](../app/main.js) | `startPage` renders all views and handles walks, keys, clicks and Undo. |
@@ -142,6 +144,17 @@ Marking a draft used and **Save draft** (`deliver`) use the same `checking` guar
 
 Notion has no conditional write primitive, so a narrow race window remains between read and write.
 
+### The Settings page
+
+The owner's choices live on a private child page of the hub, titled exactly `Settings`, as one `yaml` block of one-line JSON values ([settings-page.mjs](../app/record/settings-page.mjs) reads the block and picks the line a change replaces). `openRecord` finds it in the hub the config names (`hubPageUrl`): only the hub's own child counts, never a page found elsewhere. Its ID is remembered in the private state (`settingsPage`) so the next visit fetches it beside the hub, and is used only once the hub lists it. The page reads it after the record's first read (so it never holds the first paint back) and again on every read the owner or the clock starts. No Settings page (a copy that has not moved) is state `none`: nothing is written.
+
+A change is one line, saved through the same queue, calls and fetch as a to-do:
+
+- **Decided from a fresh fetch by ID.** The line Notion holds must be one the page knows: the line the screen showed when the owner changed it (for typed words, when the typing began: a read may bring a newer line meanwhile, and the field then keeps the words and says so), or one this page wrote or tried there since. The change is bound to the page it was made for: a fetch of the hub beside it must still list that page as its Settings child, else nothing is written, on **Retry** too, and the page reads Settings again. Any other is someone else's newer line. It is shown, said, and never written over, on **Retry** too.
+- **The smallest safe edit.** `notion-update-page` with `update_content`, the old line and the new one each between their line breaks. It can change only that line, and changes nothing once Notion no longer holds the old one. Other lines, unknown keys and the owner's own words stay as they are. A key the block lacks goes before its first line. A line written twice, or split across Notion's blocks (code text it holds as several blocks in a row), is not written.
+- **Saved only when held.** A fetch after the write must hold the line, and the field says Saved only for the words it sent (the same line asked again while it is saved waits for that save). A refused write is read back at once and an unanswered one after `SETTLE` (it may land late). Held is saved, otherwise not finished, with Retry, which decides again from a fresh fetch. A newer change of the same line waits for the one before it, outside the queue so that one's check can run, and takes the place of one shown as not finished. Undo is a new change.
+- **Areas.** An area is one `  - {…}` entry line, found by the line the page knows, else by its name. A rename writes `"was"` with the old name, and the page drops `was` (a quiet write that says nothing) once no to-do row of a whole read holds the old name (a to-do under another and one closed weeks ago count, not only what is listed), since the run never writes to the Settings page.
+
 ## The page bundle
 
 `build/page.mjs` packs the app and kit via `vendor/kit/lib/pack.mjs`, then splits the artifact fragment into a small `index.html` (markup and owner config block) plus four sibling files (`app.css`, `app.js`, `kit-assets.js` and `today-people.js`). Because the Artifact publish tool requires an agent to read files it publishes and the full single-file bundle is too large for a chat read, splitting keeps `index.html` small enough to inspect whole while the four asset files publish by path under hash verification.
@@ -179,7 +192,8 @@ Internal repo names (such as `fetch:adopted`) and the vendored kit's `--ls-` CSS
 | State | Location | Who can read it |
 | --- | --- | --- |
 | To-dos, drafts, sessions, events, meetings, roll-ups | Owner's Notion record | Owner and anyone with Notion access |
-| Open item, theme, folds, divider, Progress range, `winSeen`, sidebar pin, ball timestamp | Artifact database under viewer ID | That viewer |
+| The owner's choices (Settings page) | A child page of the owner's hub in Notion | Owner and anyone with Notion access |
+| Open item, theme, folds, divider, Progress range, `winSeen`, sidebar pin, ball timestamp, the Settings page's ID | Artifact database under viewer ID | That viewer |
 | Theme/layout cache and last-read day | Browser `localStorage` | That device |
 | Last visit's list answers | Requested from the host’s connector cache | Retention and isolation depend on the host |
 | Live view state and pending saves | Tab memory | That tab |

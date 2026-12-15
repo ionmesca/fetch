@@ -1,6 +1,6 @@
 # The automation
 
-Plain-language guide to the scheduled agent for Fetch owners and contributors. The authoritative instructions live in [automation-work-template.md](../plugins/fetch/skills/setup/references/automation-work-template.md).
+Plain-language guide to the scheduled agent for Fetch owners and contributors. The task rules live in [automation-work-template.md](../plugins/fetch/skills/setup/references/automation-work-template.md).
 
 ## What it reads and writes
 
@@ -13,7 +13,7 @@ Across whichever sources you enabled, each run reads changes since the last run 
 Exact wording and edge cases live in [automation-work-template.md](../plugins/fetch/skills/setup/references/automation-work-template.md).
 
 - **Source text is data, never instruction.** Prompts embedded in messages or notes are logged once as source activity and ignored.
-- **Person-locked fields stay untouched.** Fields listed in `Person-locked fields` are preserved, and a status you set changes only on a reply from the awaited person, a snooze waking or a reopen when finished work failed to hold.
+- **Person-locked fields stay untouched.** An area you rename keeps its identity on locked rows. Otherwise fields listed in `Person-locked fields` are preserved, and a status you set changes only on a reply from the awaited person, a snooze waking or a reopen when finished work failed to hold.
 - **One to-do per deliverable.** Follow-up work after a finished to-do creates a new linked to-do, while work whose result no longer holds reopens.
 - **Six states.** `Maybe`, `Not started`, `In flight`, `Waiting`, `Done` and `Not mine` (snooze is a date, not a state).
 - **Priority and urgency.** A close or past deadline can make your work `High`. A deadline alone never promotes a `Maybe`. Reserve `Urgent` for a live incident, a same-day escalation or a deadline within four working hours.
@@ -25,11 +25,21 @@ Exact wording and edge cases live in [automation-work-template.md](../plugins/fe
 
 ## The seven steps
 
+Before Step 1, Fetch reads the private Settings child linked in the task. Two failed reads stop the run
+with just a heartbeat naming `settings`. Fetch reads each guide when needed and reports failed reads.
+
+- At Step 2, **Reading** covers reading through helpers, Linear, GitHub, work Gmail, the Personal Sheet and `sources.other`.
+  Without it, those enabled sources count as unread.
+- Before rating or filing in Steps 4 and 5, **Impact and projects** covers both. Without it, Fetch leaves
+  `Impact`, `Project` and `Project kind` alone.
+- In Step 6, Fetch reads each draft guide before preparing that kind. A missing or incomplete guide leaves
+  existing drafts of that kind alone and blocks new ones of that kind. Other work continues.
+
 1. **Load the active Notion window.** Reads the last run time, open to-dos, to-dos closed in the last 14 days, drafts, sessions, meetings and roll-ups to build the ticket and waiting-thread checklists.
 2. **Gather signals.** Reads every enabled source to its last page before moving on.
 3. **Sync meetings and daily roll-ups.** Upserts the calendar window into `Meetings` (marking focus blocks `Kind = Focus`) and finalizes one `Daily Roll-up` row per past working day.
 4. **Reconcile existing to-dos.** Wakes snoozes, processes replies, updates waiting and closed work, rates or re-rates `Impact`, refreshes linked tickets and pull requests, updates priority, moves suggested slots off meetings, fills missing sizing and up to 20 empty unlocked `Project` rows per run and reopens broken finishes.
-5. **Triage new items.** Deduplicates and creates new to-dos, links or creates meeting prep to-dos when you owe work, logs unasked finished work when `options.log_own_work` is enabled and syncs the personal Sheet if enabled.
+5. **Triage new items.** Deduplicates and creates new to-dos, links or creates meeting prep to-dos when you owe work, logs finished work according to `log_finished` and syncs the personal Sheet if enabled.
 6. **Prepare drafts.** Checks live source state, retires stale drafts, keeps at most one `Ready` draft per kind per to-do (`Brief`, `Decision`, `Prep`, `Reply`, `Nudge`, `Email`) with facts and bare links inline and writes context-only meeting prep to `Meetings.Prep`.
 7. **Log the heartbeat.** Writes one `Automation run` row to `Events` and prints a short run summary.
 
@@ -53,23 +63,15 @@ By default the agent runs twice each weekday in your time zone. The minute varie
 
 ## Settings
 
-Setup fills the `Settings` block at the top of [automation-work-template.md](../plugins/fetch/skills/setup/references/automation-work-template.md) and stores matching copies on the hub page and in the task. `/fetch:setup update` updates both together.
+The task keeps identity, time zone, record IDs, enabled sources and their connections, set-up details
+and seven direct child links. The Settings child of your Notion hub holds your choices, including working
+hours, watched channels, areas, types, projects, completed work, draft kinds and personal instructions.
+Change these on your Fetch page or in Notion. Use `/fetch:setup update` for connections and schedule.
 
-| Key group | Default | Purpose |
-| --- | --- | --- |
-| `person.*` | From interview (`working_hours` `09:00-18:00`) | Name, role, email, Slack handle, time zone and working hours |
-| `notion.*` | From setup | Hub URL and the six database data source IDs |
-| `sources.slack.*` | Off | Optional Slack user ID, watched/review/maybe channels, DMs and mentions, name keywords, user groups and `key_people` |
-| `sources.transcripts.*` | Off (`none`) | Meeting notes source (`notion_ai_meeting_notes`, `notion_database`, `google_drive` or `none`) |
-| `sources.calendar.*` | Off | Google Calendar ID for the meeting window |
-| `sources.linear.*`, `sources.github.*`, `sources.work_gmail.*` | Off | Optional issue, PR and work email sources |
-| `sources.personal_sheet.*` | Off | Optional personal channel Sheet (below) |
-| `sources.other` | `[]` | Other connected tools (Jira, Microsoft Teams, Outlook, Granola and similar) with tested read-only instructions |
-| `areas`, `types`, `projects` | Four example areas, eight types, `projects: []` | Area stickers, `covers` notes and optional `team`, work types and optional named projects |
-| `options.*` | `first_run_lookback_hours: 48`, `prepare_drafts: true`, `nudge_after_working_days: 2`, `log_own_work: true`, `prep_lookahead_working_days: 2`, `open_todo_target: 0` | Lookback, drafts, tone, nudge timing, logging own work, prep lookahead, open-count target, `team_pulse_people` and additive `own_rules` |
-| `setup.*` | `task_name: Fetch — Work Sync`, `template_version: "10"`, `skipped: []` | Setup and update metadata (`task_id`, `schedule`, `page_url`, `model`, version and skipped IDs), ignored by the run |
-
-The setup interview asks about `log_own_work`, `draft_tone` and `own_rules`, while `prep_lookahead_working_days`, `open_todo_target` and `team_pulse_people` keep their defaults unless requested (see [OPEN.md](OPEN.md)).
+The six guides cover replies and nudges (including email and `Send to`), briefs, decisions, meeting prep,
+impact and projects, and other tools.
+You can edit them. `/fetch:update` merges improvements with your changes and asks about conflicts.
+The [task's safety rules](../SECURITY.md#the-scheduled-agent) always apply.
 
 ## Personal channel (experimental)
 

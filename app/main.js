@@ -7,7 +7,7 @@
 // behind. app/start.mjs hands it over.
 import { duration, easing, focusSoon, icon, logo, logoLabel } from '../vendor/kit/lib/page.mjs';
 import { toast as kitToast } from '../vendor/kit/components/toast/behaviour.js';
-import { DAY_END, DAY_START, addDays, busyMinutes, dayLong, dayShort, daysApart, earlierPages, fit, hm, isWorkday, keyOf as dayKey, nextWorkday, parseSnooze, span, whenText, workdayFrom } from './days.mjs';
+import { DAY_END, DAY_START, setHours, addDays, busyMinutes, dayLong, dayShort, daysApart, earlierPages, fit, hm, isWorkday, keyOf as dayKey, nextWorkday, parseSnooze, span, whenText, workdayFrom } from './days.mjs';
 import { FOCUS, IMPACT, LEVELS, shelfFit, waited } from './signals.mjs';
 import { RANGES, STATES, bundled, closedIn, marksOf, progressOf, rangeOf, startOf, unitFor } from './progress.mjs';
 import { palette, DOODLES, MOTIF_NAMES, OWN, OWN_PICTURES, OWN_TEAMS, PLAIN, THEMES, doodle, doodleAt, doodlePaper, folderSet, hash, teamKey } from './sets.mjs';
@@ -19,6 +19,7 @@ import { parseCapture, saidOf, todayIn } from './capture.mjs';
 import { GROUPS, LISTS, NAME, PRI, RS, byDay as dayOrder, dayOf as dayOfTodo, focusKey, groupId, groupsOf, inWalk, listControls, live, oldFolds, onToday as isOnToday, overdue, partOf, readyOf, scopeOf, stateOf } from './groups.mjs';
 import { PUP_ICON, MARK_DEFS, SCENE_DEFS } from '../pup/scene-defs.gen.mjs';
 import { VIA, subjectOf } from './record/send.mjs';
+import { settingsDialog } from './settings-view.mjs';
 /** The kit's toast, with Dismiss on every error: an error stays until it is answered, so the person can always put it away. */
 const toast = (message, options = {}) => kitToast(message, options.tone === 'error' && !options.cancel ? { ...options, cancel: { label: 'Dismiss' } } : options);
 
@@ -26,7 +27,7 @@ const toast = (message, options = {}) => kitToast(message, options.tone === 'err
  * (sets.mjs, folderSet: this build's unless the caller brings others, as the stand-in does its made-up ones); with
  * none the page has no Team grouping and every folder is as it was. (The body is not indented: it holds template
  * literals that span lines, whose text indenting would change.) */
-export function startPage(SRC, { teams = OWN_TEAMS } = {}) {
+export function startPage(SRC, { teams = OWN_TEAMS, config = {} } = {}) {
 // This page's folders: the build's pictures, and the teams it was started with.
 const { folderOf, folder, jacket, pairOf, cutOf, teams: TEAMS } = folderSet(OWN_PICTURES, teams);
 // The phone uses the medium weight only once rows arrive. Decode remaining embedded faces after first paint.
@@ -151,16 +152,18 @@ const startable = (t) => t.start.sheet === 'brief' && !!t.start.copy && t.start.
 const quick = (t) => ['message', 'decision'].includes(t.start.kind) || (t.est && t.est <= 20);
 const lenOf = (t) => (t.start.kind === 'message' ? 30 : Math.max(30, Math.min(t.est || 45, 120)));
 let peopleCacheDB = null, peopleMatchers = [];
-/** The person a meeting is with, when its title says it is a one-to-one with someone the to-dos name. */
+/** The person a meeting is with, when its title says it is a one-to-one. Its guest list decides whom: the one guest, and
+ * nobody when it has several. With no guest list, the one person the to-dos name whom the title names too. */
 function personOf(m) {
   if (!/<>|1[:/]1|\//.test(m.title)) return null;
+  const guests = m.cal?.people || []; if (guests.length) return guests.length === 1 ? guests[0] : null;
   if (peopleCacheDB !== DB) {
     peopleCacheDB = DB;
     peopleMatchers = [...new Set(DB.items.filter((t) => !t.ended).flatMap((t) => t.people))]
       .map((n) => [n, new RegExp(`(?<![\\p{L}\\p{N}])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u')]);
   }
-  for (const [n, re] of peopleMatchers) if (re.test(m.title)) return n;
-  return null;
+  const named = peopleMatchers.filter(([, re]) => re.test(m.title));
+  return named.length === 1 ? named[0][0] : null;
 }
 const withPerson = (p) => DB.items.filter((t) => live(t) && t.people.includes(p));
 
@@ -169,11 +172,13 @@ const withPerson = (p) => DB.items.filter((t) => live(t) && t.people.includes(p)
 const dayOf = (t) => dayOfTodo(asPicked(t), D.today);
 /** Suggested slots, id → { day, s, e }: on each day, what is on it and has no time of the person's own goes into the gaps,
  * messages first; today from now on, any other day from its start. */
-let SUG = {}, planDB = null, planNow = null, planDays = null;
+let SUG = {}, planDB = null, planNow = null, planDays = null, planHours = null;
 const handAt = (t) => { const i = HAND.indexOf(t.id); return i < 0 ? HAND.length : i; };
 function plan() {
-  if (planDB === DB && planNow === S.now && planDays === DAYS) return;
-  planDB = DB; planNow = S.now; planDays = DAYS;
+  const hours = `${DAY_START}-${DAY_END}-${H1}`;
+  if (planDB === DB && planNow === S.now && planDays === DAYS && planHours === hours) return;
+  planDB = DB; planNow = S.now; planDays = DAYS; planHours = hours;
+  const from = Math.max(DAY_START, H0 * 60), end = Math.min(DAY_END, H1 * 60); // never outside the hours the grid shows
   SUG = {};
   const setByDay = new Map(), todoByDay = new Map();
   for (const t of DB.items) {
@@ -196,7 +201,7 @@ function plan() {
     // the person's own order of today first (HAND): the suggested times follow it; then what a message asks for
     const todo = (todoByDay.get(d.key) || []).sort((x, y) => handAt(x) - handAt(y) || (x.start.kind === 'message' ? 0 : 1) - (y.start.kind === 'message' ? 0 : 1));
     if (!todo.length) continue;
-    const got = fit(todo.map((t) => ({ id: t.id, len: lenOf(t) })), [...d.meetings, ...set], d.key === D.today ? Math.max(S.now + 5, DAY_START) : DAY_START);
+    const got = fit(todo.map((t) => ({ id: t.id, len: lenOf(t) })), [...d.meetings, ...set], d.key === D.today ? Math.max(S.now + 5, from) : from, end);
     for (const [id, sl] of Object.entries(got)) SUG[id] = { day: d.key, ...sl };
   }
 }
@@ -524,8 +529,8 @@ function snooze(t, round = false) {
 }
 /** A menu item's sign: every item of a menu starts with one, in a column of its own. */
 const mi = (sign) => `<span class="mi" aria-hidden="true">${sign}</span>`;
-/** A to-do's menu, behind its state: the other states, Not mine, and the to-do in Notion. */
-const menu = (t, trigger) => `<ui-menu data-for="${esc(t.id)}"><ui-menu-trigger>${trigger}</ui-menu-trigger><ui-menu-content class="k-menu" hidden>${['todo', 'flight', 'waiting'].filter((s) => s !== stateOf(t)).map((s) => `<ui-menu-item value="state:${s}">${mi(mark(s))}Set to ${NAME[s].toLowerCase()}</ui-menu-item>`).join('')}<ui-menu-item value="done">${mi(mark('done'))}Mark done</ui-menu-item>${S.phone ? '' : `<ui-menu-item value="gone">${mi(icon('user-xmark'))}Not mine</ui-menu-item>`}${t.notion && !S.phone ? `<ui-menu-item value="notion">${mi(tool('notion') || icon('arrow-up-right'))}Open in Notion</ui-menu-item>` : ''}</ui-menu-content></ui-menu>`;
+/** A to-do's menu, behind its state: the other states and Not mine. What is not a state is under More, at the foot. */
+const menu = (t, trigger) => `<ui-menu data-for="${esc(t.id)}"><ui-menu-trigger>${trigger}</ui-menu-trigger><ui-menu-content class="k-menu" hidden>${['todo', 'flight', 'waiting'].filter((s) => s !== stateOf(t)).map((s) => `<ui-menu-item value="state:${s}">${mi(mark(s))}Set to ${NAME[s].toLowerCase()}</ui-menu-item>`).join('')}<ui-menu-item value="done">${mi(mark('done'))}Mark done</ui-menu-item>${S.phone ? '' : `<ui-menu-item value="gone">${mi(icon('user-xmark'))}Not mine</ui-menu-item>`}</ui-menu-content></ui-menu>`;
 
 /* What a to-do's main button does: open its session, send its message, answer "is this yours", start its brief, copy
    its sheet, say they replied, or mark it done; a closed one, put back. */
@@ -547,7 +552,8 @@ function meta(t) {
   const bits = [t.area ? `<span>${areaMark(t.area)}${esc(t.area)}</span>` : '', t.type ? `<span>${typeIcon(t.type)}${esc(t.type)}</span>` : '', t.people.length ? `<span class="meta-who">${avatars(t)}${esc(t.people.map((p) => D.people[p]?.name || p).join(', '))}</span>` : '', t.pri === 'high' ? `<span>${priMark('high')}High</span>` : ''].filter(Boolean);
   const due = t.due ? `<span class="due"${overdue(t) && live(t) ? ' data-over' : ''}>${icon('flag')}${esc(t.due.text.replace(/^Was due/, 'Due'))}</span>` : '';
   const estimate = t.est ? `<span>${icon('clock')}${span(t.est)}</span>` : '';
-  const time = live(t) ? `<div class="meta plan">${estimate}${planned(t)}${todayToggle(t)}${due}${blockBtn(t)}</div>` : '';
+  const block = live(t) ? blockBtn(t) : '';
+  const time = live(t) ? `<div class="meta plan">${estimate}${planned(t)}${todayToggle(t)}${due}${block ? `<div class="meta-b">${block}</div>` : ''}</div>` : '';
   if (!live(t) && estimate) bits.push(estimate);
   return `${bits.length ? `<p class="meta">${bits.join('')}</p>` : ''}${time || (due && !t.done && !t.gone ? `<p class="meta">${due}</p>` : '')}`;
 }
@@ -555,7 +561,7 @@ function meta(t) {
 function cue(t) {
   const out = [];
   if (t.snz && !t.done && !t.gone) out.push(`<div class="cue">${icon('moon')}<p>Snoozed until <b>${esc(whenText(t.snz, D.today))}</b></p></div>`);
-  if ((t.n?.wake || t.woke) && live(t)) out.push(`<div class="cue" data-tone="info">${icon('sun-bright')}<p>Back: ${esc(t.n?.wake || t.woke)}</p></div>`);
+  if ((t.n?.wake || t.woke) && live(t)) out.push(`<div class="cue" data-tone="info">${icon('sun-bright')}<p>Back: ${briefLine(t.n?.wake || t.woke)}</p></div>`);
   if (t.state === 'waiting' && !t.done && !t.gone) {
     const k = t.waitingSince ? dayKey(t.waitingSince) : null, since = k ? ` since ${k === D.today ? 'today' : dayShort(k)}` : '';
     out.push(`<div class="cue" data-tone="waiting">${pic('waiting')}<p>Waiting${t.waitingOn ? ` on <b>${esc(t.waitingOn)}</b>` : ''}${since}.</p>${live(t) && leadKind(t) === 'replied' ? leadBtn('They replied', 'replied', t.id) : ''}</div>`);
@@ -566,7 +572,7 @@ function cue(t) {
  * picture, else their doodle; the person's own words with theirs, the automation's with the pup. */
 const speakerFace = (x) => (x.bot ? `<span class="ev-a">${pup('peek')}</span>` : face(x.mine ? D.me || 'You' : x.key || x.who || x.where));
 /** One thing said: who, where (the tool's mark, and the way there), when, and the words. */
-const said = (x) => `<li class="ev">${speakerFace(x)}<div class="ev-b"><p class="ev-h"><b>${esc(x.who || x.where)}</b>${x.url ? `<a class="ev-w" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="Open in ${esc(x.where)}">${toolOr(x.logo)}<span>${esc(x.where)}</span>${icon('arrow-up-right')}</a>` : `<span class="ev-w">${toolOr(x.logo)}<span>${esc(x.where)}</span></span>`}<span class="ev-t">${esc(x.when)}</span></p><p class="ev-x">${esc(x.text)}</p></div></li>`;
+const said = (x) => `<li class="ev">${speakerFace(x)}<div class="ev-b"><p class="ev-h"><b title="${esc(x.who || x.where)}">${esc(x.who || x.where)}</b>${x.url ? `<a class="ev-w" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="Open in ${esc(x.where)}">${toolOr(x.logo)}<span>${esc(x.where)}</span>${icon('arrow-up-right')}</a>` : `<span class="ev-w">${toolOr(x.logo)}<span>${esc(x.where)}</span></span>`}<span class="ev-t">${esc(x.when)}</span></p><p class="ev-x">${briefLine(x.text)}</p></div></li>`;
 /** Latest activity: the ask that started it and the latest word; Earlier activity opens the rest between them, in
  * the order it happened. */
 function activity(t) {
@@ -588,9 +594,9 @@ function addedLine(t) {
   const waits = live(t) && !(D.run?.at && new Date(D.run.at) > new Date(t.typed.at));
   return `<li class="ev">${face(D.me || 'You')}<div class="ev-b"><p class="ev-h"><b>You</b><span class="soft">added this</span><span class="ev-t">${esc(t.typed.when)}</span></p></div></li>${waits ? `<li class="ev"><span class="ev-a">${pup('pup')}</span><div class="ev-b"><p class="ev-h"><span class="soft">Fetch fills in the rest on its next run</span></p></div></li>` : ''}`;
 }
-/** Text the record holds, as paragraphs; a bare https URL in it is a link. A sheet's paragraph whose first line is a
+/** Text the record holds, as paragraphs; a bare https URL in it is a link, shortened as a sheet's is (briefLine). A sheet's paragraph whose first line is a
  * short heading (Goal, Agenda) shows it as one. */
-const linked = (s) => esc(s).replace(/https:\/\/[^\s<>"']+[^\s<>"'.,;:!?)]/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+const linked = (s) => briefLine(String(s ?? ''));
 const paras = (text, heads) => String(text || '').trim().split(/\n\s*\n/).map((p) => { const [h, ...rest] = p.split('\n'); return heads && rest.length && h.length <= 32 && !/[.?!:]$/.test(h) ? `<div class="part-p"><b>${esc(h)}</b><p>${rest.map(linked).join('<br>')}</p></div>` : `<p>${p.split('\n').map(linked).join('<br>')}</p>`; }).join('');
 /** What is ready, by its kind: a reply, a nudge, an email, a brief for an agent, a prep sheet, a decision sheet. One
  * card each: where it goes on top (a link to its source when there is one, which replaces an Open button), the words,
@@ -732,8 +738,9 @@ function result(t) {
   const head = t.gone ? 'Not mine' : t.origin === 'self-started' ? 'Done, on your own' : t.outcome ? 'What was done' : 'Marked done';
   return `<div class="prep"${t.gone ? '' : ' data-tone="success"'}><p class="prep-h">${pic(t.gone ? 'gone' : 'done')}<b>${head}</b>${when}</p>${t.outcome ? `<p>${linked(t.outcome)}</p>` : ''}</div>`;
 }
-/** Settled and still open, from the record: two short lines. */
-const settled = (t) => (t.decided || t.openQ ? `<dl class="pair">${t.decided ? `<div><dt>Decided</dt><dd>${esc(t.decided)}</dd></div>` : ''}${t.openQ ? `<div><dt>Still open</dt><dd>${esc(t.openQ)}</dd></div>` : ''}</dl>` : '');
+/** Settled and still open, from the record: each a semicolon list (notion-schema.md), a line per point. */
+const points = (s) => s.split('; ').map((x) => `<span>${esc(x)}</span>`).join('');
+const settled = (t) => (t.decided || t.openQ ? `<dl class="pair">${t.decided ? `<div><dt>Decided</dt><dd>${points(t.decided)}</dd></div>` : ''}${t.openQ ? `<div><dt>Still open</dt><dd>${points(t.openQ)}</dd></div>` : ''}</dl>` : '');
 /** The rest of where it stands: is this yours (a maybe), or its next step when nothing is ready. */
 function next(t) {
   const s = t.start;
@@ -786,16 +793,26 @@ function agentLink(t) {
 const canStart = (t) => live(t) && !(t.state === 'flight' && t.flightBy) && !(t.runs || []).some((r) => !['finished', 'failed'].includes(r.state)) && (t.start.sheet === 'brief' || !t.start.ask);
 /** Whether the bar at the foot offers it: a to-do with a brief starts from its brief's card. */
 const agentable = (t) => canStart(t) && t.start.sheet !== 'brief';
-/** The bar at a to-do's foot: Snooze (or Wake now), Start in agent, and Mark done at its end; on a maybe, Not mine and
+/** What More holds, the same on a computer and a phone: what is done with the to-do, then the to-do itself. Start in
+ * agent is here only where the bar has no room for it, and Not mine only where the state's menu leaves it out. One the
+ * owner typed in Quick action (`typed`) is theirs to delete: no source would bring it back. */
+function moreItems(t) {
+  const row = (value, sign, label) => `<ui-menu-item value="${value}">${mi(sign)}${label}</ui-menu-item>`;
+  return [S.phone && agentable(t) && row('agent', tool('claude'), 'Start in agent'), agentable(t) && row('prompt', icon('copy'), 'Copy prompt'), blockable(t) && row('block', icon('calendar'), 'Block this time'),
+    row('rename', icon('note-pencil'), 'Rename'), S.phone && !t.typed && !(t.start.ask && !t.snz) && row('gone', icon('user-xmark'), 'Not mine'), t.notion && row('notion', tool('notion') || icon('arrow-up-right'), 'Open in Notion'), t.typed && row('remove', icon('trash'), 'Delete')].filter(Boolean).join('');
+}
+const moreMenu = (t, trigger) => `<ui-menu data-for="${esc(t.id)}" class="act-more"><ui-menu-trigger>${trigger}</ui-menu-trigger><ui-menu-content class="k-menu" hidden>${moreItems(t)}</ui-menu-content></ui-menu>`;
+/** The bar at a to-do's foot: Snooze (or Wake now), Start in agent, More, and Mark done at its end; on a maybe, Not mine and
  * It's mine; on a closed one, Put back. */
 function foot(t) {
   const id = t.id;
   if (S.phone) return footPhone(t);
   if (t.done || t.gone) return `<div class="f-bar"><span class="grow"></span>${btn('Put back', 'revert', id, { variant: 'secondary', size: 's', ico: icon('arrow-left'), lead: true })}</div>`;
   const first = t.snz ? btn('Wake now', 'wake', id, { variant: 'ghost', size: 's', ico: icon('sun-bright') }) : snooze(t);
-  if (t.start.ask && !t.snz) return `<div class="f-bar">${first}${btn('Not mine', 'gone', id, { variant: 'ghost', size: 's', ico: icon('user-xmark') })}<span class="grow"></span>${btn('It’s mine', 'mine', id, { variant: 'accent', size: 's', ico: icon('check'), lead: true })}</div>`;
-  const agent = agentable(t) ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="agent" data-id="${esc(id)}">${tool('claude')}Start in agent</button>${iconBtn('Copy prompt', 'prompt', id, icon('copy'))}` : '';
-  return `<div class="f-bar">${first}${agent}<span class="grow"></span>${btn('Mark done', 'done', id, { variant: 'secondary', size: 's', ico: icon('check'), lead: live(t) && leadKind(t) === 'done' })}</div>`;
+  const more = `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-icon aria-label="More actions">${icon('ellipsis')}</button>`;
+  if (t.start.ask && !t.snz) return `<div class="f-bar">${first}${btn('Not mine', 'gone', id, { variant: 'ghost', size: 's', ico: icon('user-xmark') })}${moreMenu(t, more)}<span class="grow"></span>${btn('It’s mine', 'mine', id, { variant: 'accent', size: 's', ico: icon('check'), lead: true })}</div>`;
+  const agent = agentable(t) ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="agent" data-id="${esc(id)}">${tool('claude')}Start in agent</button>` : '';
+  return `<div class="f-bar">${first}${agent}${moreMenu(t, more)}<span class="grow"></span>${btn('Mark done', 'done', id, { variant: 'secondary', size: 's', ico: icon('check'), lead: live(t) && leadKind(t) === 'done' })}</div>`;
 }
 /** The same on a phone, where it stands in for the views while a to-do is open and has their shape: a circle (Snooze, or
  * Wake now), the one main action in the middle, and a circle for the rest (More: Start in agent, Not mine, Notion). */
@@ -804,10 +821,9 @@ function footPhone(t) {
   if (t.done || t.gone) return `<div class="f-bar acts">${main('Put back', 'revert', icon('arrow-left'))}</div>`;
   const first = t.snz ? `<button type="button" class="act-o k-material-float" data-do="wake" data-id="${esc(id)}" aria-label="Wake now">${icon('sun-bright')}</button>`
     : snooze(t, true);
-  if (t.start.ask && !t.snz) return `<div class="f-bar acts">${first}${main('Not mine', 'gone')}${main('It’s mine', 'mine', icon('check'))}</div>`;
-  const row = (value, sign, label) => `<ui-menu-item value="${value}">${mi(sign)}${label}</ui-menu-item>`;
-  const rest = [agentable(t) && row('agent', tool('claude'), 'Start in agent'), agentable(t) && row('prompt', icon('copy'), 'Copy prompt'), blockable(t) && row('block', icon('calendar'), 'Block this time'), row('gone', icon('user-xmark'), 'Not mine'), t.notion && row('notion', tool('notion') || icon('arrow-up-right'), 'Open in Notion')].filter(Boolean).join('');
-  return `<div class="f-bar acts">${first}${main('Mark done', 'done', icon('check'))}<ui-menu data-for="${esc(id)}" class="act-more"><ui-menu-trigger><button type="button" class="act-o k-material-float" aria-label="More actions">${icon('ellipsis')}</button></ui-menu-trigger><ui-menu-content class="k-menu" hidden>${rest}</ui-menu-content></ui-menu></div>`;
+  const more = moreMenu(t, `<button type="button" class="act-o k-material-float" aria-label="More actions">${icon('ellipsis')}</button>`);
+  if (t.start.ask && !t.snz) return `<div class="f-bar acts">${first}${main('Not mine', 'gone')}${main('It’s mine', 'mine', icon('check'))}${more}</div>`;
+  return `<div class="f-bar acts">${first}${main('Mark done', 'done', icon('check'))}${more}</div>`;
 }
 /** The side panel: the one frame anything opened beside Work or Plan ahead is drawn in, a to-do (card) or a calendar
  * entry (entryPanel). On a computer it stands beside the list or the grid; on a phone it is a sheet from the foot over
@@ -832,7 +848,7 @@ function card(t, { panel = false, track = false, archive = false } = {}) {
   const top = `<div class="f-top">${state}<span class="grow"></span></div>`;
   const story = archive ? `${meta({ ...t, people: [], done: true })}${t.outcome ? `<p class="ctx">${linked(t.outcome)}</p>` : ''}` :
     `${meta(t)}${cue(t)}${S.phone ? latestPhone(t) : activity(t)}${settled(t)}${result(t)}${session(t)}${ready(t)}${next(t)}${!(t.trail || []).length && t.ctx && !t.done && !t.gone ? `<p class="ctx">${linked(t.ctx)}</p>` : ''}${S.phone ? restPhone(t) : related(t)}`;
-  const body = `${calendar ? `<div class="card-state">${state}</div>` : ''}<h2 class="f-title"${cur ? ' id="card-title"' : ''} tabindex="-1">${esc(t.title)}</h2>${story}`;
+  const body = `${calendar ? `<div class="card-state">${state}</div>` : ''}<h2 class="f-title"${cur ? ' id="card-title"' : ''} tabindex="-1"${!archive && isOpen(t) ? ` data-title="${esc(t.id)}"` : ''}>${esc(t.title)}</h2>${story}`;
   if (panel) return sidePanel({ id: 'card', pane: `card:${t.id}`, title: 'card-title', lead: calendar ? '' : state, steps: true, body, foot: archive ? '' : foot(t) });
   if (track) return `<article class="focus k-card"${cur ? ' id="card" aria-current="true"' : ' inert'} data-card="${esc(t.id)}" aria-label="${esc(t.title)}">${top}<div class="f-body">${body}</div></article>`;
   return `<article class="focus" id="card" aria-labelledby="card-title">${top}<div class="f-body">${body}</div><div class="f-foot">${foot(t)}</div></article>`;
@@ -903,8 +919,8 @@ function meetingBlock(b, today) {
 const RSVP = { accepted: 'Accepted', tentative: 'Tentative', 'needs action': 'Not answered' };
 /** A calendar entry (a meeting, a focus block, an all-day entry) in the side panel, as the record holds it: its kind,
  * title, day and time, how the person answered, whether it repeats, who is in it and who organised it, its prep (with
- * Mark read) and the open to-dos linked to it, each a row that opens it; the way to the meeting and its notes at its
- * foot. Only what the record holds is shown. */
+ * Mark read), the open to-dos linked to it and, for a one-to-one, the others open with that person, each a row that
+ * opens it; the way to the meeting and its notes at its foot. Only what the record holds is shown. */
 function entryPanel(en, b) {
   const focus = en.kind === 'focus', p = b?.prep;
   const day = k => k === D.today ? 'Today' : dayShort(k);
@@ -919,10 +935,12 @@ function entryPanel(en, b) {
   const prep = p ? `<div class="prep" data-ready="prep"><p class="prep-h">${readyArt('prep')}<b>Prep</b></p><div class="draft">${prepText(p.text)}</div><div class="f-acts">${readButton(p)}</div></div>` : '';
   // its connections: the open to-dos linked to it, each a row that opens it here, as a card names a to-do
   const todos = en.todos.map(item).filter((t) => t && live(t));
-  const linkedTodos = todos.length ? `<section class="sec"><h3 class="sec-l">To-dos <span class="soft">${num(todos.length)}</span></h3><div class="prep-for">${todos.map((t) => { const k = t.id !== p?.todo && readyOf(t); return `<button type="button" class="todo-l" data-do="show" data-id="${esc(t.id)}">${pic(stateOf(t))}<span class="todo-w"><span class="todo-t">${esc(t.title)}</span>${k ? `<span class="todo-m">${readyArt(k)}</span>` : ''}</span>${icon('chevron-right')}</button>`; }).join('')}</div></section>` : '';
+  // a one-to-one is also about everything open with that person: what its block counts in the grid
+  const other = b && !focus ? personOf(b) : null, also = other ? withPerson(other).filter((t) => !todos.includes(t)) : [];
+  const listed = (head, list) => (list.length ? `<section class="sec"><h3 class="sec-l">${head} <span class="soft">${num(list.length)}</span></h3><div class="prep-for">${list.map((t) => { const k = t.id !== p?.todo && readyOf(t); return `<button type="button" class="todo-l" data-do="show" data-id="${esc(t.id)}">${pic(stateOf(t))}<span class="todo-w"><span class="todo-t">${esc(t.title)}</span>${k ? `<span class="todo-m">${readyArt(k)}</span>` : ''}</span>${icon('chevron-right')}</button>`; }).join('')}</div></section>` : '');
   const ways = en.notes || en.url ? `<div class="f-bar">${en.notes ? outBtn('Open notes', en.notes, { mark: tool(hostTool(en.notes)) }) : ''}<span class="grow"></span>${en.url ? outBtn(focus ? 'Open in Google Calendar' : 'Open meeting', en.url, { mark: tool(hostTool(en.url)), lead: true }) : ''}</div>` : '';
   const kind = `<div class="card-state"><span class="st-pick"><i class="entry-kind" data-kind="${focus ? 'focus' : 'meeting'}" aria-hidden="true"></i>${focus ? 'Focus block' : en.allDay ? 'All day' : 'Meeting'}</span></div>`;
-  return sidePanel({ id: 'entry', cls: 'entry-panel', pane: `entry:${entryKey(en)}`, title: 'entry-title', body: `${kind}<h2 class="f-title" id="entry-title" tabindex="-1">${esc(en.title)}</h2>${facts}${who}${by}${prep}${linkedTodos}`, foot: ways });
+  return sidePanel({ id: 'entry', cls: 'entry-panel', pane: `entry:${entryKey(en)}`, title: 'entry-title', body: `${kind}<h2 class="f-title" id="entry-title" tabindex="-1">${esc(en.title)}</h2>${facts}${who}${by}${prep}${listed('To-dos', todos)}${listed(`Open with ${esc((D.people[other]?.name || other || '').split(' ')[0])}`, also)}`, foot: ways });
 }
 /** Opens the side panel on what `open` names: it draws the view again and puts focus on the panel's heading. A tip
  * the press showed (an entry's block says its time and name) goes with the block it was for. */
@@ -2670,6 +2688,7 @@ function commandItems(typed) {
   const actions = [
     { value: 'today:', label: 'Walk through today', glyph: icon('play'), hint: today.length ? plural(today.length, 'to-do') : 'Nothing left today', disabled: !today.length },
     { value: 'refresh:', label: 'Fetch again', glyph: icon('refresh'), keywords: ['refresh'], hint: D?.run ? 'Fetched ' + D.run.time : D?.asOf },
+    { value: 'settings:', label: 'Settings', glyph: icon('sliders'), keywords: ['preferences', 'areas', 'drafts', 'nudges', 'tools', 'instructions', 'working hours', 'key people'], key: ',' },
     { value: 'theme:', label: isDark() ? 'Switch to light' : 'Switch to dark', glyph: isDark() ? icon('sun-bright') : icon('moon'), keywords: ['theme'] },
     { value: 'undo:', label: 'Undo the last change', glyph: icon('undo'), key: '⌘Z', disabled: !changes.canUndo(), hint: changes.canUndo() ? '' : 'Nothing to undo yet' },
   ];
@@ -3264,6 +3283,7 @@ function createItemChanges({ read: get, write, render: redraw, limit = 60, id = 
 }
 // Only a person's edit (including Undo and Redo) can move the walk. A read goes through adopt instead.
 // Keep the original order. Restoring a to-do returns to it, even from the end of the walk.
+let renamedFrom = null; // id → the title a rename in the title field was begun from (titleField)
 function writeChange(d) {
   const before = DB, previous = itemsById;
   setDB(d);
@@ -3278,7 +3298,7 @@ function writeChange(d) {
       focusSoon(S.cur ? '#card-title' : '.walk [data-do="leave"]');
     }
   }
-  SRC.save(before, d);
+  SRC.save(before, d, renamedFrom ? { titled: renamedFrom } : undefined);
 }
 /** Undo or Redo by key takes away what had focus (the button a tick left behind): the to-do it changed takes it, where
  * the view lists it. A walk moves its own focus (writeChange). */
@@ -3304,6 +3324,7 @@ function change(id, message, fn, tone, fits) {
 // Put back (changes.mjs): a closed to-do open again, one with a line as it was before it; what was copied for it is to
 // be copied again.
 const revert = (id) => changes.change('Put back', (db) => { edit.putBack(db.items[itemIndex.get(id)]); S.copied[id] = false; }, { ids: [id] });
+const MOVED_ON = 'It changed in Notion since, so it is left as it is';
 /** What Put back, or a line's Undo, is for: a closed to-do, or one with a line. */
 const hasLine = (t) => !!(t.done || t.gone || t.acted || t.snz || (S.view === 'walk' && t.was && !remains(t)));
 /** Any set of to-dos becomes a walk: one in focus, the rest a short index. Back returns to where it began. `group` is
@@ -3367,6 +3388,11 @@ function agent(id) {
   openOut(agentLink(t));
 }
 for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, () => { launch = null; }, true);
+/* A toast leaves on time while the page is in view. UI SDK stops every toast's clock when the window loses focus, and on
+ * claude.ai, where the page sits in a frame, opening Claude takes the focus until a press lands back inside: the toasts
+ * stayed and piled up. A hidden page still holds them, so nothing is said and gone before the person is back. UI SDK
+ * takes the blur in a task of its own, so this runs after it. */
+window.addEventListener('blur', () => setTimeout(() => document.querySelector('ui-toast-region.k-toasts')?.api?.resume('window-blur'), 50));
 const startedHere = (t) => live(t) && t.state === 'flight' && !!t.flightBy && !!t.acted && !!t.was;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
@@ -3377,7 +3403,7 @@ document.addEventListener('visibilitychange', () => {
   }
   const id = away, t = id && item(id); away = null;
   if (!t || !startedHere(t)) return;
-  toast(OPENED, { id: 'k-change', tone: 'success', action: { label: 'Undo', dismiss: false, onAction: () => { if (still(id, startedHere)) revert(id); else toast('It changed in Notion since, so it is left as it is', { id: 'k-change' }); } } });
+  toast(OPENED, { id: 'k-change', tone: 'success', action: { label: 'Undo', dismiss: false, onAction: () => { if (still(id, startedHere)) revert(id); else toast(MOVED_ON, { id: 'k-change' }); } } });
 });
 /** Copy prompt: the same words whole, for any agent, and for when Claude Code is not there. */
 async function prompt(id) {
@@ -3758,9 +3784,13 @@ const RUN = {
     if (!play.react(cheer ? 'clear' : 'tick')) gladFor(cheer ? 1050 : 600);
   },
   gone: (a, id) => change(id, 'Marked not yours', edit.notMine),
+  remove: (a, id) => { const t = still(id); if (!t?.typed) return; const beside = S.sel === id; change(id, 'Deleted', edit.remove); if (beside) closePanel(); },
+  rename: (a, id) => { if (still(id)) titleField(id); },
   snooze: (a, id) => { const [day, min] = a.split('|'), w = { day, min: Number(min) }; change(id, `Snoozed until ${whenText(w, D.today)}`, (x) => edit.snooze(x, w)); },
   revert: (a, id) => {
     if (!still(id, hasLine)) return;
+    // a read showed it changed in Notion since: Undo on its line takes nothing back (changes.mjs, merge)
+    if (edit.movedOn(item(id))) { toast(MOVED_ON, { id: 'k-change' }); return; }
     if (S.view === 'calendar' && S.page < 0) S.sel = S.cur = null;
     revert(id);
   },
@@ -3858,6 +3888,26 @@ document.addEventListener('action', (e) => {
   }, 0);
 }, true);
 
+/* The title is its field, edited where it is read: a press on it, or Rename under More. Enter and leaving it keep the
+ * words, Escape and an empty title put the old ones back. While it is edited no read redraws the card (busy). */
+function titleField(id) {
+  const h = document.querySelector(`#card [data-title="${CSS.escape(id)}"]`), t = item(id); if (!h || h.isContentEditable || !t || t.adding) return;
+  const was = t.title;
+  h.contentEditable = 'plaintext-only'; h.setAttribute('role', 'textbox'); h.setAttribute('aria-label', 'Title'); h.enterKeyHint = 'done';
+  h.focus(); getSelection().selectAllChildren(h); getSelection().collapseToEnd();
+  const end = (keep) => {
+    h.removeEventListener('blur', leave); h.removeEventListener('keydown', keys);
+    const words = h.textContent.replace(/\s+/g, ' ').trim();
+    for (const a of ['contenteditable', 'role', 'aria-label', 'enterkeyhint']) h.removeAttribute(a);
+    h.textContent = was;
+    // the title it was begun from goes with the change: a read meanwhile may have brought a newer one, never written over
+    if (keep && words && words !== was) { renamedFrom = { [id]: was }; change(id, 'Renamed', (x) => edit.rename(x, words)); renamedFrom = null; } else renderFree();
+  };
+  const leave = () => end(true), keys = (e) => { if ((e.key !== 'Enter' && e.key !== 'Escape') || e.isComposing) return; e.preventDefault(); e.stopPropagation(); end(e.key === 'Enter'); focusSoon('#card-title'); };
+  h.addEventListener('blur', leave); h.addEventListener('keydown', keys);
+}
+document.addEventListener('click', (e) => { const h = e.target.closest?.('#card [data-title]'); if (h && !S.phone && getSelection().isCollapsed) titleField(h.dataset.title); });
+
 /* snooze: typed words are said back as an exact time before they are saved */
 document.addEventListener('input', (e) => {
   const inp = e.target.closest?.('[data-snooze-words]'); if (!inp) return;
@@ -3873,6 +3923,7 @@ document.addEventListener('keydown', (e) => {
   if (inp && e.key === 'Enter') { const w = parseSnooze(inp.value, { today: D.today, now: S.now }); if (w) { e.preventDefault(); RUN.snooze(`${w.day}|${w.min}`, inp.dataset.snoozeWords); } return; }
   if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); if ($('cmdk').open) $('cmdk').open = false; else openSearch(); return; }
   if (e.target.closest?.('.settings')) return;
+  if ($('settings')?.open) return;
   if (e.metaKey || e.ctrlKey || e.altKey || $('cmdk').open || e.target.closest?.('input, textarea, [contenteditable]')) return;
   const layer = document.querySelector('ui-menu[data-open], ui-popover-content[data-open]:not(#keys)');
   // Escape puts away one thing: an open menu or the key (UI SDK does both), else the to-do open beside the list, else the walk
@@ -3888,6 +3939,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Enter' && (e.target === document.body || e.target.id === 'card-title') && S.cur) { if (S.view === 'work') RUN.show('', S.cur); else if (S.view === 'walk') document.querySelector('#card [data-lead], .walk [data-bar] [data-lead]')?.click(); }
   else if (e.key === 's' && id) { const a = document.querySelector(`[data-snooze-for="${CSS.escape(id)}"]`); if (a) { e.preventDefault(); a.click(); } }
   else if (e.key === '?') RUN.keys();
+  else if (e.key === ',') { e.preventDefault(); RUN.settings(); }
   else if (e.key === 'n') { e.preventDefault(); RUN.capture(); }
   else if (['1', '2', '3'].includes(e.key)) RUN.view(VIEWS[e.key - 1][0]);
   else if (e.key === '[' && !S.phone) RUN.nav();
@@ -4013,6 +4065,15 @@ function asOf() {
   }
   if (S.phone) syncRetrySpace();
 }
+/* Settings: the dialog is drawn by its own module with the page's own drawings, over the person's Settings page in
+   Notion (SRC.settings). Its working hours shape the calendar: the config's until the Settings page is read. */
+const settingsBox = settingsDialog({
+  SRC, config, icon, tool, face, readyArt, esc, toast, focusSoon, data: () => D && { people: D.people, items: DB.items, run: D.run },
+  folderFor: (name, sticker) => folder(folderOf(name, sticker)), redraw: () => render(),
+  hours: (h) => { const was = `${DAY_START}-${DAY_END}`; setHours(h); if (D && `${DAY_START}-${DAY_END}` !== was) renderFree(); },
+});
+settingsBox.took();
+RUN.settings = (a) => { if (D) settingsBox.open(a || undefined); };
 RUN.refresh = () => SRC.refresh();
 RUN.retry = () => SRC.retry();
 asOf();
@@ -4021,7 +4082,7 @@ render();
 // Every redraw the page starts on its own (new data, late preferences) goes through renderFree: while the person is
 // typing or choosing (a field in focus, a menu, the planner, a popover or the search open, a drag under way) the data is
 // taken in at once but the redraw waits, so it never empties a field, moves the focus or closes a menu under them.
-const busy = () => !!(document.activeElement?.closest?.('input, textarea, [contenteditable]') || document.querySelector('ui-menu[data-open], ui-popover-content[data-open]:not(#keys), ui-menu-content:not([hidden])') || planner.open || $('cmdk').open || grip || splitDrag || pull || rowMove);
+const busy = () => !!(document.activeElement?.closest?.('input, textarea, [contenteditable]') || document.querySelector('ui-menu[data-open], ui-popover-content[data-open]:not(#keys), ui-menu-content:not([hidden])') || planner.open || $('cmdk').open || $('settings')?.open || grip || splitDrag || pull || rowMove);
 /** What names a control across a redraw: its id, what it does and to which to-do, the group it folds, the menu it
  * opens, where it links to. Null for one with no name of its own. */
 function nameOf(el) {
@@ -4067,6 +4128,7 @@ const renderFree = () => { clearTimeout(freeTimer); if (busy()) freeTimer = setT
 const say = (s) => toast(s.title, { tone: s.kind === 'ok' ? 'success' : s.kind === 'error' ? 'error' : undefined, ...(s.id ? { id: s.id } : {}), ...(s.kind === 'note' ? { duration: Infinity } : {}), ...(s.retry ? { action: { label: s.label || 'Retry', onAction: s.retry } } : {}) });
 SRC.start({
   adopt: (d) => { adopt(d); renderFree(); },
+  settings: () => settingsBox.changed(),
   redraw: () => renderFree(),
   status: (s) => { if (s?.kind === 'note' || s?.kind === 'ok') { if (D) say(s); return; } S.status = s; if (!D) render(); else if (s?.kind === 'error') say(s); asOf(); },
   // preferences read late: the theme at once; the redraw they need waits while the person types or chooses

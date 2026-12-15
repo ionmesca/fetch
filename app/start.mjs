@@ -13,4 +13,4 @@ export const pageConfig = () => ({
   directory: JSON.parse(document.getElementById('today-people')?.textContent || '{}'),
 });
 /** Opens the record over `host` and starts the page on it, with `teams` when the caller brings them. */
-export function start(host, { config, directory, teams } = pageConfig()) { startPage(openRecord(host, config, { directory }), teams ? { teams } : {}); }
+export function start(host, { config, directory, teams } = pageConfig()) { startPage(openRecord(host, config, { directory }), { ...(teams ? { teams } : {}), config }); }

@@ -16,7 +16,8 @@
 //                        was last taken, and `since`, the day back a first open counts from), or undefined
 //   setPref(key, value)  remember one
 //   seen(id)             the person opened a to-do (what is unread is counted from it)
-//   save(before, after)  the to-dos changed from `before` to `after` (each a { items } snapshot); undo is a change too
+//   save(before, after, { titled })  the to-dos changed from `before` to `after` (each a { items } snapshot); undo is a
+//                        change too. `titled`: id → the title a rename was begun from (a read may have brought a newer)
 //   add(words)           a to-do typed in Quick action ({ title, due, doOn }: app/capture.mjs): saved as one new row in
 //                        To-dos, and returned at once as the page holds a to-do, marked `adding` and with no Notion page
 //                        yet; once Notion has made the row, the page is told its id (app.added)
@@ -40,8 +41,21 @@
 //   freezeBlock, block    capture the destination and time, then verify the row and reserve it once.
 //   retryLink             retry only the Notion association.
 //   readFailed()         the last read failed in whole or in part
+//   settings()           the person's Settings page in Notion, as the page shows it: { state, values, areas, hours }.
+//                        state 'reading' (not read yet), 'ready', 'none' (the hub has no Settings page: a copy that
+//                        has not moved yet), 'broken' (it has no yaml block) or 'failed' (it could not be read);
+//                        `values` each top-level key's value, `areas` the area entries (each with its `line`), `hours`
+//                        the working day ('09:00-18:00': Settings, else the page config's workingHours, else null).
+//                        A change being saved shows as saved until it is settled
+//   setting(key, value, base)  save one top-level line, changed from `base` (the line the change began from, as
+//                        settingLine(key) gave it; left out: the one shown now) → Promise of { ok: true } or { ok: false,
+//                        why: 'conflict' | 'open' | 'none' | 'unreachable' | 'moved' } (settled below)
+//   settingLine(key)     a top-level line as the screen shows it (null: the block lacks it)
+//   setArea(line, patch) save one area entry, the one shown as `line`, with `patch` ({ name, sticker }); a rename
+//                        writes `was` (the name the to-dos still hold) → the same promise
+//   readSettings()       read the Settings page again (Try again)
 //   start(app)           called once, with the page's hooks: { adopt(data), status(s), prefs(), asOf(), drop(s), redraw(),
-//                        added(was, { id, url }) };
+//                        added(was, { id, url }), settings() (what settings() gives has changed) };
 //                        until the first adopt the page shows that it is reading; adopt takes the data in at once
 //                        and redraws when the person is not typing or choosing; drop takes it down again and shows
 //                        `s` in its place
@@ -104,6 +118,7 @@ import { at, todayKey } from '../days.mjs';
 import { clip } from '../text.mjs';
 import { VIA, draftCall, draftNames, routeOf } from './send.mjs';
 import { zoneOf, blockCall, eventOf, acceptsBlock, matchesBlock } from './calendar.mjs';
+import { blockOf, childOf, entryAt, entryLine, keyAt, keyLine, updateOf, valuesOf, withLine } from './settings-page.mjs';
 import { STATUS, actionQuery, addTodo, clearWake, editText, dsId, https, inputOf, iso, keyQuery, list, lostLink, mendLinks, multi, pageId, queries, rowQuery, statusOf, textOf, toPage, toWrites } from './shape.mjs';
 
 const SERVER = 'Notion', EVERY = 5 * 60e3, QUIET = 8e3, RETURN_COOLDOWN = 20e3;
@@ -164,7 +179,7 @@ const held = new Map();
 const good = {}, goodAt = {};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const local = (() => { try { return JSON.parse(localStorage.getItem(MIRROR) || '{}'); } catch { return {}; } })();
-const priv = { theme: local.theme, listW: local.listW, shut: local.shut, range: local.range, navShut: local.navShut, today: local.today, seen: {}, since: null, looked: null }; // looked: when the person last took the pup's ball (main.js, fetched)
+const priv = { theme: local.theme, listW: local.listW, shut: local.shut, range: local.range, navShut: local.navShut, today: local.today, settingsPage: local.settingsPage, seen: {}, since: null, looked: null }; // looked: when the person last took the pup's ball (main.js, fetched)
 
 /* ---------- the connector ---------- */
 const late = () => Object.assign(new Error('Notion did not answer in time'), { code: 'timeout', uncertain: true });
@@ -311,7 +326,7 @@ const pins = new Map(); // page id → { key: the list it is read in, keys: Set 
 const listed = {}; // the last fresh list read of each database: page id → the row as Notion's SQL returned it
 const UNCOMPARED = /^date:.*:is_datetime$|^Person-locked fields$/; // another writer's lock is no conflict
 /** What the screen shows of a row the page fetched but did not write, and the time stamp a write of it moves. */
-const SHOWN = { todos: ['Calendar block ID', 'Calendar block URL', 'Status', 'date:Done at:start', 'date:Snooze until:start', 'Waiting on', 'date:Do on:start', 'date:Plan start:start', 'date:Plan end:start', 'Plan set by'], prepared: ['State'], sessions: ['State'] };
+const SHOWN = { todos: ['Title', 'Calendar block ID', 'Calendar block URL', 'Status', 'date:Done at:start', 'date:Snooze until:start', 'Waiting on', 'date:Do on:start', 'date:Plan start:start', 'date:Plan end:start', 'Plan set by'], prepared: ['State'], sessions: ['State'] };
 const STAMP = { todos: 'date:Last updated:start', sessions: 'date:Updated at:start' };
 /** A property as a list and a fetch both give it: empty as '', a time to the minute (Notion keeps no seconds). */
 function norm(k, v) {
@@ -334,7 +349,10 @@ function pinRow(key, id, before, after, keys) {
 /** A row the page fetched to decide a write, and did not write: shown as fetched until a list agrees. */
 function learn(key, id, row) {
   if (!key || !id) return;
-  const before = listed[key]?.get(id), keys = [...SHOWN[key], ...(STAMP[key] ? [STAMP[key]] : [])], now = row ? asRow(id, row) : null;
+  const before = listed[key]?.get(id), now = row ? asRow(id, row) : null;
+  let keys = [...SHOWN[key], ...(STAMP[key] ? [STAMP[key]] : [])];
+  // a fetch gives the title as Notion's markdown, a list as plain words: held as words, or not held when they are unclear
+  if (now && 'Title' in now) { const t = textOf(now.Title); if (t == null) keys = keys.filter((k) => k !== 'Title'); else now.Title = t; }
   if (before && now && alike(keys, before, now)) return;
   pinRow(key, id, before, now, keys); rev++;
 }
@@ -399,6 +417,7 @@ async function mendRows(rows, refresh) {
   return out;
 }
 
+let areasRead = new Set(); // the areas the to-do rows of the last read hold (tidyAreas), those under another and closed weeks ago too
 let reading = null, readFailed = false, saidFailed = false, keptTried = false, privateRead = null;
 // The to-dos done before the window (`past`) change little: read on the first read, on a new day, on Fetch again, and
 // otherwise once an hour; between, the rows of the last read stand.
@@ -468,6 +487,7 @@ function read(why) {
         for (const [id, p, n] of agreed) if (pins.get(id) === p && p.versions.length === n) pins.delete(id); // the lists agree
         readFailed = !stale && missed.length > 0;
         if (!stale) lastReadAt = Date.now();
+        if (!stale) areasRead = new Set([...(raw.todos || []), ...(raw.past || [])].map((r) => r.Area).filter(Boolean));
         last = data; latest = data.items; if (!stale) reconcileCalendar(raw.todos); app.adopt(data); // the page redraws when the person is not typing or choosing
         window.dispatchEvent(new CustomEvent('fetch:adopted', { detail: data }));
         const news = twice.filter((k) => !reported.has(k)); news.forEach((k) => reported.add(k));
@@ -481,6 +501,7 @@ function read(why) {
         }
         console.info(`Today: ${stale ? 'showing the last visit' : 'read Notion'} (${why}) in ${Date.now() - began} ms, ${note.calls} calls${note.kept ? ` (${note.kept} kept)` : ''}: ${raw.todos.length} to-dos, ${raw.past?.length ?? 0} done before, ${raw.events?.length ?? 0} events, ${raw.meetings?.length ?? 0} meetings. By list: ${notes.map((n) => `${n.key} ${n.calls} in ${n.ms} ms`).join(', ')}.`);
         if (stale) { attempt--; continue; } // now Notion as it is
+        if (['open', 'refresh', 'retry', 'timer', 'return'].includes(why)) readSettings(); else tidyAreas(); // beside the record, after it
         try { localStorage.setItem(DAY, todayKey()); } catch { /* this device keeps nothing: the next visit asks with its own day */ }
         return;
       }
@@ -541,6 +562,7 @@ function holds(row, props) {
     const r = row[k];
     if (/^date:.*:start$/.test(k)) return (v == null || v === '') ? (r == null || r === '') : minute(r) === minute(v) || String(r) === String(v);
     if (k === 'Person-locked fields') { const have = list(r); return list(v).every((x) => have.includes(x)); }
+    if (k === 'Title') return (textOf(r) ?? String(r).replace(/\\(.)/g, '$1')) === v; // the fetch gives it as markdown
     return String(r ?? '') === String(v ?? '');
   });
 }
@@ -659,6 +681,13 @@ async function drive(u) {
     if (main?.state !== 'done' && closedOf(row.Status) !== u.wasClosed) return moot(u, row.Status === u.wants ? 'already' : closedOf(row.Status) ? (u.willClose ? 'closedAs' : 'closed') : 'reopened', row);
     // a snooze is for an open to-do: one Notion holds closed is not snoozed, whatever the page took it for
     if (main && main.state !== 'done' && closedOf(row.Status) && !('Status' in main.op.input.properties) && main.op.input.properties['date:Snooze until:start']) return moot(u, 'closed', row);
+  }
+  // a title changed in Notion since the page read it is the newer one: a rename never writes over it, on Retry either
+  if (main?.op.titled != null && main.state !== 'done' && !holds(row, { Title: main.op.input.properties.Title })) {
+    let w; try { w = await wordsIn(pageId(u.todo), row, 'Title', ctx().ds.todos); } catch (e) { return unknown(u, main, e); }
+    if (w.wait != null && (main.checks = (main.checks || 0) + 1) <= CHECKS) return recheck(u, w.wait);
+    if (w.text == null) return moot(u, 'unread', row);
+    if ((w.text.trim() || 'Untitled') !== main.op.titled) return moot(u, 'titled', row);
   }
   for (const p of u.parts) {
     if (p.state === 'left') continue;
@@ -895,7 +924,7 @@ function moot(u, why, row) {
   learn('todos', u.todo, row);
   if (why === 'already') return end(u, u.err ? 'Notion already holds this change' : null, 'ok');
   if (why === 'closedAs') return end(u, `This to-do was marked ${row.Status} in Notion since the page read it, so it was not marked ${String(u.wants).toLowerCase()}. Showing what Notion holds.`);
-  end(u, `${{ deleted: 'This to-do is no longer in Notion', closed: 'This to-do was closed in Notion since the page read it', reopened: 'This to-do was reopened in Notion since the page read it' }[why]}, so this change was not saved. Showing what Notion holds.`);
+  end(u, `${{ titled: 'This to-do has another title in Notion now', unread: 'This to-do’s title in Notion could not be checked', deleted: 'This to-do is no longer in Notion', closed: 'This to-do was closed in Notion since the page read it', reopened: 'This to-do was reopened in Notion since the page read it' }[why]}, so this change was not saved. Showing what Notion holds.`);
 }
 /** A part already in Notion no longer holds there: someone else changed it. The rest is not sent, and nothing is put back. */
 const changed = (u, p, r) => { if (p) learn(listOf(p.op), pageId(p.op.input.page_id), r); end(u, 'This to-do was changed in Notion while this change was being saved, so the rest was not sent. Showing what Notion holds.'); };
@@ -923,15 +952,15 @@ async function saved(u) {
 }
 
 /** The screen changed from `before` to `after`: each to-do that differs is queued as its own unit. */
-function save(before, after) {
+function save(before, after, { titled = {} } = {}) {
   latest = after.items; lastChange = Date.now();
   const was = new Map(before.items.map((t) => [t.id, t]));
   for (const a of after.items) {
     const b = was.get(a.id);
-    if (b && b !== a) change(b, a);
+    if (b && b !== a) change(b, a, false, titled[a.id]);
   }
 }
-function change(b, a, calendarLink = false) {
+function change(b, a, calendarLink = false, titled = null) {
   const id = a.id;
   if (!toWrites([b], [a], ctx()).length) return; // the page hands over every to-do anew: only one that differs is a change
   const run = async () => {
@@ -952,7 +981,7 @@ function change(b, a, calendarLink = false) {
     if (h) held.delete(id);
     if (h && !h.undone) { app.status({ kind: 'error', id: say(h), title: 'An earlier change of this to-do was not finished in Notion. Your newer change takes its place.' }); }
     // worked out now, not when the change was made: the saves before it have made their rows
-    const ops = toWrites([b], [a], ctx());
+    const ops = toWrites([b], [a], titled == null ? ctx() : { ...ctx(), titled: { [id]: titled } });
     if (!ops.length) return;
     const u = { todo: id, calendarLink, parts: ops.map((op) => ({ op, state: 'new' })), phase: 'running', wasClosed: closedOf(statusOf(b)), willClose: closedOf(statusOf(a)), wants: statusOf(a), checked: !!h?.undone };
     u.wait = new Promise((r) => { u.release = r; });
@@ -984,7 +1013,7 @@ function add(words) {
 let privTimer = 0, docRead = false, lookedAt = 0; // lookedAt: when the document was last read
 const touched = new Set();
 function keep() {
-  try { localStorage.setItem(MIRROR, JSON.stringify({ theme: priv.theme, listW: priv.listW, shut: priv.shut, range: priv.range, navShut: priv.navShut, today: priv.today })); } catch { /* this device keeps nothing */ }
+  try { localStorage.setItem(MIRROR, JSON.stringify({ theme: priv.theme, listW: priv.listW, shut: priv.shut, range: priv.range, navShut: priv.navShut, today: priv.today, settingsPage: priv.settingsPage })); } catch { /* this device keeps nothing */ }
   clearTimeout(privTimer);
   privTimer = setTimeout(async () => {
     if (!doc || !docRead) return;
@@ -995,7 +1024,7 @@ function keep() {
     if (Date.now() - lookedAt > 10e3) try { const snap = await Promise.race([doc.get(), sleep(2e3).then(() => null)]), there = snap?.data?.()?.today; if (snap) lookedAt = Date.now(); if (laterToday(there, priv.today)) { priv.today = there; app.prefs(); } } catch { /* not read: written as this page has it */ }
     // what was opened is kept for the to-dos Notion holds now; the last visit's copy does not say which those are
     const ids = new Set(latest.map((t) => t.id)), seen = Object.fromEntries(Object.entries(priv.seen).filter(([id]) => ids.has(id) || !latest.length || last?.kept));
-    doc.update({ theme: priv.theme ?? null, listW: priv.listW ?? null, shut: priv.shut ?? {}, range: priv.range ?? null, navShut: priv.navShut ?? null, seen, since: priv.since, looked: priv.looked ?? null, winSeen: priv.winSeen ?? null, prepRead: priv.prepRead ?? {}, today: priv.today ?? null }).catch((e) => console.warn('Today: private state not kept', e?.code || e));
+    doc.update({ theme: priv.theme ?? null, listW: priv.listW ?? null, shut: priv.shut ?? {}, range: priv.range ?? null, navShut: priv.navShut ?? null, seen, since: priv.since, looked: priv.looked ?? null, winSeen: priv.winSeen ?? null, prepRead: priv.prepRead ?? {}, today: priv.today ?? null, settingsPage: priv.settingsPage ?? null }).catch((e) => console.warn('Today: private state not kept', e?.code || e));
   }, 1500);
 }
 const dayBack = () => new Date(Date.now() - 864e5).toISOString(); // on the first open, a day back is new
@@ -1005,7 +1034,7 @@ const laterToday = (a, b) => !!a && (!b || String(a.at || '') > String(b.at || '
 function adoptPrivate(snap) {
   const v = (snap?.exists === false ? null : snap?.data?.()) || {};
 
-  for (const k of ['calendarAttempts', 'calendarTimes', 'theme', 'listW', 'shut', 'range', 'navShut', 'winSeen', 'prepRead']) if (v[k] != null && !touched.has(k)) priv[k] = v[k];
+  for (const k of ['calendarAttempts', 'calendarTimes', 'theme', 'listW', 'shut', 'range', 'navShut', 'winSeen', 'prepRead', 'settingsPage']) if (v[k] != null && !touched.has(k)) priv[k] = v[k];
   for (const key of ['calendarAttempts', 'calendarTimes']) {
     priv[key] = { ...priv[key] };
     for (const [field, value] of Object.entries(v)) if (field.startsWith(key + '_')) {
@@ -1370,6 +1399,195 @@ async function retryLink(id, snap = null) {
   } catch { return why('link'); }
 }
 
+/* ---------- the person's Settings page ---------- */
+// The person's choices: a private child page of the hub titled exactly Settings, one yaml block of one-line values
+// (settings-page.mjs). It is the hub's own child (the hub the config names, hubPageUrl), never a page found anywhere
+// else; its id is remembered in the private state, so the next visit fetches it beside the hub, and is used only once
+// the hub lists it as its child. It is read after the record, so it never holds the first paint back, and again with
+// each read the person or the clock starts. A change is one line, saved the way a to-do's change is: in the queue,
+// decided from a fresh fetch of the page by id just before the write, and said saved only when a fetch after the write
+// holds the line. The line Notion holds must be one the page knows (`mine`: the line the screen showed when the person
+// made the change, and lines this page wrote or tried there since); any other is someone else's, newer: it is shown,
+// and never written over. The write is update_content with the old line and the new one, each between its line
+// breaks, so it can change that line alone, and changes nothing once Notion no longer holds the old line. A write
+// refused or unanswered: the page fetches the page again (after a while, when it did not answer, as one that lands
+// late shows by then); Notion holding the line is saved, else the change is not finished, with Retry, which decides
+// again from a fresh fetch. A newer change of the same line waits for the one before it, and takes the place of one
+// shown as not finished.
+const SET = { state: 'reading', id: null, lines: null };
+const setUnits = new Map(); // what a change is about ('key:<key>', 'area:<its line>') → its unit, until it is settled
+const SETTINGS_TITLE = 'Settings';
+let setReading = null;
+const tellSettings = () => app?.settings?.();
+/** A page's text as the connector's fetch gives it. A page Notion cannot find reads as null. */
+async function pageText(id) {
+  let res; try { res = await call('fetch', { id }); } catch (e) { if (missing(e)) return null; throw e; }
+  let p = payloadOf(res);
+  if (typeof p?.text !== 'string' && typeof res?.content?.[0]?.text === 'string') { try { p = JSON.parse(res.content[0].text); } catch { p = { text: res.content[0].text }; } }
+  return String(p?.text ?? '');
+}
+function settled(state) { SET.state = state; tellSettings(); tidyAreas(); }
+const hubOf = () => (/^__/.test(String(CFG.hubPageUrl || '')) ? null : pageId(CFG.hubPageUrl));
+/** Read the Settings page: the hub's child titled Settings, fetched beside the hub when its id is remembered. A read
+ * that fails keeps what was read before. */
+function readSettings() {
+  if (!mcp) return Promise.resolve();
+  return (setReading ??= new Promise((done) => enqueue(async () => {
+    try {
+      const hub = hubOf();
+      if (!hub) return settled('none');
+      const known = priv.settingsPage || null, early = known ? pageText(known).catch(() => null) : null;
+      const id = childOf(await pageText(hub), SETTINGS_TITLE);
+      if (!id) { SET.id = null; SET.lines = null; return settled('none'); }
+      const text = (id === known ? await early : null) ?? await pageText(id);
+      if (text == null) { SET.id = null; SET.lines = null; return settled('none'); }
+      if (priv.settingsPage !== id) { priv.settingsPage = id; touched.add('settingsPage'); keep(); }
+      const block = blockOf(text);
+      SET.id = id; SET.lines = block ? block.lines : null;
+      settled(block ? 'ready' : 'broken');
+    } catch (e) {
+      console.warn('Today: Settings not read', e?.code, e?.message);
+      if (SET.state !== 'ready') settled('failed');
+    } finally { setReading = null; done(); }
+  })));
+}
+/** The lines as the screen shows them: Notion's, with every change being saved or checked in place. */
+function shownLines() {
+  let lines = SET.lines;
+  if (!lines) return null;
+  for (const u of setUnits.values()) if (u.phase !== 'open') lines = withLine(lines, u.find(lines), u.line);
+  return lines;
+}
+const HOURS = /^(?:[01]\d|2[0-3]):[0-5]\d-(?:[01]\d|2[0-3]):[0-5]\d$/;
+const hoursOf = (v) => (typeof v === 'string' && HOURS.test(v) && v.slice(0, 5) < v.slice(6) ? v : null);
+function settingsNow() {
+  const lines = shownLines(), { values, areas } = lines ? valuesOf(lines) : { values: {}, areas: [] };
+  return { state: SET.state, values, areas, hours: hoursOf(values.hours) || hoursOf(CFG.workingHours) };
+}
+/** Save `line` in place of `base` (the line the screen shows; null: the key is not there yet), found in the page's
+ * lines by `find(lines, mine)`. `quiet`: the page's own tidying, which says nothing and is tried again later. */
+function setLine(what, base, find, line, { quiet = false } = {}) {
+  if (SET.state !== 'ready' || !SET.id) return Promise.resolve({ ok: false, why: 'none' });
+  if (base === undefined) return Promise.resolve({ ok: false, why: 'unreachable' });
+  // the same line asked again while it is being saved: saved when that one is, not before
+  if (base === line) { const p = setUnits.get(what); return p && p.line === line && p.phase !== 'open' ? p.done : Promise.resolve({ ok: true }); }
+  const prior = setUnits.get(what) || [...setUnits.values()].find((x) => x.line === base);
+  const u = { what, line, quiet, page: SET.id, phase: 'running', mine: new Set([base, ...(prior ? [...prior.mine, prior.line] : [])]) };
+  u.find = (lines) => find(lines, new Set([...u.mine, u.line]));
+  u.done = new Promise((r) => { u.resolve = r; }); u.wait = new Promise((r) => { u.release = r; });
+  if (prior) setUnits.delete(prior.what);
+  setUnits.set(what, u); tellSettings();
+  const run = async () => {
+    // after the one before it is settled, the queue let go meanwhile (its check runs in the queue too)
+    if (prior && (prior.phase === 'running' || prior.phase === 'checking')) { prior.wait.then(() => enqueue(run)); return; }
+    if (prior?.phase === 'open') prior.gone = true;
+    if (prior?.phase === 'open' && !prior.quiet) app.status({ kind: 'ok', id: `settings:${prior.what}`, title: 'Your newer change takes the place of the one not saved' });
+    return driveSet(u);
+  };
+  enqueue(run);
+  return u.done;
+}
+const holdsLine = (lines, u) => { const i = u.find(lines); return i >= 0 && lines[i].text === u.line; };
+async function driveSet(u) {
+  if (u.gone) return;
+  u.phase = 'running';
+  let page;
+  // the page the change was made for must still be the hub's own Settings page: else nothing is written, Retry too
+  try {
+    const [hub, t] = await Promise.all([hubOf() ? pageText(hubOf()) : null, pageText(u.page)]);
+    if (SET.id !== u.page || childOf(hub, SETTINGS_TITLE) !== u.page) { setOver(u, 'Your Settings page in Notion was moved or replaced since the page read it, so this change was not saved.', 'moved'); return readSettings(); }
+    page = t == null ? null : blockOf(t);
+  } catch (e) { u.err = e; return setOpen(u); }
+  if (!page) return setOver(u, 'This setting is no longer on your Settings page in Notion, so your change was not saved.');
+  SET.lines = page.lines;
+  const i = u.find(page.lines), now = i >= 0 ? page.lines[i].text : i === -1 ? null : undefined;
+  if (now === u.line) return setSaved(u);
+  if (i === -2) return setOver(u, 'This setting is on your Settings page in Notion twice, so the page did not change it. Change it there.');
+  if (!u.mine.has(now)) return setOver(u, 'This setting was changed in Notion since the page read it, so your change was not saved. Showing the newer one.', 'conflict');
+  const edit = updateOf(page.lines, i, u.line);
+  if (!edit) return setOver(u, 'This setting is written across two blocks on your Settings page in Notion, so the page did not change it. Change it there.');
+  try { await call('notion-update-page', { page_id: u.page, command: 'update_content', content_updates: [edit] }, { write: true }); }
+  catch (e) { u.err = e; u.late = !!e?.uncertain; return setHalt(u); }
+  // an answer that looks like success proves nothing: the line counts as saved only once a fetch holds it
+  let back; try { const t = await pageText(u.page); back = t == null ? null : blockOf(t); } catch (e) { u.err = e; u.late = true; return setHalt(u); }
+  if (back && SET.id === u.page) SET.lines = back.lines;
+  if (back && holdsLine(back.lines, u)) return setSaved(u);
+  u.err = Object.assign(new Error('Notion did not hold the change after it answered'), { code: 'tool_error' });
+  return setHalt(u);
+}
+/** The write was refused or did not answer: after a while (one that did not answer may land late), the page fetches
+ * the page again and says what Notion holds. */
+function setHalt(u) {
+  u.phase = 'checking'; tellSettings();
+  if (!u.quiet) app.status({ kind: 'note', id: `settings:${u.what}`, title: u.late ? 'Notion did not answer for this setting. Checking whether it took it…' : 'Notion did not take this setting. Checking what it holds…' });
+  sleep(u.late ? SETTLE.update : 0).then(() => enqueue(async () => {
+    if (u.gone) return;
+    let page; try { const t = await pageText(u.page); page = t == null ? null : blockOf(t); } catch (e) { u.err = e; return setOpen(u); }
+    if (page && SET.id === u.page) SET.lines = page.lines;
+    if (page && holdsLine(page.lines, u)) return setSaved(u);
+    setOpen(u);
+  }));
+}
+/** Not finished: the screen shows what Notion holds, and Retry decides again from a fresh fetch. */
+function setOpen(u) {
+  u.phase = 'open'; u.release(); u.resolve({ ok: false, why: 'open' });
+  if (u.quiet) setUnits.delete(u.what);
+  else app.status({ kind: 'error', id: `settings:${u.what}`, title: `Not saved in Notion: ${trouble(u.err).title.toLowerCase()}. Showing what Notion holds; Retry saves it again.`, retry: () => retrySet(u) });
+  tellSettings();
+}
+function retrySet(u) {
+  if (u.gone || u.phase !== 'open') return;
+  u.phase = 'checking'; tellSettings();
+  app.status({ kind: 'note', id: `settings:${u.what}`, title: 'Saving to Notion again…' });
+  enqueue(() => driveSet(u));
+}
+function setSaved(u) {
+  if (setUnits.get(u.what) === u) setUnits.delete(u.what);
+  u.phase = 'saved'; u.release(); u.resolve({ ok: true });
+  if (u.err && !u.quiet) app.status({ kind: 'ok', id: `settings:${u.what}`, title: 'Saved to Notion' });
+  tellSettings();
+}
+/** The change will not be saved (Notion holds someone else's newer line, or a line the page cannot reach): the screen
+ * shows what Notion holds, and says so. */
+function setOver(u, title, why = 'unreachable') {
+  if (setUnits.get(u.what) === u) setUnits.delete(u.what);
+  u.phase = 'over'; u.release(); u.resolve({ ok: false, why });
+  if (!u.quiet) app.status({ kind: 'error', id: `settings:${u.what}`, title });
+  tellSettings();
+}
+/** A top-level setting's line as the screen shows it: null when the block lacks it, undefined when it cannot be told. */
+function settingLine(key) {
+  const lines = shownLines(), i = lines ? keyAt(lines, key) : -1;
+  return i >= 0 ? lines[i].text : i === -1 ? null : undefined;
+}
+/** One top-level setting, changed from `base`: the line the screen showed when the person began (typed words: when they
+ * began typing, as a read may have brought a newer line since), else the one it shows now. */
+function setting(key, value, base = settingLine(key)) {
+  return setLine(`key:${key}`, base, (ls) => keyAt(ls, key), keyLine(key, value));
+}
+/** One area, shown as `line`: a new picture (`sticker`) or name (`name`; the name the to-dos still hold is kept as `was`
+ * until no to-do holds it: tidyAreas), or `dropWas`. */
+function setArea(line, { name, sticker, dropWas = false } = {}, opts) {
+  const lines = shownLines();
+  let entry; try { entry = JSON.parse(/\{.*\}/.exec(line)?.[0]); } catch { entry = null; }
+  if (!lines || !entry || !lines.some((l) => l.text === line)) return Promise.resolve({ ok: false, why: SET.state === 'ready' ? 'conflict' : 'none' });
+  const next = { ...entry };
+  if (sticker) next.sticker = sticker;
+  if (name && name !== entry.name) { next.name = name; if (next.was === undefined) next.was = entry.name; else if (next.was === name) delete next.was; }
+  if (dropWas) delete next.was;
+  return setLine(`area:${line}`, line, (ls, mine) => entryAt(ls, mine, entry.name), entryLine(next), opts);
+}
+/** A renamed area carries `was` until the run has moved its to-dos (it never writes to Settings): once no to-do row of
+ * a whole read holds the old name (one under another, or closed weeks ago, too), nor any the page holds, it drops it. */
+function tidyAreas() {
+  if (SET.state !== 'ready' || !last || last.kept || readFailed) return;
+  const held = new Set([...areasRead, ...[...(last.items || []), ...(last.ended || [])].map((t) => t.area).filter(Boolean)]);
+  for (const a of settingsNow().areas) {
+    if (!a.was || held.has(a.was) || [...setUnits.values()].some((u) => u.line === a.line)) continue;
+    setArea(a.line, { dropWas: true }, { quiet: true });
+  }
+}
+
 /* ---------- start ---------- */
 async function boot() {
   if (!host?.use) { app.status({ kind: 'error', scene: 'door', title: 'Open this page on claude.ai', text: 'It reads your to-dos through your Notion connector, which only works inside Claude.' }); return; }
@@ -1413,6 +1631,7 @@ return {
   add,
   zone: () => (typeof CFG.timezone === 'string' && CFG.timezone && !CFG.timezone.startsWith('__') ? CFG.timezone : null),
   readFailed: () => readFailed,
+  settings: settingsNow, setting, settingLine, setArea, readSettings,
   edit,
   draftable,
   deliver,

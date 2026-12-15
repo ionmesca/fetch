@@ -11,7 +11,7 @@ If the only changes are in `Settings` — retiring an area, editing an area's or
 Confirm the exact plan with the person: every rename, merge, new, retired or removed area, sticker change, `covers` edit, and (for moves out of `Other` or moves touching rows whose `Area` is locked) which to-dos move. Check that:
 
 - Every area follows the model and sticker rule in [area-library.md](./area-library.md) and [area-pictures.md](./area-pictures.md) (`Other` stays last with `📁`).
-- You hold `todos_ds_id`, the hub page URL, and the scheduled task's current instructions and full configuration.
+- You hold `todos_ds_id`, the hub page URL, and the [verified Settings child page](./instructions-page.md).
 
 ## Steps
 
@@ -48,12 +48,11 @@ Confirm the exact plan with the person: every rename, merge, new, retired or rem
    - Confirm in the returned schema that only those option(s) were removed and every active option remains.
    - If any row still holds an old option (a write failed or a locked row stayed), leave that option in place and tell the person why.
 
-6. **Update `Settings` on both hub and task, and prove both by script.**
-   - By script (never retyping a block from what was read), build the new `Settings` block once in a file — updating `areas:` (`name`, `sticker`, `covers`, plus optional `team` and `keep: true` where set, dropping any retired area and keeping `Other` last) and any type `covers` in `types:` (`{ name, covers }`) — and splice that file's text into the task's read instructions to make a task file.
-   - Send the `Settings` file's text to the hub page and the task file's text to the scheduled task (keeping its full config — schedule, model and connectors — untouched). Without a scheduled-task tool, hand over the task file's text as `setup` Phase 3 step 4 describes ([its SKILL.md](../SKILL.md)), and save hub `Settings` once the person confirms it is pasted.
-   - Make a separate read-back of each (never rely on an update response) and compare each to its file by script (never by eye), the task's whole stored text included (exact characters and line endings, including blank and final lines). Fix any difference and re-read until both match.
+6. **Update the Settings page alone.** Follow [Read, write and prove](./instructions-page.md) to edit
+   `areas` and any changed `types` by script. Preserve `team`, `keep`, `covers` and unknown fields. Drop retired
+   areas and keep `Other` last. Keep `was` for a rename until no row holds the old name. Leave the task alone.
 
 7. **Report what changed.**
    - Print a short summary: each area change applied, the before/after row counts verified by query (open and done), how many locked rows moved under approval (with locks kept), any option left in place or row skipped with its reason, and the backup file path.
 
-**Done when:** every affected row (open and done) is backed up and verified under its new `Area` and `Area sticker` by query, no old option was removed while any row held it, hub `Settings` and the task's whole stored text match their files by script, and the summary (counts and backup path, if rows changed) is reported.
+**Done when:** every affected row (open and done) is backed up and verified under its new `Area` and `Area sticker` by query, no old option was removed while any row held it, the Settings page matches its file by script, and the summary (counts and backup path, if rows changed) is reported.

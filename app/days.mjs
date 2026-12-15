@@ -95,7 +95,12 @@ export function earlierPages(today, first) {
   return pages;
 }
 
-export const DAY_START = 9 * 60, DAY_END = 18 * 60;
+/** The working day, in minutes: nine to six until the person's Settings say otherwise (setHours, '09:00-18:00'). */
+export let DAY_START = 9 * 60, DAY_END = 18 * 60;
+export function setHours(said) {
+  const m = /^(\d\d):(\d\d)-(\d\d):(\d\d)$/.exec(said || ''); if (!m) return;
+  const from = m[1] * 60 + +m[2], to = m[3] * 60 + +m[4]; if (from < to) { DAY_START = from; DAY_END = to; }
+}
 /**
  * Suggested slots. `todos` are [{ id, len }] in the order they should happen; `meetings` and any slot already set are
  * [{ s, e }] in minutes. Each to-do takes the first free stretch from `from` on, on a quarter-hour grid, never over a

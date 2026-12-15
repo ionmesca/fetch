@@ -11,7 +11,8 @@ const skills = new URL('../plugins/fetch/skills/', import.meta.url);
 const read = path => readFileSync(new URL(path, skills), 'utf8');
 const withoutCode = text => text.replace(/^(`{3,})[^\n]*\n[\s\S]*?^\1[ \t]*$/gm, '');
 const template = read('setup/references/automation-work-template.md');
-const snippets = [...template.matchAll(/`([^`\n]+)`/g)].map(m => m[1]);
+const snippetsOf = text => [...text.matchAll(/`([^`\n]+)`/g)].map(m => m[1]);
+const snippets = snippetsOf(template);
 
 test('both skills declare their commands and link to guides in the plugin', () => {
   const seen = new Set();
@@ -41,7 +42,7 @@ test('the task keeps the settings that locate an existing copy and resume update
   const settings = template.match(/^```yaml\n([\s\S]*?)^```/m)?.[1];
   assert.ok(settings, 'Missing the Settings block');
   for (const [group, keys] of Object.entries({
-    person: ['name', 'timezone', 'working_hours'],
+    person: ['name', 'timezone'],
     notion: ['hub_page_url', 'todos_ds_id', 'prepared_ds_id', 'sessions_ds_id', 'events_ds_id', 'meetings_ds_id', 'rollup_ds_id'],
     setup: ['task_id', 'task_name', 'template_version', 'skipped', 'page_url']
   })) {
@@ -82,12 +83,13 @@ test('the page can read a failed run in the format the task is told to write', (
 
 test('the page accepts the Slack and Gmail draft formats taught to the task', () => {
   const publish = read('setup/references/publish-page.md');
+  const replySnippets = snippetsOf(read('setup/references/guides/replies.md'));
   for (const [via, values] of Object.entries({
     slack: { conversation: 'CEXAMPLE01', kind: 'public', mode: 'thread', root: '1700000000.000100' },
     gmail: { mode: 'reply', to: ['a@example.com'], cc: ['b@example.org'], subject: 'Review', message: '18c0ffee12345678', thread: '18c0ffee00000001' }
   })) {
     for (const tool of draftNames(via)) assert.ok(publish.includes('`' + tool + '`'), 'Missing draft tool ' + tool);
-    const example = snippets.find(s => s.startsWith('{') && new RegExp('"via"\\s*:\\s*"' + via + '"').test(s));
+    const example = replySnippets.find(s => s.startsWith('{') && new RegExp('"via"\\s*:\\s*"' + via + '"').test(s));
     assert.ok(example, 'Missing Send to example for ' + via);
     const data = JSON.parse(example);
     for (const [key, value] of Object.entries(values)) {
@@ -102,7 +104,8 @@ test('the page accepts the Slack and Gmail draft formats taught to the task', ()
 });
 
 test('the progress view can read the evidence format the task writes', () => {
-  const pattern = snippets.find(s => s.startsWith('Moved: ') && s.includes('<headline>'));
+  const impactSnippets = snippetsOf(read('setup/references/guides/impact.md'));
+  const pattern = impactSnippets.find(s => s.startsWith('Moved: ') && s.includes('<headline>'));
   assert.ok(pattern, 'Missing the Moved line format');
   const line = pattern.replace('<headline>', 'Sam finished the report.').replace('<person>', 'Sam')
     .replace('<YYYY-MM-DD>', '2026-01-05').replace('<their words>', 'I finished it.')
