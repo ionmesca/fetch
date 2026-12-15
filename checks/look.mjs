@@ -1088,6 +1088,7 @@ if (!phone) {
     say('a row opens its to-do beside the list, on the same sheet', (await page.locator('.sheet.listwrap[data-open] .panel #card-title').count()) === 1);
     say('the open to-do uses the same top fade', await fades('.panel>.f-top'));
     await shot(page, 'work-open');
+    await page.mouse.move(195, 4); // off the sheet: Escape puts away a tooltip under the pointer first
     await page.keyboard.press('Escape'); await w();
     const openBefore = await page.locator('.set-count').first().textContent();
     await page.locator('.row button.st').nth(3).click(); await w(500);
