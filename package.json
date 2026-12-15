@@ -1,6 +1,7 @@
 {
   "name": "fetch",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "description": "Fetch: a scheduled Claude agent keeps a private Notion record of a person's to-dos, and a Claude artifact page shows it",
   "packageManager": "pnpm@10.32.1",
@@ -12,6 +13,7 @@
     "build:stand-in": "node build/page.mjs --stub",
     "test": "node --test \"test/*.test.mjs\"",
     "check:open": "node scripts/check-open.mjs && node scripts/vendor-kit.mjs --verify",
+    "check:release": "node scripts/check-release.mjs",
     "check:browser": "node checks/all.mjs",
     "check": "node scripts/check-open.mjs && node scripts/vendor-kit.mjs --verify && node build/plugin.mjs && node --test \"test/*.test.mjs\" && node build/page.mjs --stub && node checks/all.mjs && if command -v claude >/dev/null; then claude plugin validate . --strict && claude plugin validate ./plugins/fetch --strict; else echo 'validate: skipped, no claude CLI on PATH'; fi",
     "vendor:kit": "node scripts/vendor-kit.mjs",

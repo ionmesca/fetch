@@ -55,6 +55,36 @@ const truth = (h, id) => { const P = fresh(h); return shown(P.items.find((x) => 
 const screen = (h, id) => shown(onScreen(h, id));
 const lastSay = (h, id) => [...h.statuses].reverse().find((s) => s.id === `save:${id}`);
 
+{
+  const h = await harness(), row = h.tables().todos.find(r => r.__md?.Links), id = pageId(row.url);
+  const target = 'https://www.notion.so/example/new-notes';
+  const links = () => h.item(id).links.map(l => l.url);
+  ok('mention: the first read recovers the target missing from the list', links().includes('https://www.notion.so/example/release-notes'));
+  row.__md.Links = `Release notes | <mention-page url="${target}">Revised notes</mention-page>`;
+  await h.refresh();
+  ok('mention: Fetch again follows a changed destination even with the same label', links().length === 1 && links()[0] === target);
+  const calls = () => h.win.__notionCalls.filter(c => c.tool === 'fetch' && c.input.id === id).length;
+  const before = calls();
+  await h.returnToTab();
+  ok('mention: a routine read reuses a complete link without another lookup', calls() === before);
+  row.Links = 'Minutes';
+  row.__md.Links = 'Minutes';
+  await h.tick(21000);
+  await h.refresh();
+  ok('mention: a missing target is never guessed from an older line', links().length === 0);
+  row.__md.Links = `Minutes | <mention-page url="${target}">Notes</mention-page>`;
+  await h.returnToTab();
+  ok('mention: after an incomplete fetch the next background read tries again', links().includes(target));
+  const slack = 'https://example.slack.com/archives/CEXAMPLE/p1700000000000100';
+  row.Links = `Minutes\nDiscussion | ${slack}`;
+  row.__md.Links = `Minutes | <mention-page url="${target}">Notes</mention-page><br />Discussion | ${slack}`;
+  await h.tick(21000);
+  await h.refresh();
+  ok('mention: a working Slack link does not hide a missing Notion destination on the same row',
+    links().length === 2 && links()[0] === target && links()[1] === slack);
+  ok('mention: recovering links never writes to the record', h.calls().length === 0);
+}
+
 /* ---------- the changes that write more than one row: the page's own (app/changes.mjs), as main.js makes them ---------- */
 const TODAY = '2026-12-04';
 const sent = (x) => edit.sent(x), start = (x) => edit.started(x), done = (x) => edit.done(x);

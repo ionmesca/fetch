@@ -1,12 +1,21 @@
 # Contributing to Fetch
 
-Fetch is in early alpha and has no public remote yet. This file says how a change is made, proven and released. Agents
-also read [AGENTS.md](AGENTS.md), which holds the route for each kind of change and the rules that hold; the code's
-shape is in [docs/architecture.md](docs/architecture.md).
+Fetch is in early alpha. Documentation improvements, invented examples and focused bug fixes are welcome.
+For a new source, agent, storage choice or redesign, open a short proposal first. Describe what an owner
+needs and how an existing copy would keep working. The maintainer decides scope and releases.
+
+Search existing issues first. Keep each pull request to one change. Describe what you saw, what you
+expected and how you checked it. Show visual changes with invented data only. If an agent helped, read
+its changes and verify them yourself. Treat other contributors respectfully. Use the
+[private reporting route](SECURITY.md#reporting-a-problem) for sensitive problems.
+
+Contribute only work you are entitled to submit under [Apache 2.0](LICENSE). Keep third-party
+licences and credits intact. See [TRADEMARK.md](TRADEMARK.md) for public forks. For the project’s
+structure and change rules read [architecture](docs/architecture.md) and [AGENTS.md](AGENTS.md).
 
 ## Set up
 
-Node 24 or later and pnpm 10.
+Node 24 or later, pnpm 10 and Python 3.
 
 ```
 pnpm install
@@ -28,11 +37,11 @@ Claude's artifact runtime and an invented Notion record (`host/`).
 | `pnpm check:browser` | `checks/all.mjs`: these eight runs side by side, up to four at once (`--jobs=N` or `FETCH_JOBS` to change it), each run's output whole when it ends. Over the stand-in page: `checks/look.mjs` at desktop width, dark, 390 and 320 px wide (clicks through every state and keeps screenshots in `shots/polish/`), and once more on the split page (`--file=../dist/fetch-stand-in/index.html`: `index.html` and its four files, the shape people get); phone screenshots light and dark (`shots/phone/`); `checks/writes.mjs` (each control's calls to Notion and the properties in them) |
 | `pnpm validate` | `claude plugin validate --strict` on the marketplace and the plugin |
 | `pnpm check` | All of the above, in order; `pnpm validate` runs when the `claude` CLI is on PATH and is skipped with a line saying so otherwise. The gate before every commit |
+| `pnpm check:release` | After a clean rebuild, compare generated files against the Git index, check the plugin version against the template and change history, compare shipped policies and check the four app hashes |
 
-Each check prints one line per case, `ok` or `FAIL`; the browser runs end with the errors the page logged, which must
-read `no errors logged`. Until [docs/OPEN.md](docs/OPEN.md) items 1 and 4 close (licence and plugin icon),
-`pnpm validate` exits 0 (`Validation passed`) with expected directory-submission warnings for `LICENSE` and the icon;
-those do not fail the check.
+The browser runs should finish with `no errors logged`. A fresh clone runs the generic privacy checks.
+The maintainer also runs the private word list before publication. Review and stage any regenerated files,
+then run `pnpm check:release` separately. The basic gate is `pnpm check`, which rebuilds files in place.
 
 On every pull request, GitHub runs `pnpm check` and then compares the committed page files with the fresh build it
 made (`.github/workflows/check.yml`; a difference means the committed build was stale). Not in the gate yet: the
@@ -59,7 +68,11 @@ minute, a fetch by id at once). Keep it that way: the save path's worst bugs sho
 
 ## Release
 
-A release is one commit (or one merge) that holds:
+For a plugin-only correction that does not change installed records, automation text or page files,
+raise the plugin version and keep the template number. Describe the change in the release notes.
+For example, the new review command arrives on plugin refresh without a record migration.
+
+A template release is one commit (or one merge) that holds:
 
 1. The source change, `pnpm check` passing.
 2. The rebuilt `plugins/fetch/skills/setup/assets/fetch-page/` files and their `SHA256SUMS`.
@@ -71,10 +84,17 @@ A release is one commit (or one merge) that holds:
 4. `template_version` raised in the Settings block of `automation-work-template.md`.
 5. `version` raised in `plugins/fetch/.claude-plugin/plugin.json`, the template version as its major number. Installs
    pin to this version, so a commit that does not raise it reaches nobody.
-6. `pnpm validate` passing.
+6. `pnpm validate` and `pnpm check:release` passing. For a directory submission also run
+   `claude plugin validate ./plugins/fetch --profile directory`. Verify the installed command from a fresh chat.
 
 Tag the commit with the version. A draft version stays marked as a draft in `CHANGES.md` and as a pre-release in
-`plugin.json` (version 5 is `5.0.0-alpha`).
+`plugin.json` (for example `9.0.0-alpha.1`).
+
+Before the first public release, confirm the destination and reporting channel. Review the exact public
+files and any history, branches, attachments, logs and discussions that would be visible. Check session links in commit messages and pull requests with their owners.
+Verify the setup prompt with the final repository link.
+Publish only the stand-in for a demo, with the licence, notices and third-party texts. Never distribute
+a personal build or a file copied from an existing artifact.
 
 ## The kit and the brand
 
