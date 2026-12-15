@@ -123,6 +123,12 @@ for (const [name, opts] of [['dark', { viewport: { width: 1440, height: 900 }, c
   else await o.page.locator('.nav-i[data-arg=settings]').click();
   await pass(o.page, 800);
   say(`${name}: Settings shows`, await o.page.locator('.sg-r').count() > 10);
+  if (name === 'dark') {
+    // the card stays put and its body scrolls inside it, as History does: the card's rim does not move with the rows
+    const at = await o.page.evaluate(() => { const c = document.querySelector('.your-settings'), b = c.querySelector('.sg-scroll'), y = c.getBoundingClientRect().top; b.scrollTop = 400; return { y, now: c.getBoundingClientRect().top, card: c.scrollTop, body: b.scrollTop, tall: b.scrollHeight > b.clientHeight }; });
+    say('dark: the body scrolls inside a card that stays put', at.tall && at.body > 0 && at.card === 0 && at.y === at.now, JSON.stringify(at));
+    await pass(o.page, 200); await o.page.screenshot({ path: `${SHOTS}${name}-scrolled.png` });
+  }
   await o.page.screenshot({ path: `${SHOTS}${name}.png` });
   say(`${name}: nothing logged an error`, !o.errs.length, o.errs.join(' | '));
   await o.ctx.close();

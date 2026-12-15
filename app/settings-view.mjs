@@ -25,7 +25,7 @@ export function settingsHTML(st, h) {
     const body = st.phase === 'error'
       ? `<div class="sg-wait" role="status"><p class="sg-wait-t">${H(st.err?.title || 'Your Settings could not be read')}</p><p class="soft">${H(st.err?.text || '')}</p><button type="button" class="k-button" data-variant="secondary" data-size="s" data-do="setread">Try again</button></div>`
       : `<div class="sg-wait" role="status" data-reading><p class="sg-wait-t">Reading your Settings</p><p class="soft">From your hub in Notion.</p></div>`;
-    return `${head}<div class="k-card sheet your-settings" data-pane="settings">${body}</div>`;
+    return `${head}<div class="k-card sheet your-settings"><div class="sg-scroll" data-pane="settings">${body}</div></div>`;
   }
   const d = st.hub.data || {}, p = d.person || {}, o = d.options || {}, src = d.sources || {}, busy = (g) => ['saving', 'checking'].includes(st.saves[g]?.phase);
   const row = (label, value, { note = '', act = '', id = '' } = {}) => `<div class="sg-r"${id ? ` data-row="${H(id)}"` : ''}><div class="sg-l"><span class="sg-k">${H(label)}</span>${note ? `<span class="sg-n">${note}</span>` : ''}</div><div class="sg-v">${value}</div>${act ? `<div class="sg-a">${act}</div>` : ''}</div>`;
@@ -94,5 +94,5 @@ export function settingsHTML(st, h) {
       ...Object.entries(notion).map(([k, v]) => row(k.replace(/_ds_id$/, '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()), `<code class="sg-id">${H(v)}</code>`)),
     ].join('')}</div>`),
   ].join('')}</div>`;
-  return `${head}<div class="k-card sheet your-settings" data-pane="settings">${you}${sources}${options}${yours}<section class="sg-s" aria-label="Kept for you">${kept}</section></div>`;
+  return `${head}<div class="k-card sheet your-settings"><div class="sg-scroll" data-pane="settings">${you}${sources}${options}${yours}<section class="sg-s" aria-label="Kept for you">${kept}</section></div></div>`;
 }

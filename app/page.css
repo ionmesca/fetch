@@ -106,7 +106,7 @@ html,body{overscroll-behavior:none}
 .swap>*{grid-area:1/1}
 .swap>[aria-hidden]{visibility:hidden}
 /* Scroll bars: thin, in the theme's greys, darker while the pointer is over what scrolls. */
-html,.side,.f-body,.cal,.ago,.bands,.stage,.pool,.index,.sheet,.keys{scrollbar-width:thin;scrollbar-color:var(--ls-neutral-5) transparent}
+html,.side,.f-body,.cal,.ago,.bands,.stage,.pool,.index,.sheet,.sg-scroll,.keys{scrollbar-width:thin;scrollbar-color:var(--ls-neutral-5) transparent}
 /* A sheet (kit gap): the one white surface a view's content sits on, under its heading. The kit's Card without its
    padding, since a sheet's parts bring their own. It may hold two parts side by side, a hairline between them: a list or
    a grid, and the to-do that was opened from it. */
@@ -119,7 +119,7 @@ html,.side,.f-body,.cal,.ago,.bands,.stage,.pool,.index,.sheet,.keys{scrollbar-w
   .row:hover:not([aria-current="true"]){--fill:var(--row-bg)}
   .row-snz:hover,.row-grip:hover{color:var(--ls-neutral-10);background:var(--ls-quiet-strong)}
   :is(.bands,.bands-x) .bh:hover{background:var(--ls-quiet-strong)}
-  :is(.side,.f-body,.bands,.stage,.pool,.index,.cal,.sheet):hover{scrollbar-color:var(--ls-neutral-7) transparent}
+  :is(.side,.f-body,.bands,.stage,.pool,.index,.cal,.sheet,.sg-scroll):hover{scrollbar-color:var(--ls-neutral-7) transparent}
   /* What is not needed until the pointer is there: a row's snooze, the tick a mark would become. */
   .row .row-acts{display:flex;opacity:0;transition:opacity var(--ls-hover-out)}
   .row:hover .row-acts,.row-acts:focus-within{opacity:1;transition-duration:var(--ls-hover-in)}
@@ -1382,7 +1382,10 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
 .markc>span:not(.pic){grid-column:1/-1;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8);text-wrap:pretty}
 
 /* ---------- Settings: the owner's Settings from their hub (settings-view.mjs) ---------- */
-.app .sheet.your-settings{display:flex;flex-direction:column;gap:var(--ls-space-xl);padding:var(--ls-space-xl)}
+/* Like History, the card stays put and its body scrolls inside it: a sheet that scrolled itself would carry the
+   card's rim layers (::before, ::after) up with the rows, a faint line through the page. */
+.app .sheet.your-settings{display:flex;flex-direction:column;min-block-size:0}
+.your-settings>.sg-scroll{display:flex;flex-direction:column;gap:var(--ls-space-xl);padding:var(--ls-space-xl);min-block-size:0;flex:1 1 auto}
 .your-settings code{font-size:var(--ls-text-xs)}
 .sg-s{display:flex;flex-direction:column;gap:var(--ls-space-s);min-inline-size:0;max-inline-size:calc(var(--ls-space-xxl) * 18)}
 .sg-h h2{margin:0;font-size:var(--ls-text-m);line-height:var(--ls-leading-m);font-weight:var(--ls-weight-heavy)}
@@ -1440,7 +1443,8 @@ ui-toast-region.k-toasts ui-toast:nth-child(n+4){opacity:0;z-index:-3}
   .main>*{flex:none}
   .app .main>.sheet{flex:1 1 0;min-block-size:0;overflow:hidden}
   .app .sheet:is(.listwrap,.walk,.calwrap){grid-template-rows:minmax(0,1fr);align-items:stretch}
-  .app .sheet:is(.prog,.agos,.parts,.your-settings){overflow-y:auto;overscroll-behavior:contain}
+  .app .sheet:is(.prog,.agos,.parts){overflow-y:auto;overscroll-behavior:contain}
+  .your-settings>.sg-scroll{overflow-y:auto;overscroll-behavior:contain}
   .bands,.stage,.calwrap .plan-column>.cal,.pool,.index{min-block-size:0;overflow-y:auto;overscroll-behavior:contain}
   .panel,.index,.nothing{position:static;align-self:stretch;max-block-size:none}
   /* narrower than the two-part layouts: the calendar and "No time yet" stack, and each keeps a share of the height */
