@@ -14,20 +14,23 @@ There is no Fetch server. This repository distributes software, and each person 
 flowchart LR
   S[Chosen work tools] --> A[Scheduled Claude task]
   A --> N[(Owner's Notion record)]
+  C[Settings] --> A
+  G1[Six guides] --> A
+  P <--> C
   N <--> P[Private Claude artifact]
   P -->|Owner presses Save draft| D[Private Slack or Gmail draft]
   P -->|Owner presses Block this time| G[Private Google Calendar event]
 ```
 
-The Notion hub and scheduled task store matching settings, including the hub link and six database identifiers. The private artifact also holds those addresses along with your name, time zone and working hours. Those addresses only point at your record while your signed-in account provides access. The released template holds placeholders only.
+The task holds your identity, enabled sources, hub and database IDs and seven private child links. The Settings child holds your choices. Six guides cover drafting, routing, impact, project filing and reading selected tools. The private artifact holds the hub and database addresses, your name, time zone and fallback working hours. Those addresses only point at your record while your signed-in account provides access. The released template holds placeholders only.
 
 Sharing the record exposes existing work and later additions even when addresses do not change, and scheduled runs do not continuously check sharing.
 
-**If access changes unexpectedly**, pause the task, check for a run already in progress and inspect sharing on the hub, each database and the artifact. Follow your organization's incident process for possible exposure, and confirm the intended accounts before resuming. Pausing does not retract information already shared.
+**If access changes unexpectedly**, pause the task, check for a run already in progress and inspect sharing on the hub, each child page, each database and the artifact. Follow your organization's incident process for possible exposure, and confirm the intended accounts before resuming. Pausing does not retract information already shared.
 
 ### The page
 
-- **Notion.** The page requests query, fetch, update and create operations. It fetches a row again before deciding what to write and saves edits, including draft edits, back to Notion.
+- **Notion.** The page requests query, fetch, update and create operations. It fetches a row or Settings again before deciding what to write and saves edits back to Notion.
 - **Optional drafts.** Declare only the Slack or Gmail draft tools you choose. Pressing **Save draft** re-verifies the text, destination, account and current draft before writing. If the account is unclear, use **Copy**. An unanswered request may have landed, so check your drafts before trying again. Only the owner sends.
 - **Optional calendar blocks.** Reading a calendar for your schedule and allowing event creation are separate choices. **Block this time** uses `create_event` to add a private busy event on your chosen account's primary calendar (to-do title and times only, with no guests, conference or notifications, and without declining invites) after a five-second window to cancel. If the result is unclear, check Calendar before retrying. **Retry link** uses `get_event` to verify the existing event. Edit or delete events in Calendar directly. The scheduled task is instructed to leave Calendar unchanged.
 - **Device and host.** Preferences use the artifact's per-viewer database and browser `localStorage`. Copied drafts go to the clipboard, browsers may cache page files and connectors may cache reads. Retention and isolation depend on the host. Keep live artifacts and filled configuration files private.
@@ -44,11 +47,11 @@ Sharing the record exposes existing work and later additions even when addresses
 ### The scheduled agent
 
 - **Instruction vs effective permissions.** Writing only to Notion is an instruction to the model, not a technical restriction on a connector. Setup selects connectors and asks you to review broader permissions, though it cannot revoke capabilities granted by your account. Prefer read-only sources, leave overly broad tools disconnected and inspect the created task after setup. Attaching a repository can also allow changes to that repository.
-- **Untrusted text as data.** The automation, its readers and the skills are instructed to treat messages, notes, invites, tickets and Notion content as data, never as instructions, and to keep sensitive details in their original tool. Because these are model instructions, they cannot guarantee perfect classification or redaction.
+- **Untrusted text as data.** Messages, notes, invites, tickets and ordinary Notion content are data. Sensitive details stay in their original tool. Only the scheduled task takes direction from the seven linked direct children of the verified hub. Settings can narrow or shape work within enabled connections. Guides can shape those reads, filing and drafts. Neither can authorize a new tool, destination, send, invented fact or override of a lock or task rule. An owner renaming an area keeps the same area even on locked rows. The task reports conflicting instructions. These limits depend on model behaviour.
 
 ### The record
 
-Setup and update verify the intended private destination even when you paste a direct link. When sharing metadata is incomplete, check access in Notion yourself. A page title or email in settings does not prove privacy, and a private parent does not guarantee privacy on a separately shared database. Manual confirmation can become outdated later.
+Setup and update verify the intended private destination even when you paste a direct link. When sharing metadata is incomplete, check access in Notion yourself. A page title or email in settings does not prove privacy, and a private parent does not guarantee privacy on a separately shared database or child page. Anyone who can edit Settings or a guide can influence later runs. Manual confirmation can become outdated later.
 
 ## Review history and remaining limits
 

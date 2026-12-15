@@ -30,7 +30,7 @@ roll-ups**. The **automation** writes it, the **page** reads and edits it, and i
 _Avoid_: workspace, databases, backend, Fetch record
 
 **Hub**:
-The one private page in the owner's notes tool that holds the **record** and the **settings**, recognised by its **hub
+The one private page in the owner's notes tool that holds the **record**, **settings** and six **guides**, recognised by its **hub
 signature**.
 _Avoid_: Fetch page (that is the **page**), workspace, root, home
 
@@ -40,10 +40,14 @@ keys**.
 _Avoid_: marker, fingerprint
 
 **Settings**:
-The owner's saved choices that the **automation** and an **update** both read: who they are, where the **record** is,
-which **sources** are on, their **areas** and **types**, options and set-up facts. One block, kept identical on the
-**hub** and in the **automation**.
+The owner's choices on the private Settings child of the **hub**. The **page** edits them and the **automation**
+reads them each run. Its task keeps identity, enabled sources, record IDs, links and set-up details.
 _Avoid_: config, page config, preferences
+
+**Guide**:
+One of six private **hub** children that tell the **automation** how to write or route a **draft**, rate
+**impact**, file a **project** or read certain **sources**. It reads each only when needed. The task's
+rules still apply.
 
 **Page preferences**:
 What the **page** remembers for its owner alone and keeps out of the **record**: what they last opened, folded groups,
@@ -233,7 +237,7 @@ belongs to), department; never a **person**'s team (the record does not say whom
 
 **Area team**:
 The **team**'s name as the **record** keeps it for an **area**: text beside `Area` on each **to-do**, as the **area
-sticker** is, because the **page** cannot read **settings**. The page reads it for the area whole, so rows that
+sticker** is. The page reads it for the area whole, so rows that
 leave it empty still belong to their area's team.
 _Avoid_: team (alone, for the property), owner, group
 
@@ -691,7 +695,7 @@ A **template version** still being written: its **template changes** may change 
 _Avoid_: beta, pre-release, unreleased version
 
 **Template change**:
-One improvement in a **template version**, with an id, the part it touches (page, automation or record), one line for
+One improvement in a **template version**, with an id, the part it touches (page, automation, record, move or guide), one line for
 the owner, and the exact edit.
 _Avoid_: change (alone), patch, migration, diff
 
@@ -729,7 +733,7 @@ _Avoid_: old name, alias
 ## Relationships
 
 - An **owner** has exactly one **copy**: one **hub**, one **record**, one **automation**, at most one **page**.
-- The **hub** holds the **record** and the **settings**; the **automation** carries the same **settings**.
+- The **automation** links to the **hub**, the **record**, **settings** and six **guides**.
 - A **run** belongs to one **automation**, reads from **since** and the **fixed windows**, and ends with exactly one
   **heartbeat**. A **lead** may start several **readers**; each read has exactly one reader.
 - An **area** has zero or one **team**, named on its to-dos by the **area team**; a team may hold several areas.
@@ -769,7 +773,7 @@ resolved: the behaviour stands until the owner of the repo decides.
    "came in"?
 5. **Is the window one thing?** Runs and the page share the **window** above, but the page also reads to-dos closed up
    to five weeks back (for **Track progress** only) and the last week of **heartbeats**, and reads no **daily
-   roll-ups** although the record's shape says it does.
+   roll-ups**.
 6. **What makes a to-do "for agents"?** The **walk** takes today’s to-dos that have a **brief**, outside Quick wins.
    The record's shape says **who can do it** and **effort** drive the lenses, and names page surfaces the page does not
    have (fixing the calendar, a slipped badge, a meeting moment banner). Which definition holds?

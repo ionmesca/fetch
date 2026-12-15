@@ -5,7 +5,10 @@
 //
 // A change takes the to-do `x` and alters it in place; record/shape.mjs (toWrites) turns the difference into writes.
 //   remember(x)                what the to-do was before the change that gives it its line, for that line's Undo
+//   movedOn(x)                 a read showed its line's to-do changed in Notion since: its Undo takes nothing back
 //   done(x), notMine(x)        closed: Done, Not mine
+//   rename(x, title)           the owner's own words for it; a run never rewrites the title of a to-do it finds
+//   remove(x)                  one the owner typed, taken away again: Not mine in the record, and off every list here
 //   sent(x)                    its drafted message was sent: it waits on whom the message went to
 //   started(x)                 started by the owner, in an agent or by hand: In flight
 //   setState(x, state)         a state chosen from the menu: 'todo', 'flight' or 'waiting'
@@ -16,7 +19,8 @@
 //   unplan(x)                  back to No time yet: no time and no day, held through the sitting's reads
 //   blocked(x, slot, ev, today) its time put in the owner's Google Calendar (Block this time): the time is the owner's,
 //                              and the event stays linked through plan changes.
-//   putBack(x)                 a closed to-do open again; an open one with a line as it was before the line
+//   putBack(x)                 a closed to-do open again; an open one with a line as it was before the line, in the
+//                              fields the line's changes made, only while Notion still holds them (merge)
 // Taking a read in:
 //   merge(held, read, first)   the page's to-dos after a read: `read` is the page's data, `held` what the page holds
 //   letGo(id, items, read)     whether the to-do in focus is gone from the record altogether
@@ -24,13 +28,19 @@
 /* ---------- the owner's changes ---------- */
 /** Kept before the change that gives the to-do its line (sent, started, snoozed), for that line's Undo, and held
  * while the line is. A to-do with no line has nothing of the kind to undo: what an earlier change kept is let go, so
- * an Undo never reaches back past the line it is on (a message sent and since answered stays sent). */
+ * an Undo never reaches back past the line it is on (a message sent and since answered stays sent). A read keeps only
+ * the fields the line's changes made (merge), so a newer day, plan or state from Notion is never taken back. */
 export function remember(x) {
   if (x.was && (x.acted || x.snz || x.done || x.gone)) return;
-  x.was = { state: x.state, waitingOn: x.waitingOn, waitingSince: x.waitingSince, start: x.start, ready: x.ready, day: x.day, slot: x.slot, flightBy: x.flightBy ?? null, startedIn: x.startedIn ?? null };
+  delete x.moved;
+  x.was = { state: x.state, waitingOn: x.waitingOn, waitingSince: x.waitingSince, start: x.start, ready: x.ready, day: x.day, slot: x.slot, flightBy: x.flightBy ?? null, startedIn: x.startedIn ?? null, snz: x.snz ?? null };
 }
+/** A read showed the to-do of a line changed in Notion since (merge): Undo on the line it still has takes nothing back. */
+export const movedOn = (x) => !!x.moved && !x.done && !x.gone;
 export function done(x, at = Date.now()) { x.done = 'Done'; x.doneAt = at; }
 export function notMine(x) { x.gone = true; }
+export function rename(x, title) { x.title = title; }
+export function remove(x) { x.gone = true; x.removed = true; }
 /** `acted` is the line the to-do keeps in a walk for the rest of the sitting. */
 export function sent(x, at = new Date().toISOString()) {
   const s = x.start;
@@ -72,9 +82,10 @@ export function blocked(x, slot, ev, today) { plan(x, slot, today); x.block = { 
  * elsewhere (`ended`) is put back to Not started. An open to-do with a line is as it was before the change that gave
  * it the line, the session it started too (a to-do started here had none). */
 export function putBack(x) {
-  if (x.done || x.gone) Object.assign(x, { done: null, doneAt: null, gone: false, snz: null, ended: false });
+  if (x.done || x.gone) Object.assign(x, { done: null, doneAt: null, gone: false, removed: false, snz: null, ended: false });
+  else if (movedOn(x)) return;
   else if (x.acted === STARTED && x.from && !x.from.flightBy) unstart(x);
-  else Object.assign(x, x.was || {}, { snz: null, acted: null, was: undefined });
+  else Object.assign(x, x.was || { snz: null }, { acted: null, was: undefined });
 }
 /** A start taken back: only what starting changed. A plan or a day given since stays. What it started from comes back
  * too (the record reads a used brief as none), unless something newer is ready. */
@@ -84,6 +95,25 @@ function unstart(x) {
 }
 
 /* ---------- a read taken into the sitting ---------- */
+/** The fields a read gives back as the page wrote them, each with its own sameness: by these a read tells that a line's
+ * to-do changed in Notion since. (When it began waiting, its next step and whether it is ready come back as Notion
+ * words them, so they say nothing of that.) */
+const same = (a, b) => (a ?? null) === (b ?? null);
+const SAID = {
+  state: same, waitingOn: same, day: same,
+  slot: (a, b) => (!a?.set && !b?.set) || (!!a?.set && !!b?.set && a.day === b.day && a.s === b.s && a.e === b.e),
+  snz: (a, b) => (!a && !b) || (!!a && !!b && a.day === b.day && a.min === b.min),
+};
+const alike = (k, a, b) => (SAID[k] || ((p, q) => JSON.stringify(p ?? null) === JSON.stringify(q ?? null)))(a, b);
+/** What a line's changes made, from `was` (kept before them) and `o` (the page's to-do, as they left it): the read `t`
+ * still holds each field the page wrote, or the to-do has moved on (null). Only the fields they changed are kept, so
+ * Undo takes back no more than that; a draft taken back is ready again with it. */
+function lineAfter(o, t) {
+  const made = Object.keys(o.was).filter((k) => !alike(k, o.was[k], o[k]));
+  if (made.some((k) => SAID[k] && !SAID[k](t[k], o[k]))) return null;
+  if (made.includes('start') && !made.includes('ready')) made.push('ready');
+  return Object.fromEntries(made.map((k) => [k, o.was[k]]));
+}
 /**
  * The to-dos the page holds after a read. `read` is the page's data: `items` (open), `ended` (closed in the window) and
  * `closed` (the done list); `held` is what the page holds now; `first` is the first read, or the first after the data
@@ -95,7 +125,13 @@ function unstart(x) {
  */
 export function merge(held, read, first) {
   const old = new Map(held.map((t) => [t.id, t])), closed = new Set(read.closed.map((x) => x.id).filter(Boolean));
-  const items = read.items.map((t) => { const o = old.get(t.id); return { ...t, slot: t.slot?.set ? t.slot : null, ...(o?.acted ? { acted: o.acted, was: o.was, from: o.from } : {}), ...(o?.cleared && !t.slot?.set && !t.day ? { ready: false, cleared: true } : {}) }; });
+  const items = read.items.map((t) => {
+    const o = old.get(t.id), was = o?.was && !o.done && !o.gone ? lineAfter(o, t) : o?.was;
+    // a line whose to-do moved on in Notion goes, and nothing on it is taken back (movedOn)
+    const lined = !!(o?.acted || o?.snz);
+    const line = lined && o.was && !was ? { moved: true } : o?.acted ? { acted: o.acted, was, from: o.from } : lined && was ? { was } : o?.moved ? { moved: true } : {};
+    return { ...t, slot: t.slot?.set ? t.slot : null, ...line, ...(o?.cleared && !t.slot?.set && !t.day ? { ready: false, cleared: true } : {}) };
+  });
   const ids = new Set(items.map((t) => t.id));
   // closed in the record: as it was closed in this sitting while its line is shown, else as the record has it
   const ended = (read.ended || []).filter((t) => !ids.has(t.id)).map((t) => { const o = old.get(t.id); return o?.acted && (o.done || o.gone) ? o : { ...t, slot: null }; });

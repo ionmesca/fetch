@@ -429,7 +429,7 @@ check('Block this time: hold, undo, escape, refusal, hang, create and reload', a
   await onRow('Prep the roadmap check-in');
   say('a time already in Google Calendar is not offered again: the way to its event instead', !(await blockB.count()) && (await inCal.getAttribute('href'))?.includes('example-roadmap-prep'));
   const t = 'Decide the empty state wording', url = await urlOf(t); await onRow(t);
-  say('a to-do with a time ahead, only suggested, offers Block this time beside its plan', /Today ·/.test(await page.locator('#card [data-do="plan"]').textContent()) && (await page.locator('#card .meta.plan [data-do="plan"] + [data-do="block"]').count()) === 1);
+  say('a to-do with a time ahead, only suggested, offers Block this time under its plan, on a line of its own with what it rests on', /Today ·/.test(await page.locator('#card [data-do="plan"]').textContent()) && (await page.locator('#card .meta.plan > .meta-b:last-child > [data-do="block"]:first-child + .block-line').count()) === 1 && await page.evaluate(() => { const p = document.querySelector('#card [data-do="plan"]').getBoundingClientRect(), g = document.querySelector('#card .meta-b').getBoundingClientRect(), row = document.querySelector('#card .meta.plan').getBoundingClientRect(); return g.top >= p.bottom - 1 && Math.abs(g.left - row.left) <= 1; }));
   let from = await mark(); await blockB.click(); await w(300);
   say('one press holds for five seconds and shows privacy and availability', /Blocking in 5s · Undo/.test(await blockB.textContent()) && (await page.locator('#card').innerText()).includes('Private · Busy · Google Calendar') && !(await cals(from)).length);
   await blockB.click(); await page.clock.fastForward(6000); await w(200);
@@ -657,6 +657,28 @@ check('third review, finding 5: a save that fails on one to-do while the person 
   const kept = (await q.locator('[data-snooze-words]').count()) && (await q.locator('[data-snooze-words]').inputValue()) === 'friday 2pm' && (await q.evaluate(() => !!document.activeElement?.matches('[data-snooze-words]')));
   say('third review, finding 5: a save that fails on one to-do while the person types in another empties nothing and keeps his focus', failed && !!kept);
   await q.keyboard.press('Escape'); await on(2);
+  await c.close();
+});
+
+/* Issue 26: a line's Undo never writes an earlier value over a newer one from Notion. */
+check('Undo on a walk\'s line after Notion moved the to-do on writes nothing over it, and says why', async () => {
+  const { q, c, w, mark, sent, reread, toasts } = await fresh();
+  await walkReady(q); await w();
+  const title = (await q.locator('#card-title').textContent()).trim();
+  const id = await q.evaluate((tt) => JSON.parse(document.getElementById('today-data').textContent).items.find((x) => x.title.trim() === tt)?.id, title);
+  await q.locator(`#card [data-snooze-for="${id}"]`).first().click(); await w(400);
+  await q.locator('[data-snooze-words]').first().fill('friday 2pm'); await w();
+  await q.keyboard.press('Enter'); await w(1500);
+  const line = `.acted [data-do="revert"][data-id="${id}"]`, lined = (await q.locator(line).count()) === 1;
+  // snoozed to another time in Notion, and read again
+  const later = '2026-12-14T09:00:00.000+01:00';
+  await q.evaluate(([i, v]) => { const t = Object.values(window.__notionRows)[0].find((x) => x.url.endsWith(i)); t['date:Snooze until:start'] = v; }, [id, later]);
+  await reread();
+  const from = await mark();
+  await q.locator(line).click(); await w(1500);
+  const calls = await sent(from), said = await toasts();
+  const held = await q.evaluate((i) => Object.values(window.__notionRows)[0].find((x) => x.url.endsWith(i))['date:Snooze until:start'], id);
+  say('issue 26: Undo on a snoozed line Notion has since snoozed to another time writes nothing, keeps that snooze and says why', lined && calls.length === 0 && held === later && /It changed in Notion since, so it is left as it is/.test(said), `${lined} ${calls.length} writes, ${held}; ${said}`);
   await c.close();
 });
 
@@ -1154,11 +1176,94 @@ check('Start in agent: one press, one start, and Undo on the way back', async ()
   await c.close();
   ({ q, c } = await begin());
   await press(q, AUDIT); await q.locator('.row-t', { hasText: SHIP }).first().click(); await pass(q, 300);
-  await q.locator('#card [data-do="prompt"]').first().click(); await pass(q, 300);
+  await q.locator('#card .act-more button').first().click(); await pass(q, 300); await q.locator('#card .act-more ui-menu-item[value="prompt"]').click(); await pass(q, 300);
   await q.locator('ui-toast', { hasText: 'Prompt copied' }).locator('button', { hasText: 'Mark started' }).click(); await pass(q, 300);
   await away(q, true); await tick(q, 5000);
   const other = [await held(q, AUDIT), await held(q, SHIP)];
   say('a start that opened nothing, then another to-do started from Copy prompt: the page giving way starts nothing more', other[0].status !== 'In flight' && !other[0].sessions && other[1].sessions === 'Started', JSON.stringify(other));
+  await c.close();
+});
+
+/* ---------- Settings: the person's Settings page in Notion, one line per choice ---------- */
+const openSettings = async (q, section) => {
+  await q.keyboard.press('ControlOrMeta+k'); await pass(q, 300); await q.locator('#cmdk-input').fill('settings'); await pass(q, 300);
+  await q.locator('ui-command-item[value="settings:"]').click(); await pass(q, 600);
+  if (section) { await q.locator(`#settings ui-tabs-tab[value="${section}"] button`).click(); await pass(q, 400); }
+};
+const settingsBody = (q) => q.evaluate(() => window.__notionPages.settings?.body ?? null);
+check('settings: a choice is saved to its own line, said saved, and still there after a reload', async () => {
+  const { page: q, ctx: c } = await openStandIn(browser, { listen, tag: 'settings' });
+  await pass(q, 3000);
+  const before = await settingsBody(q);
+  await openSettings(q, 'drafts');
+  await q.locator('#settings [data-one="draft_length"][data-v="short"]').click(); await pass(q, 2000);
+  const after = await settingsBody(q), told = await q.locator('ui-toast').allTextContents().then((a) => a.join(' '));
+  say('pressing Short changes only the draft_length line of the Settings page', after === before.replace('draft_length: "normal"', 'draft_length: "short"'));
+  say('… and says Saved, with Undo, once Notion holds it', /Saved\. Used from the next run/.test(told) && /Undo/.test(told));
+  await q.locator('ui-toast button', { hasText: 'Undo' }).last().click(); await pass(q, 1500);
+  say('Undo is a new change: the line is back, and the dialog shows Normal pressed', (await settingsBody(q)) === before && await q.locator('#settings [data-one="draft_length"][data-v="normal"]').getAttribute('aria-pressed') === 'true');
+  await q.locator('#settings [data-one="draft_length"][data-v="short"]').click(); await pass(q, 1500);
+  await q.locator('#settings ui-tabs-tab[value="you"] button').click(); await pass(q, 400);
+  const role = q.locator('#settings [data-text="role"]');
+  await role.fill('Design lead, Growth'); await q.keyboard.press('Enter'); await pass(q, 800);
+  say('typed words are saved on Enter, and the field says Saved', (await settingsBody(q)).includes('role: "Design lead, Growth"') && await q.locator('#settings .st-field[data-state=saved] [data-text="role"]').count() === 1);
+  await q.reload(); await until(q, '#today-data', { state: 'attached' }); await pass(q, 3000);
+  await openSettings(q, 'drafts');
+  say('after a reload the choice is still there', await q.locator('#settings [data-one="draft_length"][data-v="short"]').getAttribute('aria-pressed') === 'true');
+  await q.locator('#settings ui-tabs-tab[value="you"] button').click(); await pass(q, 400);
+  say('… and so are the typed words', await q.locator('#settings [data-text="role"]').inputValue() === 'Design lead, Growth');
+  await c.close();
+});
+check('settings: typed words are kept against a newer line, and Saved is only for the words sent', async () => {
+  const { page: q, ctx: c } = await openStandIn(browser, { listen, tag: 'settings-words', trackAdopts: true });
+  await pass(q, 3000);
+  await openSettings(q, 'words');
+  const box = q.locator('#settings [data-words]'), field = q.locator('#settings .st-field:has([data-words])');
+  await box.click(); await q.keyboard.type('Write to Mo in French.');
+  // someone else, in Notion, and a read lands while the person types
+  await q.evaluate(() => { const p = window.__notionPages.settings; p.body = p.body.replace('instructions: ""', 'instructions: "Newer words from Notion"'); });
+  await q.clock.fastForward(21e3); await readIn(q); await pass(q, 2000);
+  await q.keyboard.press('Control+Enter'); await pass(q, 3000);
+  say('words begun before a read brought a newer line are not written over it', (await settingsBody(q)).includes('instructions: "Newer words from Notion"'));
+  say('… the field keeps the words typed and says the line changed in Notion', await box.inputValue() === 'Write to Mo in French.' && await field.getAttribute('data-state') === 'dirty' && /changed in Notion/i.test(await field.locator('.st-bad').textContent() || ''), JSON.stringify([await box.inputValue(), await field.getAttribute('data-state'), await field.locator('.st-bad').count()]));
+  await q.keyboard.press('Control+Enter'); await pass(q, 1000);
+  say('… and Save again, now knowing, keeps the person’s words', (await settingsBody(q)).includes('instructions: "Write to Mo in French."') && await field.getAttribute('data-state') === 'saved');
+  // typing on while a save is under way: the newer words are not marked Saved
+  await q.evaluate(() => { window.__notionDelay = { 'notion-update-page': 4000 }; });
+  await box.click(); await q.keyboard.press('End'); await q.keyboard.type(' Keep it short.');
+  await q.keyboard.press('Control+Enter'); await pass(q, 300);
+  await q.keyboard.press('Control+Enter'); await pass(q, 300);
+  const twice = await field.getAttribute('data-state');
+  await q.keyboard.type(' And kind.'); await pass(q, 8000);
+  say('Save pressed twice says Saved only once Notion holds the words', twice === 'saving');
+  say('words typed while a save was under way are not said saved', (await settingsBody(q)).includes('instructions: "Write to Mo in French. Keep it short."') && await field.getAttribute('data-state') === 'dirty' && await box.inputValue() === 'Write to Mo in French. Keep it short. And kind.');
+  await c.close();
+});
+check('rename: a title being edited when a read brings a newer one is never written over it', async () => {
+  const { page: q, ctx: c } = await openStandIn(browser, { listen, tag: 'rename-read', trackAdopts: true });
+  await pass(q, 3000);
+  await walkReady(q); await pass(q, 500);
+  const title0 = (await q.locator('#card-title').textContent()).trim();
+  const u = await q.evaluate((t) => JSON.parse(document.getElementById('today-data').textContent).items.find((x) => x.title === t)?.n.url, title0);
+  await q.locator('#card-title').click(); await pass(q, 200);
+  await q.keyboard.press('End'); await q.keyboard.type(' today');
+  await q.evaluate((x) => { Object.values(window.__notionRows)[0].find((r) => r.url === x).Title = 'Renamed in Notion'; }, u);
+  await q.clock.fastForward(21e3); await readIn(q); await pass(q, 2000);
+  await q.keyboard.press('Enter'); await pass(q, 20e3);
+  const now = await q.evaluate((x) => Object.values(window.__notionRows)[0].find((r) => r.url === x).Title, u);
+  say('the newer title stays in Notion, and the page says so', now === 'Renamed in Notion' && /another title/.test((await q.locator('ui-toast').allTextContents()).join(' ')), now);
+  await c.close();
+});
+check('settings: a copy with no Settings page says so in one line and changes nothing', async () => {
+  const { page: q, ctx: c } = await openStandIn(browser, { listen, tag: 'no-settings', query: '?no-settings' });
+  await pass(q, 3000);
+  const from = await q.evaluate(() => window.__notionCalls.length);
+  await openSettings(q, 'drafts');
+  const line = await q.locator('#settings .st-body[data-section="drafts"] .st-why').textContent();
+  say('the dialog says there is no Settings page and to run /fetch:update', /no Settings page/.test(line || '') && /\/fetch:update/.test(line || ''));
+  say('… and offers no control that could change nothing', await q.locator('#settings .st-body button, #settings .st-body input, #settings .st-body textarea').count() === 0);
+  const writes = await q.evaluate((n) => window.__notionCalls.slice(n).filter((x) => x.tool === 'notion-update-page').length, from);
+  say('… and nothing is written', writes === 0);
   await c.close();
 });
 

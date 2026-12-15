@@ -18,6 +18,7 @@
 import { harness, dsOf } from './harness.mjs';
 import { list, pageId, queries, toPage } from '../app/record/shape.mjs';
 import { setNow } from '../app/days.mjs';
+import { ELSEWHERE_URL, OUTSIDE_URL, settingsBody } from '../host/fixtures.mjs';
 import * as edit from '../app/changes.mjs';
 
 setNow('2026-12-04T09:40:00'); // the harness's clock
@@ -243,6 +244,37 @@ for (const how of ['trashed', 'failed']) { // 2. Retry trusts a session it creat
   row['Wake reason'] = 'A newer reason arrived';
   h.src.save(structuredClone(c.before), structuredClone(c.after)); await h.tick(15e3); // Redo
   ok('fifth review 4: Redo of a done after a newer Wake reason arrived keeps that reason (the first done cleared the one it saw)', !!seenWake && cleared && row.Status === 'Done' && row['Wake reason'] === 'A newer reason arrived', `${cleared} ${row.Status} ${row['Wake reason']}`);
+}
+{ // A rename never writes over a title changed in Notion since the page read it, on the first try or on Retry
+  const name = (x) => edit.rename(x, 'My own words'), theirs = 'A newer title [draft] from *Notion*';
+  let h = await harness(), t = h.current.items.find(plain), row = rowOf(h, t.id);
+  h.change(t.id, name); await h.tick(15e3);
+  ok('rename: saved, and the page shows it', row.Title === 'My own words' && h.item(t.id).title === 'My own words');
+  row.Title = theirs; const n = events(h, t.id);
+  h.change(t.id, (x) => edit.rename(x, 'Other words')); await h.tick(2 * MIN);
+  ok('rename: a newer title in Notion stays, the page says so and shows it', row.Title === theirs && lastSay(h, t.id)?.kind === 'error' && /another title/.test(lastSay(h, t.id).title) && h.item(t.id).title === theirs && events(h, t.id) === n, `${row.Title}; ${lastSay(h, t.id)?.title}; ${h.item(t.id).title}`);
+  h = await harness(); t = h.current.items.find(plain); row = rowOf(h, t.id);
+  h.arm((i) => (i === 1 ? 'fail' : null)); h.change(t.id, name); await h.tick(2 * MIN); h.disarm();
+  row.Title = theirs; lastSay(h, t.id)?.retry?.(); await h.tick(2 * MIN);
+  ok('rename: refused, then renamed in Notion, then Retry: the newer title stays', row.Title === theirs && /another title/.test(lastSay(h, t.id)?.title || ''), `${row.Title}; ${lastSay(h, t.id)?.title}`);
+  h = await harness(); t = h.current.items.find(plain); row = rowOf(h, t.id);
+  h.arm((i) => (i === 1 ? 'late' : null)); h.change(t.id, (x) => edit.rename(x, 'Fix the [beta] label_text *now*')); await h.tick(3 * MIN); h.disarm();
+  ok('rename: a title with signs Notion escapes, answered late, is saved and not taken for a newer one', row.Title === 'Fix the [beta] label_text *now*' && !saysOf(h, t.id).some((x) => /another title|was changed/.test(x.title || '')), `${row.Title}; ${lastSay(h, t.id)?.title}`);
+  // a newer title in Notion that the lists do not show yet: the page shows it at once, held over them like other fields
+  h = await harness(); t = h.current.items.find(plain); row = rowOf(h, t.id);
+  row.Title = 'A newer title from Notion';
+  h.change(t.id, (x) => edit.rename(x, 'Other words')); await h.tick(12e3); // the read after it lands within the lists' lag
+  ok('rename: refused for a newer title, the page shows that title at once, not the older one the lists still give', /another title/.test(lastSay(h, t.id)?.title || '') && h.item(t.id).title === 'A newer title from Notion', h.item(t.id).title);
+  // a rename begun before a read brought a newer title: the title it began from is the one checked
+  h = await harness(); t = h.current.items.find(plain); row = rowOf(h, t.id);
+  const began = t.title;
+  row.Title = 'Newer words from Notion'; await h.tick(25e3); await h.refresh();
+  {
+    const before = structuredClone({ items: [...h.current.items, ...h.current.ended] }), after = structuredClone(before);
+    after.items.find((x) => x.id === t.id).title = 'My own words';
+    h.src.save(before, after, { titled: { [t.id]: began } }); await h.tick(2 * MIN);
+  }
+  ok('rename: begun before a read brought a newer title, it never writes over that title', row.Title === 'Newer words from Notion' && /another title/.test(lastSay(h, t.id)?.title || ''), `${row.Title}; ${lastSay(h, t.id)?.title}`);
 }
 { // 5. "Notion already holds this change" only for the very status asked for
   const h = await harness(), t = h.current.items.find(plain), row = rowOf(h, t.id);
@@ -1442,6 +1474,212 @@ if (inScope('calendar block')) {
   const result = h.src.block(snap); await h.tick(2000);
   ok('the press freezes the time and stops on a changed account', snap.slot.s === 1080 && (await result)?.why === 'account' && !h.calls().length);
 }
+}
+/* ---------- the Settings page: one line per change, Notion is the truth ---------- */
+// The person's Settings page (a child of the hub, one yaml block: app/record/settings-page.mjs) is saved as a to-do
+// is: a line is decided from a fresh fetch just before the write, a line someone else changed since the page read it
+// is never written over (on Retry either), and "Saved" stands only over a fetch that holds the line.
+if (inScope('settings page')) {
+  const page = (h) => h.win.__notionPages.settings;
+  const lineOf = (h, key) => page(h).body.split('\n').find((l) => l.startsWith(`${key}:`));
+  const said = (h, what) => [...h.statuses].reverse().find((s) => s.id === `settings:${what}`);
+  const shows = (h, key) => h.src.settings().values[key];
+  const other = (h, from, to) => { page(h).body = page(h).body.replace(from, to); };
+  /** Counts the page's line writes, and answers each with what `how(n)` says (undefined: Notion answers). */
+  const writes = (h, how = () => undefined) => { const c = { n: 0 }; h.arm((k, tool, input) => (input.command === 'update_content' ? how(++c.n) : undefined)); return c; };
+  {
+    const h = await harness(); await h.tick(5000);
+    ok('settings: read beside the record, from the hub’s own child page', h.src.settings().state === 'ready' && shows(h, 'nudge_after') === 2 && h.src.settings().hours === '09:00-18:00');
+    const w = writes(h);
+    other(h, 'draft_length: "normal"', 'draft_length: "detailed"'); // someone else, in Notion, after the page read it
+    const r = await Promise.all([h.src.setting('draft_length', 'short'), h.tick(5000)]).then(([x]) => x);
+    ok('settings: a line changed in Notion since the page read it is never written over, and the screen shows the newer one',
+      r.why === 'conflict' && lineOf(h, 'draft_length') === 'draft_length: "detailed"' && shows(h, 'draft_length') === 'detailed' && w.n === 0 && /changed in Notion since the page read it/.test(said(h, 'key:draft_length')?.title || ''));
+  }
+  {
+    const h = await harness(); await h.tick(5000);
+    const w = writes(h, () => 'fail');
+    const r = h.src.setting('draft_length', 'short'); await h.tick(5000);
+    ok('settings: a refused write is not finished, shows what Notion holds and offers Retry',
+      (await r).why === 'open' && lineOf(h, 'draft_length') === 'draft_length: "normal"' && shows(h, 'draft_length') === 'normal' && !!said(h, 'key:draft_length')?.retry && w.n === 1);
+    h.disarm(); const w2 = writes(h);
+    other(h, 'draft_length: "normal"', 'draft_length: "detailed"');
+    const again = said(h, 'key:draft_length').retry; again(); again(); await h.tick(5000); // pressed twice: as safe
+    ok('settings: Retry decides from a fresh fetch: someone else’s newer line is kept and shown, nothing is written',
+      lineOf(h, 'draft_length') === 'draft_length: "detailed"' && shows(h, 'draft_length') === 'detailed' && w2.n === 0 && /changed in Notion/.test(said(h, 'key:draft_length')?.title || '') && !said(h, 'key:draft_length')?.retry);
+  }
+  {
+    const h = await harness(); await h.tick(5000);
+    const w = writes(h, (n) => (n === 1 ? 'late' : undefined));
+    const r = h.src.setting('draft_length', 'short'); await h.tick(10e3);
+    const during = shows(h, 'draft_length'), early = h.statuses.some((s) => s.id === 'settings:key:draft_length' && s.kind === 'ok');
+    await h.tick(2 * MIN);
+    ok('settings: a write that lands but never answers is checked, then said saved once a fetch holds it, written once',
+      during === 'short' && !early && (await r).ok && lineOf(h, 'draft_length') === 'draft_length: "short"' && said(h, 'key:draft_length')?.kind === 'ok' && w.n === 1);
+  }
+  {
+    const h = await harness(); await h.tick(5000);
+    const w = writes(h, (n) => (n === 1 ? 'hang' : undefined));
+    const r = h.src.setting('nudge_after', 4); await h.tick(2 * MIN);
+    ok('settings: a write that never lands is not finished, and the screen shows what Notion holds', (await r).why === 'open' && lineOf(h, 'nudge_after') === 'nudge_after: 2' && shows(h, 'nudge_after') === 2 && !!said(h, 'key:nudge_after')?.retry);
+    said(h, 'key:nudge_after').retry(); await h.tick(5000);
+    ok('settings: Retry then saves it, once, and says so', lineOf(h, 'nudge_after') === 'nudge_after: 4' && shows(h, 'nudge_after') === 4 && said(h, 'key:nudge_after')?.title === 'Saved to Notion' && w.n === 2);
+  }
+  {
+    const h = await harness(); await h.tick(5000);
+    writes(h, () => ({ answers: 0, with: { page_id: 'x' } })); // Notion answers, and the line is not there
+    const r = h.src.setting('log_finished', 'off'); await h.tick(2 * MIN);
+    ok('settings: an answer is not proof: "Saved" only over a fetch that holds the line', (await r).why === 'open' && !h.statuses.some((s) => s.id === 'settings:key:log_finished' && s.kind === 'ok') && shows(h, 'log_finished') === 'everything');
+  }
+  {
+    const h = await harness(); await h.tick(5000);
+    other(h, 'role: "Product designer, Growth"', 'role: "Product designer, Growth"\n# my own note: keep the hiring area\nmy_own_key: {"a": 1}');
+    other(h, 'Change these on your Fetch page', 'I wrote this in Notion.\n\nChange these on your Fetch page');
+    await h.refresh();
+    const before = page(h).body;
+    await Promise.all([h.src.setting('team_asks', 'mine'), h.tick(5000)]);
+    ok('settings: a change rewrites its own line only: unknown keys, a hand-written comment and the person’s words stay exactly',
+      page(h).body === before.replace('team_asks: "maybe"', 'team_asks: "mine"') && h.src.settings().values.my_own_key?.a === 1);
+  }
+  {
+    const h = await harness(); await h.tick(5000);
+    const w = writes(h);
+    const a = h.src.setting('draft_length', 'short'), b = h.src.setting('nudge_after', 4), c = h.src.setting('draft_length', 'detailed');
+    await h.tick(10e3);
+    ok('settings: quick changes to different lines both land; a second change of one line follows the first',
+      (await a).ok && (await b).ok && (await c).ok && lineOf(h, 'draft_length') === 'draft_length: "detailed"' && lineOf(h, 'nudge_after') === 'nudge_after: 4' && w.n === 3);
+    h.disarm(); const w2 = writes(h, (n) => (n === 1 ? 'late' : undefined));
+    const d = h.src.setting('prep_lookahead', 3), e = h.src.setting('one_to_one_prep', false); await h.tick(2 * MIN);
+    ok('settings: a change behind one that never answered still lands, and both are said saved', (await d).ok && (await e).ok && lineOf(h, 'prep_lookahead') === 'prep_lookahead: 3' && lineOf(h, 'one_to_one_prep') === 'one_to_one_prep: false' && w2.n === 2);
+    await Promise.all([h.src.setting('nudge_after', 2), h.tick(5000)]);
+    ok('settings: Undo is a new change, decided like any other', lineOf(h, 'nudge_after') === 'nudge_after: 2');
+  }
+  {
+    const h = await harness({ settings: 'outside', db: { seed: { settingsPage: pageId(OUTSIDE_URL) } } }); await h.tick(5000);
+    const outside = page(h).body, w = writes(h), r = await h.src.setting('draft_length', 'short');
+    await h.tick(5000);
+    ok('settings: a page titled Settings that is not the hub’s child is never read as Settings, nor written, even when remembered',
+      h.src.settings().state === 'none' && r.why === 'none' && page(h).body === outside && w.n === 0 && h.src.settings().hours === '09:00-18:00');
+    const n = await harness({ settings: 'none' }); await n.tick(5000);
+    ok('settings: a copy with no Settings page yet says so, changes nothing and keeps the config’s hours', n.src.settings().state === 'none' && (await n.src.setting('nudge_after', 3)).why === 'none' && n.src.settings().hours === '09:00-18:00');
+  }
+  {
+    const h = await harness(); await h.tick(5000);
+    const line = h.src.settings().areas.find((a) => a.name === 'Hiring').line;
+    await Promise.all([h.src.setArea(line, { name: 'People', sticker: '🎯' }), h.tick(5000)]);
+    const now = () => h.src.settings().areas.find((a) => a.name === 'People');
+    ok('settings: renaming an area writes its new name and picture, with the old name as `was`', now()?.was === 'Hiring' && now()?.sticker === '🎯' && page(h).body.includes('"name":"People","sticker":"🎯","covers":"interviews and hiring briefs","team":"","was":"Hiring"'));
+    await h.refresh();
+    ok('settings: `was` stays while a to-do on the page holds the old name', now()?.was === 'Hiring');
+    for (const r of h.tables().todos) if (r.Area === 'Hiring') r.Area = 'People'; // the run moved them
+    await h.tick(25e3); await h.refresh(); await h.tick(5000);
+    ok('settings: once no to-do holds the old name, the page drops `was`, and nothing else', now() && now().was === undefined && page(h).body.includes('{"name":"People","sticker":"🎯","covers":"interviews and hiring briefs","team":""}'));
+  }
+  {
+    // a change of one line behind one that hangs: the queue is let go while it waits, so the check of the first runs
+    const h = await harness(); await h.tick(5000);
+    const w = writes(h, (n) => (n === 1 ? 'hang' : undefined)), got = {};
+    h.src.setting('draft_length', 'short').then((x) => { got.a = x; }); await h.tick(1000);
+    h.src.setting('draft_length', 'detailed').then((x) => { got.b = x; }); await h.tick(2 * MIN);
+    h.src.setting('nudge_after', 4).then((x) => { got.c = x; }); await h.tick(10e3);
+    ok('settings: a second change of a line behind one that hangs still lands, and saves after it never stop',
+      got.a?.why === 'open' && got.b?.ok && got.c?.ok && lineOf(h, 'draft_length') === 'draft_length: "detailed"' && lineOf(h, 'nudge_after') === 'nudge_after: 4' && w.n === 3, JSON.stringify({ got, n: w.n }));
+  }
+  {
+    // the same change asked again while the first is still being checked: not saved until Notion holds it
+    const h = await harness(); await h.tick(5000);
+    writes(h, (n) => (n === 1 ? 'late' : undefined)); const got = {};
+    h.src.setting('draft_length', 'short').then((x) => { got.a = x; }); await h.tick(1000);
+    h.src.setting('draft_length', 'short').then((x) => { got.b = x; }); await h.tick(1000);
+    const early = got.b;
+    await h.tick(3 * MIN);
+    ok('settings: the same change asked twice is said saved only once Notion holds it', early === undefined && got.a?.ok && got.b?.ok, JSON.stringify({ early, got }));
+  }
+  {
+    // typed words begun before a read brought someone else's newer line: the line they began from is the one checked
+    const h = await harness(); await h.tick(5000);
+    const w = writes(h), from = h.src.settingLine?.('instructions');
+    other(h, 'instructions: ""', 'instructions: "Newer words from Notion"'); await h.refresh();
+    const r = await Promise.all([h.src.setting('instructions', 'My own words', from), h.tick(5000)]).then(([x]) => x);
+    ok('settings: words typed from an older line are not written over a newer one a read brought meanwhile',
+      from === 'instructions: ""' && r.why === 'conflict' && lineOf(h, 'instructions') === 'instructions: "Newer words from Notion"' && w.n === 0, JSON.stringify({ from, r, n: w.n }));
+  }
+  {
+    // the page a change was made for: moved out of the hub, or another Settings page in its place
+    const h = await harness(); await h.tick(5000);
+    const w = writes(h), mine = page(h), was = mine.body;
+    mine.parent = ELSEWHERE_URL;
+    const r = await Promise.all([h.src.setting('draft_length', 'short'), h.tick(5000)]).then(([x]) => x);
+    ok('settings: a Settings page no longer under the hub is not written, and the page says so',
+      !r.ok && mine.body === was && w.n === 0 && /Settings page/.test(said(h, 'key:draft_length')?.title || ''), JSON.stringify({ r, n: w.n, say: said(h, 'key:draft_length') }));
+    const g = await harness(); await g.tick(5000);
+    const w2 = writes(g, (n) => (n === 1 ? 'fail' : undefined)), old = page(g), oldBody = old.body;
+    const r2 = g.src.setting('nudge_after', 4); await g.tick(5000);
+    old.parent = ELSEWHERE_URL;
+    g.win.__notionPages.other = { url: OUTSIDE_URL, title: 'Settings', parent: g.win.__notionPages.hub.url, body: settingsBody() };
+    said(g, 'key:nudge_after')?.retry?.(); await g.tick(10e3);
+    ok('settings: Retry after another Settings page took its place writes to neither, and says so',
+      (await r2).why === 'open' && w2.n === 1 && old.body === oldBody && g.win.__notionPages.other.body === settingsBody() && /Settings page/.test(said(g, 'key:nudge_after')?.title || '') && !said(g, 'key:nudge_after')?.retry, JSON.stringify({ n: w2.n, say: said(g, 'key:nudge_after') }));
+  }
+  {
+    // `was` stays while any row as read holds the old name: a to-do under another, and one closed weeks ago
+    const h = await harness(); await h.tick(5000);
+    const T = h.tables().todos, kid = T.find((r) => r.Title === 'Table: sticky header'), old = T.find((r) => r.Status === 'Done' && r.Area !== 'Hiring' && !r['Part of']?.includes('http'));
+    kid.Area = 'Hiring'; old.Area = 'Hiring'; old['date:Done at:start'] = '2026-11-12T10:00:00.000Z';
+    await h.tick(25e3); await h.refresh(); await h.tick(5000);
+    const line = h.src.settings().areas.find((a) => a.name === 'Hiring').line;
+    await Promise.all([h.src.setArea(line, { name: 'People' }), h.tick(5000)]);
+    const now = () => h.src.settings().areas.find((a) => a.name === 'People');
+    for (const r of T) if (r.Area === 'Hiring' && r !== kid && r !== old) r.Area = 'People';
+    await h.tick(25e3); await h.refresh(); await h.tick(5000);
+    ok('settings: `was` stays while a to-do under another still holds the old name', now()?.was === 'Hiring', JSON.stringify(now()));
+    kid.Area = 'People'; await h.tick(25e3); await h.refresh(); await h.tick(5000);
+    ok('settings: `was` stays while a to-do closed weeks ago still holds the old name', now()?.was === 'Hiring', JSON.stringify(now()));
+    old.Area = 'People'; await h.tick(25e3); await h.refresh(); await h.tick(5000);
+    ok('settings: … and goes once no row read holds it', now() && now().was === undefined, JSON.stringify(now()));
+  }
+}
+/* ---------- Undo on a walk's line after Notion moved the to-do on (issue 26) ---------- */
+// A line's Undo takes back only what its change wrote, and only while Notion still holds it: a newer state, plan, day
+// or snooze from Notion is never written over.
+if (inScope('undo on a line after notion moved on')) {
+  const draftOf = (h, t) => h.tables().prepared.find((x) => pageId(x.url) === t.start.prep);
+  const undoLine = (h, id) => { const n = h.calls().length; h.changeAll((items) => edit.putBack(one(items, id))); return n; };
+  { // a message sent, then given another day in Notion: Undo takes the send back and leaves the day
+    const h = await harness(), t = h.current.items.find(message), d = draftOf(h, t);
+    h.change(t.id, sent); await h.tick(25e3); await h.refresh();
+    rowOf(h, t.id)['date:Do on:start'] = '2026-12-08'; await h.tick(21e3); await h.refresh();
+    undoLine(h, t.id); await h.tick(25e3); await h.refresh();
+    const row = rowOf(h, t.id);
+    ok('undo on a line: a send undone after Notion gave the to-do another day keeps that day', row.Status === 'Not started' && row['date:Do on:start'] === '2026-12-08' && d.State === 'Ready' && fullAgree(h, t.id), `${row.Status} ${row['date:Do on:start']} draft ${d.State}; ${screen(h, t.id)} vs ${truth(h, t.id)}`);
+  }
+  { // a message sent, then set In flight in Notion: the line goes, and nothing is written back
+    const h = await harness(), t = h.current.items.find(message);
+    h.change(t.id, sent); await h.tick(25e3); await h.refresh();
+    rowOf(h, t.id).Status = 'In flight'; await h.tick(21e3); await h.refresh();
+    const line = !!h.item(t.id).acted, n = undoLine(h, t.id); await h.tick(25e3); await h.refresh();
+    ok('undo on a line: a send whose to-do Notion has since set In flight loses its line, and Undo writes nothing', !line && writesSince(h, n).length === 0 && rowOf(h, t.id).Status === 'In flight' && agree(h, t.id), `line ${line}, ${writesSince(h, n).length} writes, ${rowOf(h, t.id).Status}`);
+  }
+  { // a start, then set Waiting in Notion: the line goes, and nothing is written back
+    const h = await harness(), t = h.current.items.find(brief);
+    h.change(t.id, start); await h.tick(25e3); await h.refresh();
+    Object.assign(rowOf(h, t.id), { Status: 'Waiting', 'Waiting on': 'Ari Example' }); await h.tick(21e3); await h.refresh();
+    const line = !!h.item(t.id).acted, n = undoLine(h, t.id); await h.tick(25e3); await h.refresh();
+    ok('undo on a line: a start whose to-do Notion has since set Waiting loses its line, and Undo writes nothing', !line && writesSince(h, n).length === 0 && rowOf(h, t.id).Status === 'Waiting' && agree(h, t.id), `line ${line}, ${writesSince(h, n).length} writes, ${rowOf(h, t.id).Status}`);
+  }
+  { // a snooze, then snoozed to another time in Notion: Undo leaves the newer snooze
+    const h = await harness(), t = h.current.items.find(plain);
+    h.change(t.id, (x) => edit.snooze(x, { day: '2026-12-11', min: 14 * 60 })); await h.tick(25e3); await h.refresh();
+    const later = '2026-12-14T08:00:00.000Z'; rowOf(h, t.id)['date:Snooze until:start'] = later; await h.tick(21e3); await h.refresh();
+    const n = undoLine(h, t.id); await h.tick(25e3); await h.refresh();
+    ok('undo on a line: a snooze Notion has since moved to another time stays as Notion has it, and Undo writes nothing', writesSince(h, n).length === 0 && rowOf(h, t.id)['date:Snooze until:start'] === later && agree(h, t.id), `${writesSince(h, n).length} writes, ${rowOf(h, t.id)['date:Snooze until:start']}`);
+  }
+  { // the ordinary case: a snooze Notion still holds is undone
+    const h = await harness(), t = h.current.items.find(plain);
+    h.change(t.id, (x) => edit.snooze(x, { day: '2026-12-11', min: 14 * 60 })); await h.tick(25e3); await h.refresh();
+    undoLine(h, t.id); await h.tick(25e3); await h.refresh();
+    ok('undo on a line: a snooze Notion still holds is undone', !rowOf(h, t.id)['date:Snooze until:start'] && fullAgree(h, t.id), `${rowOf(h, t.id)['date:Snooze until:start']}`);
+  }
 }
 if (TABLE) {
   console.log('\nTABLE');

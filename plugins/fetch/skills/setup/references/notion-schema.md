@@ -4,7 +4,7 @@ Single source of truth for the Notion record behind the Fetch page and automatio
 
 ## Layout
 
-Each person owns one private Notion hub page named **`Fetch`** (kept private, never moved to a shared teamspace) containing six databases:
+Each person owns one private Notion hub page named **`Fetch`** (kept private, never moved to a shared teamspace) with seven direct private child pages ([Settings and six guides](./instructions-page.md)) and six databases. The automation reads the pages and writes only to the databases. The Fetch page can edit Settings. The task holds the seven links, identity, record IDs, enabled sources and set-up details.
 
 | Database | Holds | Retention |
 | --- | --- | --- |
@@ -17,8 +17,8 @@ Each person owns one private Notion hub page named **`Fetch`** (kept private, ne
 
 ### Page window and out-of-Notion stores
 
-- **Window loaded by the page:** every open to-do (`Status` not in `Done`, `Not mine`), every to-do closed in the last 14 days, their linked `Prepared`, `Sessions`, and `Events` rows, `Meetings` from 14 days back to 28 days ahead, and `Daily Roll-up` rows for older trends.
-- **People directory (not in Notion):** no colleague directory ships with Fetch, so faces on the page show initials. `To-dos.People IDs` and `To-dos.People` are still written so an owner who adds their own directory can match on them.
+- **Window loaded by the page.** Read all open to-dos and those closed in the last 14 days. Track progress also reads `Done` rows from 15 to 35 days ago. The page reads `Ready` drafts, active and recently updated sessions, recent activity, the last week of `Automation run` rows and meetings from 14 days ago through 28 days ahead. The page does not read `Daily Roll-up`.
+- **People directory (not in Notion):** no colleague directory ships with Fetch, so faces on the page are doodles picked from each name. `To-dos.People IDs` and `To-dos.People` are still written so an owner who adds their own directory can match on them.
 - **Page-private state (not in Notion):** each viewer's last-seen timestamps per to-do (for unread dots), meeting prep read timestamps (`prepRead`, keyed by occurrence, day and text hash, kept for 14 days), pending offline write queue, and UI layout preferences (theme, divider width, folded bands) live in the Claude artifact's private `db`.
 
 ---
@@ -44,12 +44,12 @@ One row per to-do. Subtasks (`Parts`) and follow-ups (`Follows`) are rows in thi
 | `Estimate` | Number | Positive integer minutes; required on every open to-do | Automation, Person | Quick wins lens (≤ 20 min), day load, slot length |
 | `Effort` | Select | `Light`, `Deep`; required on every open to-do | Automation, Person | Energy/gap lenses, slot pairing |
 | `Who can do it` | Select | `Me`, `Delegate`, `Agent`; required on every open to-do | Automation, Person | "For agents" lens, delegation triage |
-| `Area` | Select | Person's named fields of work — what the work is for, never a kind of work; each carries a `covers` line in `Settings`, with `Other` last for one-offs | Automation (from `Settings`, never adding options), Person | Grouping, Progress butterfly chart, search |
+| `Area` | Select | Person's named fields of work — what the work is for, never a kind of work; each carries a `covers` line in `Settings`, with `Other` last for one-offs | Automation (from `Settings`, adding only an area listed there), Person | Grouping, Progress butterfly chart, search |
 | `Area sticker` | Text | Single emoji for `Area` from `Settings` (chosen as the first emoji of a picture in `area-pictures.md`; anything outside it draws a plain folder) | Automation (matching `Settings`), Person | Area visual cue on bands, Details, Progress |
-| `Area team` | Text | Team name for `Area` from `Settings`, or empty when the area has no team. Travels with `Area` on every row so the page can group and draw teams without reading `Settings`; has no lock of its own and stays unchanged when `Area` is locked | Automation (matching `Settings`), Person | Team grouping in Work and team drawings in editions that bring teams |
+| `Area team` | Text | Team name for `Area` from `Settings`, or empty when the area has no team. Travels with `Area` on every row so the page can group and draw teams from the record; has no lock of its own and stays unchanged when `Area` is locked | Automation (matching `Settings`), Person | Team grouping in Work and team drawings in editions that bring teams |
 | `Type` | Select | What kind of work the to-do is (orthogonal to `Area`); default: `Deep work`, `Review`, `Decision`, `Communication`, `Meeting prep`, `Planning`, `Admin`, `Automation` (tailorable per person) | Automation, Person | Type badge, default start framing, Progress |
 | `Project` | Text | Name of one project from `projects:` in `Settings`, or empty (a to-do has one project or none; a project may span areas). Text rather than Select so replacing the list loses nothing; kept on old rows after a project ends | Automation (from `Settings` by best fit, never creating one), Page, Person | Track progress project grouping inside an area, Details |
-| `Project kind` | Text | The project's `kind` from `Settings` (free text, e.g. `Epic`, `Goal`, `Roadmap item`, `Project`), or empty. Travels with `Project` on every row so the page can show it without reading `Settings`; needs no lock of its own | Automation (matching `Settings`), Person | Project kind label on Track progress |
+| `Project kind` | Text | The project's `kind` from `Settings` (free text, e.g. `Epic`, `Goal`, `Roadmap item`, `Project`), or empty. Travels with `Project` on every row so the page can show it from the record; needs no lock of its own | Automation (matching `Settings`), Person | Project kind label on Track progress |
 | `Impact` | Select | `High`, `Medium`, `Low`. Estimated from how far the result travels; hours and size do not count. `High` when delivered so customers or the team live with it (once the result reaches them, proof of delivery is enough, with no reaction needed) or when it unblocked or decided something that mattered; a launch counts once on the to-do that put it live. Otherwise `Medium` if one person or a small group such as a colleague or small pilot would have noticed without it, and `Low` if nobody else would have noticed or nothing changed. Set when closed and re-rated for 14 days on new evidence unless locked; empty on to-dos done before the record had it | Automation, Person | Track progress "What mattered?" (done work weighted by impact) |
 | `Side` | Select | `Work`, `Personal` | Automation (`Work`; `Personal` for personal Sheet rows), Page (`Work`) | Separates work items from personal-channel items |
 | `Origin` | Select | `Asked`, `Self-started` | Automation, Page (`Self-started`, on a to-do added on the page) | Progress "More signals" (who sets the agenda) |

@@ -26,21 +26,21 @@ For a hosted GitHub marketplace you trust, use its verified `<owner>/<repo>` ins
 ## What setup does
 
 1. **Checks connectors.** Lists available connectors without reading optional content, verifies Notion (with sign-in steps if needed) and explains what each other connector could pick up.
-2. **Finds any existing copy.** Searches for your private `Fetch` hub (or legacy `Today` hub) and task (`Fetch — Work Sync` or `Today — Work Sync`), including if you paste a hub link. If sharing cannot be confirmed, check **Share** in Notion on the hub and every database, and stop if anyone else has access. Resumes from the first missing part without creating a second copy.
+2. **Finds any existing copy.** Searches for your private `Fetch` hub (or legacy `Today` hub) and task (`Fetch — Work Sync` or `Today — Work Sync`), including if you paste a hub link. If sharing cannot be confirmed, check **Share** in Notion on the hub, every database and each child page, and stop if anyone else has access. Resumes from the first missing part without creating a second copy.
 3. **Interviews you.** Proposes answers from the sources you select and existing context, showing each suggestion's source. Reply `skip` to accept the remaining stated defaults (never new access).
    - **Sources.** Only Notion is required. Built-in sources stay off unless chosen. Other connected tools (Jira, Microsoft Teams, Outlook, Discord, Granola, Figma and similar) are test-read only after selection and added under `sources.other`.
    - **Basics.** Name, role, team, email, time zone and working hours (default 09:00 to 18:00, Monday to Friday).
    - **Areas and projects.** Five to eight areas plus `Other` proposed from two weeks of your chosen sources and the area library, each with a drawable sticker from `area-pictures.md` and a `covers` line. Optional named projects with an end default to empty (`projects: []`).
    - **Schedule and drafts.** Default is weekdays twice a day with drafts on, and once a day is a good lower-usage option. The minute is offset by your name length (`Maya Chen` gets 07:38 and 17:38) so runs spread out.
-   - **Custom rules.** Optional choices for `log_own_work`, `draft_tone`, additive `own_rules` or direct triage edits. If an update overlaps your rules, review the proposed changes before accepting.
+   - **Custom rules.** Choose which finished work to log, your tone and personal instructions, or ask for direct triage edits. If an update overlaps your rules, review the proposed changes before accepting.
 4. **Creates the private record.** Creates your private `Fetch` page in Notion with six databases, their relations and views.
-5. **Creates the scheduled task.** Saves matching `Settings` on the hub and creates `Fetch — Work Sync` with your filled instructions and chosen connectors.
+5. **Creates the scheduled task.** Writes Settings and six guides under your private hub, verifies the text of each and links them from `Fetch — Work Sync` with your chosen connectors.
 6. **Publishes your private page (optional).** Skip this phase if you prefer using Notion alone, and run `/fetch:setup` later if you want a page. When publishing, Claude fills the config block, checks the four app files against `SHA256SUMS`, publishes your private artifact and checks the files it serves. If it cannot read them back, Claude tells you. If a file is missing or different, keep the page closed until verification succeeds. Calendar reading and **Block this time** (reserving private busy blocks on a compatible Google Calendar) are separate opt-in choices.
 7. **Runs once and verifies.** Starts one proving run (or runs the instructions in chat if task creation was unavailable), waits 5 to 20 minutes for an `Automation run` row in `Events`, checks full coverage and `0 source errors`, confirms nothing was sent and gives you a handover card with your links.
 
 ## Manual fallbacks and first open
 
-- **Scheduled task.** Claude tries the whole instruction text first. If the tool is unavailable or refuses
+- **Scheduled task.** Claude measures the final task before every save. Above 60,000 bytes it stops and offers choices. Within that limit, if the tool is unavailable or refuses
   it, Claude gives you one complete block to paste into **Scheduled tasks** on the web (`claude.ai/code`)
   or in Claude Desktop (cloud). Local tasks can pause when your computer sleeps.
   - **New task.** Create `Fetch — Work Sync` with the agreed times, chosen connectors and model if offered.
@@ -68,12 +68,12 @@ Once notes exist, run `/fetch:setup update` and ask to turn on meeting notes.
 
 ## Later
 
-- **Change settings or rules.** Run `/fetch:setup update` and describe what to change (sources, channels, areas, projects, schedule, draft tone or rules). Both `Settings` copies update together without erasing custom automation edits. Area moves include a backup and a count of the rows changed. Project renames and merges update existing rows and verify counts. Retiring an area or ending a project leaves earlier rows in place.
+- **Change settings or rules.** Run `/fetch:setup update` and describe what to change (sources, channels, areas, projects, schedule, draft tone or rules). You can also edit your choices on the Fetch page or the Settings child in Notion. The task keeps source connections, schedule and rules. Area moves include a backup and a count of the rows changed. Project renames and merges update existing rows and verify counts. Retiring an area or ending a project leaves earlier rows in place.
 - **Edit or rebuild your page.** Give Claude your page link in a chat on your account to adjust it in place. If you installed from a local clone and edited `app/`, `pup/` or `brand/`, run `pnpm install && pnpm build`, `npx playwright install chromium` once on a fresh machine, `pnpm check`, refresh the plugin and republish.
 - **Refresh the plugin.** On a clean local clone, pull with `git pull --ff-only` (keep custom source edits on a separate branch). Run `/plugin marketplace update fetch-marketplace` in Claude Code, check `/plugin` for **Update now**, then start a fresh chat.
 - **Preview updates without writing.** Run `/fetch:update review`. It compares your copy with newer template changes without publishing, saving choices or running the task. Check `/fetch:update help` if an older plugin lacks `review`.
 - **Take improvements.** Run `/fetch:update`. Claude can help blend overlapping automation rules. If you redesigned your page, keep your page unless you want the app files replaced, and ask whether any new automation data (such as context moved onto `Meetings`) would be hidden in your layout. Revisit skipped changes with `/fetch:update skipped`.
-- **Protect a custom redesign.** Keep your custom page source and working version privately, and test compatible changes on a separate copy with invented data first. The updater never merges custom page code. If an update fails its proving run, Claude attempts to restore the previous task instructions and hub `Settings` and reports any gaps. Published files, added fields and rows already written remain.
+- **Protect a custom redesign.** Keep your custom page source and working version privately, and test compatible changes on a separate copy with invented data first. The updater never merges custom page code. On the first move, Claude verifies all seven pages before saving the final task once. The old hub block stays until a proving run passes. If proof fails, Claude attempts a safe restore and reports any gaps, including an old task too large to restore. Published files, added fields and rows already written remain.
 - **Adjust usage.** Change the schedule with `/fetch:setup update` to run less often.
 
 ## Stop using Fetch

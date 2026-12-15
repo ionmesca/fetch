@@ -20,31 +20,37 @@ and rerun before connecting. Do the work you can. For blocked steps give exact i
 3. For links and searches, follow the [privacy check and Step 1 points 1–3](./references/notion-setup.md).
    Stop on unresolved access. Look for `Fetch`, then `Today`. Ask only if multiple candidates remain or the owner
    needs to confirm access. On `update` with no match ask for the link. Never create a second copy.
-4. Check for the six databases, relations and views, complete `Settings`, the scheduled task, an `Automation run`
-   in Events and `setup.page_url`. Match the owner's task by verified `setup.task_id`, otherwise exact name
-   (`Fetch — Work Sync` or `Today — Work Sync`). List only names and IDs before reading a match. Without task
-   access ask the owner to check Scheduled tasks. Offer a legacy rename once and only rename on yes.
-5. With saved Settings and an explicit `update`, go straight to **Existing copy**, even without a page.
+4. Find the task by verified `setup.task_id`, otherwise by exact name (`Fetch — Work Sync` or `Today — Work Sync`).
+   List only names and IDs before reading a match. Without task access ask the owner to check Scheduled tasks.
+   Never assume it is missing. Offer a legacy rename once and rename only on yes.
+5. With a hub, follow [Find before creating](./references/instructions-page.md) for Settings and the six guides.
+   Read the verified pages and task to resume. For an older task without links, use `/fetch:update`
+   for the move before editing. With links and a legacy hub block, resume that update's proof and cleanup.
+   Check the six databases, relations, views, an `Automation run` in Events and `setup.page_url` in the task.
+6. With saved Settings and an explicit `update`, go straight to **Existing copy**, even without a page.
    Otherwise summarize gaps and resume below. Skip Phase 4 if the page exists or the owner prefers Notion alone.
    A stored `setup.page_url` is their page only when it is an artifact on this account (`list_artifacts` marks it
    `mine`). When it is not, never hand out that link and offer Phase 4. When no tool can tell, keep it and say so.
 
 | Found | Continue |
 | --- | --- |
-| New owner or unfinished record without Settings | Phases 1–5, keeping existing databases |
-| Missing record parts with saved Settings | Repair only missing parts in Phase 2, then resume |
+| New owner or unfinished record without saved choices | Phases 1–5, keeping existing databases |
+| Missing record parts or unfinished child pages | Repair only missing parts in Phases 2 and 3, then resume |
 | Saved Settings, missing task | Use Existing copy, then finish Phases 3–5 once |
 | Task without first run | Phase 4 if wanted and missing, then Phase 5 |
 | Only page missing | Phase 4 and Phase 5's page check only |
 | Complete copy | Apply only requested changes below |
 
 **Existing copy.** Keep saved choices. Publish a page only on request. If the task is missing, show the
-saved schedule, sources and wider permissions before creating it. Ask only about new access or unclear choices.
-For areas, including moves,
-retirements and stickers, use [change-areas.md](./references/change-areas.md). For projects use
+known schedule, sources and wider permissions before creating it. Recover missing facts through Phase 1,
+including source consent. Never infer access from Settings. For an older hub with no task, recover
+the owner's saved choices before rebuilding. Confirm missing rules and sources, verify the new task, then
+remove only the legacy block after Phase 5. For a choices-only edit with a task, follow
+[Read, write and prove](./references/instructions-page.md) on Settings alone. Leave the task untouched.
+For areas, including moves, retirements and stickers, use [change-areas.md](./references/change-areas.md). For projects use
 [change-projects.md](./references/change-projects.md). Stop after those procedures if the task exists and no other edit is needed.
 For new sources use Phase 1's source checks. Run Phase 2 for changed types or new source options, then
-Phase 3 and Phase 5 for settings or rule edits. Preserve all unrelated instructions. For template improvements use
+Phase 3 and Phase 5 for task or guide edits. Preserve all unrelated instructions. For template improvements use
 `/fetch:update`.
 
 **Notion sign-in help.** A free Notion account can work. Connect Notion under Settings → Connectors on the
@@ -75,9 +81,9 @@ access. Confirm settings and any direct edits together. Never repeat a choice al
 4. **Schedule.** Default to weekdays twice a day with drafts on. Offer once daily to save usage. Spread the
    minute across owners with min(59, 30 + letters in full name). Use that minute at 07 and 17 local time
    (07 only for once daily) unless they choose otherwise. Explain the times.
-5. **Rules.** Offer tone, what counts and whether to log completed unasked work (`options.log_own_work`, default true).
-   Put additive rules in `options.own_rules`. Filters go in a source's scope. Edit the matching instruction directly
-   for changed priority or triage rules because the template overrides conflicting additions.
+5. **Rules.** Offer tone, what counts and whether to log finished work (`log_finished` defaults to `everything`).
+   Put tone and personal rules in `instructions` on Settings. Adjust the relevant guide for drafts, impact, project filing or tool reads.
+   Change a source's scope or a triage rule in the task directly when needed. Preserve the safety rules.
 
 ## Phase 2 — Private record
 
@@ -88,26 +94,26 @@ Events.Tool. Continue only with the verified private hub URL and six data source
 
 ## Phase 3 — Scheduled task
 
-1. For a new task named `Fetch — Work Sync` fill [automation-work-template.md](./references/automation-work-template.md) through Step 7.
-   Use confirmed settings, rules, IDs and schedule. Start with `task_id: ""` and `skipped: []` on new copies.
-   Clear unused built-in text and lists. On resume preserve saved values and any earlier custom instructions.
-   For an existing task read its instructions first or ask the owner to supply them. Replace only Settings and
-   explicitly requested rules. Leave no placeholders.
-2. Prepare matching Settings for the hub and task. For a new task save them under Settings on the verified
-   hub first so an interrupted setup can resume. For an existing task wait until its update is confirmed.
-3. Load `schedule` if available and check the tool schema. Update an existing task in place by verified ID. Keep its name and unrelated configuration. With `RemoteTrigger`,
+1. Prepare the seven texts and task in private files. For a new `Fetch — Work Sync` use
+   [the whole template](./references/automation-work-template.md) through Step 7, `task_id: ""` and `skipped: []`.
+   Fill the confirmed identity, IDs, schedule and sources. Clear unused examples. For edits start from the
+   current task and pages. Keep every unrelated instruction. On resume finish only missing parts.
+2. Follow [Settings and the six guides](./references/instructions-page.md) to create, fill and verify the
+   pages. Use **Link a new or moved task** there to fill `notion.settings_page_url` and `notion.guides`.
+   The task alone holds set-up details. Keep choices on Settings alone.
+3. Apply [Every task save](./references/instructions-page.md#every-task-save) before every write, including
+   the task ID and later page link. Load `schedule` if available and check the tool schema. Update an
+   existing task in place by verified ID. Keep its name and unrelated configuration. With `RemoteTrigger`,
    use its `job_config`, supported model and a real cloud `environment_id` from the skill, environment list
    or task metadata. Never read unrelated tasks. Pass `mcp_connections` explicitly with just Notion and
    enabled sources. An empty list can attach every connector.
    - Combine times sharing a minute in one cron line. Prefer `CRON_TZ=<person.timezone>`, otherwise the time
      zone field. Check the returned next run in local time. If UTC only, convert and warn about daylight saving.
-   - Set the task ID in both blocks and persist it in the task. Read the stored task independently. Compare the full instructions
-     by script including line endings, tolerating only whitespace wraps within paragraphs. Check the exact
-     connector list. Repair differences using the full configuration and reread. Never silently remove an
-     unexpected connection from an existing copy. Resolve discrepancies before a run. Save the verified Settings on the hub.
-4. Always send the complete text with the task tool first, whatever its length: only the tool's own refusal means it is
-   too large. If blocked, missing a tool or environment, or refused for environment or size, use [manual-task.md](./references/manual-task.md).
-   Preserve the complete text and wait for confirmation. A refusal is not a successful save.
+   - Save the returned ID in the task. Independently reread and compare the complete instructions by
+     script, including line endings, and check the exact connector list. Repair differences using the full
+     configuration and reread. Never silently remove an unexpected connection. Resolve differences before a run.
+4. If the tool or environment is missing or refuses the measured text, use
+   [manual-task.md](./references/manual-task.md). Wait for confirmation. A refusal is not a successful save.
 5. For a requested personal channel only, fill [automation-personal-template.md](./references/automation-personal-template.md)
    with the Sheet and tab. Hand over in four backticks for the personal account. Remind the owner which
    Google account needs access.
@@ -120,8 +126,8 @@ show the Notion fallback and explain how to resume. Never substitute code from a
 
 ## Phase 5 — Verify and hand over
 
-1. Check task name, schedule and selected connections against Settings. For manual setup confirm the owner's
-   reported times. If only one time was accepted, reconcile both copies of the schedule and tell the owner.
+1. Check task name, schedule and selected connections against the agreed task configuration. For manual setup confirm the owner's
+   reported times. If only one time was accepted, correct the task's `setup.schedule` and tell the owner.
 2. Start one run with the task tool or **Run now** (also works on a disabled task). If unavailable, execute the
    complete filled instructions once here and flag that the schedule remains unverified. Wait for a new
    `Automation run` in Events after the start. Allow 5–20 minutes. A finished session without that row failed.

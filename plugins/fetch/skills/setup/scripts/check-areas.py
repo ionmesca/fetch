@@ -3,7 +3,7 @@
 
     python3 check-areas.py <Settings as text> <rows as JSON> [--today YYYY-MM-DD]
 
-<Settings as text> is a file holding the hub's `Settings` block as it is written (its `areas:` and `types:` lists).
+<Settings as text> is a file holding the `Settings` page's yaml block as it is written (its `areas:` and `types:` lists).
 <rows as JSON> is a file holding a list of To-dos rows, each an object with `Area`, `Area sticker`, `Status` and
 `Done at` (as the query returns them; `date:Done at:start` is read too). Rows are counted when they are open
 (`Status` is neither `Done` nor `Not mine`) or done in the 35 days up to --today (default: today).
@@ -54,6 +54,8 @@ def block(text, key):
 
 def entry(item):
     """One item, `{ name: "…", sticker: "…", covers: "…", keep: true }` or a bare name, as a dictionary."""
+    if re.match(r'^\{\s*"', item):
+        return json.loads(item)
     if not item.startswith("{"):
         return {"name": item.split(" #")[0].strip().strip("\"'")}
     out = {k: v for k, v in re.findall(r"(\w+)\s*:\s*\"((?:[^\"\\]|\\.)*)\"", item)}
@@ -96,7 +98,12 @@ def main():
     if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
         print("STOPPED: the rows file must hold a JSON list of rows")
         sys.exit(1)
-    areas, types = [entry(i) for i in block(settings, "areas")], [entry(i) for i in block(settings, "types")]
+    try:
+        areas, types = [entry(i) for i in block(settings, "areas")], [entry(i) for i in block(settings, "types")]
+    except ValueError as error:
+        sys.exit("STOPPED: invalid Settings item: " + str(error))
+    if any(not isinstance(item.get("name"), str) for item in areas + types):
+        sys.exit("STOPPED: missing name in Settings")
     if not areas:
         print("STOPPED: no `areas:` list found in the Settings text")
         sys.exit(1)

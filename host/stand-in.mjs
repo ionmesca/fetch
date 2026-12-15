@@ -27,15 +27,24 @@
 // every row keeps its versions, each with when a query first returns it, and a query answers from the newest version
 // it may return, the row as a whole (as Notion's index takes a page in). A change made straight to a row (a check
 // playing another writer) lags the same way as one the page makes.
+//   window.__notionPages = { hub, settings, … }        the hub and its child pages (fixtures.mjs, hubPages): a
+//                                                     check plays another writer by changing a page's `body`.
+//                                                     Fetched current at once, as any page by id; written only by
+//                                                     update_content (search and replace, each old_str once), and
+//                                                     failed or delayed like any call (__notionFail with `page`,
+//                                                     __notionDelay). The Settings page's body is kept for the tab
+//                                                     (sessionStorage), so a reload reads what was saved.
+//                                                     ?no-settings: the hub has no Settings page (a copy that has not
+//                                                     moved yet)
 //   window.__dbSeed = { <path>: doc }, __dbGetDelay   (set before the page loads) the private state's documents, and
 //                                                     how long reading one takes
-import { fixtures } from './fixtures.mjs';
+import { fixtures, hubPages } from './fixtures.mjs';
 import { actionQuery, answer, dsUrl, inputOf, keyQuery, pageId, queries, rowQuery } from '../app/record/shape.mjs';
 import { todayKey } from '../app/days.mjs';
 
 const KEYS = ['todos', 'prepared', 'sessions', 'events', 'meetings', 'rollup'];
 // the record the stand-in answers from, set by standIn(config): its data sources, its tables, every call
-let N = {}, table = {}, calls = [];
+let N = {}, table = {}, calls = [], pages = {};
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const fail = (code, message = code) => Object.assign(new Error(message), { code, retryable: false });
 let made = 0;
@@ -96,6 +105,8 @@ function query(input) {
 const stored = (v, k = '') => (Array.isArray(v) ? JSON.stringify(v) : /^date:.*:start$/.test(k) && typeof v === 'string' && v.length > 10 ? `${new Date(Math.floor(Date.parse(v) / 60e3) * 60e3).toISOString().slice(0, 16)}:00.000Z` : v);
 function update(input) {
   const id = pageId(input.page_id);
+  const page = Object.values(pages).find((p) => pageId(p.url) === id);
+  if (page) return updateContent(page, input);
   const row = Object.values(table).flat().find((r) => pageId(r.url) === id);
   if (!row) throw fail('tool_error', `Could not find page ${input.page_id}`);
   if (input.command !== 'update_properties') throw fail('tool_error', 'Only update_properties');
@@ -113,6 +124,37 @@ function create(input) {
   });
   return { pages };
 }
+/** update_content on a page that is not a row, as the connector does it: each old_str must be in the body exactly
+ * once (none: a warning; more: the call fails), and the call fails when none of them matched. */
+function updateContent(page, input) {
+  if (input.command !== 'update_content') throw fail('tool_error', 'Only update_content on a page');
+  let body = page.body, changed = false;
+  const warnings = [];
+  for (const u of input.content_updates || []) {
+    const n = body.split(u.old_str).length - 1;
+    if (!n) { warnings.push(`No match for ${JSON.stringify(u.old_str).slice(0, 60)}`); continue; }
+    if (n > 1 && !u.replace_all_matches) throw fail('tool_error', 'old_str matched more than once');
+    const next = u.replace_all_matches ? body.split(u.old_str).join(u.new_str) : body.replace(u.old_str, () => u.new_str);
+    if (next !== body) changed = true;
+    body = next;
+  }
+  if (!changed) throw fail('tool_error', `No content updated. ${warnings.join(' ')}`);
+  page.body = body; page.at = Date.now(); keepPages();
+  return { page_id: pageId(page.url), ...(warnings.length ? { warnings } : {}) };
+}
+/** One of the hub's pages by its id, as the connector's fetch answers a page that is not a row: where it sits (its
+ * parent, in <ancestor-path>), its title and its body in <content>. */
+function fetchHubPage(page) {
+  const parent = page.parent && Object.values(pages).find((p) => p.url === page.parent);
+  const kids = Object.values(pages).filter((p) => p.parent === page.url).map((p) => `<page url="${p.url}">\n${p.title}\n</page>`);
+  const dbs = page.parent ? [] : KEYS.filter((k) => N[`${k}DsId`]).map((k) => `<database url="${N.hubPageUrl}#${k}" data-source-url="${dsUrl(N[`${k}DsId`])}">${k}</database>`);
+  const body = [page.body, ...kids, ...dbs].filter(Boolean).join('\n');
+  const edited = new Date(Math.floor((page.at ?? Date.now() - 864e5) / 60e3) * 60e3).toISOString();
+  return { metadata: { type: 'page', last_edited_time: edited }, title: page.title, url: page.url, text: `Here is the result of "fetch" for the Page with URL ${page.url}:\n<page url="${page.url}">\n${parent ? `<ancestor-path>\n<parent-page url="${parent.url}" title="${parent.title}"/>\n</ancestor-path>\n` : '<ancestor-path></ancestor-path>\n'}<properties>\n${JSON.stringify({ title: page.title })}\n</properties>\n<content>\n${body}\n</content>\n</page>` };
+}
+const PAGES = () => `today-stub-pages${CASE || ''}`;
+/** The Settings page's body, kept for the tab: a reload reads what the page saved. */
+function keepPages() { try { if (pages.settings) sessionStorage.setItem(PAGES(), JSON.stringify({ url: pages.settings.url, body: pages.settings.body })); } catch { /* kept for this load only */ } }
 /** A text property as the connector's fetch gives it (seen on the real record, 8 Dec): Notion's markdown, its special
  * characters escaped and a new line as <br />, where SQL gives the plain words. Which of $ ~ _ * it escapes when they
  * are the characters themselves follows window.__notionMarkdown. */
@@ -122,7 +164,9 @@ const markdown = (v) => String(v).replace(ESCAPES[window.__notionMarkdown] || /[
  * relation as an array, an empty value left out, and when the page was last edited, to the minute (as Notion's API
  * gives a page's last_edited_time). It sees a row as it is now, a new one too (unlike SQL: __notionLag). */
 function fetchPage(input) {
-  const id = pageId(input?.id), row = Object.values(table).flat().find((r) => pageId(r.url) === id);
+  const id = pageId(input?.id), page = Object.values(pages).find((p) => pageId(p.url) === id);
+  if (page) return fetchHubPage(page);
+  const row = Object.values(table).flat().find((r) => pageId(r.url) === id);
   if (!row) throw Object.assign(new Error(`Could not find page with ID: ${input?.id}. Check that you have access.`), { code: 'object_not_found', retryable: false });
   const props = {};
   for (const [k, v] of Object.entries(row)) {
@@ -213,8 +257,10 @@ const db = Object.freeze({
 const user = Object.freeze({ id: async () => 'u-stand-in', isOwner: async () => true });
 /** The stand-in over the made-up record (fixtures.mjs) for the page's `config`: a host with use(name) for mcp, db and
  * user, as window.claude has. The record is made now, on the page's clock. */
-export function standIn(config) {
+export function standIn(config, { settings = typeof location !== 'undefined' && /[?&]no-settings\b/.test(location.search) ? 'none' : 'hub' } = {}) {
   N = { ...config, ...(config.notion || {}) };
+  pages = window.__notionPages = pageId(N.hubPageUrl) ? hubPages(N.hubPageUrl, { settings }) : {};
+  try { const kept = JSON.parse(sessionStorage.getItem(PAGES()) || 'null'); if (kept && pages.settings?.url === kept.url) pages.settings.body = kept.body; } catch { /* a first load */ }
   const raw = fixtures(new Date(), { data: CASE, teams: TEAMS_CASE === 'both' || TEAMS_CASE === 'record', person: config.personName, missed: typeof location !== 'undefined' && /[?&]missed\b/.test(location.search) }); // ?missed: the morning's run missed a source
   // The demo owner has used Fetch for weeks and opened the list's to-dos again three hours ago.
   // The look at the ball stays independent. A check can supply its own private document.

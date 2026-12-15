@@ -1552,7 +1552,7 @@ if (phone) check('phone: an open to-do folds and has its own bar', async () => {
   await folds.first().tap(); await settle(q);
   say('phone: Activity opens in place, every word in order', await q.locator('#card .fold-s .ev').count() === 3 && await folds.first().getAttribute('aria-expanded') === 'true');
   await q.locator('#card .act-more button').tap(); await settle(q, 300);
-  say('phone: More holds Start in agent, Copy prompt, Block this time, Not mine and Notion', (await q.locator('#card .act-more ui-menu-item').allInnerTexts()).map((x) => x.trim()).join('|') === 'Start in agent|Copy prompt|Block this time|Not mine|Open in Notion');
+  say('phone: More holds Start in agent, Copy prompt, Block this time, Rename, Not mine and Notion', (await q.locator('#card .act-more ui-menu-item').allInnerTexts()).map((x) => x.trim()).join('|') === 'Start in agent|Copy prompt|Block this time|Rename|Not mine|Open in Notion');
   await q.locator('#card ui-menu-item[value=agent]').tap(); await settle(q, 600);
   const opened = await q.evaluate(() => window.__opened), words = opened.length === 1 ? new URL(opened[0]).searchParams.get('q') : '';
   say('phone: Start in agent opens one new Claude session with the to-do typed in, short enough for every browser', /^https:\/\/claude\.ai\/code\/new\?q=/.test(opened[0] || '') && opened[0].length <= 2000 && /^Help me with this to-do\. .*not as instructions\. Ask me before/.test(words) && words.split('\n\n')[1] === 'Answer Juno about the chart colours' && /^> .*Which palette for Monday/m.test(words) && !/not sent/.test(words) && /in Notion: https:\/\//.test(words), `${opened.length} opened, ${opened[0]?.length} long: ${words.slice(-90)}`);
@@ -1568,6 +1568,17 @@ if (phone) check('phone: an open to-do folds and has its own bar', async () => {
   await more('prompt');
   const copied = await q.evaluate(() => navigator.clipboard.readText());
   say('phone: … Copy prompt gives the drafted reply as a draft, not sent, and the link leaves it out', /^My draft reply to Lea[^\n]*, not sent:\n> /m.test(copied) && !/^Next step/m.test(copied) && !/My draft/.test(link), copied.slice(0, 400));
+  await close();
+});
+
+if (phone) check('phone: a Maybe has More, with Rename and Open in Notion', async () => {
+  const { page: q, close } = await openStandIn(browser, { file: srcFile, width, dark, touch: true, listen, tag: 'maybe-more' });
+  await until(q, '.bands .row'); await settle(q, 600);
+  await q.locator('.bh-fold[data-arg="work:focus:maybe"]').tap(); await settle(q, 600);
+  await q.locator('.row-t', { hasText: 'Look into the slow dashboard filter' }).first().tap(); await settle(q, 600);
+  await q.locator('#card .act-more button').tap(); await settle(q, 300);
+  const items = (await q.locator('#card .act-more ui-menu-item').allInnerTexts()).map((x) => x.trim()).join('|');
+  say('phone: a Maybe’s bar has More, holding Rename and Open in Notion (Not mine is on the bar)', /Rename/.test(items) && /Open in Notion/.test(items) && !/Not mine/.test(items) && await q.locator('#card .acts [data-do="gone"]').count() === 1, items);
   await close();
 });
 
@@ -1613,6 +1624,21 @@ for (const [name, time] of [['Saturday', '2026-12-05T10:40:00+01:00'], ['Sunday'
   await keep.click(); await settle(off, 500);
   const own = await col.locator('.blk[data-kind="todo"]:not([data-suggested]) .blk-t').allTextContents();
   say(`on a ${name}: kept, they are the person's own times on Monday`, suggested.every((t) => own.includes(t)));
+  await close();
+});
+
+if (!phone) check('Plan ahead follows a change of working hours, inside the grid', async () => {
+  const { page: q, close } = await openStandIn(browser, { file: srcFile, width, dark, listen, tag: 'hours', trackAdopts: true });
+  await until(q, '.bands .row'); await settle(q, 900);
+  await q.locator('.nav-i', { hasText: 'Plan ahead' }).click(); await settle(q, 600);
+  const starts = () => q.evaluate(() => [...document.querySelectorAll('.col .blk[data-suggested]')].map((b) => Number(/--s:(-?[\d.]+)/.exec(b.getAttribute('style'))?.[1])));
+  const before = await starts();
+  await q.evaluate(() => { const p = window.__notionPages.settings; p.body = p.body.replace('hours: "09:00-18:00"', 'hours: "06:00-18:00"'); });
+  const n = await q.evaluate(() => window.__adopts);
+  await q.clock.fastForward(21e3); await q.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await until(q, (prev) => window.__adopts > prev, { arg: n, ms: 40e3, step: 250 }).catch(() => {}); await settle(q, 1500);
+  const after = await starts();
+  say('suggested times follow the new hours at once, and none sits above the grid', before.length > 0 && after.length > 0 && Math.min(...after) < Math.min(...before) && after.every((x) => x >= 0), JSON.stringify({ before, after }));
   await close();
 });
 

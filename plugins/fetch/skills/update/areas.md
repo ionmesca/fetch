@@ -1,6 +1,6 @@
 # Area and type review
 
-Use the sibling setup skill as `<setup folder>`. Work with temporary files outside the repo. Query `To-dos` for every open row (`Status` not in `Done`, `Not mine`) plus every `Done` row with `Done at >= today - 35 days` (paging to the end; keep `id`, `Title`, `Area`, `Area sticker`, `Type`, `Status`, `Done at`, `Context`). Write the hub's `Settings` text and those rows to two files and run `python3 <setup folder>/scripts/check-areas.py <settings file> <rows JSON>` (its header defines all seven tests; never judge them by eye). Trust its last line (`review: …`).
+Use the sibling setup skill as `<setup folder>`. Work with temporary files outside the repo. Query `To-dos` for every open row (`Status` not in `Done`, `Not mine`) plus every `Done` row with `Done at >= today - 35 days` (paging to the end; keep `id`, `Title`, `Area`, `Area sticker`, `Type`, `Status`, `Done at`, `Context`). Use [the verified child page](../setup/references/instructions-page.md). Write the joined Settings text and those rows to two files and run `python3 <setup folder>/scripts/check-areas.py <settings file> <rows JSON>` (its header defines all seven tests; never judge them by eye). Trust its last line (`review: …`).
 
    **On `review: none`:** finish without mentioning areas, types or this review at all — not even to say it passed.
 
