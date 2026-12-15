@@ -1001,16 +1001,6 @@ Add the Text (`RICH_TEXT`) property `Area team` to the To-dos database. Existing
 
 ### 10-28 · automation · Copies each area's optional team from Settings into Area team whenever the automation sets, changes or updates a to-do, leaving it empty when an area has no team and leaving it alone when Area is locked
 **Needs:** 10-11, 10-20, 10-25, 10-26, 10-27
-Skip pair 1 if the person's `areas:` comment in `Settings` differs; keep their areas as they are.
-**Before:**
-````
-areas:                                  # What the work is for (never a kind of work): each with a sticker from area-pictures.md and what belongs in it
-````
-**After:**
-````
-areas:                                  # What the work is for (never a kind of work): each with a sticker from area-pictures.md, what belongs in it, and an optional team
-#   - { name: "Billing", sticker: "💰", covers: "invoices, plans and renewals", team: "Harbour" }
-````
 **Before:**
 ````
 - **Size every open to-do.** Every open to-do you create or update carries `Priority`, `Estimate` (minutes), `Effort` (`Light` or `Deep`), `Who can do it` (`Me`, `Delegate` or `Agent`), `Area`, `Area sticker`, `Type`, `Origin`, `Source`, and `Field reasons` for choices that are not obvious (priority, estimate, urgent, status). Choose `Area` and `Type` by their `covers` in **Settings** (or by name when `covers` is absent), using `Other` only when no area fits, and copy that area's sticker into `Area sticker`; never create an unlisted area, type or option. Keep existing lines in `Field reasons`, replacing only an earlier line about the same field (`Impact:` and `Moved:` are separate lines).
