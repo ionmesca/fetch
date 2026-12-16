@@ -777,9 +777,12 @@ const ESCAPED = /[!-/:-@[-`{-~]/; // ASCII punctuation: what a backslash in Noti
 // and, when two or more stand unescaped, strikethrough (~) and an equation ($). A fetch escapes each that is a
 // character, so one left bare says the words carry rich text, whose plain words the markdown does not give for sure.
 const FORMAT = /[*_`[\]]/, PAIRED = /[~$]/;
+// An address or a URL typed in a text property comes back as a link to itself ([a@example.com](mailto:a@example.com)): its label is
+// the plain words. Any other link is rich text.
+const SELF = /^\[((?:\\[!-/:-@[-`{-~]|[^\\[\]<>*`])+)\]\(([^()\s<>]+)\)/, unescaped = (x) => x.replace(/\\([!-/:-@[-`{-~])/g, '$1');
 /** A text property as a fetch gives it (Notion's markdown: special characters escaped, a new line as <br />) back to
  * the words; null when it holds markdown this page cannot read back for sure: a backslash before anything else, a tag
- * other than <br />, or formatting (FORMAT, PAIRED). Never a guess at what rich text says. */
+ * other than <br />, or formatting (FORMAT, PAIRED) but for a link to its own label (SELF). Never a guess at what rich text says. */
 export function textOf(v) {
   const s = String(v ?? '');
   let out = '';
@@ -788,6 +791,7 @@ export function textOf(v) {
     const c = s[i];
     if (c === '\\') { const n = s[i + 1]; if (n == null || !ESCAPED.test(n)) return null; out += n; i += 2; continue; }
     if (c === '<') { const m = /^<br\s*\/?>/.exec(s.slice(i)); if (!m) return null; out += '\n'; i += m[0].length; continue; }
+    if (c === '[') { const m = SELF.exec(s.slice(i)), words = m && unescaped(m[1]), to = m && unescaped(m[2]); if (!m || (to !== words && to !== `mailto:${words}`)) return null; out += words; i += m[0].length; continue; }
     if (FORMAT.test(c)) return null;
     if (PAIRED.test(c) && (bare[c] = (bare[c] || 0) + 1) > 1) return null;
     out += c; i++;

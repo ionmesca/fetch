@@ -608,7 +608,7 @@ function fetched(res) {
   if (!m) throw Object.assign(new Error('Notion\'s answer held no properties'), { code: 'tool_error' });
   // a page in Notion's trash is still answered, marked <page … deleted>: it is gone from the record
   if (/<page\b[^>]*\sdeleted[\s>]/.test(text)) return null;
-  const row = JSON.parse(m[1]), at = p?.metadata?.last_edited_time ?? p?.last_edited_time ?? /<page\b[^>]*\slast[-_]edited[-_]time="([^"]+)"/.exec(text)?.[1];
+  const row = JSON.parse(m[1]), at = p?.page_last_edited_at ?? p?.metadata?.last_edited_time ?? p?.last_edited_time ?? /<page\b[^>]*\slast[-_]edited[-_]time="([^"]+)"/.exec(text)?.[1];
   if (typeof at === 'string') row[EDITED] = at;
   return row;
 }

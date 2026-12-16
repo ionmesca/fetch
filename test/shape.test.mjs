@@ -722,6 +722,12 @@ test('a text property as a fetch gives it (Notion\'s markdown) back to the words
   assert.equal(textOf('a tag that is not a line break <b>'), null);
 });
 
+test('an address or a link whose label is the address itself is its plain words, as Notion writes every one typed (seen on a real record, 16 Dec)', () => {
+  assert.equal(textOf('\\{"to":\\["[a.b+c@example.com](mailto:a.b+c@example.com)"\\]\\}'), '{"to":["a.b+c@example.com"]}');
+  assert.equal(textOf('See [https://example.com/q4\\_plan](https://example.com/q4_plan), thanks'), 'See https://example.com/q4_plan, thanks');
+  for (const md of ['[a@example.com](mailto:b@example.com)', '[https://example.com](https://evil.example)', '[example.com](https://example.com)', '[a@example.com](mailto:a@example.com', '[](https://example.com)', '[**a**](**a**)']) assert.equal(textOf(md), null, md);
+});
+
 test('markdown that may be rich text is not read as words: a link, bold, italics, code, strikethrough, an equation', () => {
   assert.equal(textOf('\\[review\\](https://example.com)'), '[review](https://example.com)', 'the literal characters, escaped');
   assert.equal(textOf('\\*\\*bold\\*\\*'), '**bold**');

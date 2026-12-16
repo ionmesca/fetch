@@ -186,7 +186,10 @@ function keepPages() { try { if (pages.settings) sessionStorage.setItem(PAGES(),
  * characters escaped and a new line as <br />, where SQL gives the plain words. Which of $ ~ _ * it escapes when they
  * are the characters themselves follows window.__notionMarkdown. */
 const ESCAPES = { bare: /[\\[\]<>`]/g, escaped: /[\\*_[\]<>`$~]/g };
-const markdown = (v) => String(v).replace(ESCAPES[window.__notionMarkdown] || /[\\*_[\]<>`]/g, (c) => `\\${c}`).replace(/\r?\n/g, '<br />');
+// An address or a URL comes back as a link to itself (seen on a real record, 16 Dec).
+const SELF = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}|https?:\/\/[^\s"<>()[\]\\]*[^\s"<>()[\]\\.,;:!?]/g;
+const markdown = (v) => { const s = String(v); let out = '', at = 0; for (const m of s.matchAll(SELF)) { out += escape(s.slice(at, m.index)) + `[${escape(m[0])}](${m[0].includes('@') && !m[0].startsWith('http') ? 'mailto:' : ''}${m[0]})`; at = m.index + m[0].length; } return out + escape(s.slice(at)); };
+const escape = (v) => v.replace(ESCAPES[window.__notionMarkdown] || /[\\*_[\]<>`]/g, (c) => `\\${c}`).replace(/\r?\n/g, '<br />');
 /** One page by its id, as the connector's fetch answers it: the properties as JSON inside <properties>, a multi-select or
  * relation as an array, an empty value left out, and when the page was last edited, to the minute (as Notion's API
  * gives a page's last_edited_time). It sees a row as it is now, a new one too (unlike SQL: __notionLag). */
