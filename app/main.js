@@ -613,18 +613,23 @@ function dest(inner, url, { outside = false, title = '' } = {}) {
 const destIn = (marks, name, note, url) => `${marks}<b class="dest-n">${esc(name)}</b>${note ? `<span class="soft">${esc(note)}</span>` : ''}${url ? icon('arrow-up-right') : ''}`;
 /** A message's way there, from its route (send.mjs) or, without one, from where the record says it goes: Slack's
  * channel, thread or person, or an email's addresses (every one, Cc too) and its client. */
+/** Whether two names are one person's: the same, or one is the other's first name. */
+const sameName = (a, b) => { const x = String(a || '').trim().toLowerCase(), y = String(b || '').trim().toLowerCase(); return !!x && (x === y || (!x.includes(' ') || !y.includes(' ')) && x.split(' ')[0] === y.split(' ')[0]); };
 function messageHead(s, checked = null) {
   const r = s.route, app = r ? r.via : hostTool(s.url) || (/slack|^#|^dm |^thread in /i.test(s.where) ? 'slack' : /outlook/i.test(s.where) ? 'outlook' : /mail|inbox/i.test(s.where) || s.word === 'email' ? 'gmail' : '');
   if (app === 'slack') {
     const mark = tool('slack'), dm = r ? r.kind === 'dm' : /^dm /i.test(s.where), thread = r ? r.mode === 'thread' : !dm && s.word === 'reply' && /^#|^thread in /i.test(s.where);
     // a card that can send names the conversation as the page's own read of it does, never as the agent wrote it
     const name = (checked?.name ? (dm ? checked.name : `#${checked.name.replace(/^#/, '')}`) : '') || r?.name || s.where.replace(/^(thread in|dm)\s+/i, '') || s.to;
-    const glyph = dm ? face(s.to) : thread ? icon('chat-text') : r?.kind === 'private' ? icon('lock') : r?.kind === 'group' ? icon('users') : icon('hash');
+    // a face only for the person the checked name is: the agent writes `to`, and a colleague's face beside another name misleads
+    const glyph = dm ? (checked?.name && !sameName(checked.name, s.to) ? '' : face(s.to)) : thread ? icon('chat-text') : r?.kind === 'private' ? icon('lock') : r?.kind === 'group' ? icon('users') : icon('hash');
     const note = [thread && s.to && s.to !== 'them' ? `${firstName(s.to)}’s thread` : dm ? 'Direct message' : '', mark ? '' : 'Slack'].filter(Boolean).join(' in ');
     return dest(destIn(`${mark}${glyph}`, name.replace(/^#/, '#'), note, s.url), s.url, { outside: checked ? checked.outside : r?.outside, title: `Open in Slack` });
   }
   const client = r?.copyOnly ? r.client : app === 'gmail' || app === 'outlook' ? VIA[app]?.name || 'Outlook' : '';
-  const mark = tool(app), who = s.to && D.people[s.to] ? face(s.to) : ''; // a face only for someone the directory knows: a doodle beside a venue's address reads as theirs
+  // a face only for someone the directory knows (a doodle beside a venue's address reads as theirs), and never beside
+  // addresses the page checked: the agent wrote `to`, not them
+  const mark = tool(app), who = !checked && s.to && D.people[s.to] ? face(s.to) : '';
   const name = r ? r.to.join(', ') : s.to && s.to !== 'them' ? s.to : s.where, note = [r?.cc.length ? `Cc ${r.cc.join(', ')}` : !r && s.where !== name ? s.where : '', !mark && client && !/mail|outlook/i.test(s.where) ? client : ''].filter(Boolean).join(' · ');
   return dest(destIn(`${who}${mark}`, name, note, s.url), s.url, { outside: checked ? checked.outside : r?.outside, title: client ? `Open in ${client}` : '' });
 }
@@ -664,8 +669,9 @@ function ready(t) {
   const fold = long && !sends && frozen == null && e?.status !== 'conflict' ? draftFold(id, whole) : '';
   const editing = editable && frozen == null && e?.status !== 'conflict' && editingNow(s.prep) ? ' data-editing' : '';
   if (msg) DRAWN.set(id, { key: drawnOf(t), text });
-  const checked = n?.dest ? { name: n.name, outside: n.outside } : sends ? { name: a.name, outside: a.audience === 'outside' } : null;
-  return `<div class="prep" data-ready="${k}"${msg ? ` data-msg="${esc(id)}"` : ''}${editing}>${msg ? messageHead(s, checked) : sheetHead(t, k)}${subjectLine(s)}${body}${fold}${sends || frozen != null ? signedLine(s.route) : ''}${msg ? messageActs(t) : sheetActs(t, k)}</div>`;
+  // the header as the page checked it: its own name for the conversation, and Outside from its own check
+  const checked = n?.dest ? { name: n.name, outside: n.outside } : sends || a?.audience === 'outside' ? { name: a.name, outside: a.audience === 'outside' } : null;
+  return `<div class="prep" data-ready="${k}"${msg ? ` data-msg="${esc(id)}"` : ''}${editing}>${msg ? messageHead(s, checked) : sheetHead(t, k)}${subjectLine(s)}${body}${fold}${sends || frozen != null || n || a?.can === 'wait' ? signedLine(s.route) : ''}${msg ? messageActs(t) : sheetActs(t, k)}</div>`;
 }
 /** Read full draft, or Show less: a long draft's fold. */
 const draftFold = (id, whole) => `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="fold" data-arg="p:${esc(id)}" aria-expanded="${whole}">${whole ? 'Show less' : 'Read full draft'}${icon('chevron-down')}</button>`;
@@ -2952,6 +2958,7 @@ function adopt(next) {
 function render() {
   if (holdBlock && (!onBlockCard(holdBlock) || !item(holdBlock.snap.id) || !live(item(holdBlock.snap.id)))) cancelBlock();
   if (holdSend && broken(holdSend)) endHold(holdSend, broken(holdSend), false);
+  for (const n of SN.values()) if (n.phase === 'checking' && !n.cancelled && broken(n) === 'left') leftChecking(n);
   clearTimeout(glanceTimer);
   if (S.view === 'walk' && !S.chunk) S.view = 'work';
   document.querySelector('.app').dataset.nav = S.navShut && !S.phone ? 'shut' : 'open';
@@ -3634,7 +3641,14 @@ async function saveDraft(id) {
 const SN = new Map(), SHOWN = new Map(), LOOKED = new Set(), PRESSING = new Set();
 const HOLD = 5000, LATE = 3000, PRESS_AFTER = 500, SLOW = 20e3;
 const PRESSED = '[data-send="send"],[data-send="review"],[data-send="outside"]';
-let holdSend = null;
+let holdSend = null, undoDown = null;
+/** One polite voice for sending, made once and kept on the page (older pages keep their own index.html): words put into
+ * a live region already there are read; a status element drawn with its words in it is not. */
+const sendVoice = Object.assign(document.createElement('div'), { className: 'k-sr', id: 'send-voice' });
+sendVoice.setAttribute('aria-live', 'polite'); sendVoice.style.inset = '0 auto auto 0'; document.body.append(sendVoice); // at the top: never makes the page taller
+function announce(words) { sendVoice.textContent = ''; setTimeout(() => { sendVoice.textContent = words; }, 60); }
+/** What a card in its said state says, for the voice. */
+const saidWords = (n, t) => (SAID[n.why] || SAID.refused)(appOf(t?.start.route))[0];
 /** What the record says a message's card can do now, or null for one sending has nothing to do with. */
 const canSend = (t) => { const s = t.start; return s.kind === 'message' && s.prep && s.route && !s.route.copyOnly && live(t) && SRC.audience ? SRC.audience(t) : null; };
 /** This card's Send, for the draft it shows now. */
@@ -3654,7 +3668,7 @@ const busyB = (label, id) => mainAct(label, 'busy', id, { busy: true });
 /** Undo with the seconds left, and the rail that drains with them (page.css, from how long it has run). */
 function undoB(h) {
   const gone = Math.min(HOLD, Date.now() - h.at);
-  return `<button type="button" class="k-button act-m send-undo" data-size="s" data-send="undo" data-id="${esc(h.id)}" aria-label="Undo" style="--held:${-gone}ms"><span>Undo · <span class="send-n">${Math.max(1, Math.ceil((HOLD - gone) / 1000))}</span> s</span><i class="send-rail"></i></button>`;
+  return `<button type="button" class="k-button act-m send-undo" data-size="s" data-send="undo" data-id="${esc(h.id)}" aria-label="Undo sending to ${esc(h.dest)}" style="--held:${-gone}ms"><span>Undo · <span class="send-n">${Math.max(1, Math.ceil((HOLD - gone) / 1000))}</span> s</span><i class="send-rail"></i></button>`;
 }
 /** Nothing sent, and why: one line, and the way on (`again`: Send or Review once more; else today's Save draft or Copy). */
 const SAID = {
@@ -3663,9 +3677,12 @@ const SAID = {
   gone: () => ['This draft is no longer ready. Nothing sent.'], unread: () => ['Couldn’t check Notion. Nothing sent.', 'again', 'Try again'],
   busy: () => ['Another tab is sending this. Nothing sent here.'], already: () => ['This draft was sent or is being sent. Not sent again.'],
   consent: () => ['Permission needed. Nothing sent.', 'again', 'Try again'], disconnected: (app) => [`${app} disconnected. Nothing sent.`],
-  policy: (app) => [`This page can’t send in ${app}.`], refused: (app) => [`${app} didn’t send it. Nothing sent.`, 'again', 'Try again'],
+  policy: (app) => [`Sending in ${app} isn’t available here. Nothing sent.`], refused: (app) => [`${app} didn’t send it. Nothing sent.`, 'again', 'Try again'],
   stuck: () => ['Nothing sent, but the draft still shows as sending.'],
 };
+/** Why a card that sending is on for cannot send: one quiet line over today's card. None for outside (its badge
+ * says it) or an attempt (its own states speak). */
+const WHY_NOT = { unknown: () => 'Can’t tell who this reaches', long: () => 'Too long to send from here', slack: () => 'Has a mention or link Slack would change', characters: () => 'Has characters that can’t be sent from here', waiting: (t) => `Already waiting on ${firstName(t.waitingOn) || 'them'}` };
 /** Where Did it send? sends the owner first: the place the route names. */
 const lookWords = (r, url) => (r.via === 'gmail' ? (/#all\//.test(url) ? 'Check the thread' : 'Check Gmail') : r.mode === 'thread' ? 'Check the thread' : 'Check Slack');
 /** A message's footer while sending is in play, or { say } (a line over today's card), or null (today's card). */
@@ -3677,20 +3694,21 @@ function sendActs(t) {
 function sendFoot(t) {
   const s = t.start, id = t.id;
   if (!s.prep || !s.route || s.route.copyOnly || !SRC.audience) return null;
-  const n = sendNow(t), app = appOf(s.route), foot = (rest, line = '') => ({ html: footer(rest, s.prep && SRC.edit ? `<button type="button" class="k-button act-m" data-size="s" data-do="editDone" data-id="${esc(id)}">Done</button>` : '', line, id) });
+  // data-send-acts: on a narrow screen its line keeps a row of its own through a send, so the card does not jump
+  const n = sendNow(t), app = appOf(s.route), foot = (rest, line = '') => ({ html: footer(rest, s.prep && SRC.edit ? `<button type="button" class="k-button act-m" data-size="s" data-do="editDone" data-id="${esc(id)}">Done</button>` : '', line, id).replace('class="f-acts prep-acts"', 'class="f-acts prep-acts" data-send-acts') });
   if (n?.phase === 'hold') return foot(undoB(n), `Sending to ${n.dest}`);
   if (n?.phase === 'checking') return foot(busyB('Checking…', id) + quietSend('cancel', 'Cancel', id), `Sending to ${n.dest}`);
   if (n?.phase === 'sending') return foot(busyB('Sending…', id), Date.now() - n.since > SLOW ? `Waiting for ${app}. Allow it if Claude asks.` : `Sending to ${n.dest}`);
   const ask = (check, err = '') => {
     const looked = !check || LOOKED.has(s.prep);
     const look = check ? `<a class="k-button${looked ? '" data-variant="ghost' : ' act-m'}" data-size="s" href="${esc(check)}" target="_blank" rel="noopener noreferrer" data-send="look" data-id="${esc(id)}">${esc(lookWords(s.route, check))}${icon('arrow-up-right')}</a>` : '';
-    return foot(`<b class="send-q">Did it send?</b>${look}${looked ? quietSend('yes', 'Sent', id) + quietSend('no', 'Not sent', id) : ''}`, err || (check ? '' : `Look in ${destOf(s, n?.name)} in ${app}.`));
+    return foot(`<b class="send-q">Did it send?</b>${look}${looked ? quietSend('yes', 'Sent', id) + quietSend('no', 'Not sent', id) : ''}`, err || (check ? `${app} didn’t confirm it.` : `${app} didn’t confirm it. Look in ${destOf(s, n?.name)}.`));
   };
   if (n?.phase === 'ask') return ask(n.check, n.err);
   if (s.sending) { // Notion holds it as Sending: begun here or on another page
     const st = SRC.sendState?.(t);
     if (!st || st.state === 'going') return foot(busyB('Sending…', id));
-    if (st.state === 'sent') return foot(`<b class="send-q">Sent</b>${mainAct('Update Fetch', 'sendRecord', id)}`);
+    if (st.state === 'sent') return foot(`<b class="send-q">Sent</b>${mainAct('Update Fetch', 'sendRecord', id)}`, 'Fetch couldn’t save that.');
     return ask(st.check, n?.err);
   }
   if (!live(t) || !wordsOf(t).trim()) return null;
@@ -3699,11 +3717,11 @@ function sendFoot(t) {
   if (credited(t) || (dr && dr.prep === s.prep && dr.key === copyKey(t))) return said ? { say: line } : null; // copied, or saved as a draft: today's card
   const a = canSend(t);
   if (said?.why === 'disconnected') return foot(mainAct(s.act, 'main', id, { words: true }), line); // no draft can be saved there either: Copy
-  if (!a || a.can === 'no' || (said && way !== 'again')) return said ? { say: line } : null;
+  if (!a || a.can === 'no' || (said && way !== 'again')) return said ? { say: line } : a?.can === 'no' && WHY_NOT[a.why] ? { say: WHY_NOT[a.why](t) } : null;
   const menu = moreActs(id, [...(SRC.draftable?.(s.route.via) ? [['draft', 'Save draft', true]] : []), ['copyAgain', s.act, true]], false);
   if (a.can === 'wait') return foot(busyB('Checking…', id) + menu, line);
   if (a.can === 'send') return foot(pressB(id, 'send', again || 'Send', again ? '' : icon('paper-plane')) + menu, line);
-  if (n?.phase === 'review' && n.key === copyKey(t)) return foot(pressB(id, 'outside', 'Send outside') + quietSend('cancel', 'Cancel', id));
+  if (n?.phase === 'review' && n.key === copyKey(t)) return foot(pressB(id, 'outside', 'Send outside') + quietSend('cancel', 'Cancel', id), `Outside · To ${n.dest}`);
   return foot(pressB(id, 'review', again || 'Review') + menu, line);
 }
 /** What Slack's connector adds under every message it sends (seen on a real send): shown, as the card shows all that goes. */
@@ -3712,7 +3730,7 @@ const signedLine = (r) => (r?.via === 'slack' ? '<p class="send-added">Sent usin
 function sentCard(t, n) {
   if (t.state !== 'waiting') return '';
   const s = n.start;
-  return `<div class="prep" data-ready="${esc(s.word || 'reply')}" data-sent>${messageHead(n.url ? { ...s, url: n.url } : s, { name: n.name, outside: n.outside })}${subjectLine(s)}<div class="draft draft-f">${esc(n.text)}</div>${signedLine(s.route)}<div class="f-acts prep-acts"><p class="send-done" role="status"><b>${icon('check')}Sent</b><span>Waiting on ${esc(firstName(s.to) || 'them')}${n.at != null ? ` · ${hm(n.at)}` : ''}</span></p></div></div>`;
+  return `<div class="prep" data-ready="${esc(s.word || 'reply')}" data-sent>${messageHead(n.url ? { ...s, url: n.url } : s, { name: n.name, outside: n.outside })}${subjectLine(s)}<div class="draft draft-f">${esc(n.text)}</div>${signedLine(s.route)}<div class="f-acts prep-acts"${n.footH ? ` style="min-block-size:${n.footH}px"` : ''}><p class="send-done" tabindex="-1"><b>${icon('check')}Sent</b><span>Waiting on ${esc(firstName(s.to) || 'them')}${n.at != null ? ` · ${hm(n.at)}` : ''}</span></p></div></div>`;
 }
 const onSendCard = (h) => S.view === h.view && (S.view === 'walk' ? S.cur : S.sel) === h.id;
 /** Why a hold, or a send not yet called, is no longer the owner's to go: left (another to-do or view), changed (the
@@ -3746,6 +3764,8 @@ function openReview(id) {
   const a = canSend(t); if (a?.can !== 'review') { render(); return; }
   SN.set(id, { phase: 'review', prep: t.start.prep, key: copyKey(t), text: d.text, dest: destOf(t.start, a.name), name: a.name, outside: true });
   render(); focusSoon(`#card [data-send="cancel"][data-id="${CSS.escape(id)}"]`);
+  document.querySelector(`#card .prep[data-msg="${CSS.escape(id)}"] .dest`)?.scrollIntoView({ block: 'nearest' }); // where it goes, in view
+  announce(`Review. Outside, to ${SN.get(id).dest}.`);
 }
 function startHold(id, snap) {
   if (holdSend) endHold(holdSend, 'another');
@@ -3753,7 +3773,10 @@ function startHold(id, snap) {
   const t = item(id);
   const h = holdSend = { phase: 'hold', id, prep: t.start.prep, key: copyKey(t), text: snap.text, snap, dest: destOf(t.start, snap.name), name: snap.name, outside: snap.audience === 'outside', at: Date.now(), view: S.view };
   SN.set(id, h); render();
-  document.querySelector(`#card [data-send="undo"][data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+  const undo = document.querySelector(`#card [data-send="undo"][data-id="${CSS.escape(id)}"]`);
+  undo?.focus({ preventScroll: true });
+  undo?.closest('.prep-acts')?.scrollIntoView({ block: 'nearest' }); // clear of a phone's bottom bar (page.css, scroll-margin)
+  announce(`Sending to ${h.dest} in 5 seconds. Undo to stop.`);
   h.tick = setInterval(() => tickHold(h), 200);
 }
 function tickHold(h) {
@@ -3769,9 +3792,9 @@ function tickHold(h) {
 function endHold(h, why, draw = true) {
   clearInterval(h.tick); h.cancelled = true; if (holdSend === h) holdSend = null;
   const back = ['undo', 'escape'].includes(why) && !!document.activeElement?.closest?.(`[data-send="undo"][data-id="${CSS.escape(h.id)}"]`);
-  if (why === 'left') { SN.delete(h.id); toast('Not sent'); } // said once: the card is out of sight
+  if (why === 'left') { SN.delete(h.id); toast('Not sent'); announce('Not sent'); } // said once: the card is out of sight
   else if (why === 'pagehide') SN.delete(h.id);
-  else SN.set(h.id, { phase: 'said', why: ['late', 'changed'].includes(why) ? why : 'undone', prep: h.prep, key: h.key });
+  else { const n = { phase: 'said', why: ['late', 'changed'].includes(why) ? why : 'undone', prep: h.prep, key: h.key }; SN.set(h.id, n); announce(saidWords(n, item(h.id))); }
   if (!draw) return;
   if (why === 'edit') renderFree(); else render();
   if (back) focusSoon(`#card :is(${PRESSED})[data-id="${CSS.escape(h.id)}"]`);
@@ -3779,7 +3802,11 @@ function endHold(h, why, draw = true) {
 /** The hold is over: the record reads everything again and sends, once (SRC.dispatch). `current()` is asked just before
  * the call: the to-do still open here, its draft and words the ones held, Cancel not pressed. */
 async function go(h) {
-  h.phase = 'checking'; renderFree();
+  const hadFocus = !!document.activeElement?.closest?.(`[data-send="undo"][data-id="${CSS.escape(h.id)}"]`);
+  Object.assign(h, { phase: 'checking', checkAt: Date.now() }); renderFree();
+  if (hadFocus) focusSoon(`#card [data-send="cancel"][data-id="${CSS.escape(h.id)}"]`);
+  // leaving while it is checked sticks: coming back before the checks end sends nothing
+  h.watch = setInterval(() => { if (h.phase === 'checking' && !h.cancelled && broken(h) === 'left') leftChecking(h); }, 200);
   const current = () => {
     if (broken(h)) return false;
     Object.assign(h, { phase: 'sending', since: Date.now() }); h.slow = setTimeout(renderFree, SLOW + 100); renderFree();
@@ -3794,23 +3821,34 @@ async function go(h) {
       await new Promise((ok) => setTimeout(ok, (r.after || 0) + 1000));
     }
   } catch { r = { ok: false, why: 'unread' }; }
-  clearTimeout(h.slow);
+  clearTimeout(h.slow); clearInterval(h.watch);
   if (r.ok) { sentHere(h, r.url); return; }
   const keep = { prep: h.prep, key: h.key, text: h.text, dest: h.dest, name: h.name, outside: h.outside };
-  if (r.why === 'unsure') { SN.set(h.id, { phase: 'ask', ...keep, check: r.check }); renderFree(); return; }
-  const left = broken(h);
-  if (left === 'left' && ['changed', 'checking'].includes(r.why)) { SN.delete(h.id); toast('Not sent'); renderFree(); return; }
-  SN.set(h.id, { phase: 'said', ...keep, why: left === 'undone' && ['changed', 'checking'].includes(r.why) ? 'undone' : r.why === 'refused' ? r.cause || 'refused' : SAID[r.why] ? r.why : 'unread' });
+  if (r.why === 'unsure') { SN.set(h.id, { phase: 'ask', ...keep, check: r.check }); renderFree(); announce(`Did it send? ${appOf(h.snap.route)} didn’t confirm it.`); return; }
+  const left = broken(h), stopped = ['changed', 'checking'].includes(r.why);
+  if ((h.left || left === 'left') && stopped) { SN.delete(h.id); if (!h.left) { toast('Not sent'); announce('Not sent'); } renderFree(); return; }
+  const n = { phase: 'said', ...keep, why: left === 'undone' && stopped ? 'undone' : r.why === 'refused' ? r.cause || 'refused' : SAID[r.why] ? r.why : 'unread' };
+  SN.set(h.id, n); announce(saidWords(n, item(h.id)));
   render();
   if (left === 'undone' && document.activeElement === document.body) focusSoon(`#card :is(${PRESSED})[data-id="${CSS.escape(h.id)}"]`);
 }
+/** Left while it was checked: it stays stopped, said once. */
+function leftChecking(h) { h.cancelled = true; h.left = true; toast('Not sent'); announce('Not sent'); }
+/** Cancel, Undo or Escape while it is checked: the record asks current() before it calls, false now. */
+function cancelChecking(h) { if (h.phase !== 'checking' || h.cancelled) return; h.cancelled = true; announce('Stopping. Nothing sent.'); }
 /** Sent: the to-do waits on whom it went to, through the same change as Mark sent but with no Undo (changes.mjs,
  * sentHere). If Notion refuses that, a read shows the draft as Sending and sent: Update Fetch writes the record only. */
 function sentHere(h, url) {
-  const t = item(h.id);
-  SN.set(h.id, { phase: 'sent', prep: h.prep, start: t?.start, text: h.text, url, at: SRC.now(), name: h.name, outside: h.outside });
-  const to = t?.start.to, here = (S.view === 'walk' ? S.cur : S.sel) === h.id; // its card in view says Sent itself
-  change(h.id, here ? '' : `Sent${to ? `. Waiting on ${firstName(to)}` : ''}`, (x) => edit.sentHere(x, { url }), 'success', (x) => x.start?.kind === 'message' && x.start.prep === h.prep, false);
+  const t = item(h.id), box = document.querySelector(`#card .prep[data-msg="${CSS.escape(h.id)}"]`), inCard = !!box?.contains(document.activeElement) || document.activeElement === document.body;
+  SN.set(h.id, { phase: 'sent', prep: h.prep, start: t?.start, text: h.text, url, at: SRC.now(), name: h.name, outside: h.outside, footH: box?.querySelector('.prep-acts')?.offsetHeight || 0 });
+  const to = t?.start.to, words = `Sent${to ? `. Waiting on ${firstName(to)}` : ''}`;
+  change(h.id, '', (x) => edit.sentHere(x, { url }), 'success', (x) => x.start?.kind === 'message' && x.start.prep === h.prep, false);
+  // its card in view says Sent itself; anywhere else (a walk moves on) a toast does, with no Undo
+  const line = (S.view === 'walk' ? S.cur : S.sel) === h.id && document.querySelector('#card .prep[data-sent] .send-done');
+  if (!line) toast(words, { id: 'k-change', tone: 'success' });
+  else if (inCard || document.activeElement === document.body) line.focus({ preventScroll: true });
+  if (!line && (!document.activeElement || document.activeElement === document.body)) focusSoon('#card-title');
+  announce(words);
 }
 /** Did it send? answered: Sent saves the record as sent (nothing is called); Not sent puts the draft back to Ready. */
 async function answer(id, which) {
@@ -3820,14 +3858,15 @@ async function answer(id, which) {
   let r; try { r = await SRC.answerSend(prep, which === 'yes' ? 'sent' : 'not'); } finally { PRESSING.delete(id); }
   const now = item(id);
   if (!r?.ok) {
-    SN.set(id, { phase: 'ask', prep, key: copyKey(t), text: n?.text ?? s.text, check: n?.check ?? SRC.sendState?.(t)?.check ?? null, name: n?.name, err: r?.why === 'unread' ? 'Couldn’t check Notion. Try again.' : r?.why === 'stuck' ? 'Couldn’t put the draft back. Try again.' : 'Fetch can’t ask yet. Try again in a few minutes.' });
-    renderFree(); return;
+    const err = { unread: 'Couldn’t check Notion. Try again.', stuck: 'Couldn’t put the draft back. Try again.', busy: 'Another page is still sending this. Try again in a few minutes.', device: 'Answer this on the device you sent from.' }[r?.why] || 'Fetch can’t ask yet. Try again in a few minutes.';
+    SN.set(id, { phase: 'ask', prep, key: copyKey(t), text: n?.text ?? s.text, check: n?.check ?? SRC.sendState?.(t)?.check ?? null, name: n?.name, err });
+    renderFree(); announce(err); return;
   }
   LOOKED.delete(prep);
   if (which === 'yes') { sentHere({ id, prep, text: n?.text ?? s.text, name: n?.name, outside: n?.outside }, null); return; }
   SN.delete(id);
   if (now?.start.prep === prep) now.start.sending = false; // Ready again in Notion: held on screen until a read agrees
-  toast('Marked not sent');
+  toast('Marked not sent'); announce('Marked not sent');
   render();
 }
 const SEND_RUN = {
@@ -3836,7 +3875,7 @@ const SEND_RUN = {
   cancel: (id) => {
     const n = SN.get(id);
     if (n?.phase === 'review') { SN.delete(id); render(); focusSoon(`#card [data-send="review"][data-id="${CSS.escape(id)}"]`); }
-    else if (n?.phase === 'checking') n.cancelled = true; // the record asks current() before it calls: false now
+    else if (n?.phase === 'checking') cancelChecking(n);
   },
   yes: (id) => answer(id, 'yes'), no: (id) => answer(id, 'no'),
 };
@@ -3852,13 +3891,28 @@ document.addEventListener('click', (e) => {
 });
 // a held key repeats: never a second press of Send, Undo or an answer
 document.addEventListener('keydown', (e) => { if (e.repeat && e.target.closest?.('[data-send]')) e.preventDefault(); }, true);
+// Escape, and ⌘Z or Ctrl+Z (Quick action's Undo), stop a send that has not been called yet: the hold, or its checks
 document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape' || document.querySelector('ui-menu[data-open], dialog[open]') || $('settings')?.open) return;
-  if (holdSend) { e.preventDefault(); e.stopImmediatePropagation(); endHold(holdSend, 'escape'); return; }
+  const z = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'z';
+  if (!z && (e.key !== 'Escape' || document.querySelector('ui-menu[data-open], dialog[open]') || $('settings')?.open)) return;
+  const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  if (holdSend) { stop(); endHold(holdSend, z ? 'undo' : 'escape'); return; }
+  const checking = [...SN.values()].find((n) => n.phase === 'checking' && !n.cancelled);
+  if (checking) { stop(); cancelChecking(checking); return; }
   const id = S.view === 'walk' ? S.cur : S.sel, n = id && SN.get(id);
-  if (n?.phase === 'review') { e.preventDefault(); e.stopImmediatePropagation(); SEND_RUN.cancel(id); }
+  if (!z && n?.phase === 'review') { stop(); SEND_RUN.cancel(id); }
 }, true);
-window.addEventListener('pagehide', () => { if (holdSend) endHold(holdSend, 'pagehide', false); });
+// an Undo pressed on the hold that lands just after it ended (its checks begun) is a Cancel
+const UNDO_LATE = 1000;
+const undoLanded = (e) => { const d = undoDown; undoDown = null; const n = d && Date.now() - d.at < 1500 ? SN.get(d.id) : null; if (!e.isTrusted || n?.phase !== 'checking' || Date.now() - n.checkAt > UNDO_LATE) return; e.preventDefault(); e.stopImmediatePropagation(); cancelChecking(n); };
+document.addEventListener('pointerdown', (e) => { const u = e.target.closest?.('[data-send="undo"]'); undoDown = u ? { id: u.dataset.id, at: Date.now() } : null; }, true);
+document.addEventListener('keydown', (e) => { if (e.key === ' ' && !e.repeat) { const u = e.target.closest?.('[data-send="undo"]'); undoDown = u ? { id: u.dataset.id, at: Date.now() } : null; } }, true);
+document.addEventListener('pointerup', (e) => { if (undoDown && !e.target.closest?.('[data-send="undo"]')) undoLanded(e); }, true);
+document.addEventListener('keyup', (e) => { if (e.key === ' ' && undoDown && !e.target.closest?.('[data-send="undo"]')) undoLanded(e); }, true);
+window.addEventListener('pagehide', () => {
+  if (holdSend) endHold(holdSend, 'pagehide', false);
+  for (const n of SN.values()) if (n.phase === 'checking') n.cancelled = true;
+});
 /** Only this timer can dispatch. Leaving the card during preflight also cancels the request. */
 function cancelBlock() {
   if (!holdBlock) return;

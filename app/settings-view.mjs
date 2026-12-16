@@ -114,13 +114,16 @@ ${SECTIONS.map((s) => `<ui-tabs-panel value="${s.id}"><header class="st-head"><h
   const MODES = [['off', 'Off'], ['inside', 'Inside only'], ['everyone', 'Everyone']];
   const NOT_KEPT = { elsewhere: 'Off here. Your other devices could not be told: turn it off there too.', device: 'This device couldn’t keep your choice. Sending stays off here.', failed: 'Couldn’t save. Nothing was turned on.', unavailable: 'This page can’t keep a choice here. Sending stays off.' };
   let sendingAgain = 0;
+  const HELP = { off: 'Inside only is a good start.', inside: 'Colleagues in one press. Save draft for everyone else.', everyone: 'Colleagues in one press. Everyone else after a review.' };
   function sendingHTML() {
     const c = SRC.sending?.(); if (!c) return '';
     const tools = Object.values(c.tools || {}), wait = !c.known || tools.includes(undefined);
     if (wait) { clearTimeout(sendingAgain); sendingAgain = setTimeout(drawSending, 400); } // still reading: drawn again once it knows
     const head = '<section class="st-group" data-sending><h3>Sending</h3><div class="st-box">';
-    if (!wait && !tools.some(Boolean)) return `${head}<p class="st-row st-lead">Run /fetch:update in Claude to allow sending.</p></div></section>`;
-    const mode = { key: 'send_mode', label: 'Send from Fetch', help: 'Inside only sends to your company domains and Slack channels not shared outside' }, domains = { key: 'send_domains', label: 'Company domains' };
+    if (!wait && !tools.some(Boolean)) return `${head}<p class="st-row st-lead">To send from here, tell Claude “allow sending”.</p></div></section>`;
+    // one help line, for the choice as it stands
+    const help = c.mode !== 'off' && !c.domains.length ? 'Add your company’s domain to send email.' : HELP[c.mode] || HELP.off;
+    const mode = { key: 'send_mode', label: 'Send from Fetch', help }, domains = { key: 'send_domains', label: 'Company domains' };
     const picks = `<ui-toggle-group class="k-toggle-group" ${named(mode)} deselectable="false" value="${c.mode}" data-send-mode${wait ? ' disabled' : ''}>${MODES.map(([v, label]) => `<ui-toggle value="${v}"><button type="button"><span class="k-toggle-label" data-label="${esc(label)}">${esc(label)}</span></button></ui-toggle>`).join('')}</ui-toggle-group>`;
     const chipsOf = `<div class="k-field st-field"><ui-combobox class="st-chips" multiple data-domains><ui-combobox-chips><ui-combobox-input><input type="text" placeholder="Add a domain" ${named(domains)} autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url"></ui-combobox-input></ui-combobox-chips>
 <ui-combobox-content class="k-menu" hidden><ui-combobox-list>${c.domains.map((d) => `<ui-combobox-item value="${esc(d)}" label="${esc(d)}"><span>${esc(d)}</span><ui-combobox-item-indicator>${icon('check')}</ui-combobox-item-indicator></ui-combobox-item>`).join('')}<ui-combobox-create>${icon('plus')}<span>Add <b data-query></b></span></ui-combobox-create></ui-combobox-list></ui-combobox-content>
@@ -128,7 +131,25 @@ ${SECTIONS.map((s) => `<ui-tabs-panel value="${s.id}"><header class="st-head"><h
     return `${head}${line(mode, picks, { off: wait })}${line(domains, chipsOf, { tall: true })}</div></section>`;
   }
   function domainsValue() { const c = root.querySelector('ui-combobox[data-domains]'); if (c && !c.ready) { c.ready = true; c.value = [...(SRC.sending?.().domains || [])]; } }
-  function drawSending() { const g = root.querySelector('[data-sending]'); if (!g || !root.open) return; const t = document.createElement('template'); t.innerHTML = sendingHTML(); g.replaceWith(t.content); domainsValue(); }
+  /** The group drawn again; the focus stays where it was (the domains' field, or the choice now made). */
+  function drawSending() {
+    const g = root.querySelector('[data-sending]'); if (!g || !root.open) return;
+    const a = document.activeElement, inField = !!a?.closest?.('[data-domains]') && a.matches('input'), onMode = !!a?.closest?.('[data-send-mode]'), typed = inField ? a.value : '', bad = g.querySelector('[data-domains] ~ .st-bad, .st-bad')?.textContent || '';
+    const t = document.createElement('template'); t.innerHTML = sendingHTML(); g.replaceWith(t.content); domainsValue();
+    const now = root.querySelector('[data-sending]');
+    if (inField) { const i = now.querySelector('[data-domains] input'); if (i) { i.value = typed; i.focus(); } const b = now.querySelector('.st-bad'); if (b) b.textContent = bad; }
+    else if (onMode) now.querySelector(`[data-send-mode] ui-toggle[value="${SRC.sending().mode}"] button`)?.focus();
+  }
+  const refusal = (got) => (got.refused === 'personal' ? 'That’s a personal mail domain. Add your company’s.' : got.refused ? 'Enter a domain, like example.com.' : '');
+  /** A refused domain: the words stay in the field to be put right, the list put away so the reason under it shows. */
+  function keepTyped(c, typed) { c.open = false; requestAnimationFrame(() => { c.query = typed; const i = c.querySelector('input'); if (i) { i.value = typed; i.focus(); } c.open = false; }); }
+  // Enter on a domain Fetch cannot take is stopped before the field takes it in
+  root.addEventListener('keydown', (e) => {
+    const i = e.target; if (e.key !== 'Enter' || e.isComposing || !i.matches?.('[data-domains] input') || !i.value.trim()) return;
+    const got = domainOf(i.value); if (!got.refused) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    i.closest('.st-field').querySelector('.st-bad').textContent = refusal(got); keepTyped(i.closest('ui-combobox'), i.value);
+  }, true);
   /** The choice saved: Saved only once it holds here and in the database; else what holds, plainly. */
   async function keepSending(next) {
     const r = await SRC.setSending(next);
@@ -217,8 +238,9 @@ ${SECTIONS.map((s) => `<ui-tabs-panel value="${s.id}"><header class="st-head"><h
     const c = e.target.closest('ui-combobox');
     if (c && 'domains' in c.dataset) { // a company domain, as the owner types it: one Fetch cannot take is said why, and not added
       const got = domainOf(e.detail.value), bad = c.closest('.st-field').querySelector('.st-bad');
-      bad.textContent = got.refused === 'personal' ? 'That’s a personal mail domain. Add your company’s.' : got.refused ? 'Enter a domain, like example.com.' : '';
-      if (!got.domain || c.value.includes(got.domain)) return;
+      bad.textContent = refusal(got);
+      if (got.refused) { keepTyped(c, e.detail.value); return; }
+      if (c.value.includes(got.domain)) { c.query = ''; return; }
       e.target.insertAdjacentHTML('beforebegin', `<ui-combobox-item value="${esc(got.domain)}" label="${esc(got.domain)}"><span>${esc(got.domain)}</span><ui-combobox-item-indicator>${icon('check')}</ui-combobox-item-indicator></ui-combobox-item>`);
       c.value = [...c.value, got.domain]; c.query = ''; keepSending({ mode: SRC.sending().mode, domains: [...c.value] });
       return;

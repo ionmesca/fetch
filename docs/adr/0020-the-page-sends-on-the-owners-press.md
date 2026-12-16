@@ -16,9 +16,9 @@ The risk is the scheduled agent. It reads messages from strangers and writes the
 
 The switch (`off`, `inside`, `everyone`) and the company's email domains are kept in two places, and the narrower of
 the two counts. One is the browser's own storage on each device, which nothing but the page on that device can write.
-The other is the page's per-viewer database (`data/users/<id>/send`), so Off on one device stops the others. Neither is
-in Notion. The page writes them only when the owner changes them in its Settings dialog and ignores any such line on
-the Settings page. A missing, unread or odd value is Off, and both are read again right before each send.
+The other is the page's per-viewer database (`data/users/<id>/send`), so Off on one device stops the others. Neither
+is in Notion. The page writes them only when the owner changes them in its Settings dialog and ignores any such line
+on the Settings page. A missing, unread or odd value is Off, and both are read again right before each send.
 
 The scheduled agent holds connectors for Notion and its sources, which reach neither place. A Claude session with the
 artifact tools could write the database, perhaps talked into it by text it read. That alone turns nothing on, and the
@@ -34,15 +34,15 @@ picks a choice on the page. Either one alone sends nothing.
 The page, from what it can check itself. `outside` in `Send to` never makes a message inside.
 
 - **Email.** Inside when every To and Cc address is on a domain the owner confirmed, matched whole (a subdomain is
-  another domain). The addresses decide alone, since the agent knows one company domain and the owner may confirm more.
-  Personal mail domains cannot be confirmed. An address with anything but plain ASCII is not sent.
+  another domain). The addresses decide alone, since the agent knows one company domain and the owner may confirm
+  more. Personal mail domains cannot be confirmed. An address with anything but plain ASCII is not sent.
 - **A Slack channel.** Inside only when a list the page reads live, of the owner's channels not shared outside Slack's
-  own organisation, holds that channel's ID, and the list of shared ones does not. The page asks for IDs alone, because a name list also carries topics that
-  anyone in a channel can write. A channel in the list of shared
-  ones is outside.
+  own organisation, holds that channel's ID, and the list of shared ones does not. The page asks for IDs alone,
+  because a name list also carries topics that anyone in a channel can write. A channel in the list of shared ones is
+  outside.
 - **A Slack direct message.** Inside only when it is not shared outside, the other person is a full member and not a
-  guest, and their email is on a confirmed domain. A field found twice in their profile counts as unknown, since people
-  write parts of it themselves.
+  guest, and their email is on a confirmed domain. A field found twice in their profile counts as unknown, since
+  people write parts of it themselves.
 - `outside` in the route still makes any Slack message outside. Group messages are unknown.
 - Anything else is unknown. Unknown gets Save draft.
 
@@ -51,8 +51,8 @@ The page, from what it can check itself. `outside` in `Send to` never makes a me
 The card shows where the message goes as the page checked it: each address in To and Cc, or the conversation's name
 from the live read, never only the agent's name for it. A draft that can be sent is shown whole, not folded. What is
 sent is what the card last drew. If the draft changed behind it, nothing goes. A Slack message holding a group mention
-or a link with its own label would not read there as it does on the card, so it keeps Save draft.
-Slack's connector adds "Sent using Claude" under each message, and the card shows that line.
+or a link with its own label would not read there as it does on the card, so it keeps Save draft. Slack's connector
+adds "Sent using Claude" under each message, and the card shows that line.
 
 Inside takes one press and a five-second hold with Undo. Outside is offered only with `everyone`, and takes a review
 first. Leaving the to-do, Escape, closing the page or a hold that runs late sends nothing. Enter in the walk never
@@ -61,28 +61,30 @@ sends.
 ## One call
 
 After the hold the page reads the draft, the to-do, the declaration and (Slack) the conversation again, and the choice
-last of all. Any difference stops it. It takes a short lease on that draft in its own database, notes the attempt there, marks the
-draft `Sending` in Notion and reads that back unchanged. Then it calls the send tool once and never repeats it.
-A draft with an attempt that is open or sent is never sent again, whatever Notion says of it. A run can also write a
-second draft of a message that went, so a Reply or Email on a to-do already Waiting keeps Save draft.
+last of all. Any difference stops it. It takes a short lease on that draft in its own database, notes the attempt
+there, marks the draft `Sending` in Notion and reads that back unchanged. Then it calls the send tool once and never
+repeats it. A draft with an attempt that is open or sent is never sent again, whatever Notion says of it. A run can
+also write a second draft of a message that went, so a Reply or Email on a to-do already Waiting keeps Save draft.
 
-Email uses `send_message` with every address given. Gmail's `reply` picks recipients itself when Cc is left out, so the
-page never uses it. An answer in a thread names the thread (`replyThreadId`), never the message, because Gmail can add
-the message it answers to the body.
+Email uses `send_message` with every address given. Gmail's `reply` picks recipients itself when Cc is left out, so
+the page never uses it. An answer in a thread names the thread (`replyThreadId`), never the message, because Gmail can
+add the message it answers to the body.
 
 - **Sent.** The answer holds the message's ID or link. The to-do waits on the recipient, the draft is `Used`, and an
   `Events` row links the message. If Notion refuses that, **Update Fetch** writes the record and never sends.
 - **Refused.** The error's code says the call never ran. The draft is `Ready` again. An error's words prove nothing.
-- **Unclear.** Anything else. The draft stays `Sending` on every device. The card gives a link to check, built from the
-  route, then asks **Sent** or **Not sent**. It asks only once the call can no longer land. The page making the call keeps
-  its lease until the call ends, however long Claude's permission question stays open, and no other page can answer
-  while it does.
+- **Unclear.** Anything else. The draft stays `Sending` on every device. The card gives a link to check, built from
+  the route, then asks **Sent** or **Not sent**. It asks only once the call can no longer land. The page making the
+  call keeps its lease until the call ends, however long Claude's permission question stays open, and no other page
+  can answer while it does.
 
 ## Consequences
 
-- The record gains one option, `Sending`, on `Prepared.State`. A copy without it cannot mark a draft, so it cannot send.
+- The record gains one option, `Sending`, on `Prepared.State`. A copy without it cannot mark a draft, so it cannot
+  send.
 - The lease is there for two tabs. It covers two devices too in practice, though the page does not promise that.
-- The proof in Slack is the connector's own text, read strictly. If its wording changes, Slack messages keep Save draft.
-- A company address can still reach someone outside, through a group or a forward, and a Slack channel can have guests.
-  The page cannot see either.
+- The proof in Slack is the connector's own text, read strictly. If its wording changes, Slack messages keep Save
+  draft.
+- A company address can still reach someone outside, through a group or a forward, and a Slack channel can have
+  guests. The page cannot see either.
 - A sent message has no Undo.

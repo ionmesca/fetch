@@ -118,6 +118,8 @@ const rail = (page, ms) => page.evaluate((ms) => document.querySelector('.send-r
   await p.reread();
   await p.show(SAM); await shot(page, '25-nudge-dm');
   await p.show(VENUE); await shot(page, '26-gmail-inside-cc');
+  await p.setPrep(await p.prepOf(JUNO), { Text: 'Could @channel check the contrast before Monday?' }); await p.reread();
+  await p.show(JUNO); await shot(page, '31-why-not-mention');
   await p.ctx.close();
 }
 { // Settings > Drafts > Sending: with a send tool, and without one

@@ -374,6 +374,17 @@ dialog.planner{--gap:var(--ls-space-m);--width:calc(9 * var(--ls-space-xxl));pos
 .send-q{font-weight:var(--ls-weight-medium);margin-inline-end:var(--ls-space-xxs)}
 .send-done{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--ls-space-xs);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9)}
 .send-done b{display:inline-flex;align-items:center;gap:var(--ls-space-xxs);font-weight:var(--ls-weight-medium);color:var(--ls-success)}
+.send-done:focus{outline:none}.send-done:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset);border-radius:var(--ls-radius-xs)}
+/* On a phone: the line beside a send's actions keeps a row of its own through a send (so the card does not jump), Did it
+   send? takes its own row (Sent and Not sent stay together), ••• is a whole target, and the footer scrolls clear of the
+   bottom bar */
+@media (--phone){
+  .prep-acts[data-send-acts] .prep-say{flex-basis:100%}
+  .prep-acts[data-send-acts] .prep-say:empty{display:block;min-block-size:var(--ls-leading-s)}
+  .prep-acts .send-q{flex-basis:100%}
+  .prep-more .k-button[data-icon]{min-inline-size:var(--tap)}
+  .prep-acts{scroll-margin-block-end:calc(var(--tray-clear) + var(--walk-actions,0px))}
+}
 .part-p b{display:block;font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-medium)}
 /* A prep read as a brief (prepText): its points a list, its references a to-do's link rows */
 .brief-l{margin:0;padding-inline-start:var(--ls-space-m);display:flex;flex-direction:column;gap:var(--ls-space-xxs)}
