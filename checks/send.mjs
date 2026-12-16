@@ -451,6 +451,22 @@ check('send: an Undo pressed on the hold that lands just after it ended is a Can
   await p.close();
 });
 
+check('send: a press just after the hold ended, on the Checking… that took Undo’s place, is a Cancel', async () => {
+  const p = await open(), { page } = p;
+  await p.show(JUNO); await p.w(600); await slowChecks(p);
+  await p.btn('send').click(); await p.w(4850);
+  const b = await p.btn('undo').boundingBox();
+  await page.mouse.move(b.x + 12, b.y + b.height / 2); await p.w(450);
+  const under = await p.foot();
+  await page.mouse.down(); await page.mouse.up(); await p.w(15e3);
+  say('Undo aimed at a moment too late still stops it: nothing sent', /^Checking…/.test(under) && (await p.sent()).length === 0 && /Not sent\./.test(await p.foot()), `${under} / ${await p.foot()}`);
+  await p.w(600); await slowChecks(p);
+  await p.btn('send').click(); await p.w(6500);
+  await page.mouse.down(); await page.mouse.up(); await p.w(15e3);
+  say('… a press on Checking… later is nothing: it is sent', (await p.sent()).length === 1, await p.foot());
+  await p.close();
+});
+
 check('send: in a walk, a toast says it went', async () => {
   const p = await open(), { page } = p;
   await page.locator('.nav-i[data-arg=work]').click(); await p.w();

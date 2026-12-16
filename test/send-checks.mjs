@@ -475,9 +475,80 @@ if (scope('choice at the end')) {
 }
 
 if (scope('lease time')) {
-  const h = await page(); h.win.__leaseMax = 20e3;
-  const r = await press(h, JUNO);
-  ok('lease time: a lease with too little time left: busy, nothing sent, nothing marked', r.why === 'busy' && sent(h).length === 0 && prepRow(h, JUNO).State === 'Ready', J(r));
+  // the device's clock is ten minutes behind, then ahead of, the store's: the lease is timed on the device's own
+  for (const skew of [-10 * 60e3, 10 * 60e3]) {
+    const h = await page(); h.win.__leaseSkew = skew;
+    const r = await press(h, JUNO);
+    ok(`lease time: a store clock ${skew / 60e3} minutes off changes nothing: sent once`, r.ok === true && sent(h).length === 1, J(r));
+  }
+  // a device that sleeps between taking the lease and using it has too little of it left
+  const h = await page();
+  await can(h, JUNO); const t = h.item(idOf(h, JUNO)), snap = h.src.freezeSend(t, t.start.text);
+  let slept = false;
+  h.win.__dbDocs.has = function (k) { if (!slept && /\/sent-/.test(k)) { slept = true; h.sleep(170e3); } return Map.prototype.has.call(this, k); };
+  const r = await settle(h, h.src.dispatch(snap, () => true));
+  ok('lease time: a device that slept with the lease in hand: busy, nothing sent, nothing marked', slept && r.why === 'busy' && sent(h).length === 0 && prepRow(h, JUNO).State === 'Ready', J([slept, r]));
+}
+
+if (scope('lease kept')) {
+  // one renewal that never answers does not end the renewing: the call still waits, so no other page may answer
+  const h = await page(), b = await h.another();
+  h.win.__sendFault = { hang: true };
+  await can(h, JUNO); await can(h, JUNO, b.src);
+  const t = h.item(idOf(h, JUNO)); b.src.dispatch(b.src.freezeSend(t, t.start.text), () => true);
+  await h.tick(15e3); h.win.__leaseHang = 1;
+  await h.tick(8 * 60e3); await h.refresh(25e3);
+  const it = h.item(idOf(h, JUNO)); h.src.sendState(it); await h.tick(2000);
+  const r = await settle(h, h.src.answerSend(it.start.prep, 'not'));
+  ok('lease kept: a renewal that never answered: Not sent elsewhere is still refused as busy', h.win.__leaseHang === 0 && r.why === 'busy' && prepRow(h, JUNO).State === 'Sending', J(r));
+}
+
+if (scope('lease given back')) {
+  // a send that ends with nothing sent gives its lease back: another tab can send straight away
+  for (const what of ['Cancel at the end', 'the choice off at the end']) {
+    const h = await page(), b = await h.another(), keep = (v) => h.storage.set('fetch-send:u-stand-in', J(v));
+    const r = await press(h, JUNO, { src: b.src, current: () => { if (what === 'Cancel at the end') return false; keep({ mode: 'off', domains: [] }); return true; } });
+    keep(INSIDE); await h.refresh(25e3); await h.tick(35e3);
+    const y = await press(h, JUNO);
+    ok(`lease given back: ${what}: another tab then sends, once`, r.ok === false && y.ok === true && sent(h).length === 1, J([r, y]));
+  }
+  // and one whose call ended unclear: another page may answer once it asks
+  const h = await page(), b = await h.another();
+  h.win.__sendFault = { late: 4 * 60e3, bare: true };
+  const u = await press(h, JUNO, { src: b.src, ms: 6 * 60e3 });
+  await h.tick(80e3); await h.refresh(25e3);
+  const it = h.item(idOf(h, JUNO)); h.src.sendState(it); await h.tick(2000);
+  const y = await settle(h, h.src.answerSend(it.start.prep, 'not'));
+  ok('lease given back: an unclear end lets another page answer at once', u.why === 'unsure' && y.ok === true, J([u, y]));
+}
+
+if (scope('off sticks')) {
+  const KEY = 'fetch-send:u-stand-in', DOC = 'data/users/u-stand-in/send';
+  const h = await page();
+  h.docs.set(DOC, { mode: 'off', domains: ['example.com'] }); await h.returnToTab(); // off on another device
+  h.docs.set(DOC, { mode: 'everyone', domains: ['example.com'] }); await h.returnToTab(); // widened there again, or by a session
+  ok('off sticks: turned off elsewhere, a wider choice in the database later does not turn this device on again', h.src.sending().mode === 'off' && JSON.parse(h.storage.get(KEY)).mode === 'off', J(h.src.sending()));
+  const r = await settle(h, h.src.setSending(INSIDE));
+  ok('off sticks: turned on here again, the other devices keep their wider choice', r.ok && h.src.sending().mode === 'inside' && h.docs.get(DOC).mode === 'everyone', J([r, h.docs.get(DOC)]));
+  const g = await page();
+  g.docs.delete(DOC); await g.returnToTab(); g.win.__dbFromCache = true; g.docs.set(DOC, { mode: 'off', domains: [] }); await g.returnToTab();
+  ok('off sticks: a choice the store lost or did not confirm is off for now, and this device keeps its own', g.src.sending().mode === 'off' && JSON.parse(g.storage.get(KEY)).mode === 'inside');
+  // turned on while an older read of the database (still off) is under way: that read changes nothing here
+  const k = await page({ choice: null }); k.docs.set(DOC, { mode: 'off', domains: [] });
+  k.win.__dbDelay = { path: '/send', ms: 20e3 }; await k.tick(31e3); k.src.sending(); await k.tick(10); k.win.__dbDelay = null;
+  const on = await settle(k, k.src.setSending(INSIDE)); await k.tick(60e3); await k.returnToTab();
+  ok('off sticks: a read begun before the owner turned it on does not turn it off', on.ok && k.src.sending().mode === 'inside', J([on, k.src.sending()]));
+}
+
+if (scope('sent elsewhere')) {
+  // another page sent it and is saving the record: this one does not say at once that Fetch could not
+  const h = await page(), b = await h.another();
+  const r = await press(h, JUNO, { src: b.src });
+  await h.tick(20e3); await h.refresh();
+  const it = h.item(idOf(h, JUNO)); h.src.sendState(it); await h.tick(1000);
+  const soon = h.src.sendState(it)?.state; await h.tick(3 * 60e3);
+  h.src.sendState(it); await h.tick(1000);
+  ok('sent elsewhere: still going at first, then sent with its link once the record stays unwritten', r.ok && soon === 'going' && h.src.sendState(it)?.state === 'sent' && h.src.sendState(it)?.url === r.url, J([soon, h.src.sendState(it)]));
 }
 
 if (scope('redraw')) {

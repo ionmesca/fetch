@@ -18,7 +18,9 @@ The switch (`off`, `inside`, `everyone`) and the company's email domains are kep
 the two counts. One is the browser's own storage on each device, which nothing but the page on that device can write.
 The other is the page's per-viewer database (`data/users/<id>/send`), so Off on one device stops the others. Neither
 is in Notion. The page writes them only when the owner changes them in its Settings dialog and ignores any such line
-on the Settings page. A missing, unread or odd value is Off, and both are read again right before each send.
+on the Settings page. A missing, unread or odd value is Off, and both are read again right before each send. A device
+that reads a narrower choice from the database keeps it as its own, so widening the database later turns nothing back
+on there. After Off on one device, each of the others is turned on again by hand.
 
 The scheduled agent holds connectors for Notion and its sources, which reach neither place. A Claude session with the
 artifact tools could write the database, perhaps talked into it by text it read. That alone turns nothing on, and the
@@ -76,7 +78,7 @@ add the message it answers to the body.
 - **Unclear.** Anything else. The draft stays `Sending` on every device. The card gives a link to check, built from
   the route, then asks **Sent** or **Not sent**. It asks only once the call can no longer land. The page making the
   call keeps its lease until the call ends, however long Claude's permission question stays open, and no other page
-  can answer while it does.
+  can answer while it does. It gives the lease back as soon as nothing is under way.
 
 ## Consequences
 

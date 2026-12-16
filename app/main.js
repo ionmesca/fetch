@@ -3675,7 +3675,7 @@ const SAID = {
   undone: () => ['Not sent.', 'again'], late: () => ['Not sent. The page paused before it could send.', 'again'],
   off: () => ['Sending is off. Nothing sent.'], changed: () => ['The draft changed. Nothing sent.', 'again'],
   gone: () => ['This draft is no longer ready. Nothing sent.'], unread: () => ['Couldn’t check Notion. Nothing sent.', 'again', 'Try again'],
-  busy: () => ['Another tab is sending this. Nothing sent here.'], already: () => ['This draft was sent or is being sent. Not sent again.'],
+  busy: () => ['Another page is busy with this draft. Nothing sent here.', 'again', 'Try again'], already: () => ['This draft was sent or is being sent. Not sent again.'],
   consent: () => ['Permission needed. Nothing sent.', 'again', 'Try again'], disconnected: (app) => [`${app} disconnected. Nothing sent.`],
   policy: (app) => [`Sending in ${app} isn’t available here. Nothing sent.`], refused: (app) => [`${app} didn’t send it. Nothing sent.`, 'again', 'Try again'],
   stuck: () => ['Nothing sent, but the draft still shows as sending.'],
@@ -3902,8 +3902,13 @@ document.addEventListener('keydown', (e) => {
   const id = S.view === 'walk' ? S.cur : S.sel, n = id && SN.get(id);
   if (!z && n?.phase === 'review') { stop(); SEND_RUN.cancel(id); }
 }, true);
-// an Undo pressed on the hold that lands just after it ended (its checks begun) is a Cancel
+// an Undo that lands just after the hold ended (its checks begun) is a Cancel: pressed on the hold and let go after it,
+// or pressed a moment late, on the Checking… that took its place
 const UNDO_LATE = 1000;
+document.addEventListener('click', (e) => {
+  const b = e.isTrusted && e.target.closest?.('#card [data-do="busy"]'), n = b && SN.get(b.dataset.id);
+  if (n?.phase === 'checking' && Date.now() - n.checkAt <= UNDO_LATE) cancelChecking(n);
+});
 const undoLanded = (e) => { const d = undoDown; undoDown = null; const n = d && Date.now() - d.at < 1500 ? SN.get(d.id) : null; if (!e.isTrusted || n?.phase !== 'checking' || Date.now() - n.checkAt > UNDO_LATE) return; e.preventDefault(); e.stopImmediatePropagation(); cancelChecking(n); };
 document.addEventListener('pointerdown', (e) => { const u = e.target.closest?.('[data-send="undo"]'); undoDown = u ? { id: u.dataset.id, at: Date.now() } : null; }, true);
 document.addEventListener('keydown', (e) => { if (e.key === ' ' && !e.repeat) { const u = e.target.closest?.('[data-send="undo"]'); undoDown = u ? { id: u.dataset.id, at: Date.now() } : null; } }, true);

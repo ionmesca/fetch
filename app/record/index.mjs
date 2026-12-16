@@ -58,7 +58,8 @@
 //                        the question comes); 'unsure' (it may have gone: the draft stays Sending, `check` the link)
 //   sendState(item)      for a message whose draft Notion holds as Sending: { state: 'going' | 'ask' | 'sent', url,
 //                        check }, or null for any other. 'sent': the record is still to be written (Update Fetch saves
-//                        sentHere and never sends)
+//                        sentHere and never sends); one another page sent is 'going' for two minutes, while that
+//                        page saves it
 //   answerSend(prep, 'sent' | 'not')  the owner's answer to Did it send?, only once it is asked → { ok: true } (for
 //                        'sent' the page then saves sentHere) or { ok: false, why: 'changed' | 'unread' | 'stuck' }
 //   freezeBlock, block    capture the destination and time, then verify the row and reserve it once.
@@ -1276,7 +1277,8 @@ async function deliver(route, snap) {
 // nothing it can write turns sending on or calls a destination inside:
 //   - The choice (off, inside, everyone, and the company's domains) is kept on this device (localStorage, `fetch-send:`
 //     and the viewer's id) and in the page's per-viewer database (`data/users/<id>/send`), never in Notion, and the
-//     narrower of the two counts. A missing, unread, unconfirmed (fromCache) or odd value is off, and a device with no
+//     narrower of the two counts. A narrower one the store confirms is kept on this device too, so a database widened
+//     again later turns nothing back on here. A missing, unread, unconfirmed (fromCache) or odd value is off, and a device with no
 //     choice of its own is off: nothing the database holds turns it on, or is offered here. Both are read again as the
 //     last step before the call, and this device's once more just before it.
 //   - Who a message reaches is the page's own check (audience.mjs): an email's addresses against the confirmed domains,
@@ -1314,18 +1316,24 @@ const sameChoice = (a, b) => a.mode === b.mode && a.domains.join() === b.domains
 function localChoice() {
   try { const v = localStorage.getItem(SEND_KEY + sendUser); return { ...policyOf(v == null ? null : JSON.parse(v)), mine: v != null }; } catch { return { ...policyOf(null), mine: false }; }
 }
-/** The database's choice: off when it holds none, or the store did not confirm it. */
+function keepChoice(v) {
+  try { localStorage.setItem(SEND_KEY + sendUser, JSON.stringify(v)); return sameChoice(localChoice(), v); } catch { return false; }
+}
+/** The database's choice, or null when it holds none, did not answer, or the store did not confirm it: off. */
 async function dbChoice() {
   try {
     const snap = await bounded(sendCol.doc(SEND_DOC).get(), LIMIT.read);
-    return snap?.exists && snap.metadata?.fromCache === false ? policyOf(snap.data?.()) : policyOf(null);
-  } catch { return policyOf(null); }
+    return snap?.exists && snap.metadata?.fromCache === false ? policyOf(snap.data?.()) : null;
+  } catch { return null; }
 }
-/** The choice as it stands now: the narrower of this device's and the database's. */
+/** The choice as it stands now: the narrower of this device's and the database's. One narrowed on another device is
+ * kept here, unless this device's own changed while the database was read (the owner has just chosen). */
 async function readChoice() {
   await privateRead;
   if (!sendCol) return policyOf(null);
-  return narrower(localChoice(), await dbChoice());
+  const was = localChoice(), there = await dbChoice(), here = localChoice(), now = narrower(here, there);
+  if (there && here.mine && sameChoice(was, here) && !sameChoice(now, here)) keepChoice(now);
+  return now;
 }
 function refreshChoice() {
   return (choosing ??= readChoice().then((c) => {
@@ -1339,14 +1347,14 @@ function sending() {
   return { mode: choice.mode, domains: [...choice.domains], tools: { slack: sendable('slack') ?? null, gmail: sendable('gmail') ?? null }, known: choice.known };
 }
 /** The owner's choice from Settings. Narrower (or off): this device first, so it holds here at once, then the database,
- * so the other devices stop too. Wider: the database first and read back, then this device. A device with no choice of
- * its own, turned on while the database holds one that is not off, writes the database the wider mode and every
+ * so the other devices stop too. Wider: the database first and read back, then this device. A device that is off (or
+ * never chose), turned on while the database holds a choice that is not, writes the database the wider mode and every
  * domain of both (never this device), so the owner's other devices are not narrowed by it. */
 async function setSending(want) {
   await privateRead;
   if (!sendCol) return { ok: false, why: 'unavailable' };
   const next = policyOf(want), here = localChoice();
-  const keepHere = () => { try { localStorage.setItem(SEND_KEY + sendUser, JSON.stringify(next)); return sameChoice(localChoice(), next); } catch { return false; } };
+  const keepHere = () => keepChoice(next);
   const keepThere = async (v = next) => {
     try {
       await bounded(sendCol.doc(SEND_DOC).set({ ...v, at: new Date().toISOString() }), LIMIT.write);
@@ -1354,9 +1362,9 @@ async function setSending(want) {
       return !!snap?.exists && snap.metadata?.fromCache === false && sameChoice(policyOf(snap.data?.()), v);
     } catch { return false; }
   };
-  if (!here.mine && next.mode !== 'off') {
+  if (here.mode === 'off' && next.mode !== 'off') {
     const there = await dbChoice();
-    if (there.mode !== 'off') {
+    if (there && there.mode !== 'off') {
       const both = { mode: RANKS[Math.max(RANKS.indexOf(there.mode), RANKS.indexOf(next.mode))], domains: [...new Set([...there.domains, ...next.domains])] };
       const r = !(await keepThere(both)) ? { ok: false, why: 'failed' } : keepHere() ? { ok: true } : { ok: false, why: 'device' };
       await refreshChoice();
@@ -1432,25 +1440,34 @@ function attemptOf(id) {
   }
   return a?.v;
 }
-/** The words and route an attempt was for, as one short mark (the words themselves are not kept). */
-/** The lease on a draft's attempt, taken now and renewed every RENEW until stop(): { until } (when it runs out as last
- * granted: the store's expiresAt, else this page's clock from before it asked), { busy } when another page holds it,
- * or null when the store did not answer. */
+/** The lease on a draft's attempt, taken now and renewed every RENEW until stop(), whatever one renewal does: { until }
+ * (when it runs out, on this device's clock from before it asked: the store's clock may differ), { busy } when another
+ * page holds it, or null when the store did not answer. stop() gives it back: the store has no release, so it is asked
+ * for once more at its shortest, after any renewal under way and before this tab takes it again. */
+const givenBack = new Map(); // draft id → its lease being given back
 async function takeLease(id) {
-  const asked = Date.now();
-  let got; try { got = await bounded(attemptDoc(id).acquire({ holder: TAB, ttlMs: LEASE }), LIMIT.read); } catch { return null; }
-  if (!got?.acquired) return { busy: true };
-  const l = { until: Date.parse(got.expiresAt || '') || asked + LEASE, live: true, timer: 0 };
+  await givenBack.get(id);
+  const ask = (ttlMs) => bounded(attemptDoc(id).acquire({ holder: TAB, ttlMs }), LIMIT.read).catch(() => null);
+  const l = { until: Date.now() + LEASE, live: true, timer: 0, asking: null };
+  const got = await ask(LEASE);
+  if (!got) return null;
+  if (!got.acquired) return { busy: true };
   const renew = () => { l.timer = setTimeout(async () => {
-    if (!l.live) return;
     const at = Date.now();
-    try { const r = await attemptDoc(id).acquire({ holder: TAB, ttlMs: LEASE }); if (r?.acquired) l.until = Date.parse(r.expiresAt || '') || at + LEASE; } catch { /* tried again next time */ }
+    l.asking = ask(LEASE);
+    if ((await l.asking)?.acquired) l.until = at + LEASE;
     if (l.live) renew();
   }, RENEW); };
   renew();
-  l.stop = () => { l.live = false; clearTimeout(l.timer); };
+  l.stop = () => {
+    if (!l.live) return;
+    l.live = false; clearTimeout(l.timer);
+    const back = Promise.resolve(l.asking).then(() => ask(1000)).then(() => { if (givenBack.get(id) === back) givenBack.delete(id); });
+    givenBack.set(id, back);
+  };
   return l;
 }
+/** The words and route an attempt was for, as one short mark (the words themselves are not kept). */
 const hashOf = (text, route) => { let h = 0x811c9dc5; for (const c of `${text}\u0000${JSON.stringify(route)}`) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0; return h.toString(16); };
 
 // why a card that could send cannot (audience, `why`): plainOf's refusals as the page names them
@@ -1590,25 +1607,33 @@ async function dispatch(snap, current = () => true) {
   const got = err || res?.isError ? null : sentOf(res, route);
   if (!got) { lease.stop(); ended.set(id, { state: 'unsure' }); redraw(); console.warn('Today: a send did not say whether it went', err?.code); return { ok: false, why: 'unsure', check }; }
   ended.set(id, { state: 'sent', url: got.url });
-  try { await writeAttempt(id, { state: 'sent', url: got.url, via, at: attempts.get(id)?.v?.at ?? Date.now() }); } catch { /* open there: never sent again, and this tab knows it went */ }
+  try { await writeAttempt(id, { state: 'sent', url: got.url, via, at: attempts.get(id)?.v?.at ?? Date.now(), went: Date.now() }); } catch { /* open there: never sent again, and this tab knows it went */ }
   lease.stop(); redraw();
   return { ok: true, url: got.url };
 }
 /** When a call begun from another page can no longer land: four minutes after it began (the attempt's time, else the
  * draft's Used at, a whole minute as Notion keeps it, counted to its end). */
 const askFrom = (at, used) => Math.max(at?.at ?? 0, (Date.parse(iso(used) || '') || 0) + 60e3) + ASK_AFTER;
-const askTimers = new Map();
+// A send another page made is being saved by that page: only after this long is its record one Fetch could not save.
+const SAVING = 2 * 60e3;
+const askTimers = new Map(); // draft id → { at, timer }: the next moment its state changes by itself
+function redrawAt(id, at) {
+  const t = askTimers.get(id); if (t && t.at <= at) return;
+  clearTimeout(t?.timer);
+  askTimers.set(id, { at, timer: setTimeout(() => { askTimers.delete(id); redraw(); }, at - Date.now() + 1000) });
+}
 function sendState(item) {
   const s = item?.start;
   if (s?.kind !== 'message' || !s.sending) return null;
   const id = pageId(s.prep), check = placeOf(s.route, s.url), end = ended.get(id), at = attemptOf(id);
   if (inFlight.has(id)) return { state: 'going', url: null, check };
+  if (!end && at?.state === 'sent' && Date.now() < (at.went ?? 0) + SAVING) { redrawAt(id, at.went + SAVING); return { state: 'going', url: null, check }; }
   if (end?.state === 'sent' || at?.state === 'sent') return { state: 'sent', url: end?.url ?? at?.url ?? null, check };
   if (end) return { state: 'ask', url: null, check };
   if (at === undefined) return { state: 'going', url: null, check };
-  const left = askFrom(at, s.used) - Date.now();
-  if (left <= 0) return { state: 'ask', url: null, check };
-  if (!askTimers.has(id)) askTimers.set(id, setTimeout(() => { askTimers.delete(id); redraw(); }, left + 1000));
+  const asks = askFrom(at, s.used);
+  if (Date.now() >= asks) return { state: 'ask', url: null, check };
+  redrawAt(id, asks);
   return { state: 'going', url: null, check };
 }
 function answerSend(prep, answer) {
@@ -1627,7 +1652,7 @@ function answerSend(prep, answer) {
       // asked only once the call can no longer land, and never of one known to have gone
       if (inFlight.has(id) || at?.state === 'sent' || (!ended.has(id) && Date.now() < askFrom(at, r['date:Used at:start']))) return { ok: false, why: 'changed' };
       if (answer === 'not') return (await putBack(id)) ? { ok: true } : { ok: false, why: 'stuck' };
-      try { await writeAttempt(id, { state: 'sent', url: null, via: at?.via ?? null, at: at?.at ?? Date.now(), answered: true }); } catch { return { ok: false, why: 'unread' }; }
+      try { await writeAttempt(id, { state: 'sent', url: null, via: at?.via ?? null, at: at?.at ?? Date.now(), went: Date.now(), answered: true }); } catch { return { ok: false, why: 'unread' }; }
       ended.set(id, { state: 'sent', url: null });
       return { ok: true };
     } finally { lease.stop(); }

@@ -141,6 +141,8 @@ export async function harness({ intercept, prefixed = false, unlisted = false, d
     return { src: other, statuses: said, close() { closed = true; } };
   };
   return {
+    /** The device slept: its clock moved on, and nothing ran. */
+    sleep(ms) { time += ms; },
     win, src, app, logs, adopts, statuses, tick, tables, change, changeAll, undo, add, named, another, storage,
     get docs() { return win.__dbDocs; },
     returnToTab: async () => { doc.dispatchEvent(new Event('visibilitychange')); await tick(30000); },

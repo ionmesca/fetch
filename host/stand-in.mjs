@@ -42,7 +42,8 @@
 //                                                     path holding `path`, fails as unavailable, once
 //   window.__dbDelay = { path, ms }                  each db get and acquire on a path holding `path` is taken when
 //                                                     asked and answered ms later
-//   window.__leaseMax = ms                            the longest lease the store grants (a store whose clock is ahead)
+//   window.__leaseSkew = ms                           how far the store's clock is from the device's (expiresAt only)
+//   window.__leaseHang = n                            the next n acquires never answer
 //   window.__dbFromCache = true | '<part of a path>'  every db read (or each on such a path) is marked fromCache, not
 //                                                     confirmed by the store
 // Sending (only when a check declares a send tool, or the address has ?send). The stand-in sends nothing: what would
@@ -341,10 +342,11 @@ const db = Object.freeze({
       update: async (v) => { dbFault(key, 'update'); docs.set(key, { ...(docs.get(key) || {}), ...structuredClone(v) }); },
       acquire: async ({ holder, ttlMs = 30e3 } = {}) => {
         await wait(5); dbFault(key, 'acquire');
+        if (window.__leaseHang > 0) { window.__leaseHang--; await new Promise(() => {}); }
         const l = leases.get(key), slow = slowAt(key);
         let answer;
-        if (l && l.until > Date.now() && l.holder !== holder) answer = { acquired: false, expiresAt: new Date(l.until).toISOString() };
-        else { const until = Date.now() + Math.min(Math.max(ttlMs, 1e3), 600e3, window.__leaseMax || Infinity); leases.set(key, { holder, until }); answer = { acquired: true, holder, expiresAt: new Date(until).toISOString() }; }
+        if (l && l.until > Date.now() && l.holder !== holder) answer = { acquired: false, expiresAt: new Date(l.until + (window.__leaseSkew || 0)).toISOString() };
+        else { const until = Date.now() + Math.min(Math.max(ttlMs, 1e3), 600e3); leases.set(key, { holder, until }); answer = { acquired: true, holder, expiresAt: new Date(until + (window.__leaseSkew || 0)).toISOString() }; }
         if (slow) await wait(slow); // granted when asked, answered later
         return answer;
       },
