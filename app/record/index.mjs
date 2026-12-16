@@ -1344,7 +1344,7 @@ function refreshChoice() {
 }
 function sending() {
   if (Date.now() - choiceAt > AGAIN_READ) refreshChoice();
-  return { mode: choice.mode, domains: [...choice.domains], tools: { slack: sendable('slack') ?? null, gmail: sendable('gmail') ?? null }, known: choice.known };
+  return { mode: choice.mode, domains: [...choice.domains], tools: { slack: listedFor('slack'), gmail: listedFor('gmail') }, known: choice.known };
 }
 /** The owner's choice from Settings. Narrower (or off): this device first, so it holds here at once, then the database,
  * so the other devices stop too. Wider: the database first and read back, then this device. A device that is off (or
@@ -1380,13 +1380,17 @@ async function setSending(want) {
   return r;
 }
 // The account each app sends with: { server, send, list, profile } or null, undefined while the listing has not answered.
-const sendAccounts = {};
+const sendAccounts = {}, unlisted = new Set(); // unlisted: the listing did not answer, or held nothing
+/** The account for Settings: null only when a listing that answered holds none (the owner has not allowed sending);
+ * undefined while that is not known (the listing takes about a second on a live page, or it did not answer). */
+const listedFor = (via) => { const a = sendable(via); return unlisted.has(via) ? undefined : a; };
 function sendable(via) {
   if (!hasOwn(VIA, via) || !mcp?.listTools) return null;
   if (hasOwn(sendAccounts, via)) return sendAccounts[via];
   sendAccounts[via] = undefined;
   lookUp(via, true).then(({ got, again }) => {
-    sendAccounts[via] = got; redraw();
+    sendAccounts[via] = got; if (again) unlisted.add(via); else unlisted.delete(via);
+    redraw();
     if (again) setTimeout(() => { if (sendAccounts[via] === got) { delete sendAccounts[via]; redraw(); } }, AGAIN_READ);
   });
   return undefined;

@@ -289,7 +289,9 @@ check('send: Cancel while checking, the choice turned off elsewhere, and another
   await page.evaluate(() => { window.__notionDelay = { fetch: 3000 }; });
   await p.btn('send').click(); await p.w(5300);
   say('after the hold: Checking… with Cancel', /^Checking… Cancel/.test(await p.foot()), await p.foot());
-  await p.btn('cancel').click(); await p.w(15e3);
+  await p.btn('cancel').click(); await p.w(300);
+  say('Cancel is answered at once: Stopping… Nothing sent.', /^Stopping… Nothing sent\.$/.test(await p.foot()) && (await p.sent()).length === 0, await p.foot());
+  await p.w(15e3);
   await page.evaluate(() => { window.__notionDelay = null; });
   say('Cancel: nothing sent, Not sent., the draft Ready again', (await p.sent()).length === 0 && /Not sent\./.test(await p.foot()) && (await p.prepState(await p.prepOf(JUNO))) === 'Ready', await p.foot());
   // the database's choice turned off on another device while the hold ran
@@ -566,6 +568,26 @@ check('send: company domains keep a refused entry to correct, and the focus; the
   await page.locator('#settings [data-send-mode] ui-toggle[value="everyone"] button').click(); await p.w(800);
   say('everyone: Colleagues in one press. Everyone else after a review.', (await help()) === 'Colleagues in one press. Everyone else after a review.', await help());
   await p.close();
+});
+
+check('send: Settings waits for a slow list of allowed tools, and never asks for a permission already given', async () => {
+  const p = await open({ mode: null, there: null }), { page } = p;
+  await page.evaluate(() => { window.__listDelay = 2000; });
+  await page.keyboard.press(','); await p.w(1200);
+  const box = page.locator('#settings [data-sending]'), mode = page.locator('#settings [data-send-mode]');
+  say('while the list is read: the choice, not yet to press, and no "allow sending"', !/allow sending/.test(await box.innerText()) && (await mode.getAttribute('disabled')) !== null, (await box.innerText()).replace(/\s+/g, ' '));
+  await p.w(2500);
+  say('once it answers, with Settings still open: Off / Inside only / Everyone, ready to press', (await mode.count()) === 1 && (await mode.getAttribute('disabled')) === null && !/allow sending/.test(await box.innerText()), (await box.innerText()).replace(/\s+/g, ' '));
+  await page.locator('#settings [data-send-mode] ui-toggle[value="inside"] button').click(); await p.w(1000);
+  say('… and it turns on', (await mode.getAttribute('value')) === 'inside');
+  await p.close();
+  const p2 = await open({ mode: null, there: null }), q = p2.page, box2 = q.locator('#settings [data-sending]');
+  await q.evaluate(() => { window.__listEmpty = 50; });
+  await q.keyboard.press(','); await p2.w(3000);
+  say('a list that comes back empty says nothing about permission', !/allow sending/.test(await box2.innerText()), (await box2.innerText()).replace(/\s+/g, ' '));
+  await q.evaluate(() => { window.__listEmpty = 0; }); await p2.w(33e3);
+  say('… it is asked again by itself, and the choice is ready', (await q.locator('#settings [data-send-mode]').getAttribute('disabled')) === null);
+  await p2.close();
 });
 
 await run();

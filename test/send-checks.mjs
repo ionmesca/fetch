@@ -73,6 +73,9 @@ if (scope('off by default')) {
   ok('off by default: nothing was written to the page\'s database for sending', ![...h.docs.keys()].some((k) => /\/send$|\/sent-/.test(k)));
   const plain = await harness({ storage: new Map() });
   await plain.tick(5000);
+  const first = plain.src.sending().tools;
+  ok('off by default: until the listing answers, whether sending is allowed is not known', first.slack === undefined && first.gmail === undefined);
+  await plain.tick(1000);
   ok('off by default: without a declared send tool there is no account to send with, whatever the choice', plain.src.sending().tools.slack === null && plain.src.sending().tools.gmail === null);
   await settle(plain, plain.src.setSending(INSIDE));
   ok('off by default: without a declared send tool the card offers no send', (await can(plain, JUNO)).can === 'no');

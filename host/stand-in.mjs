@@ -9,6 +9,8 @@
 //                                                     source) fails with that code, once
 //   window.__notionDelay = { <tool>: ms }             each call to that tool takes that long (Slack's and Gmail's too)
 //   window.__declared = { <server>: [tool] }          what the page's declaration lists (listTools)
+//   window.__listDelay = ms, __listEmpty = n          how long each listing takes (a live page: about a second), and
+//                                                     the next n listings come back with no server
 //   window.__sendFail = { code } | { error: true }    the next Slack or Gmail draft fails that way, once
 //   window.__sendBare = true                          a Slack or Gmail draft is answered with its JSON as text only,
 //                                                     no payload (as some connectors answer)
@@ -228,7 +230,8 @@ const SENDS = typeof location !== 'undefined' && /[?&]send\b/.test(location.sear
 const DECLARED = { Google_Calendar: ['create_event', 'get_event'], Notion: ['query-data-sources', 'notion-update-page', 'notion-create-pages', 'fetch'], Slack: ['slack_send_message_draft', ...(SENDS ? ['slack_send_message', 'slack_list_user_channels', 'slack_read_user_profile'] : [])], Gmail: ['create_draft', ...(SENDS ? ['send_message'] : [])] };
 const mcp = Object.freeze({
   async listTools(server) {
-    await wait(5);
+    await wait(window.__listDelay ?? 5);
+    if (window.__listEmpty > 0) { window.__listEmpty--; return { servers: [] }; }
     const all = window.__declared || DECLARED;
     return { servers: Object.entries(all).filter(([k]) => !server || k === server).map(([k, tools]) => ({ server: k, tools: tools.map(declaredTool) })) };
   },

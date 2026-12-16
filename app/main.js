@@ -3697,6 +3697,7 @@ function sendFoot(t) {
   // data-send-acts: on a narrow screen its line keeps a row of its own through a send, so the card does not jump
   const n = sendNow(t), app = appOf(s.route), foot = (rest, line = '') => ({ html: footer(rest, s.prep && SRC.edit ? `<button type="button" class="k-button act-m" data-size="s" data-do="editDone" data-id="${esc(id)}">Done</button>` : '', line, id).replace('class="f-acts prep-acts"', 'class="f-acts prep-acts" data-send-acts') });
   if (n?.phase === 'hold') return foot(undoB(n), `Sending to ${n.dest}`);
+  if (n?.phase === 'checking' && n.cancelled) return foot(busyB('Stopping…', id), 'Nothing sent.');
   if (n?.phase === 'checking') return foot(busyB('Checking…', id) + quietSend('cancel', 'Cancel', id), `Sending to ${n.dest}`);
   if (n?.phase === 'sending') return foot(busyB('Sending…', id), Date.now() - n.since > SLOW ? `Waiting for ${app}. Allow it if Claude asks.` : `Sending to ${n.dest}`);
   const ask = (check, err = '') => {
@@ -3835,7 +3836,12 @@ async function go(h) {
 /** Left while it was checked: it stays stopped, said once. */
 function leftChecking(h) { h.cancelled = true; h.left = true; toast('Not sent'); announce('Not sent'); }
 /** Cancel, Undo or Escape while it is checked: the record asks current() before it calls, false now. */
-function cancelChecking(h) { if (h.phase !== 'checking' || h.cancelled) return; h.cancelled = true; announce('Stopping. Nothing sent.'); }
+function cancelChecking(h) {
+  if (h.phase !== 'checking' || h.cancelled) return;
+  const hadFocus = !!document.activeElement?.closest?.(`#card [data-send="cancel"][data-id="${CSS.escape(h.id)}"]`);
+  h.cancelled = true; renderFree(); announce('Stopping. Nothing sent.'); // the step it is on takes seconds to end
+  if (hadFocus) focusSoon(`#card [data-do="busy"][data-id="${CSS.escape(h.id)}"]`);
+}
 /** Sent: the to-do waits on whom it went to, through the same change as Mark sent but with no Undo (changes.mjs,
  * sentHere). If Notion refuses that, a read shows the draft as Sending and sent: Update Fetch writes the record only. */
 function sentHere(h, url) {
