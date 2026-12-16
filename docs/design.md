@@ -327,6 +327,8 @@ From the sidebar's foot (a gear above the sidebar toggle) and ⌘K's Go to; on a
   Time zone is the page's own too, so `/fetch:setup` changes it.
 - **Sources:** every tool in `Settings` alike, built-in or another connected tool (`sources.other`): its name, a
   line of what a built-in reads (another connected tool shows none, and never its kind) and a switch. A built-in tool not set up yet cannot be turned on and says to run `/fetch:setup`.
+  Ashby, HiBob and HubSpot show even before set-up writes their group (their connector is all they need), with no
+  line, only the name and the switch, as Gmail. Key people adds a line while HiBob's leadership counts.
 - **Options:** switches for drafts and own work, a value with Change for tone, nudge, meeting prep and open to-do target.
 - **Your rules:** the owner's `own_rules`, each with Change (and Remove in its form), and Add a rule.
 - Folded, each with one line on who keeps it: Areas, Kinds of work, Projects, Key people ("Fetch keeps this up to

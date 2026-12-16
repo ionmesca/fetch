@@ -361,7 +361,10 @@ export function hoursOf(v) {
   return m[2] < 60 && m[4] < 60 && start < end && end <= 24 * 60 ? { start, end } : null;
 }
 export const hoursText = ({ start, end }) => [start, end].map((x) => `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`).join('-');
-/** The sources Settings can turn on and off, in the order it lists them, with what each needs before it can run. */
+/** The sources Settings can turn on and off, in the order it lists them, with what each needs before it can run, and
+ * whether its row shows before set-up wrote its group (Ashby, HiBob, HubSpot: nothing to fill in but the connector, so
+ * the group set-up writes is what says it is set up). */
+const written = (s) => typeof s.enabled === 'boolean';
 export const SOURCES = [
   ['slack', 'Slack', (s) => !!s.user_id && !/^</.test(s.user_id)],
   ['calendar', 'Calendar', (s) => !!s.calendar_id && !/^</.test(s.calendar_id)],
@@ -370,6 +373,9 @@ export const SOURCES = [
   ['github', 'GitHub', (s) => !!s.username && !/^</.test(s.username)],
   ['work_gmail', 'Gmail', () => true],
   ['personal_sheet', 'Personal sheet', (s) => !!s.sheet_url],
+  ['ashby', 'Ashby', written, true],
+  ['hibob', 'HiBob', (s) => written(s) && (s.tasks !== false || s.leadership !== false), true],
+  ['hubspot', 'HubSpot', written, true],
 ];
 /** The options the page lets the owner change: key, kind, label, what it does. */
 export const OPTIONS = [

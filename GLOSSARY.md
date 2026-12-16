@@ -106,7 +106,7 @@ _Avoid_: failure, warning
 
 **Source**:
 A work tool the **automation** reads: chat, calendar, meeting notes, tickets, code review, mail, the **personal
-sheet**. Read only, never written.
+sheet**, and the built-in hiring, people and sales tools (Ashby, HiBob, HubSpot). Read only, never written.
 _Avoid_: connector (that is the access to a source), integration, channel (that is a place inside chat)
 
 **Source material**:
@@ -121,7 +121,8 @@ _Avoid_: last sync, cursor, watermark; never the page's **first open** or **look
 
 **Fixed window**:
 A read a **run** makes in full every time, however short the gap since the last: the calendar from two weeks back to
-four ahead, the **ticket list**, the **thread list**, and the owner's own messages of the last week.
+four ahead, the **ticket list**, the **thread list**, the owner's own messages of the last week, and every pending
+Ashby, HiBob and HubSpot item when those are on.
 _Avoid_: full sync, rescan
 
 **Ticket list**:
@@ -356,7 +357,8 @@ whole or not at all, and never writes it.
 _Avoid_: proof, quote, testimonial
 
 **Key people**:
-The few colleagues whose asks are always High for this owner.
+The few colleagues whose asks are always High for this owner, plus, while HiBob's leadership part is on, the people
+whose HiBob title marks them as leadership.
 _Avoid_: VIPs, important people
 
 **Canonical name**:

@@ -65,7 +65,7 @@ access. Confirm settings and any direct edits together. Never repeat a choice al
    after selection. Meeting notes are optional even with Notion. For any chosen source, including additions
    on an existing copy, follow [sources.md](./references/sources.md). Verify a read for each. Require Slack user,
    channel and group IDs, at least one note if notes are enabled and tested read-only instructions for other tools.
-   Leave unchosen built-ins disabled. Keep the personal channel off unless requested, then get Sheet URL and tab.
+   Offer Ashby, HiBob and HubSpot as built-ins when connected. Leave unchosen built-ins disabled. Keep the personal channel off unless requested, then get Sheet URL and tab.
 2. **Basics.** Propose name, role, team, email, time zone and working hours (09:00–18:00 weekdays)
    from chosen tools and existing context. Have the owner correct stale assumptions.
 3. **Areas and types.** Use [area-library.md](./references/area-library.md) and [area-pictures.md](./references/area-pictures.md).

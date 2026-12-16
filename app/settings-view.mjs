@@ -11,6 +11,17 @@ const NEXT = 'The next run uses it.';
  * with its underscores as spaces; nothing for none. */
 const NOTES = { notion_ai_meeting_notes: 'Notion AI meeting notes', notion_database: 'A Notion database', google_drive: 'Google Drive' };
 export const notesFrom = (kind) => (!kind || kind === 'none' ? '' : NOTES[kind] || String(kind).replace(/_/g, ' '));
+/** What a built-in source reads, in a few words (its row's line): Slack's channels, Linear's teams. Ashby, HiBob and
+ * HubSpot, like Gmail, have no line: their name and switch say it. */
+export function readsOf(k, s = {}) {
+  if (k === 'slack') return [`${(s.channels || []).length + (s.review_channels || []).length + (s.maybe_channels || []).length} channels`, s.watch_dms_and_mentions ? 'DMs and mentions' : ''].filter(Boolean).join(', ');
+  if (k === 'calendar') return s.calendar_id || '';
+  if (k === 'linear') return (s.team_keys || []).join(', ');
+  if (k === 'github') return [s.username, ...(s.repos || [])].filter(Boolean).join(', ');
+  if (k === 'transcripts') return notesFrom(s.kind);
+  if (k === 'personal_sheet') return s.tasks_tab || '';
+  return '';
+}
 /** The words for where a save stands, under its group. */
 function line(st) {
   if (!st) return '';
@@ -55,10 +66,9 @@ export function settingsHTML(st, h) {
   /* Sources: every tool one row, built-in or another connected tool (sources.other): its name, one short line of
      what is read (cut to one line; the whole of it on hover) and a switch */
   const what = (text, more = '') => `<span class="sg-src">${text ? `<span class="sg-what" title="${H(text)}">${H(text)}</span>` : ''}${more}</span>`;
-  const tools = SOURCES.filter(([k]) => src[k]).map(([k, name, ready]) => {
-    const s = src[k] || {}, on = s.enabled === true, can = on || ready(s);
-    const reads = k === 'slack' ? [`${(s.channels || []).length + (s.review_channels || []).length + (s.maybe_channels || []).length} channels`, s.watch_dms_and_mentions ? 'DMs and mentions' : ''].filter(Boolean).join(', ')
-      : k === 'calendar' ? s.calendar_id : k === 'linear' ? (s.team_keys || []).join(', ') : k === 'github' ? [s.username, ...(s.repos || [])].filter(Boolean).join(', ') : k === 'transcripts' ? notesFrom(s.kind) : k === 'personal_sheet' ? s.tasks_tab : '';
+  // a source the block lacks shows only when it is one set-up offers by its connector alone (SOURCES' fourth field)
+  const tools = SOURCES.filter(([k, , , offer]) => src[k] || offer).map(([k, name, ready]) => {
+    const s = src[k] && typeof src[k] === 'object' ? src[k] : {}, on = s.enabled === true, can = on || ready(s), reads = readsOf(k, s);
     return row(name, what(reads && !/^</.test(reads) ? reads : '', can ? '' : '<span class="soft">Set it up first with <code>/fetch:setup</code></span>'), { act: sw(on, `sources.${k}.enabled`, `Read ${name}`, !can || busy('sources')), id: `src-${k}` });
   });
   // on unless it says enabled: false (an entry written before it could be switched off has no `enabled`); found by its name
@@ -91,13 +101,15 @@ export function settingsHTML(st, h) {
   const names = (list, mark) => `<ul class="sg-kept">${list.map((x) => { const v = typeof x === 'object' && x ? x : { name: x }; return `<li>${mark ? mark(v) : ''}<span class="sg-kn">${H(v.name)}${v.kind ? ` <span class="soft">${H(v.kind)}</span>` : ''}</span>${v.covers ? `<span class="soft sg-kc">${H(v.covers)}</span>` : ''}</li>`; }).join('')}</ul>`;
   const keeps = 'Fetch keeps this up to date';
   const areas = Array.isArray(d.areas) ? d.areas : [], types = Array.isArray(d.types) ? d.types : [], projects = Array.isArray(d.projects) ? d.projects : [];
-  const people = src.slack?.key_people || [];
+  const people = src.slack?.key_people || [], hibob = src.hibob || {};
+  // HiBob's leadership counts as key people on each run, never written here (automation-work-template.md, Step 2)
+  const leaders = hibob.enabled === true && hibob.leadership !== false ? `<p class="soft sg-kp">Plus HiBob’s leadership${Array.isArray(hibob.leadership_titles) && hibob.leadership_titles.length ? ` (${hibob.leadership_titles.map(H).join(', ')})` : ''}, read on every run.</p>` : '';
   const setup = d.setup || {}, notion = d.notion || {};
   const kept = `<div class="sg-folds">${[
     fold('areas', 'Areas', keeps, areas.length ? names(areas, (a) => `<span class="area-m" aria-hidden="true">${h.folder(a.name, a.sticker)}</span>`) : '<p class="soft">None yet.</p>'),
     fold('types', 'Kinds of work', keeps, types.length ? names(types, (t) => h.typeMark(t.name)) : '<p class="soft">None yet.</p>'),
     fold('projects', 'Projects', keeps, projects.length ? names(projects) : '<p class="soft">None yet.</p>'),
-    fold('people', 'Key people', keeps, people.length ? `<p class="sg-kp">${people.map(H).join(', ')}</p>` : '<p class="soft">None yet.</p>'),
+    fold('people', 'Key people', keeps, `${people.length ? `<p class="sg-kp">${people.map(H).join(', ')}</p>` : leaders ? '' : '<p class="soft">None yet.</p>'}${leaders}`),
     fold('setup', 'Schedule and version', 'Lives in your scheduled task; /fetch:update changes it', `<div class="sg-rows">${[
       row('Schedule', val(setup.schedule)), row('Model', val(setup.model)), row('Template version', val(setup.template_version)),
       row('Task', val(setup.task_name)), row('Skipped updates', val((setup.skipped || []).join(', '))),
