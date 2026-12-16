@@ -44,6 +44,8 @@ export const dsOf = (key) => `collection://00000000-0000-4000-8000-00000000000${
  *   Settings sits elsewhere, fixtures.mjs, hubPages); `settingsCalls` counts the page's settings hook
  *   listing(server, all): listTools in place of the default (`all()` gives the default's answer); it may throw, as a
  *   listing that does not answer does, or answer differently from one call to the next
+ * `another()` opens a second tab of the page over the same stand-in, database and device storage, and resolves to its
+ * source and what it was told ({ src, statuses }), once it has read.
  */
 const APPS = { Slack: ['slack_send_message_draft'], Gmail: ['create_draft'] };
 export async function harness({ intercept, prefixed = false, unlisted = false, db = null, storage = null, early = null, apps = APPS, noList = false, send = null, listing = null, settings = 'hub' } = {}) {
@@ -125,8 +127,15 @@ export async function harness({ intercept, prefixed = false, unlisted = false, d
   /** A to-do typed in Quick action, as main.js adds it: shown at once, saved behind. */
   const add = (words) => { const t = src.add(words); current = hold(current, [...held(), t]); return t; };
   const undo = (c) => { current = hold(current, structuredClone(c.before.items)); src.save(structuredClone(c.after), structuredClone(c.before)); };
+  /** A second tab: its own page over the same host, read once. */
+  const another = async () => {
+    const said = [], other = record.namespace.openRecord(host, cfg);
+    other.start({ settings() {}, adopt() {}, status(s) { said.push(s); }, prefs() {}, added() {}, redraw() {} });
+    await tick(2000);
+    return { src: other, statuses: said };
+  };
   return {
-    win, src, app, logs, adopts, statuses, tick, tables, change, changeAll, undo, add, named,
+    win, src, app, logs, adopts, statuses, tick, tables, change, changeAll, undo, add, named, another,
     get docs() { return win.__dbDocs; },
     returnToTab: async () => { doc.dispatchEvent(new Event('visibilitychange')); await tick(30000); },
     refresh: async (ms = 15000) => { src.refresh(); await tick(ms); },

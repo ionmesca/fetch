@@ -20,6 +20,10 @@ Fetch is public on GitHub under [Apache 2.0](../LICENSE). See [third-party notic
 - **#14. Connector call cache between visits.** The page requests cached list answers on open for instant load, though persistence between visits is unverified on a live page (if the footer never shows "Showing your last visit", a browser-stored fallback would be needed).
 - **#15. First-time setup with hash-checked publish on another account.** Hash-checked publish has run on throwaway pages and updates, not yet inside a full first-time setup on an independent account.
 
+- **#44. Sending on a real account.** Proved on the stand-in only. Before release, on a throwaway page and record: that Gmail's `send_message` reaches only the To and Cc given, threads a reply by `replyThreadId` and adds no quoted mail; that a fresh database read answers `fromCache: false`; what Claude asks on the first send and whether a late **Allow** can still send.
+- **#45. Sending in Slack.** The page reads whether a channel is shared from `slack_list_user_channels` and who a direct message reaches from `slack_read_user_profile`, both plain text in a form seen on one workspace on 16 December 2026 and not documented. Unseen: a channel really shared with another organisation, one whose share is still pending, a guest, a group message (it keeps **Save draft**) and an Enterprise Grid with several workspaces.
+- **#46. A run beside an unclear send.** The scheduled task reads `Ready`, `Used` and `Dismissed` drafts, not `Sending`. A run could prepare a second draft for a to-do whose send is still unclear. The page shows the `Sending` one first and never sends it again, but the twin shows once that is answered. The task should treat `Sending` like `Used`.
+
 ## Unmeasured
 
 - **#16. Run cost and quality.** Measure a typical morning and a first cloud run on the current version. Review the work produced alongside resource use. The [cost study](research/run-cost-2026-12-08.md) covers one account.

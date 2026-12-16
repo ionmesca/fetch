@@ -1,9 +1,15 @@
-// WHERE A MESSAGE GOES. A Prepared message's route, read from its `Send to`, and the one connector call that saves it as
-// a private draft in the person's own Slack or Gmail. The page saves a draft only on the person's press of Save draft,
-// and never sends (docs/adr/0016-the-page-saves-drafts-on-the-owners-press.md). Pure. Its interface:
+// WHERE A MESSAGE GOES. A Prepared message's route, read from its `Send to`, the one connector call that saves it as
+// a private draft in the person's own Slack or Gmail on the press of Save draft
+// (docs/adr/0016-the-page-saves-drafts-on-the-owners-press.md), and the one call that sends it, only once the owner
+// turned sending on (docs/adr/0020-the-page-sends-on-the-owners-press.md). Pure. Its interface:
 //   routeOf(sendTo, kind, target) → { route } | { refused: why } | {} (no `Send to`); never throws
 //   draftCall(route, snapshot)  → { via, input } for the connector's draft tool; snapshot = { text }
+//   sendCall(route, snapshot)   → { via, input } for the connector's send tool; snapshot = { text }
+//   sentOf(res, route)          → { url } when a send's answer names the message (an id, a time stamp or a link), else null
+//   placeOf(route, target)      → where to check whether a message went: the Gmail thread or Sent, the Slack permalink
 //   subjectOf(route)            → the subject an email shows and is saved with ('' for Slack)
+//   draftNames, sendNames, listNames, profileNames(via)  the names a connector may give the draft and send tools, and
+//                               Slack's list of the person's conversations and read of a colleague's profile
 //   VIA                         each app the page can save a draft in: its words, its default server and draft tool
 //
 // `Send to` is one JSON object, written by the scheduled agent only from ids, addresses and subjects it read in the
@@ -31,8 +37,16 @@ export const DRAFT_TOOLS = { slack: 'slack_send_message_draft', gmail: 'create_d
 /** The names a connector may give an app's draft tool: as written in DRAFT_TOOLS, or the same with the app's name and
  * `_` added in front or taken away (`create_draft` or `gmail_create_draft`; `slack_send_message_draft` or
  * `send_message_draft`), as Notion's connector names its tools with `notion-` or without. Never another tool. */
-export function draftNames(via) {
-  const name = Object.prototype.hasOwnProperty.call(DRAFT_TOOLS, via) ? DRAFT_TOOLS[via] : null, pre = `${via}_`;
+export const draftNames = (via) => namesOf(DRAFT_TOOLS, via);
+/** The send tools, one per app, and Slack's two reads that tell who a message reaches (audience.mjs, readSlack): the
+ * person's own conversations, and a colleague's profile (for a DM). Never another tool: Gmail's `reply` picks
+ * recipients itself when Cc is left out, so it is never used. */
+export const SEND_TOOLS = { slack: 'slack_send_message', gmail: 'send_message' }, LIST_TOOLS = { slack: 'slack_list_user_channels' }, PROFILE_TOOLS = { slack: 'slack_read_user_profile' };
+export const sendNames = (via) => namesOf(SEND_TOOLS, via);
+export const listNames = (via) => namesOf(LIST_TOOLS, via);
+export const profileNames = (via) => namesOf(PROFILE_TOOLS, via);
+function namesOf(tools, via) {
+  const name = Object.prototype.hasOwnProperty.call(tools, via) ? tools[via] : null, pre = `${via}_`;
   return name ? [name, name.startsWith(pre) ? name.slice(pre.length) : pre + name] : [];
 }
 
@@ -116,4 +130,39 @@ export function draftCall(route, { text }) {
   if (route?.via === 'slack') return { via: 'slack', input: { channel_id: route.conversation, message: body, ...(route.mode === 'thread' ? { thread_ts: route.root } : {}) } };
   if (route?.via === 'gmail') return { via: 'gmail', input: { to: [...route.to], ...(route.cc.length ? { cc: [...route.cc] } : {}), subject: subjectOf(route), body, ...(route.mode === 'reply' ? { replyToMessageId: route.message } : {}) } };
   throw new Error(`no drafts in ${route?.via}`);
+}
+
+/** The input of the send tool for `snapshot.text` where `route` goes: Slack's thread time stamp only for a thread;
+ * Gmail with every address given, and a reply by its thread (`replyThreadId`), never by the message it answers, which
+ * Gmail can add to the body. Never a draft id, Bcc, HTML or signature. */
+export function sendCall(route, { text }) {
+  const body = String(text ?? '');
+  if (route?.via === 'slack') return { via: 'slack', input: { channel_id: route.conversation, message: body, ...(route.mode === 'thread' ? { thread_ts: route.root } : {}) } };
+  if (route?.via === 'gmail' && !route.copyOnly) return { via: 'gmail', input: { to: [...route.to], ...(route.cc.length ? { cc: [...route.cc] } : {}), subject: subjectOf(route), body, ...(route.mode === 'reply' ? { replyThreadId: route.thread } : {}) } };
+  throw new Error(`no sending in ${route?.via}`);
+}
+const GMAIL = 'https://mail.google.com/mail/u/0/';
+/** Where the owner can check whether a message went, built from its route: the Gmail thread a reply is in, else Sent;
+ * the Slack permalink only when it names the same conversation. Null when there is none to give. */
+export function placeOf(route, target = null) {
+  if (route?.via === 'gmail') return route.mode === 'reply' && GMAIL_ID.test(route.thread || '') ? `${GMAIL}#all/${route.thread}` : `${GMAIL}#sent`;
+  if (route?.via === 'slack') { const l = slackLink(target); return l && l.channel === route.conversation ? target.trim() : null; }
+  return null;
+}
+/** A send's answer that names the message it made: Slack's time stamp or link (`message_link` and `message_context`, as
+ * its connector has been seen to answer, or the API's own `permalink` and `ts`), Gmail's message id. { url }: the
+ * message's link when it can be told (a Slack permalink to that conversation, a Gmail message), else null. Null when
+ * the answer names nothing: it is then not known to have gone. */
+export function sentOf(res, route) {
+  const p = res?.structuredContent ?? res?.payload;
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+  if (route?.via === 'slack') {
+    const link = [p.message_link, p.permalink].find((u) => typeof u === 'string' && slackLink(u)?.channel === route.conversation) || null;
+    return link || [p.message_context?.message_ts, p.ts].some((ts) => typeof ts === 'string' && TS.test(ts)) ? { url: link } : null;
+  }
+  if (route?.via === 'gmail') {
+    const id = [p.threadId, p.id].find((x) => typeof x === 'string' && GMAIL_ID.test(x));
+    return typeof p.id === 'string' && GMAIL_ID.test(p.id) ? { url: `${GMAIL}#all/${id}` } : null;
+  }
+  return null;
 }

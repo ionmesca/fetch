@@ -77,8 +77,8 @@ export function queries(cfg, today) {
       where: `("Status" IS NULL OR "Status" NOT IN ('Done', 'Not mine') OR ${edge('Done at', '>=')} OR ("date:Done at:start" IS NULL AND ${edge('Last updated', '>=')}))`,
       test: (r) => !has(r.Status) || !['Done', 'Not mine'].includes(r.Status) || onEdge(r, 'Done at', '>=', back) || (!has(r['date:Done at:start']) && onEdge(r, 'Last updated', '>=', back)) },
     { key: 'prepared', ds: cfg.preparedDsId, params: [],
-      where: `"State" = 'Ready'`,
-      test: (r) => r.State === 'Ready' },
+      where: `"State" IN ('Ready', 'Sending')`, // Sending: the page has begun to send it (docs/adr/0020)
+      test: (r) => r.State === 'Ready' || r.State === 'Sending' },
     { key: 'sessions', ds: cfg.sessionsDsId, params: [...B],
       where: `("State" IS NULL OR "State" NOT IN ('Finished', 'Failed') OR ${edge('Updated at', '>=')})`,
       test: (r) => !has(r.State) || !['Finished', 'Failed'].includes(r.State) || onEdge(r, 'Updated at', '>=', back) },
@@ -224,7 +224,7 @@ function todoOf(r) {
     came: valid(r.createdTime) || date(r, 'Created at'), // when the row was written: `Created at` is the source's time, which can be days before
   };
 }
-const preparedOf = (r) => ({ id: pageId(r.url), url: r.url, headline: txt(r.Headline), todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), text: r.Text == null ? '' : String(r.Text), to: txt(r.To), where: txt(r.Where), target: https(r['Target URL']), sendTo: txt(r['Send to']), state: txt(r.State), made: date(r, 'Made at'), expires: date(r, 'Expires at') });
+const preparedOf = (r) => ({ id: pageId(r.url), url: r.url, headline: txt(r.Headline), todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), text: r.Text == null ? '' : String(r.Text), to: txt(r.To), where: txt(r.Where), target: https(r['Target URL']), sendTo: txt(r['Send to']), state: txt(r.State), made: date(r, 'Made at'), expires: date(r, 'Expires at'), used: date(r, 'Used at') });
 const sessionOf = (r) => ({ id: pageId(r.url), url: r.url, label: txt(r.Label) || 'Agent session', todo: list(r['To-do']).map(pageId)[0] || null, tool: txt(r.Tool), link: https(r.Link), state: txt(r.State), by: txt(r['Started by']), updated: date(r, 'Updated at'), result: txt(r.Result) });
 const eventOf = (r) => ({ id: pageId(r.url), what: txt(r.What) || '', todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), who: txt(r.Who), where: txt(r.Where), tool: txt(r.Tool), url: referenceUrl(r['userDefined:URL'] ?? r.URL), when: date(r, 'When'), wrote: valid(r.createdTime) || date(r, 'When') });
 const meetingOf = (r) => ({ id: pageId(r.url), eventId: txt(r['Event ID']), title: txt(r.Title) || 'Busy', focus: /^focus$/i.test(txt(r.Kind) || ''), start: date(r, 'Start'), end: date(r, 'End'), allDay: yes(r['All day']), rsvp: txt(r.RSVP), attendees: list(r.Attendees), organizer: txt(r.Organizer), recurring: yes(r.Recurring), prep: txt(r.Prep), link: https(r['Meeting URL']), notes: referenceUrl(r['Notes URL']) });
@@ -326,7 +326,9 @@ function startOf(t, { msg, sheet }, who) {
     const to = who(msg.to) || msg.to || 'them', where = msg.where || (email ? 'email' : 'Slack');
     // where it goes (send.mjs): a route the page can save a draft by, or show; a refused one leaves it Copy only
     const { route = null } = routeOf(msg.sendTo, msg.kind, msg.target);
-    return { kind: 'message', word, label: `${nudge ? 'Nudge' : email ? 'Email' : 'Reply'} to ${to} in ${where}`, text: msg.text, act: `Copy ${word}`, then: 'Mark sent', where, to, nudge, url: msg.target, prep: msg.id, route };
+    // `sending`: the page has begun to send it (its row is Sending since `used`), and may not know whether it went
+    const sending = /^sending$/i.test(msg.state || '');
+    return { kind: 'message', word, label: `${nudge ? 'Nudge' : email ? 'Email' : 'Reply'} to ${to} in ${where}`, text: msg.text, act: `Copy ${word}`, then: 'Mark sent', where, to, nudge, url: msg.target, prep: msg.id, route, sending, ...(sending ? { used: msg.used } : {}) };
   }
   const k = sheet ? String(sheet.kind).toLowerCase() : null;
   const s = sheet ? { copy: sheet.text, sheet: k, prep: sheet.id, to: k === 'brief' ? sheet.to || null : who(sheet.to) || sheet.to || null, where: sheet.where || null, url: sheet.target } : {};
@@ -370,8 +372,11 @@ export function toPage(raw, opts = {}) {
     return isFull(n) && !shared(n) && /^\p{Lu}/u.test(f) ? f : n;
   };
 
-  const prepared = (raw.prepared || []).map(preparedOf).filter((p) => p.todo && /^ready$/i.test(p.state || '') && !(p.expires && new Date(p.expires) < nowAt))
-    .sort((a, b) => String(b.made || '').localeCompare(String(a.made || '')));
+  // a message being sent is the to-do's message whatever else is ready, and the clock never expires it: whether it went
+  // is still to be told
+  const sendingOf = (p) => /^sending$/i.test(p.state || '') && /^(reply|nudge|email)$/i.test(p.kind || '');
+  const prepared = (raw.prepared || []).map(preparedOf).filter((p) => p.todo && (sendingOf(p) || (/^ready$/i.test(p.state || '') && !(p.expires && new Date(p.expires) < nowAt))))
+    .sort((a, b) => sendingOf(b) - sendingOf(a) || String(b.made || '').localeCompare(String(a.made || '')));
   const sessions = (raw.sessions || []).map(sessionOf).filter((s) => s.todo).sort((a, b) => String(a.updated || '').localeCompare(String(b.updated || '')));
   const calendar = (raw.meetings || []).map(meetingOf).filter((m) => m.start);
   const meetingsById = new Map(calendar.filter((m) => m.id).map((m) => [m.id, m]));
@@ -685,8 +690,11 @@ export function toWrites(before, after, ctx) {
     // 3. a message marked sent, or a draft dismissed: the Prepared row says so
     const prepB = b.start?.prep, prepA = a.start?.prep;
     const P = ctx.ds?.prepared, S = ctx.ds?.sessions;
+    // sent from the page (`sentHere`): its draft goes from Sending to Used, whatever its words now
+    const here = sent && !!a.sentHere && !b.sentHere;
+    if (here && prepB) own.push(when(update(prepB, { State: 'Used', ...dates({ 'Used at': nowIso }) }, a.id, [], P), { State: 'Sending' }));
     // a draft is marked used only while it still holds the words the person copied (`copied`: the source compares them)
-    if (sent && prepB) { own.push({ ...when(update(prepB, { State: 'Used', ...dates({ 'Used at': nowIso }) }, a.id, [], P), { State: 'Ready' }), copied: b.start.text ?? '', copyOf: 'draft' }); what.push(`Marked sent to ${b.start.to}`); }
+    else if (sent && prepB) { own.push({ ...when(update(prepB, { State: 'Used', ...dates({ 'Used at': nowIso }) }, a.id, [], P), { State: 'Ready' }), copied: b.start.text ?? '', copyOf: 'draft' }); what.push(`Marked sent to ${b.start.to}`); }
     else if (unsent && prepA) { own.push(when(update(prepA, { State: 'Ready', ...dates({ 'Used at': null }) }, a.id, [], P), { State: 'Used' })); what.push('Marked not sent'); }
     if (a.start?.dismissed && !b.start?.dismissed && prepA) { own.push(when(update(prepA, { State: 'Dismissed' }, a.id, [], P), { State: 'Ready' })); what.push('Dismissed a draft'); }
     else if (b.start?.dismissed && !a.start?.dismissed && prepA) { own.push(when(update(prepA, { State: 'Ready' }, a.id, [], P), { State: 'Dismissed' })); what.push('Brought a draft back'); }
@@ -734,6 +742,8 @@ export function toWrites(before, after, ctx) {
       ops.push({ ...update(page, props, a.id, locks, ctx.ds?.todos), main: true, ...('Wake reason' in props ? { wake: b.n.wake } : {}), ...('Title' in props ? { titled: ctx.titled?.[a.id] ?? b.title } : {}) });
     }
     ops.push(...own);
+    // a message sent from the page is activity on the to-do, not an edit: one line that links the message
+    if (here) { const h = a.sentHere, tool = h.via === 'gmail' ? 'Gmail' : 'Slack'; ops.push({ tool: 'notion-create-pages', todo: a.id, event: true, input: { parent: { data_source_id: ctx.ds.events }, pages: [{ properties: { What: `Sent your ${h.word || 'message'} to ${h.to || 'them'}`, 'Action ID': `page-${ctx.uid()}`, 'To-do': [page], Kind: 'Status change', Who: ctx.person || 'Person', Where: tool, Tool: tool, ...(h.url ? { 'userDefined:URL': h.url } : {}), ...dates({ When: nowIso }) } }], allow_async: false } }); continue; }
     ops.push({ tool: 'notion-create-pages', todo: a.id, event: true, input: { parent: { data_source_id: ctx.ds.events }, pages: [{ properties: { What: what.join('; ') || 'Edited on the page', 'Action ID': `page-${ctx.uid()}`, 'To-do': [page], Kind: 'Person edit', Who: ctx.person || 'Person', Where: 'Page', Tool: 'Page', ...dates({ When: nowIso }) } }], allow_async: false } });
   }
   return ops;

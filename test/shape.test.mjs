@@ -751,3 +751,37 @@ test('calendar details preserve short events, midnight crossings and safe focus 
   assert.ok(days[0].focus[0].cal.url);
   assert.equal(read('2026-12-04T11:00:00', 'https://calendar.google.com.evil.example/event')[0].focus[0].cal.url, null);
 });
+
+test('a draft being sent: the list reads Ready and Sending, Sending wins for its to-do and is never expired by the clock', () => {
+  const q = queries(CFG, '2026-12-04').find((x) => x.key === 'prepared');
+  assert.match(q.where, /'Sending'/);
+  assert.ok(q.test({ State: 'Sending' }) && q.test({ State: 'Ready' }) && !q.test({ State: 'Used' }));
+  const t = raw.todos.find((r) => r.Title === 'Answer Juno about the chart colours'), ready = raw.prepared.find((p) => p['To-do'] === JSON.stringify([t.url]) && p.Kind === 'Reply');
+  const sending = { ...ready, url: 'https://www.notion.so/0123456789abcdef0123456789abcd01', Text: 'The one being sent', State: 'Sending', 'date:Made at:start': '2026-11-01T09:00:00.000Z', 'date:Used at:start': '2026-12-04T08:39:00.000Z', 'date:Expires at:start': '2026-12-01T09:00:00.000Z' };
+  const P = toPage({ todos: [t], prepared: [ready, sending] }, { person: PERSON }), s = P.items[0].start;
+  assert.equal(s.prep, pageId(sending.url)); assert.equal(s.text, 'The one being sent');
+  assert.equal(s.sending, true); assert.equal(s.used, '2026-12-04T08:39:00.000Z');
+  assert.equal(s.route.conversation, 'CEXAMPLE01', 'its route, for the link to check');
+  assert.equal(toPage({ todos: [t], prepared: [ready] }, { person: PERSON }).items[0].start.sending, false);
+  // a sheet is never sent: a brief marked Sending is not live work
+  assert.equal(toPage({ todos: [t], prepared: [{ ...sending, Kind: 'Brief' }] }, { person: PERSON }).items[0].start.prep, undefined);
+});
+
+test('sent from the page: the draft goes from Sending to Used, and one activity line links the message', () => {
+  const items = clone(D.items), x = items.find((y) => y.title === 'Answer Juno about the chart colours');
+  const before = clone(items);
+  edit.remember(x); edit.sentHere(x, { url: 'https://example.slack.com/archives/CEXAMPLE01/p1700000001000200' }, '2026-12-04T08:40:00.000Z');
+  const ops = toWrites(before, items, { ...CTX, ds: { ...CTX.ds, prepared: 'pr-ds' } });
+  const draft = ops.find((o) => o.input.page_id === before.find((y) => y.id === x.id).start.prep);
+  assert.equal(draft.input.properties.State, 'Used'); assert.deepEqual(draft.need, { State: 'Sending' }); assert.equal(draft.copied, undefined, 'no words check: they have gone');
+  const lines = ops.filter((o) => o.event);
+  assert.equal(lines.length, 1);
+  const e = lines[0].input.pages[0].properties;
+  assert.deepEqual([e.Kind, e.What, e.Who, e.Where, e.Tool, e['userDefined:URL']], ['Status change', 'Sent your reply to Juno', PERSON, 'Slack', 'Slack', 'https://example.slack.com/archives/CEXAMPLE01/p1700000001000200']);
+  const main = props(ops)[0];
+  assert.equal(main.Status, 'Waiting'); assert.equal(main['Waiting on'], 'Juno');
+  // answered by hand: the same, with no link
+  const by = clone(D.items), y = by.find((z) => z.title === 'Answer Juno about the chart colours'), b2 = clone(by);
+  edit.sentHere(y, {}); const e2 = toWrites(b2, by, CTX).find((o) => o.event).input.pages[0].properties;
+  assert.equal(e2.Kind, 'Status change'); assert.ok(!e2['userDefined:URL']);
+});

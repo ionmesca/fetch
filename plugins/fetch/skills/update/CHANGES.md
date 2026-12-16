@@ -24,6 +24,15 @@ A `record` change gives the property, option or view to add in place of the two 
 
 A `page` change to the app itself gives `**Files:**` in place of the two texts: the app's files to publish again from this plugin's own copy (`setup`'s `assets/fetch-page/`, refreshed with `SHA256SUMS` by `pnpm build` in a local clone), checked against their hashes, under the same names. The three app files (`app.css`, `app.js`, `kit-assets.js`) always travel together as one bundle; `today-people.js` is published only when a taken entry names it, and the person's own `index.html`, which holds their settings, stays as it is. A `**Then:**` line after the files is one more step, done right after the files are published.
 
+## Version 12 (draft, alpha)
+
+### 12-1 · record · Adds Sending to Prepared State, so the page can mark a draft while sending it and keep any unclear send visible across devices
+Add the option `Sending` (`yellow`) to the `State` select on the Prepared database (list every existing option too in `ALTER COLUMN "State" SET SELECT(…)`, because options left out are deleted). Existing drafts keep their state.
+
+### 12-2 · page · Send from the page, off until you turn it on: once you allow sending and choose Inside only or Everyone in Settings under Drafts, the page can send a prepared message in Slack and Gmail on your press (Slack group messages keep Save draft)
+**Needs:** 12-1
+**Files:** `app.css`, `app.js`, `kit-assets.js`
+
 ## Version 11 (draft, alpha)
 
 ### 11-1 · move · Fits cloud scheduled tasks again. Your choices and how Fetch writes drafts, rates finished work and reads through helpers move to seven private pages under your Fetch page, where you can change them. It now reads every direct message, finds messages sent earlier the same day, keeps a draft until something changes, checks every open to-do for one, and writes replies as the next message in the thread

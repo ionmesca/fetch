@@ -30,7 +30,7 @@ app/                               page source
   groups.mjs                       pure Work grouping, sorting and list-control normalisation
   text.mjs                         pure trail formatting and prep brief parsing
   settings.mjs, settings-view.mjs  the Settings catalogue (pure) and its dialog
-  record/                          Notion host client (index.mjs), schema/SQL (shape.mjs), drafts (send.mjs), calendar (calendar.mjs), Settings page lines (settings-page.mjs)
+  record/                          Notion host client (index.mjs), schema/SQL (shape.mjs), drafts and sending (send.mjs), who a message reaches (audience.mjs), calendar (calendar.mjs), Settings page lines (settings-page.mjs)
 pup/                               hand-drawn pup sheets (marks.html, scenes.html), stickers/, extractor (pup.mjs), generated scene-defs.gen.mjs
 host/                              artifact runtime stand-in (stand-in.mjs, stand-in-entry.mjs, invented fixtures.mjs, optional ?teams in teams.mjs)
 brand/                             brand seam (index.mjs selector, open/ adapter)
@@ -82,6 +82,7 @@ The colleague directory is a build parameter (`{ directory }` passed to `openRec
 | Notion access | [record/index.mjs](../app/record/index.mjs) | `openRecord` owns the host calls, paging, queue, retries, preferences and read lag. |
 | Row formats | [record/shape.mjs](../app/record/shape.mjs) | `queries`, `toPage` and `toWrites` translate between the schema and the page. The stand-in uses `answer`. |
 | Private drafts | [record/send.mjs](../app/record/send.mjs) | Validate `Send to` and prepare a Slack or Gmail draft call. Only `deliver` calls the tool ([ADR 0016](adr/0016-the-page-saves-drafts-on-the-owners-press.md)). |
+| Sending | [record/audience.mjs](../app/record/audience.mjs), [record/send.mjs](../app/record/send.mjs) | Decide inside, outside or unknown, and prepare the one send call. Only `dispatch` makes it ([ADR 0020](adr/0020-the-page-sends-on-the-owners-press.md)). |
 | Calendar blocks | [record/calendar.mjs](../app/record/calendar.mjs) | Prepare and validate the event. Only `block` creates it ([ADR 0017](adr/0017-the-page-blocks-time-on-the-owners-press.md)). |
 | Adding a to-do | [capture.mjs](../app/capture.mjs), [days.mjs](../app/days.mjs) | Parse dates and titles against a clock the tests can set. |
 | Work | [changes.mjs](../app/changes.mjs), [groups.mjs](../app/groups.mjs) | To-do state transitions, merging fresh reads, sort order and saved list preferences. |
@@ -144,6 +145,16 @@ Marking a draft used and **Save draft** (`deliver`) use the same `checking` guar
 
 Notion has no conditional write primitive, so a narrow race window remains between read and write.
 
+### Sending a message
+
+`dispatch(snap, current)` sends what the card drew, once ([ADR 0020](adr/0020-the-page-sends-on-the-owners-press.md)). `snap` is frozen at the press. Its checks run in the save queue, each from a fresh read: the sending choice (this browser and the private database, the narrower of the two), the draft, the to-do, the declared account and who it reaches. It then takes a short lease on the draft's attempt (`data/users/<id>/sent-<draft id>`), notes the attempt `open`, marks the draft `Sending` in Notion and reads that back unchanged. The call itself runs outside the queue, so a slow answer holds up no save, and is never bounded, repeated or aborted.
+
+- **Sent** needs an ID or a link in the answer. The page then saves the to-do with `sentHere` (`changes.mjs`) through the ordinary save path. **Update Fetch** repeats that save only.
+- **Refused** needs an error code that proves the call never ran (`NEVER_RAN`). The draft goes back to `Ready`. `tool_error` does not prove it.
+- **Unclear** is everything else. The draft stays `Sending`, and `sendState` says when the owner can be asked.
+
+A draft whose attempt is `open` or `sent` is never sent again, even if its row says `Ready`. `test/send-checks.mjs` and `checks/send.mjs` assert on what the stand-in would have delivered (`window.__sent`), not only on the screen.
+
 ### The Settings page
 
 The owner's choices live on a private child page of the hub, titled exactly `Settings`, as one `yaml` block of one-line JSON values ([settings-page.mjs](../app/record/settings-page.mjs) reads the block and picks the line a change replaces). `openRecord` finds it in the hub the config names (`hubPageUrl`): only the hub's own child counts, never a page found elsewhere. Its ID is remembered in the private state (`settingsPage`) so the next visit fetches it beside the hub, and is used only once the hub lists it. The page reads it after the record's first read (so it never holds the first paint back) and again on every read the owner or the clock starts. No Settings page (a copy that has not moved) is state `none`: nothing is written.
@@ -194,6 +205,8 @@ Internal repo names (such as `fetch:adopted`) and the vendored kit's `--ls-` CSS
 | To-dos, drafts, sessions, events, meetings, roll-ups | Owner's Notion record | Owner and anyone with Notion access |
 | The owner's choices (Settings page) | A child page of the owner's hub in Notion | Owner and anyone with Notion access |
 | Open item, theme, folds, divider, Progress range, `winSeen`, sidebar pin, ball timestamp, the Settings page's ID | Artifact database under viewer ID | That viewer |
+| The sending choice | Browser `localStorage` (`fetch-send:<viewer id>`) and the artifact database (`send`), the narrower counting | That device, that viewer |
+| Attempts to send (`sent-<draft id>`: state, time, link, never the words) | Artifact database under viewer ID | That viewer |
 | Theme/layout cache and last-read day | Browser `localStorage` | That device |
 | Last visit's list answers | Requested from the host’s connector cache | Retention and isolation depend on the host |
 | Live view state and pending saves | Tab memory | That tab |

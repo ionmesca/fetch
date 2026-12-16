@@ -1,6 +1,6 @@
 ---
 name: update
-description: Preview or apply Fetch template improvements to an existing copy, including customized pages and skipped changes. /fetch:update [review | skipped] [<hub link>] or help.
+description: Preview or apply Fetch template improvements to an existing copy, including customized pages, skipped changes, and allowing or stopping sending from the page. /fetch:update [review | skipped] [<hub link>] or help.
 ---
 
 For `help`, `--help`, `how to?` or `how to` (case-insensitive) show **How to use** and stop.
@@ -25,6 +25,8 @@ Follow [Find before creating](../setup/references/instructions-page.md) even on 
 links determine whether the move landed. With links, read the pages there and use only the task's version and
 skips. Without links, compare legacy hub and task Settings. Use the lower version and only common skips.
 Absent lists mean empty. Offer one-sided skips as pending. Never treat staged pages as proof of a task save.
+
+**Sending from the page.** When the owner asks in this chat to allow sending ("let the page send", "allow sending") or to take it away (not on `review`), follow [Sending from the page](../setup/references/publish-page.md#sending-from-the-page-opt-in): confirm `setup.page_url` is theirs (`list_artifacts` marks it `mine`) and re-declare the whole existing declaration plus or minus only that send tool, never dropping other servers or tools. Stop here if no template update was asked for; otherwise apply any pending update (including the `Sending` option) first, then add the send tool.
 
 ## 2. Compare before asking
 
@@ -148,6 +150,7 @@ Only speak if a change needs the owner's decision.
 - `/fetch:update review` previews improvements without changing anything.
 - `/fetch:update` lets you choose improvements. Add your private hub link if needed.
 - `/fetch:update skipped` revisits skipped changes. A later page release can offer the page again.
+- Say "allow sending" or "stop sending from the page" to add or remove the page's send permission without changing other tools.
 
 Keep a redesigned page unless you mean to replace its app files. Automation edits merge where compatible.
 You choose what to do when rules overlap.

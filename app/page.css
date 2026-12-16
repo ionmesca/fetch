@@ -340,6 +340,9 @@ dialog.planner{--gap:var(--ls-space-m);--width:calc(9 * var(--ls-space-xxl));pos
 /* A message's words are its field: the text sits where it was read (the field's inset is taken back by its margin);
    a hover lights a surface behind it, the focus rings it. The field is as tall as its words. */
 .draft-e{display:block}
+/* words being reviewed or sent: as they go, every line where it was while they could be edited */
+.draft-f{display:block;white-space:pre-wrap}
+.send-added{margin:0;font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-style:italic;color:var(--ls-neutral-8)}
 .draft-t{display:block;box-sizing:border-box;inline-size:calc(100% + 2 * var(--ls-space-xs));min-block-size:calc(var(--ls-leading-m) + 2 * var(--ls-space-xxs));margin:calc(-1 * var(--ls-space-xxs)) calc(-1 * var(--ls-space-xs));padding:var(--ls-space-xxs) var(--ls-space-xs);border:0;border-radius:var(--ls-radius-s);background:transparent;color:inherit;font:inherit;font-size:var(--ls-text-m);line-height:var(--ls-leading-m);white-space:pre-wrap;overflow-wrap:anywhere;resize:none;overflow:hidden;field-sizing:content;cursor:text;transition:background-color var(--ls-duration) var(--ls-ease)}
 @media (hover:hover) and (pointer:fine){.draft-t:hover{background:var(--ls-quiet-strong)}}
 .draft-t:focus{outline:var(--ls-focus-ring);outline-offset:0;background:var(--ls-neutral-1)}
@@ -361,6 +364,16 @@ dialog.planner{--gap:var(--ls-space-m);--width:calc(9 * var(--ls-space-xxl));pos
 .prep-say:empty{display:none}
 .say-b{padding:0;border:0;background:none;color:var(--ls-neutral-10);font:inherit;font-weight:var(--ls-weight-medium);text-decoration-line:underline;text-decoration-color:var(--ls-neutral-6);text-underline-offset:var(--ls-space-xxs);cursor:pointer}
 .say-b:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset);border-radius:var(--ls-radius-xs)}
+/* Send (main.js, sendActs): Undo in the main action's place, with a rail that drains over the five seconds it holds,
+   counted from how long it has run (--held), so a redraw never starts it again; with reduced motion, the digits alone */
+.send-undo{position:relative;overflow:hidden;min-inline-size:calc(var(--ls-space-xxl) * 3);font-variant-numeric:tabular-nums}
+.send-rail{position:absolute;z-index:1;inset:auto 0 0;block-size:var(--ls-space-xxs);background:color-mix(in srgb,currentColor 55%,transparent);transform-origin:left;animation:send-drain 5s linear var(--held,0ms) both}
+.send-rail:dir(rtl){transform-origin:right}
+@keyframes send-drain{to{scale:0 1}}
+@media (prefers-reduced-motion:reduce){.send-rail{display:none}}
+.send-q{font-weight:var(--ls-weight-medium);margin-inline-end:var(--ls-space-xxs)}
+.send-done{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--ls-space-xs);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9)}
+.send-done b{display:inline-flex;align-items:center;gap:var(--ls-space-xxs);font-weight:var(--ls-weight-medium);color:var(--ls-success)}
 .part-p b{display:block;font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-medium)}
 /* A prep read as a brief (prepText): its points a list, its references a to-do's link rows */
 .brief-l{margin:0;padding-inline-start:var(--ls-space-m);display:flex;flex-direction:column;gap:var(--ls-space-xxs)}

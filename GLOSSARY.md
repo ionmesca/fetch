@@ -406,7 +406,8 @@ alone is needed.
 _Avoid_: prep brief, meeting brief
 
 **Draft state**:
-Ready (live), Used (the owner sent or started it), Dismissed (the owner set it aside), Expired (stale or past its
+Ready (live), Sending (the page began to send it and may not know yet whether it went), Used (the owner sent or
+started it), Dismissed (the owner set it aside), Expired (stale or past its
 time).
 _Avoid_: status, sent, done
 
@@ -428,13 +429,29 @@ _Avoid_: destination, send target, send-to address
 
 **Outside**:
 A **route** that leaves the owner's organisation: an address on another or a personal mail domain, or a Slack
-conversation shared with another organisation. Unknown counts as outside.
+conversation shared with another organisation. Unknown counts as outside. For **Send** the page works it out itself
+from the addresses or a live read, never from the mark in the **route**.
 _Avoid_: external, foreign
 
 **Save draft**:
 The owner's press that puts a message **draft** in their own Slack or Gmail drafts, privately, by its **route**. It is
-not sending: the owner sends it there. The page never sends.
+not sending: the owner sends it there.
 _Avoid_: send, send now, deliver, push
+
+**Send**:
+The owner's press that sends one message **draft** from the page, after five seconds in which **Undo** stops it. Off
+until the owner allows it and makes a **sending choice**.
+_Avoid_: send now, deliver, auto-send
+
+**Sending choice**:
+Off, Inside only or Everyone, with the company's domains: who **Send** may reach. Made in the page's Settings on each
+device and never kept in the **record**.
+_Avoid_: send permission, send mode
+
+**Attempt**:
+The page's own note that it began to send a **draft**, and whether that went. A draft with an open or sent attempt is
+never sent again.
+_Avoid_: lock, receipt, retry
 
 **Changed while you edited**:
 A **draft** whose words Notion holds differently from those the owner's edit started from (the automation rewrote it,
