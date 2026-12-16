@@ -114,6 +114,7 @@ ${SECTIONS.map((s) => `<ui-tabs-panel value="${s.id}"><header class="st-head"><h
   const MODES = [['off', 'Off'], ['inside', 'Inside only'], ['everyone', 'Everyone']];
   const NOT_KEPT = { elsewhere: 'Off here. Your other devices could not be told: turn it off there too.', device: 'This device couldn’t keep your choice. Sending stays off here.', failed: 'Couldn’t save. Nothing was turned on.', unavailable: 'This page can’t keep a choice here. Sending stays off.' };
   let sendingAgain = 0;
+  const NO_DOMAIN = { inside: 'Add your company’s domain to send email.', everyone: 'Add your company’s domain to email colleagues in one press.' };
   const HELP = { off: 'Inside only is a good start.', inside: 'Colleagues in one press. Save draft for everyone else.', everyone: 'Colleagues in one press. Everyone else after a review.' };
   function sendingHTML() {
     const c = SRC.sending?.(); if (!c) return '';
@@ -122,7 +123,7 @@ ${SECTIONS.map((s) => `<ui-tabs-panel value="${s.id}"><header class="st-head"><h
     const head = '<section class="st-group" data-sending><h3>Sending</h3><div class="st-box">';
     if (!wait && !tools.some(Boolean)) return `${head}<p class="st-row st-lead">To send from here, tell Claude “allow sending”.</p></div></section>`;
     // one help line, for the choice as it stands
-    const help = c.mode !== 'off' && !c.domains.length ? 'Add your company’s domain to send email.' : HELP[c.mode] || HELP.off;
+    const help = (!c.domains.length && NO_DOMAIN[c.mode]) || HELP[c.mode] || HELP.off;
     const mode = { key: 'send_mode', label: 'Send from Fetch', help }, domains = { key: 'send_domains', label: 'Company domains' };
     const picks = `<ui-toggle-group class="k-toggle-group" ${named(mode)} deselectable="false" value="${c.mode}" data-send-mode${wait ? ' disabled' : ''}>${MODES.map(([v, label]) => `<ui-toggle value="${v}"><button type="button"><span class="k-toggle-label" data-label="${esc(label)}">${esc(label)}</span></button></ui-toggle>`).join('')}</ui-toggle-group>`;
     const chipsOf = `<div class="k-field st-field"><ui-combobox class="st-chips" multiple data-domains><ui-combobox-chips><ui-combobox-input><input type="text" placeholder="Add a domain" ${named(domains)} autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url"></ui-combobox-input></ui-combobox-chips>

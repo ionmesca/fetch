@@ -590,6 +590,19 @@ check('send: Settings waits for a slow list of allowed tools, and never asks for
   await p2.close();
 });
 
+check('send: Settings is read though Notion refuses the lists, and Everyone asks for a domain only for one press', async () => {
+  const refuse = `if (sessionStorage.getItem('refuse')) Object.defineProperty(window, '__notionFail', { get: () => ({ tool: 'query-data-sources', code: 'tool_error' }), set() {} });`;
+  const { ctx, page } = await openStandIn(browser, { query: '?send', init: refuse, listen, trackAdopts: true });
+  await pass(page, 3000); await page.evaluate(() => sessionStorage.setItem('refuse', '1')); await page.reload(); await pass(page, 5000);
+  await page.keyboard.press(','); await pass(page, 2500);
+  const body = () => page.locator('#settings .st-body').first().innerText().then((t) => t.replace(/\s+/g, ' '));
+  say('the last visit shown, the lists refused: the settings are read all the same', !/Reading your settings/.test(await body()) && (await page.locator('#settings .st-body .st-row').count()) > 3, await body());
+  await page.locator('#settings [data-send-mode] ui-toggle[value="everyone"] button').click(); await pass(page, 1000);
+  const help = await page.locator('#settings #st-send_mode-h').innerText();
+  say('Everyone with no domain: Add your company’s domain to email colleagues in one press.', help === 'Add your company’s domain to email colleagues in one press.', help);
+  await ctx.close();
+});
+
 await run();
 const logged = errors();
 if (isQuiet() && !fails() && !logged.length) console.log(`ok   send.mjs (${oks()} checks, no errors logged)`);

@@ -543,6 +543,7 @@ function read(why) {
         else app.asOf(); // a failed background read offers Try again without interrupting work
       }
       console.warn('Today: read failed', e?.code, e?.message);
+      if (last && SET.state === 'reading') readSettings(); // a page read by its id: Notion may still give it (OPEN.md #18)
     } finally { reading = null; }
   })();
   return reading;
