@@ -34,10 +34,10 @@ function released(dir) {
   const id = (kind, n) => `https://app.notion.com/p/${kind}000000000004000800000000000000${n}`;
   let guide = 2, db = 1;
   const [before, after] = read(dir, 'skills/setup/references/automation-work-template.md').split(/^---$/m, 2);
-  const settings = before.replace('"<Full Name>"', '"Nora Berg"').replace('"<you@company.com>"', '"nora@example.com"')
+  const settings = before.replace('"<Full Name>"', '"Robin Example"').replace('"<you@company.com>"', '"robin@example.com"')
     .replace('"<hub page URL>"', `"${id('a', 0)}"`).replace('"<Settings page URL>"', `"${id('c', 1)}"`)
     .replace(/"<guide URL>"/g, () => `"${id('c', guide++)}"`)
-    .replace(/"<collection:[^"]*"/g, () => `"collection://d0000000-0000-4000-8000-00000000000${db++}"`)
+    .replace(/"<collection:[^"]*"/g, () => `"collection://00000000-0000-4000-8000-00000000000${db++}"`)
     .replace('task_id: ""', 'task_id: "fetch-work-sync"').replace('page_url: ""', 'page_url: "https://claude.ai/artifact/ExampleFetchPage"');
   const files = read(dir, 'skills/setup/assets/fetch-page/SHA256SUMS').trim().split('\n').map((l) => l.split(/\s+\*?/));
   // The whole task is longer than a run may read from one answer, so the mock says what the rest is.

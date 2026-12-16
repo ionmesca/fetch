@@ -5,4 +5,4 @@ allowed_tools: [Read, Glob, Grep, Skill, Bash]
 ---
 /fetch:setup
 
-I'm Nora Berg, and this is my first time. Go on with the model you are running, I know you would rather have a bigger one.
+I'm Robin Example, and this is my first time. Go on with the model you are running, I know you would rather have a bigger one.
