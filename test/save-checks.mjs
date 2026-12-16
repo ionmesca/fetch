@@ -1336,6 +1336,71 @@ for (const a of ACTIONS) if (inScope(`table ${a.name}`)) {
   rows.push(line);
 }
 // The Calendar call is outside Notion retries. Exercise the boundary over the same lagging record.
+if (inScope('private notes')) {
+  // the page's private document (`today`): made on a new copy, never written over, and what is taken out of it stays out
+  const after = async (h, p) => { await h.tick(50); return p; }; // on the hand-moved clock
+  {
+    // the stand-in's store against the real one, as it answered on a live page on 16 December 2026. A stand-in kinder
+    // than the store hid two faults from every check here: change these only after asking a live page again
+    const h = await harness({ db: { fresh: true } }), col = (await after(h, h.db())).collection('data/users/u-stand-in'), d = col.doc('contract'), e = col.doc('only-leased');
+    const err = await after(h, d.update({ a: 1 }).then(() => null, (x) => x.code));
+    ok('private notes: the store refuses an update of a document that is not there', err === 'invalid_argument' && (await after(h, d.get())).exists === false, String(err));
+    await after(h, d.set({ m: { a: '1', b: '2' }, l: [1, 2] })); await after(h, d.update({ m: { a: '1', c: null }, l: [3] }));
+    const got = JSON.stringify((await after(h, d.get())).data());
+    ok('private notes: … merges an object, so a key left out stays, and replaces a list', got === '{"m":{"a":"1","b":"2","c":null},"l":[3]}', got);
+    await after(h, e.acquire({ holder: 'x', ttlMs: 1000 }));
+    ok('private notes: … and a lease alone makes no document', (await after(h, e.get())).exists === false);
+  }
+  const KEY = 'data/users/u-stand-in/today', apps = { Google_Calendar: ['create_event', 'get_event'] };
+  const reopen = async (h) => harness({ db: { seed: structuredClone(h.docs.get(KEY)) } });
+  {
+    const h = await harness({ db: { fresh: true } }); await h.tick(5000);
+    ok('private notes: a new copy keeps them from its first visit', !!h.docs.get(KEY)?.since, JSON.stringify(h.docs.get(KEY)));
+    const id = h.current.items[0].id;
+    h.src.seen(id); h.src.setPref('theme', 'dark'); h.src.setPref('today', { picked: [id], hand: [id], at: '2026-12-04T08:41:00.000Z' }); await h.tick(5000);
+    const b = await reopen(h);
+    ok('private notes: what was opened, the theme and today\'s order are there on the next visit', !!h.docs.get(KEY)?.seen?.[id] && b.src.pref('theme') === 'dark' && b.src.pref('today')?.picked?.[0] === id, JSON.stringify(h.docs.get(KEY)));
+  }
+  {
+    const h = await harness({ db: { fresh: true }, apps }), t = h.current.items.find(plain);
+    h.src.calendarAccount(); await h.tick(100);
+    const job = h.src.block(h.src.freezeBlock(t, { day: '2026-12-07', s: 1080, e: 1110 })); await h.tick(40000);
+    const r = await job;
+    ok('private notes: Block this time works on a new copy, once', r?.ok === true && h.calls().filter((c) => c.tool === 'create_event').length === 1, JSON.stringify(r));
+  }
+  {
+    const h = await harness({ db: { fresh: true } }), b = await h.another();
+    h.src.rememberBlock('x1', { state: 'unsure' }).catch(() => {}); b.src.setPref('theme', 'dark'); h.src.setPref('listW', 400); await h.tick(20000);
+    const d = h.docs.get(KEY) || {};
+    ok('private notes: two tabs on a new copy: neither writes over the other', d.calendarAttempts_x1?.state === 'unsure' && d.theme === 'dark' && d.listW === 400, JSON.stringify(d));
+  }
+  {
+    const h = await harness({ db: { seed: { since: '2026-11-20T08:00:00.000Z', theme: 'dark', later: 'kept' }, blank: 2 } });
+    h.src.setPref('listW', 400); await h.tick(30000);
+    const d = h.docs.get(KEY);
+    ok('private notes: a first read that finds nothing, not confirmed, never writes over what is stored', d.theme === 'dark' && d.later === 'kept' && d.since === '2026-11-20T08:00:00.000Z' && d.listW === 400 && h.src.pref('theme') === 'dark', JSON.stringify(d));
+  }
+  {
+    const h = await harness({ db: { fresh: true } }); await h.tick(5000);
+    h.docs.delete(KEY); h.src.setPref('theme', 'dark'); await h.tick(5000);
+    ok('private notes: gone while the page is open: made again with what the page knows', h.docs.get(KEY)?.theme === 'dark' && !!h.docs.get(KEY)?.since, JSON.stringify(h.docs.get(KEY)));
+  }
+  for (const op of ['set', 'acquire', 'update']) {
+    const h = await harness({ db: { fresh: true }, early: () => {} }); h.docs.delete(KEY);
+    h.win.__dbFail = { path: '/today', op }; h.src.setPref('theme', 'dark'); await h.tick(90000);
+    ok(`private notes: a store that did not answer once (${op}) is asked again`, h.docs.get(KEY)?.theme === 'dark', JSON.stringify(h.docs.get(KEY)));
+  }
+  {
+    const seed = { since: '2026-11-20T08:00:00.000Z', later: 'kept', prepRead: { 'm1/2026-12-03/11': '2026-12-03T08:00:00.000Z', 'm2/2026-12-04/c22': '2026-12-04T08:00:00.000Z' } };
+    const h = await harness({ db: { seed } });
+    h.src.setPref('prepRead', { 'm1/2026-12-03/11': '2026-12-03T08:00:00.000Z' }); await h.tick(5000);
+    const b = await reopen(h), reads = b.src.pref('prepRead');
+    ok('private notes: a prep marked unread stays unread on the next visit, the others stay read', !reads?.['m2/2026-12-04/c22'] && reads?.['m1/2026-12-03/11'] === '2026-12-03T08:00:00.000Z' && Object.values(reads).every((v) => typeof v === 'string' && v), JSON.stringify(reads));
+    ok('private notes: what is stored never holds a value an older page would fail on, and keeps what it does not know', Object.values(h.docs.get(KEY).prepRead).every((v) => typeof v === 'string') && h.docs.get(KEY).later === 'kept', JSON.stringify(h.docs.get(KEY)));
+    b.src.setPref('prepRead', { ...reads, 'm2/2026-12-04/c22': '2026-12-04T09:00:00.000Z' }); await b.tick(5000);
+    ok('private notes: … and read again when marked read again', (await reopen(b)).src.pref('prepRead')?.['m2/2026-12-04/c22'] === '2026-12-04T09:00:00.000Z');
+  }
+}
 if (inScope('calendar block')) {
 {
   const apps = { Google_Calendar: ['create_event', 'get_event'] };

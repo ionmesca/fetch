@@ -33,6 +33,7 @@ export const dsOf = (key) => `collection://00000000-0000-4000-8000-00000000000${
  *   some accounts' Notion connector does, and lists them with listTools; `named` holds each name the page called
  *   unlisted: listTools gives Notion no tools (a connector not chosen yet, or a declaration spelt the other way), so
  *   the page learns the spelling from a refused call
+ *   db: { fresh, blank }  a new copy with nothing stored; the first `blank` reads of the notes find nothing, unconfirmed
  *   db: { seed, delay } the page preferences stored for the owner before the page opens, and how long (ms) the
  *   artifact's database takes to give them; `docs` holds what it stores (by path)
  *   storage: a Map that stands in for this device's localStorage (none: the device keeps nothing)
@@ -61,6 +62,8 @@ export async function harness({ intercept, prefixed = false, unlisted = false, d
   const doc = Object.assign(new EventTarget(), { getElementById: (id) => elements[id], createElement: () => ({}), body: { append(el) { elements[el.id] = el; } }, hidden: false });
   const win = new EventTarget();
   if (db?.seed) win.__dbSeed = { 'data/users/u-stand-in/today': db.seed };
+  if (db?.fresh) win.__dbSeed = {}; // a new copy: nothing stored yet
+  if (db?.blank) win.__dbBlank = db.blank;
   if (db?.delay) win.__dbGetDelay = db.delay;
   let plan = null, writes = 0;
   const route = (real, tool, input, opts) => {
@@ -143,6 +146,8 @@ export async function harness({ intercept, prefixed = false, unlisted = false, d
   return {
     /** The device slept: its clock moved on, and nothing ran. */
     sleep(ms) { time += ms; },
+    /** The stand-in's database itself, to check it against what the real store does. */
+    db: () => real.use('db'),
     win, src, app, logs, adopts, statuses, tick, tables, change, changeAll, undo, add, named, another, storage,
     get docs() { return win.__dbDocs; },
     returnToTab: async () => { doc.dispatchEvent(new Event('visibilitychange')); await tick(30000); },

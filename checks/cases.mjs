@@ -72,7 +72,8 @@ export function cases({ quiet = isQuiet(), rerunBase = '', failShotDir = '' } = 
     const prefix = tag ? `${tag}: ` : '';
     const add = (m) => { const s = prefix + m; pageErrs.push(s); if (caseBucket !== pageErrs) caseBucket.push(s); allErrs.push(s); };
     q.on('pageerror', (e) => add(e.message));
-    q.on('console', (m) => { if (m.type() === 'error') add(m.text()); });
+    // the page only warns when its private notes are not kept, and shows nothing: here that is an error
+    q.on('console', (m) => { if (m.type() === 'error' || /private state not (kept|read)/.test(m.text())) add(m.text()); });
     return pageErrs;
   };
   const check = (name, run) => { list.push({ name, run }); };

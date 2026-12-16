@@ -1039,10 +1039,52 @@ function add(words) {
 /* ---------- private state: the artifact's own database ---------- */
 // The document is written only once it has been read (or is known not to exist): a read that is slow or fails must
 // never be taken for an empty document and written over. Until then, what the person changes is kept here and merged in.
+// The store's `update` is what writes it, so a page never replaces what another page or a newer version put there. Two
+// rules of that store shape this part: it refuses a document that is not there (a new copy has none: made once, below),
+// and it merges objects, so a key left out of a map stays stored (what is taken out is written as '', and read as gone).
 let privTimer = 0, docRead = false, lookedAt = 0; // lookedAt: when the document was last read
+let docThere = false, making = null, misses = 0, readsKept = new Set(); // readsKept: the prepRead keys stored with a time
 const touched = new Set();
+const NONE = () => Object.assign(new Error('The store did not confirm the private notes'), { code: 'unavailable' });
+/** The document there to update. One that a read the store confirmed says is missing is made, with the day it began and
+ * nothing else, under a short lease: of two tabs on a new copy one makes it, and neither writes over the other. */
+function thereNow() {
+  if (docThere) return Promise.resolve();
+  return (making ??= (async () => {
+    const lease = await bounded(doc.acquire({ holder: TAB, ttlMs: 10e3 }), LIMIT.read), snap = await bounded(doc.get(), LIMIT.read);
+    if (snap?.exists) { docThere = true; adoptPrivate(snap); return; } // made by another page meanwhile: taken in first
+    if (snap?.metadata?.fromCache !== false || !lease?.acquired) throw NONE();
+    await bounded(doc.set({ since: priv.since ??= dayBack() }), LIMIT.write);
+    docThere = true;
+  })().finally(() => { making = null; }));
+}
+/** `fields()` merged into the document: worked out once it is there, and once more when it turns out to have gone. */
+async function putPrivate(fields) {
+  for (let again = false; ; again = true) {
+    await thereNow();
+    try { await bounded(doc.update(fields()), LIMIT.write); return; }
+    catch (e) {
+      const snap = again ? null : await bounded(doc.get(), LIMIT.read).catch(() => null);
+      if (!snap || snap.exists || snap.metadata?.fromCache !== false) throw e;
+      docThere = false;
+    }
+  }
+}
+/** What the page keeps, as it is written. */
+function privateFields() {
+  // what was opened is kept for the to-dos Notion holds now; the last visit's copy does not say which those are
+  const ids = new Set(latest.map((t) => t.id)), seen = Object.fromEntries(Object.entries(priv.seen).filter(([id]) => ids.has(id) || !latest.length || last?.kept));
+  const reads = { ...priv.prepRead };
+  for (const k of readsKept) if (!(k in reads)) reads[k] = ''; // marked unread
+  // one this page neither read nor changed is left as it is: another page may have written it since
+  const own = Object.fromEntries(['theme', 'listW', 'range', 'navShut', 'looked', 'winSeen', 'today', 'settingsPage'].filter((k) => priv[k] != null || touched.has(k)).map((k) => [k, priv[k] ?? null]));
+  return { ...own, shut: priv.shut ?? {}, seen, since: priv.since, prepRead: reads };
+}
 function keep() {
   try { localStorage.setItem(MIRROR, JSON.stringify({ theme: priv.theme, listW: priv.listW, shut: priv.shut, range: priv.range, navShut: priv.navShut, today: priv.today, settingsPage: priv.settingsPage })); } catch { /* this device keeps nothing */ }
+  keepSoon(1500);
+}
+function keepSoon(ms) {
   clearTimeout(privTimer);
   privTimer = setTimeout(async () => {
     if (!doc || !docRead) return;
@@ -1051,18 +1093,20 @@ function keep() {
     // in the last ten seconds is not read again, and the look is given two seconds: a slow database does not hold
     // the save back.
     if (Date.now() - lookedAt > 10e3) try { const snap = await Promise.race([doc.get(), sleep(2e3).then(() => null)]), there = snap?.data?.()?.today; if (snap) lookedAt = Date.now(); if (laterToday(there, priv.today)) { priv.today = there; app.prefs(); } } catch { /* not read: written as this page has it */ }
-    // what was opened is kept for the to-dos Notion holds now; the last visit's copy does not say which those are
-    const ids = new Set(latest.map((t) => t.id)), seen = Object.fromEntries(Object.entries(priv.seen).filter(([id]) => ids.has(id) || !latest.length || last?.kept));
-    doc.update({ theme: priv.theme ?? null, listW: priv.listW ?? null, shut: priv.shut ?? {}, range: priv.range ?? null, navShut: priv.navShut ?? null, seen, since: priv.since, looked: priv.looked ?? null, winSeen: priv.winSeen ?? null, prepRead: priv.prepRead ?? {}, today: priv.today ?? null, settingsPage: priv.settingsPage ?? null }).catch((e) => console.warn('Today: private state not kept', e?.code || e));
-  }, 1500);
+    let sent;
+    try { await putPrivate(() => (sent = privateFields())); misses = 0; for (const [k, v] of Object.entries(sent.prepRead)) if (v) readsKept.add(k); else readsKept.delete(k); }
+    catch (e) { console.warn('Today: private state not kept', e?.code || e); if (++misses < 4) keepSoon(15e3 * misses); }
+  }, ms);
 }
 const dayBack = () => new Date(Date.now() - 864e5).toISOString(); // on the first open, a day back is new
 /** Whether one copy of today's order (`{ picked, hand, at }`) was set later than another. */
 const laterToday = (a, b) => !!a && (!b || String(a.at || '') > String(b.at || ''));
 /** The document as read, merged under what the person changed while it was being read. */
 function adoptPrivate(snap) {
-  const v = (snap?.exists === false ? null : snap?.data?.()) || {};
-
+  const v = { ...(snap?.exists === false ? null : snap?.data?.()) };
+  docThere ||= !!snap?.exists;
+  // a key written as '' was taken out (marked unread); a page before this one kept none
+  if (v.prepRead) { v.prepRead = Object.fromEntries(Object.entries(v.prepRead).filter(([, at]) => at)); readsKept = new Set(Object.keys(v.prepRead)); }
   for (const k of ['calendarAttempts', 'calendarTimes', 'theme', 'listW', 'shut', 'range', 'navShut', 'winSeen', 'prepRead', 'settingsPage']) if (v[k] != null && !touched.has(k)) priv[k] = v[k];
   for (const key of ['calendarAttempts', 'calendarTimes']) {
     priv[key] = { ...priv[key] };
@@ -1113,7 +1157,8 @@ async function loadPrivate() {
     sendUser = id; sendCol = db.collection(`data/users/${id}`);
     loadLists(id);
     doc = db.collection(`data/users/${id}`).doc('today');
-    const got = doc.get();
+    // nothing found, and not confirmed by the store, is no answer: it is asked again, never taken for a new copy
+    const got = (async () => { for (let i = 0; ; i++) { const s = await doc.get(); if (s?.exists || s?.metadata?.fromCache === false) return s; if (i > 4) throw NONE(); await sleep(2e3); } })();
     const snap = await Promise.race([got, sleep(10e3).then(() => 'slow')]);
     if (snap !== 'slow') { adoptPrivate(snap); return; }
     // slow: the page goes on without it, and takes it in when it comes; nothing is written before then
@@ -1728,7 +1773,7 @@ function samePlan(row, snap) {
 // A null tombstone also masks an entry from an older page's nested map.
 async function calendarValue(key, id, value) {
   if (!docRead || !doc) throw new Error('Private state unavailable');
-  await bounded(doc.update({ [key + '_' + id]: value }), LIMIT.write);
+  await putPrivate(() => ({ [key + '_' + id]: value }));
   if (value) (priv[key] ??= {})[id] = value; else if (priv[key]) delete priv[key][id];
 }
 const rememberBlock = (id, value) => calendarValue('calendarAttempts', id, value);
@@ -1787,7 +1832,8 @@ async function block(snap, current = () => true) {
       const key = 'calendarAttempts_' + id;
       const previous = Object.hasOwn(stored || {}, key) ? stored[key] : stored?.calendarAttempts?.[id];
       if (previous) { priv.calendarAttempts[id] = previous; return why('unsure'); }
-      await rememberBlock(id, { state: 'unsure', slot });
+      // not remembered, nothing is made: a block whose answer is lost must be found again
+      try { await rememberBlock(id, { state: 'unsure', slot }); } catch (e) { console.warn('Today: block not begun', e?.code || e); return why('read'); }
       if (!current() || start <= Date.now()) { await rememberBlock(id, null); return why('changed'); }
       let response;
       try { response = await bounded(mcp.callTool(account, call.tool, call.input), LIMIT.write); }

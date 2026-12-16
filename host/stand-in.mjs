@@ -44,6 +44,7 @@
 //                                                     path holding `path`, fails as unavailable, once
 //   window.__dbDelay = { path, ms }                  each db get and acquire on a path holding `path` is taken when
 //                                                     asked and answered ms later
+//   window.__dbBlank = n                              the next n reads of the private notes find nothing, unconfirmed
 //   window.__leaseSkew = ms                           how far the store's clock is from the device's (expiresAt only)
 //   window.__leaseHang = n                            the next n acquires never answer
 //   window.__dbFromCache = true | '<part of a path>'  every db read (or each on such a path) is marked fromCache, not
@@ -335,14 +336,18 @@ const leases = new Map(); // document → { holder, until }
 const slowAt = (key) => (window.__dbDelay && key.includes(window.__dbDelay.path) ? window.__dbDelay.ms : 0);
 /** A db call that a check made fail (window.__dbFail), once. */
 const dbFault = (key, op) => { const f = window.__dbFail; if (f && (!f.op || f.op === op) && (!f.path || key.includes(f.path))) { window.__dbFail = null; throw Object.assign(new Error('The store did not answer'), { code: 'unavailable' }); } };
+const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const merged = (a, b) => { const out = { ...a }; for (const [k, v] of Object.entries(b)) out[k] = plain(v) && plain(out[k]) ? merged(out[k], v) : v; return out; };
 const db = Object.freeze({
   collection: (path) => ({ doc: (k) => {
     const key = `${path}/${k}`;
     return {
       // a slow store (__dbDelay) takes the document as it is when asked, and answers later
-      get: async () => { await wait(window.__dbGetDelay || 0); dbFault(key, 'get'); const has = docs.has(key), v = structuredClone(docs.get(key)), slow = slowAt(key); if (slow) await wait(slow); return { id: k, exists: has, data: () => structuredClone(v), metadata: { fromCache: typeof window.__dbFromCache === 'string' ? key.includes(window.__dbFromCache) : !!window.__dbFromCache, hasPendingWrites: false } }; },
+      get: async () => { await wait(window.__dbGetDelay || 0); dbFault(key, 'get'); if (window.__dbBlank > 0 && key.endsWith('/today')) { window.__dbBlank--; return { id: k, exists: false, data: () => undefined, metadata: { fromCache: true, hasPendingWrites: false } }; } const has = docs.has(key), v = structuredClone(docs.get(key)), slow = slowAt(key); if (slow) await wait(slow); return { id: k, exists: has, data: () => structuredClone(v), metadata: { fromCache: typeof window.__dbFromCache === 'string' ? key.includes(window.__dbFromCache) : !!window.__dbFromCache, hasPendingWrites: false } }; },
       set: async (v) => { dbFault(key, 'set'); docs.set(key, structuredClone(v)); },
-      update: async (v) => { dbFault(key, 'update'); docs.set(key, { ...(docs.get(key) || {}), ...structuredClone(v) }); },
+      // as the store does it (seen live, 16 December 2026): a document that is not there is refused, and an object is
+      // merged into the one there, so a key left out of it stays
+      update: async (v) => { dbFault(key, 'update'); if (!docs.has(key)) throw Object.assign(new Error('not found'), { code: 'invalid_argument' }); docs.set(key, merged(docs.get(key), structuredClone(v))); },
       acquire: async ({ holder, ttlMs = 30e3 } = {}) => {
         await wait(5); dbFault(key, 'acquire');
         if (window.__leaseHang > 0) { window.__leaseHang--; await new Promise(() => {}); }
