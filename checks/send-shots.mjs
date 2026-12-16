@@ -120,10 +120,9 @@ const rail = (page, ms) => page.evaluate((ms) => document.querySelector('.send-r
   await p.show(VENUE); await shot(page, '26-gmail-inside-cc');
   await p.ctx.close();
 }
-{ // Settings > Drafts > Sending: with a send tool, chosen elsewhere, and without one
+{ // Settings > Drafts > Sending: with a send tool, and without one
   const pic = async (p, name) => { await p.page.keyboard.press(','); await p.w(1500); await p.page.locator('#settings [data-sending]').scrollIntoViewIfNeeded(); await shot(p.page, name, { sel: '#settings [data-sending]' }); };
   const a = await fresh({ mode: 'inside', domains: ['example.org', 'company.com'] }); await pic(a, '27-settings-sending'); await a.ctx.close();
-  const b = await fresh({ mode: 'off', there: { mode: 'everyone', domains: ['example.org'] } }); await pic(b, '28-settings-elsewhere'); await b.ctx.close();
   const c = await fresh({ mode: null, there: null, send: false }); await pic(c, '29-settings-no-tool');
   await c.page.keyboard.press('Escape'); await c.w(400);
   await c.show(JUNO); await shot(c.page, '30-no-tool-card'); await c.ctx.close();

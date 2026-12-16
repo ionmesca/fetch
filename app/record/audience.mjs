@@ -35,8 +35,9 @@ export function narrower(a, b) {
 
 // Mail anyone can sign up for: never a company's. Matched by the name just left of the public suffix (gmail in
 // gmail.com, hotmail in hotmail.co.uk), and the few whole names that are too short to match by.
-const PERSONAL = /^(gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|rocketmail|icloud|aol|gmx|yandex|protonmail|proton|zoho|fastmail|tutanota|tuta|hey|mail|qq|163|126)$/;
-const PERSONAL_WHOLE = ['me.com', 'mac.com', 'pm.me', 'web.de', 'mail.ru', 'inbox.lv'];
+// Names that are common words (duck, mailbox, free, orange, web) count only as the whole domain.
+const PERSONAL = /^(gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|rocketmail|icloud|aol|gmx|yandex|protonmail|proton|zoho|fastmail|tutanota|tuta|hey|mail|qq|163|126|posteo|naver|t-online|comcast|googlegroups|onmicrosoft|btinternet)$/;
+const PERSONAL_WHOLE = ['me.com', 'mac.com', 'pm.me', 'web.de', 'mail.ru', 'inbox.lv', 'duck.com', 'mailbox.org', 'free.fr', 'orange.fr'];
 // A two-part public suffix (co.uk, com.au): a country code under a generic word. Confirming one would take in everyone.
 const SECOND = /^(co|com|org|net|gov|ac|edu|ne|or|ltd|plc|me|gen|nom|sch|mil|go|gob)$/;
 const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -142,44 +143,46 @@ export async function readSlack(route, ask) {
   try {
     const id = route?.conversation;
     if (route?.via !== 'slack' || !SLACK_ID.test(id || '')) return null;
+    // a complete (no more results) slack_connect ids_only list, with these filters: absent from it is proved absent
+    const connectIds = async (q) => { const l = channelsOf(await ask('list', { ...q, shared: 'slack_connect', format: 'ids_only' })); return l && !l.cursor ? l.ids : null; };
     if (route.kind === 'public' || route.kind === 'private') {
       const name = String(route.name || '').trim().replace(/^#/, '').toLowerCase();
       if (!name) return null;
       const q = { types: `${route.kind}_channel`, name_prefix: name, limit: LIMIT, exclude_archived: true };
-      // membership from ids_only (no free text in it), the name from the full list with the same filters
-      const look = async (shared) => {
-        const [ids, full] = await Promise.all([ask('list', { ...q, shared, format: 'ids_only' }), ask('list', { ...q, shared, format: 'full' })]);
-        return { ids: channelsOf(ids), entry: entryOf(full, id) };
-      };
-      const named = (l) => (l.entry?.found?.name === name ? name : null);
-      const inside = await look('internal');
-      if (!inside.ids) return null;
-      if (inside.ids.ids.includes(id)) return named(inside) ? { id, name, shared: false } : null;
-      if (inside.ids.cursor) return null; // more than a page by that prefix: not told
-      const out = await look('slack_connect');
-      return out.ids?.ids.includes(id) ? { id, name: named(out), shared: true } : null;
+      // membership from ids_only (no free text in it), the name from the full list with the same filters, and the
+      // slack_connect list beside them: inside only when the channel is in the first and proved absent from the last
+      const [ids, full, connect] = await Promise.all([ask('list', { ...q, shared: 'internal', format: 'ids_only' }), ask('list', { ...q, shared: 'internal', format: 'full' }), connectIds(q)]);
+      const inside = channelsOf(ids), named = (e) => (e?.found?.name === name ? name : null);
+      if (!inside || !connect) return null;
+      if (connect.includes(id)) return { id, name: named(entryOf(await ask('list', { ...q, shared: 'slack_connect', format: 'full' }), id)), shared: true };
+      if (inside.ids.includes(id)) return named(entryOf(full, id)) ? { id, name, shared: false } : null;
+      return null; // in neither, or not within the first page by that prefix
     }
     if (route.kind === 'dm') {
+      const q = { types: 'im', limit: LIMIT };
       let cursor = null, found = null;
       for (let n = 0; n < DM_PAGES && !found; n++) {
-        const e = entryOf(await ask('list', { types: 'im', shared: 'internal', format: 'full', limit: LIMIT, ...(cursor ? { cursor } : {}) }), id);
+        const e = entryOf(await ask('list', { ...q, shared: 'internal', format: 'full', ...(cursor ? { cursor } : {}) }), id);
         if (!e) return null;
         found = e.found; cursor = e.cursor;
         if (!found && !cursor) break;
       }
-      if (!found) {
-        if (cursor) return null; // not within five pages
-        const out = channelsOf(await ask('list', { types: 'im', shared: 'slack_connect', format: 'ids_only', limit: LIMIT }));
-        return out?.ids.includes(id) ? { id, name: null, shared: true } : null;
-      }
-      const who = profileOf(await ask('profile', { user_id: found.user, response_format: 'detailed' }), found.user);
-      return who ? { id, name: who.name, shared: false, user: found.user, domain: who.domain, guest: who.guest, bot: who.bot } : null;
+      if (!found && cursor) return null; // not within five pages
+      // one more call: the DM proved absent from a complete slack_connect list, else it is shared (or not told)
+      const [connect, who] = await Promise.all([connectIds(q), found ? ask('profile', { user_id: found.user, response_format: 'detailed' }) : null]);
+      if (!connect) return null;
+      if (connect.includes(id)) return { id, name: null, shared: true };
+      if (!found) return null;
+      const p = profileOf(who, found.user);
+      return p ? { id, name: p.name, shared: false, user: found.user, domain: p.domain, guest: p.guest, bot: p.bot } : null;
     }
     return null; // a group message: who is in it is not read
   } catch { return null; }
 }
 
 const ASCII = /^[\x21-\x7e]+$/;
+/** An address that goes where it says: plain ASCII, and nothing before the @ that routes it on (% or !). */
+const plainAddress = (a) => typeof a === 'string' && ASCII.test(a) && !/[%!]/.test(a.slice(0, a.lastIndexOf('@')));
 /** Who a message reaches. Email: inside only when every To and Cc address is on a confirmed domain, matched whole.
  * The addresses say it all, so the route's `outside` is not asked: the agent knows one company domain, the owner may
  * have confirmed more. Slack: by the page's own reads (readSlack): a channel the person is in, not in Slack Connect, is
@@ -191,7 +194,7 @@ export function audienceOf(route, domains = [], conversation = null) {
     if (!route || typeof route !== 'object') return 'unknown';
     if (route.via === 'gmail' && !route.copyOnly) {
       const all = [...(route.to || []), ...(route.cc || [])];
-      if (!all.length || !all.every((a) => typeof a === 'string' && ASCII.test(a))) return 'unknown';
+      if (!all.length || !all.every(plainAddress)) return 'unknown';
       return all.every((a) => domains.includes(a.slice(a.lastIndexOf('@') + 1).toLowerCase())) ? 'inside' : 'outside';
     }
     if (route.via === 'slack') {
@@ -213,8 +216,10 @@ export function audienceOf(route, domains = [], conversation = null) {
 
 // a control character other than a new line or a tab, and the marks that turn or isolate the order text reads in
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/, BIDI = /[؜‎‏‪-‮⁦-⁩]/;
-// Slack reads these as a mention, a link to a person or channel, or a link whose words hide where it goes
-const SLACK_SPECIAL = [/<[!@#]/, /<[^<>|]*\|[^<>]*>/, /\[[^\]]*\]\([^)]*\)/, /(^|[^\w])@(channel|here|everyone)\b/i];
+// Slack reads these as a mention, a link to a person or channel, or a link whose words hide where it goes: a group
+// mention however it is wrapped (_@here_, x_@channel), a labelled link, a Markdown link (also with a space or a line
+// break between its parts) and a reference link
+const SLACK_SPECIAL = [/<[!@#]/, /<[^<>|]*\|[^<>]*>/, /\[[^\]]*\]\([^)]*\)/, /\][ \t\r\n]+\(/, /^[ \t]*\[[^\]\n]+\]:[ \t]*\S/m, /@(channel|here|everyone)(?![a-z0-9])/i];
 /** Whether these words go as the card shows them: no control or bidi characters in them or the subject, every address
  * plain ASCII, and on Slack no group mention or link with its own label (it would not read there as on the card). */
 export function plainOf(route, text) {
@@ -222,7 +227,7 @@ export function plainOf(route, text) {
     if (typeof text !== 'string' || !text.trim()) return { refused: 'empty' };
     if (CONTROL.test(text) || BIDI.test(text)) return { refused: 'characters' };
     if (route?.via === 'gmail') {
-      if (![...(route.to || []), ...(route.cc || [])].every((a) => typeof a === 'string' && ASCII.test(a))) return { refused: 'address' };
+      if (![...(route.to || []), ...(route.cc || [])].every(plainAddress)) return { refused: 'address' };
       if (CONTROL.test(route.subject ?? '') || BIDI.test(route.subject ?? '') || /[\r\n\t]/.test(route.subject ?? '')) return { refused: 'subject' };
     }
     if (route?.via === 'slack' && text.length > 5000) return { refused: 'long' }; // Slack's limit for one message

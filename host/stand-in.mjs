@@ -40,23 +40,28 @@
 //                                                     how long reading one takes
 //   window.__dbFail = { path?, op? }                  the next db call of that kind (get, set, update, acquire), on a
 //                                                     path holding `path`, fails as unavailable, once
+//   window.__dbDelay = { path, ms }                  each db get and acquire on a path holding `path` is taken when
+//                                                     asked and answered ms later
+//   window.__leaseMax = ms                            the longest lease the store grants (a store whose clock is ahead)
 //   window.__dbFromCache = true | '<part of a path>'  every db read (or each on such a path) is marked fromCache, not
 //                                                     confirmed by the store
 // Sending (only when a check declares a send tool, or the address has ?send). The stand-in sends nothing: what would
 // have reached someone is kept in window.__sent, in order.
-//   window.__sendFault = { code } | { hang } | { late: ms } | { bare } | { landsThenFails }
+//   window.__sendFault = { code } | { hang } | { late: ms } | { delay: ms } | { bare } | { landsThenFails }
 //                                                     the next send fails with that code before it runs; never
 //                                                     answers and never lands; lands and answers ms later; lands and
+//                                                     answers only ms later (waiting on a permission, say); lands and
 //                                                     answers with no id; lands and then fails as tool_error. Once
 //   window.__conversations = { <id>: conversation }  the person's Slack, as slack_list_user_channels and
 //                                                     slack_read_user_profile answer it, in the connector's own text
 //                                                     ({"result": "<text>"}): { id, name, type: 'public' | 'private' |
-//                                                     'im', shared (Slack Connect), topic, purpose, archived, user: { id,
+//                                                     'im', shared (Slack Connect; 'both': in either list), topic, purpose, archived, user: { id,
 //                                                     name, display, email, restricted (a guest), bot, title, status } }
 //                                                     (default: the channel CEXAMPLE01, Sam Ito's DM on example.org, a
 //                                                     guest's DM). Topic, purpose, title and status go in as written
 //   window.__slackPage = n                            the most entries a list page holds (default: the call's limit)
 //   window.__slackAnswer = (tool, input, text) → text  an answer rewritten before it is given (a fake, an odd shape)
+//   window.__dropSending = true                       a write of State Sending is answered, and quietly not kept
 //   window.__noSending = true                         the record's Prepared State has no Sending option: a write of it
 //                                                     is refused
 import { fixtures, hubPages } from './fixtures.mjs';
@@ -132,7 +137,7 @@ function update(input) {
   if (!row) throw fail('tool_error', `Could not find page ${input.page_id}`);
   if (input.command !== 'update_properties') throw fail('tool_error', 'Only update_properties');
   if (window.__noSending && input.properties?.State === 'Sending') throw fail('tool_error', 'Invalid select option: Sending');
-  for (const [k, v] of Object.entries(input.properties || {})) row[k] = stored(v, k);
+  for (const [k, v] of Object.entries(input.properties || {})) if (!(window.__dropSending && k === 'State' && v === 'Sending')) row[k] = stored(v, k);
   return { page_id: id };
 }
 function create(input) {
@@ -280,7 +285,7 @@ const SLACK_TYPE = { public: 'public_channel', private: 'private_channel', im: '
 function listChannels(input = {}) {
   const types = String(input.types || '').split(',').map((t) => t.trim()), prefix = String(input.name_prefix || '').toLowerCase();
   const pool = Object.values(window.__conversations || CONVERSATIONS).filter((c) => types.includes(SLACK_TYPE[c.type])
-    && (input.shared === 'slack_connect' ? !!c.shared : input.shared === 'internal' ? !c.shared : true)
+    && (input.shared === 'slack_connect' ? !!c.shared : input.shared === 'internal' ? !c.shared || c.shared === 'both' : true)
     && (!prefix || (c.type !== 'im' && String(c.name).toLowerCase().startsWith(prefix))) && !(input.exclude_archived && c.archived));
   if (!pool.length) return prefix ? `You are not a member of any channels starting with '${prefix}'.` : 'You are not a member of any channels matching your criteria.';
   const from = Number(input.cursor || 0) || 0, size = Math.min(Number(input.limit) || 100, window.__slackPage || 200), part = pool.slice(from, from + size), more = from + size < pool.length;
@@ -310,6 +315,7 @@ async function sendOne(server, tool, input) {
   const f = window.__sendFault; window.__sendFault = null;
   if (f?.code) throw fail(f.code);
   if (f?.hang) return new Promise(() => {});
+  if (f?.delay) await wait(f.delay);
   const n = ++sentCount, ts = `17000000${String(n).padStart(2, '0')}.000100`;
   (window.__sent ||= []).push({ server, tool, input: structuredClone(input), at: Date.now() });
   if (f?.landsThenFails) throw fail('tool_error', 'Something went wrong');
@@ -319,21 +325,25 @@ async function sendOne(server, tool, input) {
 }
 const docs = (window.__dbDocs = new Map(Object.entries(structuredClone(window.__dbSeed || {}))));
 const leases = new Map(); // document → { holder, until }
+const slowAt = (key) => (window.__dbDelay && key.includes(window.__dbDelay.path) ? window.__dbDelay.ms : 0);
 /** A db call that a check made fail (window.__dbFail), once. */
 const dbFault = (key, op) => { const f = window.__dbFail; if (f && (!f.op || f.op === op) && (!f.path || key.includes(f.path))) { window.__dbFail = null; throw Object.assign(new Error('The store did not answer'), { code: 'unavailable' }); } };
 const db = Object.freeze({
   collection: (path) => ({ doc: (k) => {
     const key = `${path}/${k}`;
     return {
-      get: async () => { await wait(window.__dbGetDelay || 0); dbFault(key, 'get'); const v = docs.get(key); return { id: k, exists: docs.has(key), data: () => structuredClone(v), metadata: { fromCache: typeof window.__dbFromCache === 'string' ? key.includes(window.__dbFromCache) : !!window.__dbFromCache, hasPendingWrites: false } }; },
+      // a slow store (__dbDelay) takes the document as it is when asked, and answers later
+      get: async () => { await wait(window.__dbGetDelay || 0); dbFault(key, 'get'); const has = docs.has(key), v = structuredClone(docs.get(key)), slow = slowAt(key); if (slow) await wait(slow); return { id: k, exists: has, data: () => structuredClone(v), metadata: { fromCache: typeof window.__dbFromCache === 'string' ? key.includes(window.__dbFromCache) : !!window.__dbFromCache, hasPendingWrites: false } }; },
       set: async (v) => { dbFault(key, 'set'); docs.set(key, structuredClone(v)); },
       update: async (v) => { dbFault(key, 'update'); docs.set(key, { ...(docs.get(key) || {}), ...structuredClone(v) }); },
       acquire: async ({ holder, ttlMs = 30e3 } = {}) => {
         await wait(5); dbFault(key, 'acquire');
-        const l = leases.get(key);
-        if (l && l.until > Date.now() && l.holder !== holder) return { acquired: false, expiresAt: new Date(l.until).toISOString() };
-        const until = Date.now() + Math.min(Math.max(ttlMs, 1e3), 600e3); leases.set(key, { holder, until });
-        return { acquired: true, holder, expiresAt: new Date(until).toISOString() };
+        const l = leases.get(key), slow = slowAt(key);
+        let answer;
+        if (l && l.until > Date.now() && l.holder !== holder) answer = { acquired: false, expiresAt: new Date(l.until).toISOString() };
+        else { const until = Date.now() + Math.min(Math.max(ttlMs, 1e3), 600e3, window.__leaseMax || Infinity); leases.set(key, { holder, until }); answer = { acquired: true, holder, expiresAt: new Date(until).toISOString() }; }
+        if (slow) await wait(slow); // granted when asked, answered later
+        return answer;
       },
     };
   } }),

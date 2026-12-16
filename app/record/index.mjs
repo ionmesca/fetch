@@ -39,8 +39,7 @@
 //                        'unread' (nothing called) | 'checking' (nothing called: ask again `after` ms from now) |
 //                        'consent' | 'policy' | 'disconnected' | 'refused' | 'unsure' }
 //   sending()            the owner's choice for sending, as it stands on this device (docs/adr/0020): { mode: 'off' |
-//                        'inside' | 'everyone', domains, elsewhere: the database's choice when it is wider than this
-//                        device's ({ mode, domains }, for Use here) or null, tools: { slack, gmail } (the account each
+//                        'inside' | 'everyone', domains, tools: { slack, gmail } (the account each
 //                        sends with: { server, send, read } | null | undefined while listing), known (read yet) }
 //   setSending({ mode, domains })  the owner's choice from Settings → { ok: true } or { ok: false, why: 'device' (this
 //                        device cannot keep it: off here unless it already was) | 'elsewhere' (off here, the database
@@ -1277,21 +1276,26 @@ async function deliver(route, snap) {
 // nothing it can write turns sending on or calls a destination inside:
 //   - The choice (off, inside, everyone, and the company's domains) is kept on this device (localStorage, `fetch-send:`
 //     and the viewer's id) and in the page's per-viewer database (`data/users/<id>/send`), never in Notion, and the
-//     narrower of the two counts. A missing, unread, unconfirmed (fromCache) or odd value is off. The database wider than
-//     this device turns nothing on here: it is shown as `elsewhere` (Use here). Both are read again before each send.
+//     narrower of the two counts. A missing, unread, unconfirmed (fromCache) or odd value is off, and a device with no
+//     choice of its own is off: nothing the database holds turns it on, or is offered here. Both are read again as the
+//     last step before the call, and this device's once more just before it.
 //   - Who a message reaches is the page's own check (audience.mjs): an email's addresses against the confirmed domains,
 //     a Slack conversation by the person's own conversation lists and, for a DM, the colleague's profile, read live
 //     (audience.mjs, readSlack). Anything unknown keeps Save draft.
-//   - One call, once: after the hold, everything the card showed is read again; any difference stops it. A short lease
-//     on the draft's attempt document (`sent-<draft id>`) covers two tabs; the attempt is noted `open` there before the
-//     draft is marked Sending in Notion, and a draft with an attempt open or sent is never sent again, whatever Notion
-//     says of it. The call is made once, never repeated, and waited for however long it takes (outside the save queue,
-//     so the page's saves go on meanwhile).
+//   - One call, once: after the hold, everything the card showed is read again; any difference stops it. A lease on
+//     the draft's attempt document (`sent-<draft id>`), held and renewed from before the attempt is read until the call
+//     has ended, covers two tabs, and keeps another page from answering Did it send? while this one's call still waits
+//     (on Claude's permission prompt, say). The attempt is noted `open` there before the draft is marked Sending in
+//     Notion, and a draft with an attempt open or sent is never sent again, whatever Notion says of it. The call is
+//     made once, never repeated, and waited for however long it takes (outside the save queue, so the page's saves go
+//     on meanwhile).
 //   - Its answer: an id or a link is sent (attempt `sent`); an error whose code proves the call never ran puts the
 //     draft back (attempt `none`, Notion Ready); anything else is unclear: the draft stays Sending on every device, and
 //     the owner is asked, once the call can no longer land, whether it went.
 const SEND_KEY = 'fetch-send:', SEND_DOC = 'send';
-const LEASE = 60e3, CONVO = 3 * 60e3, AGAIN_READ = 30e3;
+// LEASE: how long the lease is asked for, RENEW how often it is renewed, LEFT the least it must have left before the
+// attempt is written (a slow database can eat into it)
+const LEASE = 3 * 60e3, RENEW = 30e3, LEFT = 30e3, CONVO = 3 * 60e3, AGAIN_READ = 30e3;
 // An unclear send is asked about once its call can no longer land: when it ended here, else this long after it began
 // (the runtime gives up on a call after about 130 s: LAND).
 const ASK_AFTER = 4 * 60e3;
@@ -1302,11 +1306,13 @@ const causeOf = (code) => (['approval_required', 'consent_required', 'not_grante
 const TAB = crypto.randomUUID(); // this page in this tab: the lease's holder
 const RANKS = ['off', 'inside', 'everyone'];
 let sendUser = null, sendCol = null; // the viewer, and their private collection in the page's database (loadPrivate)
-let choice = { mode: 'off', domains: [], elsewhere: null, known: false }, choiceAt = 0, choosing = null;
+let choice = { mode: 'off', domains: [], known: false }, choiceAt = 0, choosing = null;
+/** The page asked to draw again. A page that fails to draw never changes what a send says (sent, unclear). */
+const redraw = () => { try { app?.redraw?.(); } catch (e) { console.warn('Today: the page could not draw', e?.message); } };
 const sameChoice = (a, b) => a.mode === b.mode && a.domains.join() === b.domains.join();
-/** This device's choice: off when it keeps none, or cannot be read. */
+/** This device's choice: off when it keeps none, or cannot be read. `mine`: whether this device keeps one at all. */
 function localChoice() {
-  try { const v = localStorage.getItem(SEND_KEY + sendUser); return policyOf(v == null ? null : JSON.parse(v)); } catch { return policyOf(null); }
+  try { const v = localStorage.getItem(SEND_KEY + sendUser); return { ...policyOf(v == null ? null : JSON.parse(v)), mine: v != null }; } catch { return { ...policyOf(null), mine: false }; }
 }
 /** The database's choice: off when it holds none, or the store did not confirm it. */
 async function dbChoice() {
@@ -1318,36 +1324,45 @@ async function dbChoice() {
 /** The choice as it stands now: the narrower of this device's and the database's. */
 async function readChoice() {
   await privateRead;
-  if (!sendCol) return { ...policyOf(null), elsewhere: null };
-  const here = localChoice(), there = await dbChoice();
-  const wider = there.mode !== 'off' && (RANKS.indexOf(there.mode) > RANKS.indexOf(here.mode) || there.domains.some((d) => !here.domains.includes(d)));
-  return { ...narrower(here, there), elsewhere: wider ? there : null };
+  if (!sendCol) return policyOf(null);
+  return narrower(localChoice(), await dbChoice());
 }
 function refreshChoice() {
   return (choosing ??= readChoice().then((c) => {
     const was = JSON.stringify(choice);
     choice = { ...c, known: true }; choiceAt = Date.now();
-    if (JSON.stringify(choice) !== was) app?.redraw?.();
+    if (JSON.stringify(choice) !== was) redraw();
   }).finally(() => { choosing = null; }));
 }
 function sending() {
   if (Date.now() - choiceAt > AGAIN_READ) refreshChoice();
-  return { mode: choice.mode, domains: [...choice.domains], elsewhere: choice.elsewhere, tools: { slack: sendable('slack') ?? null, gmail: sendable('gmail') ?? null }, known: choice.known };
+  return { mode: choice.mode, domains: [...choice.domains], tools: { slack: sendable('slack') ?? null, gmail: sendable('gmail') ?? null }, known: choice.known };
 }
 /** The owner's choice from Settings. Narrower (or off): this device first, so it holds here at once, then the database,
- * so the other devices stop too. Wider: the database first and read back, then this device. */
+ * so the other devices stop too. Wider: the database first and read back, then this device. A device with no choice of
+ * its own, turned on while the database holds one that is not off, writes the database the wider mode and every
+ * domain of both (never this device), so the owner's other devices are not narrowed by it. */
 async function setSending(want) {
   await privateRead;
   if (!sendCol) return { ok: false, why: 'unavailable' };
   const next = policyOf(want), here = localChoice();
   const keepHere = () => { try { localStorage.setItem(SEND_KEY + sendUser, JSON.stringify(next)); return sameChoice(localChoice(), next); } catch { return false; } };
-  const keepThere = async () => {
+  const keepThere = async (v = next) => {
     try {
-      await bounded(sendCol.doc(SEND_DOC).set({ ...next, at: new Date().toISOString() }), LIMIT.write);
+      await bounded(sendCol.doc(SEND_DOC).set({ ...v, at: new Date().toISOString() }), LIMIT.write);
       const snap = await bounded(sendCol.doc(SEND_DOC).get(), LIMIT.read);
-      return !!snap?.exists && snap.metadata?.fromCache === false && sameChoice(policyOf(snap.data?.()), next);
+      return !!snap?.exists && snap.metadata?.fromCache === false && sameChoice(policyOf(snap.data?.()), v);
     } catch { return false; }
   };
+  if (!here.mine && next.mode !== 'off') {
+    const there = await dbChoice();
+    if (there.mode !== 'off') {
+      const both = { mode: RANKS[Math.max(RANKS.indexOf(there.mode), RANKS.indexOf(next.mode))], domains: [...new Set([...there.domains, ...next.domains])] };
+      const r = !(await keepThere(both)) ? { ok: false, why: 'failed' } : keepHere() ? { ok: true } : { ok: false, why: 'device' };
+      await refreshChoice();
+      return r;
+    }
+  }
   let r;
   if (next.mode === 'off' || sameChoice(narrower(next, here), next)) {
     const a = keepHere() || (next.mode === 'off' && localChoice().mode === 'off'), b = await keepThere();
@@ -1363,8 +1378,8 @@ function sendable(via) {
   if (hasOwn(sendAccounts, via)) return sendAccounts[via];
   sendAccounts[via] = undefined;
   lookUp(via, true).then(({ got, again }) => {
-    sendAccounts[via] = got; app?.redraw?.();
-    if (again) setTimeout(() => { if (sendAccounts[via] === got) { delete sendAccounts[via]; app?.redraw?.(); } }, AGAIN_READ);
+    sendAccounts[via] = got; redraw();
+    if (again) setTimeout(() => { if (sendAccounts[via] === got) { delete sendAccounts[via]; redraw(); } }, AGAIN_READ);
   });
   return undefined;
 }
@@ -1386,7 +1401,7 @@ function conversation(acct, route) {
   let c = conversations.get(key);
   if (!c || (!c.reading && Date.now() - c.at > CONVO)) {
     c = { ...c, reading: true }; conversations.set(key, c);
-    readConversation(acct, route).then((value) => { conversations.set(key, { value, at: Date.now(), done: true }); app?.redraw?.(); });
+    readConversation(acct, route).then((value) => { conversations.set(key, { value, at: Date.now(), done: true }); redraw(); });
   }
   return c.done ? c.value : undefined;
 }
@@ -1413,13 +1428,33 @@ function attemptOf(id) {
   const a = attempts.get(id);
   if ((!a || Date.now() - a.at > AGAIN_READ) && !attemptReads.has(id)) {
     attemptReads.add(id);
-    readAttempt(id).catch(() => {}).finally(() => setTimeout(() => { attemptReads.delete(id); app?.redraw?.(); }, a ? 0 : 1000));
+    readAttempt(id).catch(() => {}).finally(() => setTimeout(() => { attemptReads.delete(id); redraw(); }, a ? 0 : 1000));
   }
   return a?.v;
 }
 /** The words and route an attempt was for, as one short mark (the words themselves are not kept). */
+/** The lease on a draft's attempt, taken now and renewed every RENEW until stop(): { until } (when it runs out as last
+ * granted: the store's expiresAt, else this page's clock from before it asked), { busy } when another page holds it,
+ * or null when the store did not answer. */
+async function takeLease(id) {
+  const asked = Date.now();
+  let got; try { got = await bounded(attemptDoc(id).acquire({ holder: TAB, ttlMs: LEASE }), LIMIT.read); } catch { return null; }
+  if (!got?.acquired) return { busy: true };
+  const l = { until: Date.parse(got.expiresAt || '') || asked + LEASE, live: true, timer: 0 };
+  const renew = () => { l.timer = setTimeout(async () => {
+    if (!l.live) return;
+    const at = Date.now();
+    try { const r = await attemptDoc(id).acquire({ holder: TAB, ttlMs: LEASE }); if (r?.acquired) l.until = Date.parse(r.expiresAt || '') || at + LEASE; } catch { /* tried again next time */ }
+    if (l.live) renew();
+  }, RENEW); };
+  renew();
+  l.stop = () => { l.live = false; clearTimeout(l.timer); };
+  return l;
+}
 const hashOf = (text, route) => { let h = 0x811c9dc5; for (const c of `${text}\u0000${JSON.stringify(route)}`) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0; return h.toString(16); };
 
+// why a card that could send cannot (audience, `why`): plainOf's refusals as the page names them
+const WORDS = { long: 'long', slack: 'slack' };
 function audience(item) {
   const s = item?.start, route = s?.kind === 'message' ? s.route : null, wait = { can: 'wait', audience: 'unknown' }, no = { can: 'no', audience: 'unknown' };
   if (!route || s.sending || !hasOwn(VIA, route.via) || route.copyOnly) return no;
@@ -1427,19 +1462,26 @@ function audience(item) {
   if (!sendCol || localChoice().mode === 'off') return no;
   const account = sendable(route.via);
   if (account === undefined) return wait;
-  // Slack: the list of the person's conversations, and for a DM the profile read; a group message is never sent
-  if (!account || (route.via === 'slack' && (!account.list || (route.kind === 'dm' && !account.profile) || route.kind === 'group'))) return no;
+  if (!account) return no;
   const c = sending();
   if (!c.known) return wait;
-  if (c.mode === 'off' || !plainOf(route, s.text).ok) return no;
+  if (c.mode === 'off') return no;
+  // from here sending is on and a tool is declared: a card that cannot send says why
+  const not = (why, more = {}) => ({ can: 'no', audience: 'unknown', why, ...more });
+  // a Reply or an Email to a to-do already waiting may be a second draft of one that went; a Nudge is what it gets
+  if (item.state === 'waiting' && !s.nudge) return not('waiting');
+  // Slack: the list of the person's conversations, and for a DM the profile read; a group message is never sent
+  if (route.via === 'slack' && (!account.list || (route.kind === 'dm' && !account.profile) || route.kind === 'group')) return not('unknown');
+  const plain = plainOf(route, s.text);
+  if (!plain.ok) return not(WORDS[plain.refused] || 'characters');
   const at = attemptOf(pageId(s.prep));
   if (at === undefined) return wait;
-  if (at?.state === 'open' || at?.state === 'sent') return no; // never sent again
+  if (at?.state === 'open' || at?.state === 'sent') return not('attempt'); // never sent again
   const conv = route.via === 'slack' ? conversation(account, route) : null;
   if (conv === undefined) return wait;
   const who = audienceOf(route, c.domains, conv);
   const can = who === 'inside' ? 'send' : who === 'outside' && c.mode === 'everyone' ? 'review' : 'no';
-  return { can, audience: who, account, ...(route.via === 'slack' ? { name: conv?.name ?? null } : { addresses: [...route.to, ...route.cc] }) };
+  return { can, audience: who, account, ...(route.via === 'slack' ? { name: conv?.name ?? null } : { addresses: [...route.to, ...route.cc] }), ...(can === 'no' ? { why: who === 'outside' ? 'outside' : 'unknown' } : {}) };
 }
 function freezeSend(item, text) {
   const a = audience(item), s = item?.start;
@@ -1471,11 +1513,14 @@ const inFlight = new Set(), ended = new Map(); // drafts whose call this tab mad
 async function dispatch(snap, current = () => true) {
   const id = pageId(snap?.prep), todo = pageId(snap?.todo), route = snap?.route, via = route?.via;
   if (!mcp || !id || !todo || !hasOwn(VIA, via) || typeof snap?.text !== 'string' || !snap.account || !snap.seen) return { ok: false, why: 'changed' };
-  let after = 0, acct = null;
+  // the choice allows this audience: inside with any choice on, outside only with everyone, on the same domains
+  const allows = (c, conv) => (snap.audience === 'inside' ? c.mode !== 'off' : snap.audience === 'outside' && c.mode === 'everyone') && audienceOf(route, c.domains, conv) === snap.audience;
+  let after = 0, acct = null, conv = null, lease = null;
   const why = await enqueue(async () => {
-    // 1. the choice, read again on this device and in the database, still allows this audience
-    const c = await readChoice(); choice = { ...c, known: true }; choiceAt = Date.now();
-    if (!(snap.audience === 'inside' ? c.mode !== 'off' : snap.audience === 'outside' && c.mode === 'everyone')) return 'off';
+    // 1. the choice, read again on this device and in the database (read once more at the end)
+    const first = await readChoice();
+    if (snap.audience === 'inside' ? first.mode === 'off' : !(snap.audience === 'outside' && first.mode === 'everyone')) return 'off';
+    if (via === 'gmail' && !allows(first, null)) return 'off';
     if (!sendCol || !plainOf(route, snap.text).ok || held.has(todo)) return 'changed';
     // 2. the draft, read now: Ready, unexpired, the words and route the card showed, still this to-do's
     let r; try { r = await readRow(id); } catch { return 'unread'; }
@@ -1488,9 +1533,10 @@ async function dispatch(snap, current = () => true) {
     if (!now || JSON.stringify(now) !== JSON.stringify(route) || https(r['Target URL']) !== snap.target) return 'changed';
     const owners = list(r['To-do']).map(pageId);
     if (owners.length !== 1 || owners[0] !== todo) return 'changed';
-    // 3. the to-do, read now: there, open, as the card showed it
+    // 3. the to-do, read now: there, open, as the card showed it, and not waiting on a message that may have gone
     let t; try { t = await readRow(todo); } catch { return 'unread'; }
     if (!t || closedOf(t.Status)) { learn('todos', todo, t); return 'changed'; }
+    if (t.Status === STATUS.waiting && !/^nudge$/i.test(String(r.Kind ?? ''))) { learn('todos', todo, t); return 'changed'; }
     const waits = t.Status === STATUS.waiting ? String(t['Waiting on'] ?? '').trim() || null : null;
     if ((t.Status || STATUS.todo) !== snap.seen.status || waits !== snap.seen.waitingOn) { learn('todos', todo, t); return 'changed'; }
     const title = await wordsIn(todo, t, 'Title', ctx().ds.todos);
@@ -1499,21 +1545,23 @@ async function dispatch(snap, current = () => true) {
     if ((title.text.trim() || 'Untitled') !== snap.seen.title) return 'changed';
     // 4. the declaration, listed again, still gives this account
     const found = await lookUp(via, true);
-    if (!found.got || found.got.server !== snap.account.server || found.got.send !== snap.account.send) { sendAccounts[via] = found.got; app?.redraw?.(); return 'changed'; }
+    if (!found.got || found.got.server !== snap.account.server || found.got.send !== snap.account.send) { sendAccounts[via] = found.got; redraw(); return 'changed'; }
     acct = found.got;
     // 5. who it reaches, again: Slack's lists (and a DM's profile) read live, the same name and the same audience
-    let conv = null;
     if (via === 'slack') {
       conv = await readConversation(acct, route);
       conversations.set(convKey(route), { value: conv, at: Date.now(), done: true });
       if (!conv || conv.name !== snap.name) return 'changed';
     }
-    if (audienceOf(route, c.domains, conv) !== snap.audience) return 'changed';
-    // 6. the lease, then the attempt: one open or sent for this draft, whatever its words, is never sent again
-    let lease; try { lease = await bounded(attemptDoc(id).acquire({ holder: TAB, ttlMs: LEASE }), LIMIT.read); } catch { return 'unread'; }
-    if (!lease?.acquired) return 'busy';
+    if (audienceOf(route, first.domains, conv) !== snap.audience) return 'changed';
+    // 6. the lease, held until the call has ended, then the attempt: one open or sent for this draft, whatever its
+    // words, is never sent again; and the lease must still have time enough for what follows
+    lease = await takeLease(id);
+    if (!lease) return 'unread';
+    if (lease.busy) return 'busy';
     let had; try { had = await readAttempt(id); } catch { return 'unread'; }
     if (had?.state === 'open' || had?.state === 'sent') return 'already';
+    if (lease.until - Date.now() < LEFT) return 'busy';
     try { await writeAttempt(id, { state: 'open', hash: hashOf(snap.text, route), via, at: Date.now() }); } catch { return 'unread'; } // may have landed: open, never sent
     // 7. Notion: the draft marked Sending, read back with the very words, route and to-do of step 2
     try { await call('notion-update-page', PREPARED(id, { State: 'Sending', 'date:Used at:start': new Date().toISOString(), 'date:Used at:is_datetime': 1 }), { write: true }); }
@@ -1521,24 +1569,29 @@ async function dispatch(snap, current = () => true) {
     let back; try { back = await readRow(id); } catch { back = undefined; }
     if (!back || !/^sending$/i.test(back.State || '') || ['Text', 'Send to', 'Target URL', 'Kind', 'To-do'].some((k) => JSON.stringify(back[k] ?? null) !== JSON.stringify(r[k] ?? null))) return (await putBack(id)) ? 'changed' : 'stuck';
     learn('prepared', id, back);
+    // 8. the choice, read again in both places as the last step: turned off or narrowed meanwhile, nothing goes
+    if (!allows(await readChoice(), conv)) return (await putBack(id)) ? 'off' : 'stuck';
     return 'go';
   });
-  if (why === 'checking') return { ok: false, why, after };
-  if (why !== 'go') return { ok: false, why: why || 'unread' };
+  if (why === 'checking') { lease?.stop?.(); return { ok: false, why, after }; }
+  if (why !== 'go') { lease?.stop?.(); return { ok: false, why: why || 'unread' }; }
   const check = placeOf(route, snap.target);
-  // 8. the hold is still the owner's, then the one call: no cache, no signal, waited for however long it takes
-  if (!current()) return (await enqueue(() => putBack(id))) ? { ok: false, why: 'changed' } : { ok: false, why: 'stuck', check };
+  const back = async (said) => { const ok = await enqueue(() => putBack(id)); lease.stop(); return ok ? { ok: false, why: said } : { ok: false, why: 'stuck', check }; };
+  // 9. the hold is still the owner's, and this device's choice, read now, still allows it; then the one call: no
+  // cache, no signal, waited for however long it takes
+  if (!current()) return back('changed');
+  if (!allows(localChoice(), conv)) return back('off');
   const { input } = sendCall(route, { text: snap.text });
-  inFlight.add(id); app?.redraw?.();
+  inFlight.add(id);
   let res, err = null;
-  try { res = await mcp.callTool(acct.server, acct.send, input); } catch (e) { err = e || {}; }
+  try { res = mcp.callTool(acct.server, acct.send, input); redraw(); res = await res; } catch (e) { err = e || {}; }
   inFlight.delete(id);
-  if (err && NEVER_RAN.has(err.code)) return (await enqueue(() => putBack(id))) ? { ok: false, why: 'refused', cause: causeOf(err.code) } : { ok: false, why: 'stuck', check };
+  if (err && NEVER_RAN.has(err.code)) { const r = await back('refused'); return r.why === 'refused' ? { ...r, cause: causeOf(err.code) } : r; }
   const got = err || res?.isError ? null : sentOf(res, route);
-  if (!got) { ended.set(id, { state: 'unsure' }); app?.redraw?.(); console.warn('Today: a send did not say whether it went', err?.code); return { ok: false, why: 'unsure', check }; }
+  if (!got) { lease.stop(); ended.set(id, { state: 'unsure' }); redraw(); console.warn('Today: a send did not say whether it went', err?.code); return { ok: false, why: 'unsure', check }; }
   ended.set(id, { state: 'sent', url: got.url });
   try { await writeAttempt(id, { state: 'sent', url: got.url, via, at: attempts.get(id)?.v?.at ?? Date.now() }); } catch { /* open there: never sent again, and this tab knows it went */ }
-  app?.redraw?.();
+  lease.stop(); redraw();
   return { ok: true, url: got.url };
 }
 /** When a call begun from another page can no longer land: four minutes after it began (the attempt's time, else the
@@ -1555,21 +1608,29 @@ function sendState(item) {
   if (at === undefined) return { state: 'going', url: null, check };
   const left = askFrom(at, s.used) - Date.now();
   if (left <= 0) return { state: 'ask', url: null, check };
-  if (!askTimers.has(id)) askTimers.set(id, setTimeout(() => { askTimers.delete(id); app?.redraw?.(); }, left + 1000));
+  if (!askTimers.has(id)) askTimers.set(id, setTimeout(() => { askTimers.delete(id); redraw(); }, left + 1000));
   return { state: 'going', url: null, check };
 }
 function answerSend(prep, answer) {
   const id = pageId(prep);
-  if (!sendCol || !id || !['sent', 'not'].includes(answer)) return Promise.resolve({ ok: false, why: 'changed' });
+  if (!id || !['sent', 'not'].includes(answer)) return Promise.resolve({ ok: false, why: 'changed' });
+  // a page with no database of its own cannot tell whether a call is still waiting: it is answered where it was sent
+  if (!sendCol) return Promise.resolve({ ok: false, why: 'device' });
   return enqueue(async () => {
-    let r, at; try { r = await readRow(id); at = await readAttempt(id); } catch { return { ok: false, why: 'unread' }; }
-    if (!r || !/^sending$/i.test(r.State || '')) { learn('prepared', id, r); return { ok: false, why: 'changed' }; }
-    // asked only once the call can no longer land, and never of one known to have gone
-    if (inFlight.has(id) || at?.state === 'sent' || (!ended.has(id) && Date.now() < askFrom(at, r['date:Used at:start']))) return { ok: false, why: 'changed' };
-    if (answer === 'not') return (await putBack(id)) ? { ok: true } : { ok: false, why: 'stuck' };
-    try { await writeAttempt(id, { state: 'sent', url: null, via: at?.via ?? null, at: at?.at ?? Date.now(), answered: true }); } catch { return { ok: false, why: 'unread' }; }
-    ended.set(id, { state: 'sent', url: null });
-    return { ok: true };
+    // the lease first: a page whose call still waits renews it, and nothing is changed under that call
+    const lease = await takeLease(id);
+    if (!lease) return { ok: false, why: 'unread' };
+    if (lease.busy) return { ok: false, why: 'busy' };
+    try {
+      let r, at; try { r = await readRow(id); at = await readAttempt(id); } catch { return { ok: false, why: 'unread' }; }
+      if (!r || !/^sending$/i.test(r.State || '')) { learn('prepared', id, r); return { ok: false, why: 'changed' }; }
+      // asked only once the call can no longer land, and never of one known to have gone
+      if (inFlight.has(id) || at?.state === 'sent' || (!ended.has(id) && Date.now() < askFrom(at, r['date:Used at:start']))) return { ok: false, why: 'changed' };
+      if (answer === 'not') return (await putBack(id)) ? { ok: true } : { ok: false, why: 'stuck' };
+      try { await writeAttempt(id, { state: 'sent', url: null, via: at?.via ?? null, at: at?.at ?? Date.now(), answered: true }); } catch { return { ok: false, why: 'unread' }; }
+      ended.set(id, { state: 'sent', url: null });
+      return { ok: true };
+    } finally { lease.stop(); }
   });
 }
 /* ---------- blocking time ---------- */

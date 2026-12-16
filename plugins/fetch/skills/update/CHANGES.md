@@ -32,6 +32,7 @@ Add the option `Sending` (`yellow`) to the `State` select on the Prepared databa
 ### 12-2 · page · Send from the page, off until you turn it on: once you allow sending and choose Inside only or Everyone in Settings under Drafts, the page can send a prepared message in Slack and Gmail on your press (Slack group messages keep Save draft)
 **Needs:** 12-1
 **Files:** `app.css`, `app.js`, `kit-assets.js`
+Before going back to an older page version, answer every "Did it send?" first, because an older page does not show those drafts.
 
 ## Version 11 (draft, alpha)
 

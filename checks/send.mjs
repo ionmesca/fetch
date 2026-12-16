@@ -377,9 +377,7 @@ check('send: settings, without a send tool and with one', async () => {
   say('Off when the database cannot be written: off here at once, and it says the other devices were not told', (await q.evaluate((me) => JSON.parse(localStorage.getItem(`fetch-send:${me}`)).mode, ME)) === 'off' && /other devices/.test(await p2.toasts()), await p2.toasts());
   const p3 = await open({ mode: 'off', there: { mode: 'everyone', domains: ['example.org'] } }), r = p3.page;
   await r.keyboard.press(','); await p3.w(1500);
-  say('chosen on another device: shown with Use here, off here meanwhile', /On another device: Everyone · example\.org/.test(await r.locator('#settings [data-sending]').innerText()) && (await r.locator('#settings [data-send-mode]').getAttribute('value')) === 'off');
-  await r.locator('#settings [data-send-here]').click(); await p3.w(800);
-  say('… Use here: Everyone here too', (await r.evaluate((me) => JSON.parse(localStorage.getItem(`fetch-send:${me}`)).mode, ME)) === 'everyone' && /Saved/.test(await p3.toasts()));
+  say('chosen on another device: off here, and nothing here shows or offers it', !/another device|Use here|Everyone ·/.test(await r.locator('#settings [data-sending]').innerText()) && (await r.locator('#settings [data-send-mode]').getAttribute('value')) === 'off' && (await r.locator('#settings [data-send-here]').count()) === 0);
   await p.close(); await p2.close(); await p3.close();
 });
 

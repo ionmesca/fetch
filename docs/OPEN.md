@@ -22,7 +22,7 @@ Fetch is public on GitHub under [Apache 2.0](../LICENSE). See [third-party notic
 
 - **#44. Sending on a real account.** Proved on the stand-in only. Before release, on a throwaway page and record: that Gmail's `send_message` reaches only the To and Cc given, threads a reply by `replyThreadId` and adds no quoted mail; that a fresh database read answers `fromCache: false`; what Claude asks on the first send and whether a late **Allow** can still send.
 - **#45. Sending in Slack.** The page reads whether a channel is shared from `slack_list_user_channels` and who a direct message reaches from `slack_read_user_profile`, both plain text in a form seen on one workspace on 16 December 2026 and not documented. Unseen: a channel really shared with another organisation, one whose share is still pending, a guest, a group message (it keeps **Save draft**) and an Enterprise Grid with several workspaces.
-- **#46. A run beside an unclear send.** The scheduled task reads `Ready`, `Used` and `Dismissed` drafts, not `Sending`. A run could prepare a second draft for a to-do whose send is still unclear. The page shows the `Sending` one first and never sends it again, but the twin shows once that is answered. The task should treat `Sending` like `Used`.
+- **#46. A run beside an unclear send.** The scheduled task reads `Ready`, `Used` and `Dismissed` drafts, not `Sending`. A run could prepare a second draft for a to-do whose send is still unclear. The page shows the `Sending` one first and never sends it again, and keeps **Save draft** for a Reply or Email once the to-do is Waiting, so the twin cannot go in one press. The task should still treat `Sending` like `Used` (Step 1 point 3 and Step 6 point 2 of the template).
 
 ## Unmeasured
 

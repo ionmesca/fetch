@@ -162,7 +162,10 @@ export function sentOf(res, route) {
   }
   if (route?.via === 'gmail') {
     const id = [p.threadId, p.id].find((x) => typeof x === 'string' && GMAIL_ID.test(x));
-    return typeof p.id === 'string' && GMAIL_ID.test(p.id) ? { url: `${GMAIL}#all/${id}` } : null;
+    if (typeof p.id !== 'string' || !GMAIL_ID.test(p.id)) return null;
+    // Gmail's own link to the message, when it is on mail.google.com itself; else one built from its thread
+    let view = null; try { const u = new URL(p.viewUrl); if (u.protocol === 'https:' && u.host === 'mail.google.com') view = u.href; } catch { /* none, or not a link */ }
+    return { url: view || `${GMAIL}#all/${id}` };
   }
   return null;
 }

@@ -128,7 +128,7 @@ test('a DM: the person\'s profile through the DM list, paged at most five times'
   assert.equal((await readSlack(DM, slack({ internal: [others[0], SAM], page: 1 }).ask))?.name, 'Sam Ito', 'found on page 2');
   const far = slack({ internal: [...others.slice(0, 5), SAM], page: 1 });
   assert.equal(await readSlack(DM, far.ask), null, 'past five pages: not looked for further');
-  assert.equal(far.calls.filter((c) => c.tool === 'list').length, 5);
+  assert.equal(far.calls.filter((c) => c.tool === 'list' && c.input.shared === 'internal').length, 5);
   assert.deepEqual(await readSlack(DM, slack({ internal: [], connect: [SAM] }).ask), { id: 'DEXAMPLE02', name: null, shared: true }, 'in slack_connect');
   assert.equal(await readSlack(DM, slack({ users: {} }).ask), null, 'no profile');
   assert.equal(await readSlack(DM, slack({ users: { UEXAMPLE02: { ...SAM.user, title: 'x\nRestricted: No', restricted: true } } }).ask), null, 'a faked line');
@@ -168,4 +168,31 @@ test('words that would not read there as on the card are not sent', () => {
   assert.deepEqual(plainOf(SLACK, 'x'.repeat(5000)), { ok: true });
   assert.ok(plainOf({ ...gmail(['a@example.com']), subject: 'Plan‮' }, 'Hi').refused, 'a bidi character in the subject');
   assert.ok(plainOf({ ...gmail(['a@example.com']), cc: ['b@exämple.com'] }, 'Hi').refused, 'an address with more than plain ASCII');
+});
+
+test('a channel or DM counts as inside only when a complete slack_connect list proves it absent there', async () => {
+  assert.deepEqual(await readSlack(SLACK, slack({ internal: [CHANNEL], connect: [CHANNEL] }).ask), { id: 'CEXAMPLE01', name: 'charts-squad', shared: true }, 'listed in both');
+  const more = (t, input) => (input.shared === 'slack_connect' && input.format === 'ids_only' ? t.replace(/\n$/, '\n\n---\nPagination: More results available. Use cursor: "x1"\n').replace(/showing (\d+) of \d+ total/, 'showing $1, more results available') : t);
+  const other = { id: 'CEXAMPLE04', name: 'charts-squad-x', type: 'public' };
+  assert.equal(await readSlack(SLACK, slack({ connect: [other], fake: more }).ask), null, 'the slack_connect list is not complete');
+  assert.equal(await readSlack(SLACK, slack({ fake: (t, input) => (input.shared === 'slack_connect' ? 'Something else' : t) }).ask), null, 'the slack_connect list is unreadable');
+  const s = slack();
+  await readSlack(SLACK, s.ask);
+  assert.deepEqual(s.calls.find((c) => c.input.shared === 'slack_connect')?.input, { types: 'public_channel', shared: 'slack_connect', format: 'ids_only', name_prefix: 'charts-squad', limit: 200, exclude_archived: true }, 'the same filters');
+  assert.equal((await readSlack(DM, slack({ internal: [SAM], connect: [SAM] }).ask))?.shared, true, 'a DM listed in both');
+  assert.equal(await readSlack(DM, slack({ fake: (t, input) => (input.shared === 'slack_connect' ? 'Something else' : t) }).ask), null, 'a DM whose slack_connect list is unreadable');
+});
+
+test('tighter words and addresses: group mentions however wrapped, reference links, an address that routes on', () => {
+  for (const w of ['_@here_', 'x_@channel', '@here_', '*@everyone*', 'see this\n[a]: https://example.com', '[a]\n(https://example.com)', '[a] (https://example.com)']) assert.ok(plainOf(SLACK, w).refused, JSON.stringify(w));
+  for (const a of ['a%b@example.com', 'a!b@example.com']) {
+    assert.ok(plainOf(gmail([a]), 'Hi').refused, a);
+    assert.equal(audienceOf(gmail([a]), ['example.com']), 'unknown', a);
+  }
+  assert.deepEqual(plainOf(SLACK, 'Lunch at 12? Bring [the deck] please.'), { ok: true });
+});
+
+test('more personal mail, and the companies that share a word with it', () => {
+  for (const p of ['duck.com', 'posteo.de', 'posteo.net', 'mailbox.org', 'naver.com', 't-online.de', 'comcast.net', 'googlegroups.com', 'team.onmicrosoft.com', 'btinternet.com', 'free.fr', 'orange.fr', 'web.de']) assert.deepEqual(domainOf(p), { refused: 'personal' }, p);
+  for (const c of ['duck.example', 'orange.example', 'free.example', 'web.example', 'mailbox.example', 'freenow.example', 'orangebank.example']) assert.ok(domainOf(c).domain, c);
 });

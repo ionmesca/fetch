@@ -21,9 +21,9 @@ in Notion. The page writes them only when the owner changes them in its Settings
 the Settings page. A missing, unread or odd value is Off, and both are read again right before each send.
 
 The scheduled agent holds connectors for Notion and its sources, which reach neither place. A Claude session with the
-artifact tools could write the database, perhaps talked into it by text it read. That alone turns nothing on: a device
-that has not confirmed the choice shows it with **Use here** and stays off until the owner presses that. Set-up must
-not give the scheduled task the artifact tools, since they can also replace the page's code.
+artifact tools could write the database, perhaps talked into it by text it read. That alone turns nothing on, and the
+page never offers what it finds there: a device stays off until the owner chooses there and types the domains. Set-up
+must not give the scheduled task the artifact tools, since they can also replace the page's code.
 
 Turning it on takes two acts in two places. The page's declaration holds no send tool until the owner asks for it
 through set-up or `/fetch:update`, and Claude asks the owner before the page first uses the connector. Then the owner
@@ -37,8 +37,9 @@ The page, from what it can check itself. `outside` in `Send to` never makes a me
   another domain). The addresses decide alone, since the agent knows one company domain and the owner may confirm more.
   Personal mail domains cannot be confirmed. An address with anything but plain ASCII is not sent.
 - **A Slack channel.** Inside only when a list the page reads live, of the owner's channels not shared outside Slack's
-  own organisation, holds that channel's ID. The page asks for IDs alone, because a name list also carries topics that
-  anyone in a channel can write. A channel in the list of shared ones is outside.
+  own organisation, holds that channel's ID, and the list of shared ones does not. The page asks for IDs alone, because a name list also carries topics that
+  anyone in a channel can write. A channel in the list of shared
+  ones is outside.
 - **A Slack direct message.** Inside only when it is not shared outside, the other person is a full member and not a
   guest, and their email is on a confirmed domain. A field found twice in their profile counts as unknown, since people
   write parts of it themselves.
@@ -59,10 +60,11 @@ sends.
 
 ## One call
 
-After the hold the page reads the choice, the draft, the to-do, the declaration and (Slack) the conversation again.
-Any difference stops it. It takes a short lease on that draft in its own database, notes the attempt there, marks the
+After the hold the page reads the draft, the to-do, the declaration and (Slack) the conversation again, and the choice
+last of all. Any difference stops it. It takes a short lease on that draft in its own database, notes the attempt there, marks the
 draft `Sending` in Notion and reads that back unchanged. Then it calls the send tool once and never repeats it.
-A draft with an attempt that is open or sent is never sent again, whatever Notion says of it.
+A draft with an attempt that is open or sent is never sent again, whatever Notion says of it. A run can also write a
+second draft of a message that went, so a Reply or Email on a to-do already Waiting keeps Save draft.
 
 Email uses `send_message` with every address given. Gmail's `reply` picks recipients itself when Cc is left out, so the
 page never uses it. An answer in a thread names the thread (`replyThreadId`), never the message, because Gmail can add
@@ -72,8 +74,9 @@ the message it answers to the body.
   `Events` row links the message. If Notion refuses that, **Update Fetch** writes the record and never sends.
 - **Refused.** The error's code says the call never ran. The draft is `Ready` again. An error's words prove nothing.
 - **Unclear.** Anything else. The draft stays `Sending` on every device. The card gives a link to check, built from the
-  route, then asks **Sent** or **Not sent**. It asks only once the call can no longer land: after it has ended, or four
-  minutes after a page that has since closed began it.
+  route, then asks **Sent** or **Not sent**. It asks only once the call can no longer land. The page making the call keeps
+  its lease until the call ends, however long Claude's permission question stays open, and no other page can answer
+  while it does.
 
 ## Consequences
 

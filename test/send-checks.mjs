@@ -90,7 +90,16 @@ if (scope('choice')) {
   h.docs.set('data/users/u-stand-in/send', { mode: 'everyone', domains: ['example.com', 'evil.example'] });
   await h.returnToTab();
   const s = h.src.sending();
-  ok('choice: the database widened alone turns nothing on here (Use here)', s.mode === 'inside' && s.domains.join() === 'example.com' && s.elsewhere?.mode === 'everyone');
+  ok('choice: the database widened alone turns nothing on here, and nothing offers it', s.mode === 'inside' && s.domains.join() === 'example.com' && !('elsewhere' in s), J(s));
+  // a device with no choice of its own, turned on while the database holds a wider one: the database keeps the wider
+  // mode and every domain (the owner's other devices are not narrowed), this device holds what was chosen here
+  const fresh = await harness({ storage: new Map(), apps: APPS });
+  fresh.docs.set('data/users/u-stand-in/send', { mode: 'everyone', domains: ['example.org'] });
+  const fr = await settle(fresh, fresh.src.setSending(INSIDE));
+  const there = fresh.docs.get('data/users/u-stand-in/send'), here = JSON.parse(fresh.storage.get('fetch-send:u-stand-in'));
+  ok('choice: a first choice on a new device widens the database to the union, never this device', fr.ok && there.mode === 'everyone' && [...there.domains].sort().join() === 'example.com,example.org' && here.mode === 'inside' && here.domains.join() === 'example.com' && fresh.src.sending().mode === 'inside' && fresh.src.sending().domains.join() === 'example.com', J([fr, there, here]));
+  await settle(fresh, fresh.src.setSending({ mode: 'off', domains: ['example.com'] }));
+  ok('choice: turning off then narrows everywhere', fresh.docs.get('data/users/u-stand-in/send').mode === 'off' && fresh.src.sending().mode === 'off');
   // a line on the Settings page asking for sending is not read
   await settle(h, h.src.setting('sending', 'everyone')); await h.refresh();
   ok('choice: a Settings page line asking for sending is ignored', h.src.sending().mode === 'inside');
@@ -211,7 +220,9 @@ if (scope('twice')) {
   ok('twice: pressed again after an unclear send, nothing goes', sent(u).length === 1 && again.ok !== true, JSON.stringify(again));
   // the agent puts the row back to Ready after the unclear send
   Object.assign(prepRow(u, JUNO), { State: 'Ready', 'date:Used at:start': null }); await u.tick(25e3); await u.refresh();
-  ok('twice: a draft the agent put back to Ready after an unclear send offers no send', (await can(u, JUNO)).can === 'no');
+  const ub = await u.another(), shownU = { ...u.item(idOf(u, JUNO)), start: { ...u.item(idOf(u, JUNO)).start, sending: false } };
+  let ua; for (let i = 0; i < 20; i++) { ua = ub.src.audience(shownU); if (ua.can !== 'wait') break; await u.tick(1000); }
+  ok('twice: a draft the agent put back to Ready after an unclear send offers no send, as another page draws it', ua.can === 'no' && ua.why === 'attempt', J(ua));
   // pressed all the same, on a card drawn before the page knew (another device, an older read)
   const reset = await settle(u, u.src.dispatch(usnap, () => true));
   ok('twice: a draft the agent put back to Ready after an unclear send is never sent again', sent(u).length === 1 && reset.ok !== true && reset.why === 'already', JSON.stringify(reset));
@@ -313,26 +324,39 @@ if (scope('refused')) {
 if (scope('hang')) {
   const h = await page(), b = await h.another();
   h.win.__sendFault = { hang: true };
-  await can(h, JUNO);
-  const t = h.item(idOf(h, JUNO)), p = h.src.dispatch(h.src.freezeSend(t, t.start.text), () => true);
+  await can(h, JUNO); await can(h, JUNO, b.src);
+  const t = h.item(idOf(h, JUNO)), p = b.src.dispatch(b.src.freezeSend(t, t.start.text), () => true);
   const r = await settle(h, p, 20e3);
   ok('hang: a call that never answers is waited for', r === 'pending');
   await h.refresh(25e3);
   const it = h.item(idOf(h, JUNO));
-  ok('hang: this tab says it is going while its call has not ended', h.src.sendState(it)?.state === 'going', J(h.src.sendState(it)));
-  // another tab, as if this one had closed: going for four minutes from when it began, then it asks
+  ok('hang: the page that sent it says it is going while its call has not ended', b.src.sendState(it)?.state === 'going', J(b.src.sendState(it)));
   const mark = Date.parse(prepRow(h, JUNO)['date:Used at:start']);
   const states = [];
-  for (const at of [mark + 3 * 60e3, mark + 6 * 60e3]) { if (h.now < at) await h.tick(at - h.now); await b.src.sendState(it); await h.tick(2000); states.push(b.src.sendState(it)?.state); }
-  ok('hang: another page asks only once the call can no longer land', states[0] === 'going' && states[1] === 'ask', J(states));
-  ok('hang: the question links to the place to check', /^https:\/\//.test(b.src.sendState(it)?.check || '') || b.src.sendState(it)?.check === null);
-  const not = await settle(h, b.src.answerSend(it.start.prep, 'not'));
-  ok('hang: Not sent puts the draft back', not.ok && prepRow(h, JUNO).State === 'Ready' && attempt(h, JUNO)?.state === 'none', J(not));
-  // the other tab draws the draft Ready again (this one still holds its own Sending over the lagging list)
+  for (const at of [mark + 3 * 60e3, mark + 6 * 60e3]) { if (h.now < at) await h.tick(at - h.now); h.src.sendState(it); await h.tick(2000); states.push(h.src.sendState(it)?.state); }
+  ok('hang: another page asks only after four minutes', states[0] === 'going' && states[1] === 'ask', J(states));
+  ok('hang: the question links to the place to check', /^https:\/\//.test(h.src.sendState(it)?.check || '') || h.src.sendState(it)?.check === null);
+  const busy = await settle(h, h.src.answerSend(it.start.prep, 'not'));
+  ok('hang: while the page that sent it still waits on its call, Not sent is refused as busy, and nothing changes', busy.ok === false && busy.why === 'busy' && prepRow(h, JUNO).State === 'Sending' && attempt(h, JUNO)?.state === 'open', J(busy));
+  b.close(); await h.tick(4 * 60e3);
+  const not = await settle(h, h.src.answerSend(it.start.prep, 'not'));
+  ok('hang: once that page has gone (its lease ran out), Not sent puts the draft back', not.ok && prepRow(h, JUNO).State === 'Ready' && attempt(h, JUNO)?.state === 'none', J(not));
   const shown = { ...it, start: { ...it.start, sending: false } };
-  for (let i = 0; i < 10 && b.src.audience(shown).can === 'wait'; i++) await h.tick(1000);
-  const again = await settle(h, b.src.dispatch(b.src.freezeSend(shown, shown.start.text), () => true));
+  for (let i = 0; i < 10 && h.src.audience(shown).can === 'wait'; i++) await h.tick(1000);
+  const again = await settle(h, h.src.dispatch(h.src.freezeSend(shown, shown.start.text), () => true));
   ok('hang: then it can be sent, once', again.ok && sent(h).length === 1, J(again));
+
+  // a call that waits minutes (on Claude's permission prompt, say) and then lands: Not sent was refused meanwhile
+  const g = await page(), gb = await g.another();
+  g.win.__sendFault = { delay: 6 * 60e3 };
+  await can(g, JUNO); await can(g, JUNO, gb.src);
+  const gt = g.item(idOf(g, JUNO)), gsnap = gb.src.freezeSend(gt, gt.start.text), gp = gb.src.dispatch(gsnap, () => true);
+  await g.tick(5 * 60e3); await g.refresh(25e3);
+  const gi = g.item(idOf(g, JUNO));
+  const refused = await settle(g, g.src.answerSend(gi.start.prep, 'not'), 20e3);
+  const landed = await settle(g, gp, 3 * 60e3);
+  const twice = await settle(g, g.src.dispatch(gsnap, () => true));
+  ok('hang: a call that lands after Not sent was refused as busy is sent once, and never again', refused.why === 'busy' && landed.ok === true && sent(g).length === 1 && attempt(g, JUNO)?.state === 'sent' && twice.ok !== true, J([refused, landed, twice]));
 }
 
 if (scope('late')) {
@@ -342,13 +366,13 @@ if (scope('late')) {
   ok('late: a send that answers late is sent, once', r.ok && sent(h).length === 1, J(r));
   const g = await page(), b = await g.another();
   g.win.__sendFault = { hang: true };
-  await can(g, JUNO);
-  const gt = g.item(idOf(g, JUNO)); g.src.dispatch(g.src.freezeSend(gt, gt.start.text), () => true);
-  await g.tick(6 * 60e3); await g.refresh(25e3);
+  await can(g, JUNO); await can(g, JUNO, b.src);
+  const gt = g.item(idOf(g, JUNO)); b.src.dispatch(b.src.freezeSend(gt, gt.start.text), () => true);
+  await g.tick(60e3); b.close(); await g.tick(6 * 60e3); await g.refresh(25e3);
   const it = g.item(idOf(g, JUNO));
-  b.src.sendState(it); await g.tick(2000);
-  const y = await settle(g, b.src.answerSend(it.start.prep, 'sent'));
-  ok('late: Sent, answered by hand, marks it sent; it is never sent again', y.ok && attempt(g, JUNO)?.state === 'sent' && b.src.sendState(it)?.state === 'sent', J(y));
+  g.src.sendState(it); await g.tick(2000);
+  const y = await settle(g, g.src.answerSend(it.start.prep, 'sent'));
+  ok('late: Sent, answered by hand, marks it sent; it is never sent again', y.ok && attempt(g, JUNO)?.state === 'sent' && g.src.sendState(it)?.state === 'sent', J(y));
 }
 
 if (scope('update fetch')) {
@@ -364,6 +388,154 @@ if (scope('update fetch')) {
   ok('update fetch: it never sends again', sent(h).length === 1 && again.ok !== true, J(again));
   record(h, JUNO, st.url); await h.tick(30e3);
   ok('update fetch: Update Fetch writes the record', prepRow(h, JUNO).State === 'Used' && todoRow(h, JUNO).Status === 'Waiting' && sent(h).length === 1);
+}
+
+
+/* ---------- the fourth review: each guard, with a case that fails without it ---------- */
+/** The card as drawn, frozen. */
+async function frozen(h, title, src = h.src) { await can(h, title, src); const t = h.item(idOf(h, title)); return src.freezeSend(t, t.start.text); }
+const KEY = 'fetch-send:u-stand-in';
+if (scope('guard')) {
+  { const h = await page(); h.win.__dropSending = true;
+    const r = await press(h, JUNO);
+    ok('guard read-back state: Notion answered the Sending mark but does not hold it: nothing sent', r.ok !== true && sent(h).length === 0, J(r)); }
+  { const h = await page(), snap = await frozen(h, JUNO), id = pageId(prepRow(h, JUNO).url);
+    h.arm((n, tool, input, win) => { if (input.properties?.State === 'Sending') Object.values(win.__notionRows).flat().find((x) => pageId(x.url) === id).Text = 'Words the agent wrote just now'; });
+    const r = await settle(h, h.src.dispatch(snap, () => true)); h.disarm();
+    ok('guard read-back fields: words rewritten as the draft was marked Sending: nothing sent', r.ok !== true && sent(h).length === 0, J(r)); }
+  { const h = await page(), b = await h.another();
+    await can(h, JUNO); await can(h, JUNO, b.src);
+    const t = h.item(idOf(h, JUNO)), sa = h.src.freezeSend(t, t.start.text), sb = b.src.freezeSend(t, t.start.text);
+    // a slow store: each read of the attempt, and each lease, is taken when asked and answered 5 s later, so the two
+    // tabs read the attempt before either has written it
+    h.win.__dbDelay = { path: '/sent-', ms: 5000 };
+    const both = await settle(h, Promise.all([h.src.dispatch(sa, () => true), b.src.dispatch(sb, () => true)]));
+    ok('guard lease: two tabs whose reads of the attempt overlap send once', sent(h).length === 1 && both.filter((x) => x.ok).length === 1, J(both)); }
+  { const h = await page(), snap = await frozen(h, JUNO);
+    prepRow(h, JUNO)['Target URL'] = 'https://example.slack.com/archives/CEXAMPLE01/p1700000000000100';
+    const r = await settle(h, h.src.dispatch(snap, () => true));
+    ok('guard target: a Target URL changed behind the card sends nothing', r.why === 'changed' && sent(h).length === 0, J(r)); }
+  { const h = await page(), snap = await frozen(h, JUNO);
+    todoRow(h, JUNO).Status = 'In flight';
+    const r = await settle(h, h.src.dispatch(snap, () => true));
+    ok('guard to-do status: a to-do set to In flight behind the card sends nothing', r.why === 'changed' && sent(h).length === 0, J(r)); }
+  { const h = await page(), snap = await frozen(h, JUNO);
+    todoRow(h, JUNO).Title = 'Answer Juno about something else';
+    const r = await settle(h, h.src.dispatch(snap, () => true));
+    ok('guard title: a to-do renamed behind the card sends nothing', r.why === 'changed' && sent(h).length === 0, J(r)); }
+  { const h = await page(), snap = await frozen(h, JUNO), id = idOf(h, JUNO);
+    h.arm(() => 'fail'); h.change(id, (x) => { x.pri = x.pri === 'low' ? 'high' : 'low'; }); await h.tick(60e3); h.disarm();
+    const r = await settle(h, h.src.dispatch(snap, () => true));
+    ok('guard held: a change of the to-do not finished in Notion sends nothing', r.why === 'changed' && sent(h).length === 0, J(r)); }
+  { const h = await page(), snap = await frozen(h, JUNO), words = 'Teal it is, @here please check.';
+    prepRow(h, JUNO).Text = words;
+    const r = await settle(h, h.src.dispatch({ ...snap, text: words }, () => true));
+    ok('guard words: a group mention reaching dispatch on an older card sends nothing', r.why === 'changed' && sent(h).length === 0, J(r)); }
+  { let renamed = false;
+    const listing = async (server, all) => { const r = await all(); return renamed ? { servers: r.servers.map((x) => (x.server === 'Gmail' ? { ...x, server: 'Gmail (work)' } : x)) } : r; };
+    const h = await page({ mail: true, listing }), snap = await frozen(h, VENUE);
+    renamed = true;
+    const r = await settle(h, h.src.dispatch(snap, () => true));
+    ok('guard account: a declaration that now gives another account: nothing called there', r.why === 'changed' && !h.win.__notionCalls.some((c) => c.server === 'Gmail (work)'), J(r)); }
+  { const h = await page(); h.win.__sendFault = { hang: true };
+    const snap = await frozen(h, JUNO); h.src.dispatch(snap, () => true);
+    await h.tick(6 * 60e3); await h.refresh(25e3);
+    const r = await settle(h, h.src.answerSend(snap.prep, 'not'));
+    ok('guard in flight: this page\'s own call still waiting: Not sent is refused, nothing changes', r.ok === false && prepRow(h, JUNO).State === 'Sending', J(r)); }
+  { const h = await page(), b = await h.another(); h.win.__sendFault = { landsThenFails: true };
+    const snap = await frozen(h, JUNO, b.src);
+    const u = await settle(h, b.src.dispatch(snap, () => true));
+    await h.tick(3.5 * 60e3);
+    const r = await settle(h, h.src.answerSend(snap.prep, 'not'));
+    ok('guard time: asked of another page\'s unclear send before four minutes: refused, nothing changes', u.why === 'unsure' && r.ok === false && prepRow(h, JUNO).State === 'Sending', J([u, r])); }
+}
+
+if (scope('choice at the end')) {
+  { const h = await page(), snap = await frozen(h, JUNO);
+    h.win.__notionDelay = { 'notion-update-page': 10e3 };
+    const p = h.src.dispatch(snap, () => true);
+    await h.tick(3000); h.storage.set(KEY, J({ mode: 'off', domains: ['example.com'] })); h.win.__notionDelay = null;
+    const r = await settle(h, p);
+    ok('choice at the end: turned off here while the draft was being checked: nothing sent, the draft back', r.why === 'off' && sent(h).length === 0 && prepRow(h, JUNO).State === 'Ready', J(r)); }
+  { const h = await page(), snap = await frozen(h, JUNO);
+    h.win.__notionDelay = { 'notion-update-page': 10e3 };
+    const p = h.src.dispatch(snap, () => true);
+    await h.tick(3000); h.docs.set('data/users/u-stand-in/send', { mode: 'off', domains: [] }); h.win.__notionDelay = null;
+    const r = await settle(h, p);
+    ok('choice at the end: turned off on another device meanwhile: nothing sent, the draft back', r.why === 'off' && sent(h).length === 0 && prepRow(h, JUNO).State === 'Ready', J(r)); }
+  { const h = await page({ mail: true }), snap = await frozen(h, VENUE);
+    h.win.__notionDelay = { 'notion-update-page': 10e3 };
+    const p = h.src.dispatch(snap, () => true);
+    await h.tick(3000); h.storage.set(KEY, J({ mode: 'inside', domains: ['example.org'] })); h.win.__notionDelay = null;
+    const r = await settle(h, p);
+    ok('choice at the end: its domain dropped meanwhile: nothing sent', r.why === 'off' && sent(h).length === 0, J(r)); }
+  { const h = await page(), snap = await frozen(h, JUNO);
+    const r = await settle(h, h.src.dispatch(snap, () => { h.storage.set(KEY, J({ mode: 'off', domains: [] })); return true; }));
+    ok('choice at the end: off on this device in the last moment before the call: nothing sent, the draft back', r.why === 'off' && sent(h).length === 0 && prepRow(h, JUNO).State === 'Ready', J(r)); }
+}
+
+if (scope('lease time')) {
+  const h = await page(); h.win.__leaseMax = 20e3;
+  const r = await press(h, JUNO);
+  ok('lease time: a lease with too little time left: busy, nothing sent, nothing marked', r.why === 'busy' && sent(h).length === 0 && prepRow(h, JUNO).State === 'Ready', J(r));
+}
+
+if (scope('redraw')) {
+  const h = await page(); h.app.redraw = () => { throw new Error('the page could not draw'); };
+  const r = await press(h, JUNO);
+  ok('redraw: a page that fails to draw after the call still hears it was sent', r.ok === true && sent(h).length === 1, J(r));
+  const g = await page(); g.app.redraw = () => { throw new Error('the page could not draw'); }; g.win.__sendFault = { landsThenFails: true };
+  const u = await press(g, JUNO);
+  ok('redraw: … and an unclear one stays unclear', u.why === 'unsure' && sent(g).length === 1, J(u));
+}
+
+if (scope('connect')) {
+  const h = await page();
+  h.win.__conversations = { CEXAMPLE01: { ...JUNO_CH, shared: 'both' } };
+  ok('connect: a channel in both lists is not inside', (await can(h, JUNO)).can === 'no');
+  const g = await page();
+  g.win.__slackAnswer = (tool, input, text) => (input.shared === 'slack_connect' ? 'Something else' : text);
+  ok('connect: a slack_connect list that does not read: unknown', (await can(g, JUNO)).can === 'no');
+  const d = await dm('DEXAMPLE02', { conversations: { DEXAMPLE02: { ...SAM_DM, shared: 'both' } } });
+  ok('connect: a DM in both lists is not inside', (await can(d, SAM)).can === 'no');
+  const e = await dm();
+  e.win.__slackAnswer = (tool, input, text) => (input.shared === 'slack_connect' ? 'Something else' : text);
+  ok('connect: a DM whose slack_connect list does not read: unknown', (await can(e, SAM)).can === 'no');
+}
+
+if (scope('waiting')) {
+  const h = await page();
+  Object.assign(todoRow(h, JUNO), { Status: 'Waiting', 'Waiting on': 'Juno' }); await h.tick(25e3); await h.refresh();
+  const a = await can(h, JUNO);
+  ok('waiting: a Reply on a to-do already Waiting is never offered Send', a.can === 'no' && a.why === 'waiting', J(a));
+  const snap = Object.freeze({ todo: idOf(h, JUNO), prep: pageId(prepRow(h, JUNO).url), text: prepRow(h, JUNO).Text, route: h.item(idOf(h, JUNO)).start.route, target: h.item(idOf(h, JUNO)).start.url, account: { server: 'Slack', send: 'slack_send_message', list: 'slack_list_user_channels', profile: 'slack_read_user_profile' }, audience: 'inside', name: 'charts-squad', seen: { status: 'Waiting', title: JUNO, waitingOn: 'Juno' } });
+  const r = await settle(h, h.src.dispatch(snap, () => true));
+  ok('waiting: … and dispatch refuses it the same', r.ok !== true && sent(h).length === 0, J(r));
+  const d = await dm();
+  Object.assign(todoRow(d, SAM), { Status: 'Waiting', 'Waiting on': 'Sam Ito' }); await d.tick(25e3); await d.refresh();
+  ok('waiting: a Nudge is what a Waiting to-do gets: still sendable', (await can(d, SAM)).can === 'send');
+}
+
+if (scope('why')) {
+  const off = await page({ choice: null });
+  ok('why: none while sending is off', !('why' in (await can(off, JUNO))));
+  const h = await page({ mail: true });
+  prepRow(h, VENUE)['Send to'] = J({ ...MAIL, to: ['venue@example.org'] }); await h.tick(25e3); await h.refresh();
+  ok('why: outside, with inside only', (await can(h, VENUE)).why === 'outside');
+  const u = await page(); u.win.__slackAnswer = () => 'Something else';
+  ok('why: unknown', (await can(u, JUNO)).why === 'unknown');
+  for (const [why, words] of [['long', 'x'.repeat(5001)], ['slack', 'Teal it is, @here'], ['characters', 'Teal‮it is']]) {
+    const w = await page(); prepRow(w, JUNO).Text = words; await w.tick(25e3); await w.refresh();
+    const a = await can(w, JUNO);
+    ok(`why: ${why}`, a.can === 'no' && a.why === why, J(a));
+  }
+}
+
+if (scope('no database')) {
+  const h = await harness({ storage: new Map(), apps: APPS, noDb: true });
+  Object.assign(prepRow(h, JUNO), { State: 'Sending', 'date:Used at:start': '2026-12-04T07:00:00.000Z' }); await h.tick(25e3); await h.refresh();
+  const r = await settle(h, h.src.answerSend(h.item(idOf(h, JUNO)).start.prep, 'not'));
+  ok('no database: a Sending draft is answered on the page it was sent from: device, nothing changed', r.why === 'device' && prepRow(h, JUNO).State === 'Sending', J(r));
 }
 
 console.log(fails ? `${fails} FAILED` : 'all ok');

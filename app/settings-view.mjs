@@ -111,7 +111,7 @@ ${SECTIONS.map((s) => `<ui-tabs-panel value="${s.id}"><header class="st-head"><h
   }
   /* ---- Sending (docs/adr/0020): the owner's choice, kept on this device and in the page's own database, never on the
      Settings page in Notion (a line there is ignored) and never filled in from the record. Off holds here at once. ---- */
-  const MODES = [['off', 'Off'], ['inside', 'Inside only'], ['everyone', 'Everyone']], modeName = (m) => MODES.find(([v]) => v === m)?.[1] || 'Off';
+  const MODES = [['off', 'Off'], ['inside', 'Inside only'], ['everyone', 'Everyone']];
   const NOT_KEPT = { elsewhere: 'Off here. Your other devices could not be told: turn it off there too.', device: 'This device couldn’t keep your choice. Sending stays off here.', failed: 'Couldn’t save. Nothing was turned on.', unavailable: 'This page can’t keep a choice here. Sending stays off.' };
   let sendingAgain = 0;
   function sendingHTML() {
@@ -121,12 +121,11 @@ ${SECTIONS.map((s) => `<ui-tabs-panel value="${s.id}"><header class="st-head"><h
     const head = '<section class="st-group" data-sending><h3>Sending</h3><div class="st-box">';
     if (!wait && !tools.some(Boolean)) return `${head}<p class="st-row st-lead">Run /fetch:update in Claude to allow sending.</p></div></section>`;
     const mode = { key: 'send_mode', label: 'Send from Fetch', help: 'Inside only sends to your company domains and Slack channels not shared outside' }, domains = { key: 'send_domains', label: 'Company domains' };
-    const there = c.elsewhere ? `<div class="st-row"><div class="st-l"><span>On another device: ${esc([modeName(c.elsewhere.mode), ...c.elsewhere.domains].join(' · '))}</span></div><div class="st-c"><button type="button" class="k-button" data-variant="secondary" data-size="s" data-send-here>Use here</button></div></div>` : '';
     const picks = `<ui-toggle-group class="k-toggle-group" ${named(mode)} deselectable="false" value="${c.mode}" data-send-mode${wait ? ' disabled' : ''}>${MODES.map(([v, label]) => `<ui-toggle value="${v}"><button type="button"><span class="k-toggle-label" data-label="${esc(label)}">${esc(label)}</span></button></ui-toggle>`).join('')}</ui-toggle-group>`;
     const chipsOf = `<div class="k-field st-field"><ui-combobox class="st-chips" multiple data-domains><ui-combobox-chips><ui-combobox-input><input type="text" placeholder="Add a domain" ${named(domains)} autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url"></ui-combobox-input></ui-combobox-chips>
 <ui-combobox-content class="k-menu" hidden><ui-combobox-list>${c.domains.map((d) => `<ui-combobox-item value="${esc(d)}" label="${esc(d)}"><span>${esc(d)}</span><ui-combobox-item-indicator>${icon('check')}</ui-combobox-item-indicator></ui-combobox-item>`).join('')}<ui-combobox-create>${icon('plus')}<span>Add <b data-query></b></span></ui-combobox-create></ui-combobox-list></ui-combobox-content>
 <template><ui-combobox-chip><ui-combobox-chip-remove><button type="button">${icon('xmark')}</button></ui-combobox-chip-remove></ui-combobox-chip></template></ui-combobox><p class="st-bad" role="alert"></p></div>`;
-    return `${head}${line(mode, picks, { off: wait })}${line(domains, chipsOf, { tall: true })}${there}</div></section>`;
+    return `${head}${line(mode, picks, { off: wait })}${line(domains, chipsOf, { tall: true })}</div></section>`;
   }
   function domainsValue() { const c = root.querySelector('ui-combobox[data-domains]'); if (c && !c.ready) { c.ready = true; c.value = [...(SRC.sending?.().domains || [])]; } }
   function drawSending() { const g = root.querySelector('[data-sending]'); if (!g || !root.open) return; const t = document.createElement('template'); t.innerHTML = sendingHTML(); g.replaceWith(t.content); domainsValue(); }
@@ -234,7 +233,6 @@ ${SECTIONS.map((s) => `<ui-tabs-panel value="${s.id}"><header class="st-head"><h
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
     if ('save' in d) save(boxOf(b).querySelector(WORDS));
     else if ('reread' in d) { SRC.readSettings(); draw(); }
-    else if ('sendHere' in d) { const c = SRC.sending(); if (c.elsewhere) keepSending(c.elsewhere); }
     else if (d.one) { if (d.v !== val(d.one)) { keep(d.one, d.v); press(b); } }
     else if (d.many) { const v = val(d.many), next = v.includes(d.v) ? v.filter((x) => x !== d.v) : [...v, d.v]; keep(d.many, next, { before: v }); press(b, d.v, next); }
     else if (d.drawing) { const was = areas().find((a) => a.name === d.area)?.sticker; areaChange(d.area, { sticker: d.drawing }, 'Picture changed', () => areaChange(d.area, { sticker: was }, 'Picture put back', () => {})); }

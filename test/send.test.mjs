@@ -199,3 +199,12 @@ test('a Slack answer names the message by its link or time stamp, only in the co
   assert.deepEqual(sentOf({ structuredContent: { message_link: at('COTHER0001'), message_context: { message_ts: '1700000000.000900' } } }, r), { url: null }, 'never a link to another conversation');
   assert.equal(sentOf({ structuredContent: { ok: true } }, r), null);
 });
+
+test('Gmail\'s own link to the message, when it is on mail.google.com itself', () => {
+  const mail = routeOf(J(NEW), 'Email').route;
+  const view = 'https://mail.google.com/mail/?authuser=robin@example.com#all/18c0ffee99999999';
+  assert.deepEqual(sentOf({ payload: { id: '18c0ffee99999999', threadId: '18c0ffee99999999', viewUrl: view } }, mail), { url: view });
+  for (const odd of ['https://mail.google.com.example.org/mail/#all/x', 'http://mail.google.com/mail/#all/x', 'https://evil.example/https://mail.google.com/', 'javascript:alert(1)', 42]) {
+    assert.deepEqual(sentOf({ payload: { id: '18c0ffee99999999', viewUrl: odd } }, mail), { url: 'https://mail.google.com/mail/u/0/#all/18c0ffee99999999' }, String(odd));
+  }
+});
