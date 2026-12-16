@@ -60,12 +60,17 @@ Inside takes one press and a five-second hold with Undo. Outside is offered only
 first. Leaving the to-do, Escape, closing the page or a hold that runs late sends nothing. Enter in the walk never
 sends.
 
+One button goes through a send, in one place and at one width: **Send**, **Undo**, **Sending**, **Sent**. Words stand
+beside it only when the owner has something to do. What the page checks is its own business, so it has no state of its
+own. Nothing around the card moves while the owner stays on it. The waiting line shows when they come back.
+
 ## One call
 
-After the hold the page reads the draft, the to-do, the declaration and (Slack) the conversation again, and the choice
-last of all. Any difference stops it. It takes a short lease on that draft in its own database, notes the attempt
-there, marks the draft `Sending` in Notion and reads that back unchanged. Then it calls the send tool once and never
-repeats it. A draft with an attempt that is open or sent is never sent again, whatever Notion says of it. A run can
+During the hold the page reads the choice, the draft, the to-do, the declaration and (Slack) the conversation again.
+Any difference stops the send there and then. These reads change nothing, and they count for 15 seconds. After the hold
+the page takes a short lease on that draft in its own database, notes the attempt there and marks the draft `Sending` in
+Notion. It then reads the draft and the to-do once more, unchanged from what it checked, and the choice last of all.
+Then it calls the send tool once and never repeats it. A draft with an attempt that is open or sent is never sent again, whatever Notion says of it. A run can
 also write a second draft of a message that went, so a Reply or Email on a to-do already Waiting keeps Save draft.
 
 Email uses `send_message` with every address given. Gmail's `reply` picks recipients itself when Cc is left out, so

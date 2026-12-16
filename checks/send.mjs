@@ -66,16 +66,14 @@ check('send: at rest, the hold, sent, and no Undo anywhere after', async () => {
   say('… and its words are whole, never folded', (await page.locator('#card .prep[data-ready] [data-short]').count()) === 0 && (await page.locator('#card .prep[data-ready] [data-do="fold"]').count()) === 0);
   await p.w(600);
   await p.btn('send').click(); await p.w(300);
-  say('Send holds: Undo · 5 s beside Sending to #charts-squad, focus on Undo, nothing sent yet', /^Undo · 5 s Sending to #charts-squad$/.test(await p.foot()) && (await p.focusIs()) === 'undo' && (await p.sent()).length === 0, await p.foot());
-  await p.w(2000);
-  say('… the seconds count down', /Undo · 3 s/.test(await p.foot()), await p.foot());
-  await p.w(3000);
-  say('… then Checking… with Cancel, or Sending…: nothing sent yet', /^(Checking… Cancel|Sending…) Sending to #charts-squad$/.test(await p.foot()) && (await p.sent()).length === 0, await p.foot());
+  say('Send holds: Undo in its place, nothing beside it, focus on Undo, nothing sent yet', (await p.foot()) === 'Undo' && (await p.focusIs()) === 'undo' && (await p.sent()).length === 0, await p.foot());
+  await p.w(4800);
+  say('… then Sending, nothing sent yet', (await p.foot()) === 'Sending' && (await p.sent()).length === 0, await p.foot());
   await p.w(2500);
   const went = await p.sent();
   say('… then it goes once, to the thread, with the words the card showed', went.length === 1 && went[0].tool === 'slack_send_message' && went[0].channel_id === 'CEXAMPLE01' && went[0].thread_ts === '1700000000.000100' && /^Let’s ship option two, Juno\./.test(went[0].message), JSON.stringify(went));
   say('… and the line Slack adds is shown with them', /Sent using Claude/.test(await page.locator('#card .prep[data-ready]').innerText()));
-  say('… the card says ✓ Sent · Waiting on Juno · its time', /^Sent Waiting on Juno · \d?\d:\d\d$/.test(await p.foot()), await p.foot());
+  say('… the card says Sent', (await p.foot()) === 'Sent', await p.foot());
   say('… no Undo anywhere, and no toast over a card that says Sent itself', (await page.locator('ui-toast button', { hasText: 'Undo' }).count()) === 0 && !/Sent/.test(await p.toasts()));
   await page.keyboard.press('ControlOrMeta+z'); await p.w(400);
   say('… Quick action\'s Undo (⌘Z) has nothing to undo, and nothing is sent again', /Nothing to undo/.test(await p.toasts()) && (await p.sent()).length === 1);
@@ -92,11 +90,11 @@ check('send: Undo, Escape, leaving, pagehide, a late hold and an edit send nothi
   await p.show(JUNO); await p.w(600);
   await p.btn('send').click(); await p.w(1500);
   await p.btn('undo').click(); await p.w(300);
-  say('Undo: Not sent., Send back, focus back on Send', /^Send ?Not sent\.$/.test(await p.foot()) && (await p.focusIs()) === 'send', `${await p.foot()} / ${await p.focusIs()}`);
+  say('Undo: Send is back, with nothing to read, focus back on it', (await p.foot()) === 'Send' && (await p.focusIs()) === 'send', `${await p.foot()} / ${await p.focusIs()}`);
   await p.w(8000);
   say('… nothing sent', (await p.sent()).length === 0);
   await p.btn('send').click(); await p.w(1000); await page.keyboard.press('Escape'); await p.w(8000);
-  say('Escape: nothing sent, the to-do still open', (await p.sent()).length === 0 && (await page.locator('#card').count()) === 1 && /Not sent\./.test(await p.foot()));
+  say('Escape: nothing sent, the to-do still open', (await p.sent()).length === 0 && (await page.locator('#card').count()) === 1 && (await p.foot()) === 'Send', await p.foot());
   await p.w(600); await p.btn('send').click(); await p.w(1000);
   await page.locator('#card [data-do="close"]').click(); await p.w(300);
   const toldLeft = await p.toasts(); await p.w(8000);
@@ -108,14 +106,14 @@ check('send: Undo, Escape, leaving, pagehide, a late hold and an edit send nothi
   await p.show('Tidy the icon set'); await p.show(JUNO); await p.w(600);
   await p.btn('send').click(); await p.w(1000);
   const now = await page.evaluate(() => Date.now()); await page.clock.setSystemTime(now + 9000); await p.w(400);
-  say('a hold that ends more than 3 s late: nothing sent, and it says so', (await p.sent()).length === 0 && /Not sent\. The page paused/.test(await p.foot()), await p.foot());
+  say('a hold that ends more than 3 s late: nothing sent, and it says so', (await p.sent()).length === 0 && /Not sent\. The page was paused\./.test(await p.foot()), await p.foot());
   await p.w(8000);
   say('… nothing later either', (await p.sent()).length === 0);
   await p.w(600); await p.btn('send').click(); await p.w(1000);
   await page.locator('#card .draft-t').click(); await p.w(8000);
   say('opening the words to edit during the hold: nothing sent', (await p.sent()).length === 0);
   await page.evaluate(() => document.activeElement?.blur()); await p.w(1200);
-  say('… and the card says Not sent.', /Not sent\./.test(await p.foot()), await p.foot());
+  say('… and Send is back', /^Send$/.test(await p.foot()), await p.foot());
   await p.close();
 });
 
@@ -160,16 +158,16 @@ check('send: slow, hanging and unclear answers', async () => {
   await p.show(JUNO); await p.w(600);
   await page.evaluate(() => { window.__sendFault = { late: 25e3 }; });
   await p.btn('send').click(); await holdOut(p); await p.w(500);
-  say('a slow answer: Sending…', /^Sending…/.test(await p.foot()), await p.foot());
+  say('a slow answer: Sending', (await p.foot()) === 'Sending', await p.foot());
   await p.w(20e3);
-  say('… after 20 s: Waiting for Slack. Allow it if Claude asks.', /Waiting for Slack\. Allow it if Claude asks\./.test(await p.foot()), await p.foot());
+  say('… after 20 s: Allow Slack if Claude asks.', /^Sending Allow Slack if Claude asks\.$/.test(await p.foot()), await p.foot());
   await p.w(6000);
   say('… then Sent, once', /^Sent/.test(await p.foot()) && (await p.sent()).length === 1, await p.foot());
   const p2 = await open({ mode: 'everyone' }), q = p2.page;
   await p2.show(JUNO); await p2.w(600);
   await q.evaluate(() => { window.__sendFault = { hang: true }; });
   await p2.btn('send').click(); await holdOut(p2); await p2.w(60e3);
-  say('an answer that never comes: still Sending…, nothing sent, nothing called again', /^Sending…/.test(await p2.foot()) && (await p2.sent()).length === 0 && (await q.evaluate(() => window.__notionCalls.filter((c) => c.tool === 'slack_send_message').length)) === 1, await p2.foot());
+  say('an answer that never comes: still Sending, nothing sent, nothing called again', /^Sending/.test(await p2.foot()) && (await p2.sent()).length === 0 && (await q.evaluate(() => window.__notionCalls.filter((c) => c.tool === 'slack_send_message').length)) === 1, await p2.foot());
   // an answer with no id: it landed, and the page cannot know
   const p3 = await open(), r = p3.page;
   await p3.show(JUNO); await p3.w(600);
@@ -188,13 +186,13 @@ check('send: Gmail, outside, review, and Did it send? with a link to check first
   await p.show(VENUE); await p.w(600);
   say('an address outside: Review, the Outside badge, every address in the header', (await p.btn('review').count()) === 1 && (await p.btn('send').count()) === 0 && /bookings@example\.com/.test(await p.head()) && /Outside/.test(await p.head()), await p.head());
   await p.btn('review').click(); await p.w(300);
-  say('Review: the words frozen (no field), Send outside and Cancel, focus not on Send outside', (await page.locator('#card .draft-t').count()) === 0 && /^Send outside Cancel Outside · To bookings@example\.com$/.test(await p.foot()) && (await p.focusIs()) !== 'outside', await p.foot());
+  say('Review: the words frozen (no field), Send outside and Cancel, focus not on Send outside', (await page.locator('#card .draft-t').count()) === 0 && (await p.foot()) === 'Send outside Cancel' && (await p.focusIs()) !== 'outside', await p.foot());
   await p.btn('cancel').click(); await p.w(300);
   say('Cancel: back to Review, focus on it', (await p.btn('review').count()) === 1 && (await p.focusIs()) === 'review');
   await p.w(600); await p.btn('review').click(); await p.w(600);
   await page.evaluate(() => { window.__sendFault = { landsThenFails: true }; });
   await p.btn('outside').click(); await p.w(300);
-  say('Send outside holds: Undo, Sending to the address', /^Undo · 5 s Sending to bookings@example\.com$/.test(await p.foot()), await p.foot());
+  say('Send outside holds: Undo', (await p.foot()) === 'Undo', await p.foot());
   await holdOut(p); await p.w(1000);
   const went = await p.sent();
   say('… it went with every address, its subject and words, never as a reply to a message', went.length === 1 && went[0].tool === 'send_message' && went[0].to.join() === 'bookings@example.com' && went[0].subject === 'Table for six on Saturday' && !('replyToMessageId' in went[0]) && /table for six/.test(went[0].body), JSON.stringify(went));
@@ -202,7 +200,7 @@ check('send: Gmail, outside, review, and Did it send? with a link to check first
   const [tab] = await Promise.all([p.ctx.waitForEvent('page').catch(() => null), p.btn('look').click()]); await tab?.close().catch(() => {}); await p.w(300);
   say('… once it is opened: Sent and Not sent', (await p.btn('yes').count()) === 1 && (await p.btn('no').count()) === 1, await p.foot());
   await p.btn('yes').click(); await p.w(1500);
-  say('… Sent: the card says so, nothing sent again', /^Sent Waiting on/.test(await p.foot()) && (await p.sent()).length === 1, await p.foot());
+  say('… Sent: the card says so, nothing sent again', (await p.foot()) === 'Sent' && (await p.sent()).length === 1, await p.foot());
   await p.close();
 });
 
@@ -215,16 +213,16 @@ check('send: nothing sent, said per reason, never a code', async () => {
     say(`${fault.code}: ${want}`, f.includes(want) && f.includes(way) && !/_/.test(f) && (await p.sent()).length === 0, f);
   };
   await p.show(JUNO);
-  await once({ code: 'approval_required' }, 'Permission needed. Nothing sent.', 'Try again');
+  await once({ code: 'approval_required' }, 'Not sent. Claude needs your permission.', 'Try again');
   await p.w(600); await p.btn('send').click(); await holdOut(p); await p.w(1200); await page.evaluate(() => { window.__sendFault = null; });
   await page.evaluate(() => { window.__sent = []; });
   // each refusal put the draft back: Try again goes on from Ready
   const p2 = await open(); await p2.show(JUNO);
   await p2.page.evaluate(() => { window.__sendFault = { code: 'needs_reauth' }; }); await p2.w(600); await p2.btn('send').click(); await holdOut(p2); await p2.w(1200);
-  say('disconnected: Slack disconnected, with Copy', /Copy reply/.test(await p2.foot()) && /Slack disconnected\. Nothing sent\./.test(await p2.foot()) && (await p2.btn('send').count()) === 0, await p2.foot());
+  say('disconnected: Slack is disconnected, with Copy', /Copy reply/.test(await p2.foot()) && /Not sent\. Slack is disconnected\./.test(await p2.foot()) && (await p2.btn('send').count()) === 0, await p2.foot());
   const p3 = await open(); await p3.show(JUNO);
   await p3.page.evaluate(() => { window.__sendFault = { code: 'blocked_by_policy' }; }); await p3.w(600); await p3.btn('send').click(); await holdOut(p3); await p3.w(1200);
-  say('policy: Sending in Slack isn’t available here, with Save draft', /Sending in Slack isn’t available here\. Nothing sent\./.test(await p3.foot()) && /Save draft/.test(await p3.foot()) && (await p3.sent()).length === 0, await p3.foot());
+  say('policy: Slack doesn’t allow it from here, with Save draft', /Not sent\. Slack doesn’t allow it from here\./.test(await p3.foot()) && /Save draft/.test(await p3.foot()) && (await p3.sent()).length === 0, await p3.foot());
   await p.close(); await p2.close(); await p3.close();
 });
 
@@ -234,7 +232,7 @@ check('send: a draft changed, expired or replaced, and a to-do closed', async ()
   const prep = await p.prepOf(JUNO);
   await p.btn('send').click(); await p.w(1000);
   await p.setPrep(prep, { Text: 'Teal it is, Juno.' }); await holdOut(p); await p.w(1500);
-  say('words changed in Notion during the hold: nothing sent, The draft changed', (await p.sent()).length === 0 && /The draft changed\. Nothing sent\./.test(await p.foot()), await p.foot());
+  say('words changed in Notion during the hold: nothing sent, The draft changed', (await p.sent()).length === 0 && /Not sent\. The draft or to-do changed\./.test(await p.foot()), await p.foot());
   await p.setPrep(prep, { Text: 'Let’s ship option two, Juno.', 'date:Expires at:start': '2026-12-01T00:00:00.000Z', 'date:Expires at:is_datetime': 1 });
   await p.reread(); await p.show('Tidy the icon set'); await p.show(JUNO);
   if (await p.btn('send').count()) { await p.w(600); await p.btn('send').click(); await holdOut(p); await p.w(1500); }
@@ -283,28 +281,28 @@ check('send: an edit under way is saved first, and one that cannot be sends noth
   await p.close(); await p2.close();
 });
 
-check('send: Cancel while checking, the choice turned off elsewhere, and another page sending', async () => {
+check('send: Escape after the hold, the choice turned off elsewhere, and another page sending', async () => {
   const p = await open(), { page } = p;
   await p.show(JUNO); await p.w(600);
   await page.evaluate(() => { window.__notionDelay = { fetch: 3000 }; });
   await p.btn('send').click(); await p.w(5300);
-  say('after the hold: Checking… with Cancel', /^Checking… Cancel/.test(await p.foot()), await p.foot());
-  await p.btn('cancel').click(); await p.w(300);
-  say('Cancel is answered at once: Stopping… Nothing sent.', /^Stopping… Nothing sent\.$/.test(await p.foot()) && (await p.sent()).length === 0, await p.foot());
+  say('after the hold: Sending, with no Cancel to aim at', (await p.foot()) === 'Sending', await p.foot());
+  await page.keyboard.press('Escape'); await p.w(300);
+  say('Escape is answered at once: Stopping', (await p.foot()) === 'Stopping' && (await p.sent()).length === 0, await p.foot());
   await p.w(15e3);
   await page.evaluate(() => { window.__notionDelay = null; });
-  say('Cancel: nothing sent, Not sent., the draft Ready again', (await p.sent()).length === 0 && /Not sent\./.test(await p.foot()) && (await p.prepState(await p.prepOf(JUNO))) === 'Ready', await p.foot());
+  say('… nothing sent, Send is back, the draft Ready again', (await p.sent()).length === 0 && (await p.foot()) === 'Send' && (await p.prepState(await p.prepOf(JUNO))) === 'Ready', await p.foot());
   // the database's choice turned off on another device while the hold ran
   await p.w(600); await p.btn('send').click(); await p.w(1000);
   await page.evaluate((me) => window.__dbDocs.set(`data/users/${me}/send`, { mode: 'off', domains: [] }), ME);
   await holdOut(p); await p.w(1500);
-  say('turned off elsewhere during the hold: nothing sent, Sending is off, Save draft', (await p.sent()).length === 0 && /Sending is off\. Nothing sent\./.test(await p.foot()) && /Save draft/.test(await p.foot()), await p.foot());
+  say('turned off elsewhere during the hold: nothing sent, Sending is off, Save draft', (await p.sent()).length === 0 && /Not sent\. Sending is off\./.test(await p.foot()) && /Save draft/.test(await p.foot()), await p.foot());
   // another page began sending this draft
   const p2 = await open(), q = p2.page;
   const prep = await p2.prepOf(JUNO);
   await p2.setPrep(prep, { State: 'Sending', 'date:Used at:start': new Date(await q.evaluate(() => Date.now())).toISOString(), 'date:Used at:is_datetime': 1 });
   await p2.reread(); await p2.show(JUNO);
-  say('a draft another page is sending: Sending…, no Send, words not editable', /^Sending…$/.test(await p2.foot()) && (await p2.btn('send').count()) === 0 && (await q.locator('#card .draft-t').count()) === 0, await p2.foot());
+  say('a draft another page is sending: Sending, no Send, words not editable', (await p2.foot()) === 'Sending' && (await p2.btn('send').count()) === 0 && (await q.locator('#card .draft-t').count()) === 0, await p2.foot());
   await p2.w(6 * 60e3); await p2.show('Tidy the icon set'); await p2.show(JUNO);
   say('… once that call can no longer land: Did it send?', /Did it send\?/.test(await p2.foot()) && (await p2.sent()).length === 0, await p2.foot());
   await p.close(); await p2.close();
@@ -398,7 +396,7 @@ check('send: phone and dark, 44 px targets, reduced motion', async () => {
   }
   const p = await open({ reduced: true }), { page } = p;
   await p.show(JUNO); await p.w(600); await p.btn('send').click(); await p.w(300);
-  say('reduced motion: no rail, the digits alone', (await p.btn('undo').evaluate((b) => getComputedStyle(b.querySelector('.send-rail')).display)) === 'none' && /Undo · 5 s/.test(await p.foot()));
+  say('reduced motion: no ring, the seconds in digits', (await p.btn('undo').evaluate((b) => getComputedStyle(b.querySelector('.send-ring')).display)) === 'none' && /^Undo [45]$/.test(await p.foot()), await p.foot());
   await p.btn('undo').click(); await p.close();
 });
 
@@ -410,7 +408,7 @@ check('send: ⌘Z and Escape stop it, in the hold and in its checks, without "No
   await p.btn('send').click(); await p.w(1000);
   await page.keyboard.press('ControlOrMeta+z'); await p.w(300);
   const said = await p.toasts();
-  say('⌘Z in the hold: Not sent., and not Nothing to undo', /Not sent\./.test(await p.foot()) && !/Nothing to undo/.test(said), `${await p.foot()} / ${said}`);
+  say('⌘Z in the hold: Send is back, and not Nothing to undo', (await p.foot()) === 'Send' && !/Nothing to undo/.test(said), `${await p.foot()} / ${said}`);
   await p.w(8000);
   say('… nothing sent', (await p.sent()).length === 0);
   for (const key of ['ControlOrMeta+z', 'Escape']) {
@@ -419,7 +417,7 @@ check('send: ⌘Z and Escape stop it, in the hold and in its checks, without "No
     const was = await p.foot();
     await page.keyboard.press(key); await p.w(300);
     const told = await p.toasts(); await p.w(15e3);
-    say(`${key} while it is checked: nothing sent, Not sent., not Nothing to undo`, /^Checking…/.test(was) && (await p.sent()).length === 0 && /Not sent\./.test(await p.foot()) && !/Nothing to undo/.test(told), `${was} / ${await p.foot()} / ${told}`);
+    say(`${key} just after the hold: nothing sent, Send is back, not Nothing to undo`, was === 'Sending' && (await p.sent()).length === 0 && (await p.foot()) === 'Send' && !/Nothing to undo/.test(told), `${was} / ${await p.foot()} / ${told}`);
   }
   await p.close();
 });
@@ -431,12 +429,12 @@ check('send: leaving while it is checked sticks, coming back sends nothing, said
   await page.locator('#card [data-do="close"]').click(); await p.w(300);
   const told = await p.toasts();
   await p.show(JUNO); await p.w(15e3);
-  say('left during Checking… and back before the checks end: nothing sent', (await p.sent()).length === 0, JSON.stringify(await p.sent()));
+  say('left just after the hold and back before the checks end: nothing sent', (await p.sent()).length === 0, JSON.stringify(await p.sent()));
   say('… Not sent said once', (told.match(/Not sent/g) || []).length === 1 && !/Not sent/.test(await p.toasts()), `${told} / ${await p.toasts()}`);
   await p.w(600); await slowChecks(p);
   await p.btn('send').click(); await p.w(5300);
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))); await p.w(15e3);
-  say('pagehide during Checking…: nothing sent', (await p.sent()).length === 0);
+  say('pagehide just after the hold: nothing sent', (await p.sent()).length === 0);
   await p.close();
 });
 
@@ -449,11 +447,11 @@ check('send: an Undo pressed on the hold that lands just after it ended is a Can
   await p.w(400);
   const between = await p.foot();
   await page.mouse.up(); await p.w(15e3);
-  say('the hold ended under the press (Checking…), and the press stopped it: nothing sent', /^Checking…/.test(between) && (await p.sent()).length === 0 && /Not sent\./.test(await p.foot()), `${between} / ${await p.foot()}`);
+  say('the hold ended under the press , and the press stopped it: nothing sent', between === 'Sending' && (await p.sent()).length === 0 && (await p.foot()) === 'Send', `${between} / ${await p.foot()}`);
   await p.close();
 });
 
-check('send: a press just after the hold ended, on the Checking… that took Undo’s place, is a Cancel', async () => {
+check('send: a press just after the hold ended, on the Sending that took Undo’s place, is a Cancel', async () => {
   const p = await open(), { page } = p;
   await p.show(JUNO); await p.w(600); await slowChecks(p);
   await p.btn('send').click(); await p.w(4850);
@@ -461,11 +459,11 @@ check('send: a press just after the hold ended, on the Checking… that took Und
   await page.mouse.move(b.x + 12, b.y + b.height / 2); await p.w(450);
   const under = await p.foot();
   await page.mouse.down(); await page.mouse.up(); await p.w(15e3);
-  say('Undo aimed at a moment too late still stops it: nothing sent', /^Checking…/.test(under) && (await p.sent()).length === 0 && /Not sent\./.test(await p.foot()), `${under} / ${await p.foot()}`);
+  say('Undo aimed at a moment too late still stops it: nothing sent', under === 'Sending' && (await p.sent()).length === 0 && (await p.foot()) === 'Send', `${under} / ${await p.foot()}`);
   await p.w(600); await slowChecks(p);
   await p.btn('send').click(); await p.w(6500);
   await page.mouse.down(); await page.mouse.up(); await p.w(15e3);
-  say('… a press on Checking… later is nothing: it is sent', (await p.sent()).length === 1, await p.foot());
+  say('… a press on Sending later is nothing: it is sent', (await p.sent()).length === 1, await p.foot());
   await p.close();
 });
 
@@ -491,8 +489,8 @@ check('send: screen readers hear the start and the outcome once, and the focus s
   say('… the start is said', /^polite\|Sending to #charts-squad in 5 seconds/.test(await voice()), await voice());
   await holdOut(p); await p.w(1500);
   say('… then Sent, in the same region', /^polite\|Sent\. Waiting on Juno$/.test(await voice()) && (await page.evaluate(() => window.__voice === document.getElementById('send-voice'))), await voice());
-  const at = await page.evaluate(() => { const a = document.activeElement; return a === document.body || !a ? 'body' : a.matches('.send-done') ? 'sent' : a.id; });
-  say('… and the focus is on the Sent line or the card title, never on nothing', ['sent', 'card-title'].includes(at), at);
+  const at = await page.evaluate(() => { const a = document.activeElement; return a === document.body || !a ? 'body' : a.matches('.send-b[data-state="done"]') ? 'sent' : a.id; });
+  say('… and the focus is on Sent or the card title, never on nothing', ['sent', 'card-title'].includes(at), at);
   await p.close();
 });
 
@@ -502,13 +500,13 @@ check('send: review says where it goes and brings the header into view; a phone 
   await page.evaluate(() => { for (const el of document.querySelectorAll('[data-pane]')) el.scrollTop = 1e5; });
   await p.btn('review').click(); await p.w(400);
   const inView = await page.evaluate(() => { const r = document.querySelector('#card .prep[data-ready] .dest').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
-  say('Review: Outside · To every address beside Send outside, the header in view', /Send outside Cancel Outside · To bookings@example\.com/.test(await p.foot()) && inView, await p.foot());
+  say('Review: every address in the header, lit and in view', /bookings@example\.com/.test(await p.head()) && (await page.locator('#card .prep[data-review]').count()) === 1 && inView, await p.head());
   await p.close();
   const q = await open({ width: 390 });
   await q.show(JUNO); await q.w(600);
   await q.btn('send').click(); await q.w(400);
-  const clear = await q.page.evaluate(() => { const say = document.querySelector('#card .prep[data-ready] .prep-say').getBoundingClientRect(), bars = [...document.querySelectorAll('.f-bar.acts, .tray')].map((b) => b.getBoundingClientRect()).filter((r) => r.height); return bars.every((b) => say.bottom <= b.top || say.top >= b.bottom) && say.bottom <= innerHeight; });
-  say('390 px: Sending to … is not under the bottom bar during the hold', clear);
+  const clear = await q.page.evaluate(() => { const say = document.querySelector('#card .prep[data-ready] .send-b').getBoundingClientRect(), bars = [...document.querySelectorAll('.f-bar.acts, .tray')].map((b) => b.getBoundingClientRect()).filter((r) => r.height); return bars.every((b) => say.bottom <= b.top || say.top >= b.bottom) && say.bottom <= innerHeight; });
+  say('390 px: Undo is not under the bottom bar during the hold', clear);
   await q.btn('undo').click(); await q.close();
 });
 
@@ -601,6 +599,40 @@ check('send: Settings is read though Notion refuses the lists, and Everyone asks
   const help = await page.locator('#settings #st-send_mode-h').innerText();
   say('Everyone with no domain: Add your company’s domain to email colleagues in one press.', help === 'Add your company’s domain to email colleagues in one press.', help);
   await ctx.close();
+});
+
+check('send: one button through it all: its place and width stay, nothing around it moves, checks run in the hold', async () => {
+  for (const [name, title, o] of [['desktop', JUNO, {}], ['phone', JUNO, { width: 390 }], ['outside', VENUE, { mode: 'everyone' }]]) {
+    const p = await open(o), { page } = p;
+    await page.evaluate(() => { window.__listDelay = 900; window.__notionDelay = { fetch: 900, 'notion-update-page': 1000 }; });
+    await p.show(title); await p.w(5000);
+    if (name === 'outside') { await p.btn('review').click(); await p.w(800); }
+    const at = () => page.evaluate(() => { const r = (q) => { const b = document.querySelector(q).getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round); }; return JSON.stringify([r('#card .send-b'), r('#card .prep[data-ready]'), r('#card-title')]); });
+    const was = await at(), seen = new Set(), faces = [];
+    await p.btn(name === 'outside' ? 'outside' : 'send').click();
+    for (let t = 0; t < 16000; t += 200) { await p.w(200); seen.add(await at()); const f = await p.foot(); if (faces.at(-1) !== f) faces.push(f); }
+    say(`${name}: Undo, Sending, Sent, and nothing else is said`, faces.join(' > ') === 'Undo > Sending > Sent', faces.join(' > '));
+    say('… the button, its card and the title never move or change size', seen.size === 1 && seen.has(was), `${was} / ${[...seen].join(' / ')}`);
+    const calls = await page.evaluate(() => { const c = window.__notionCalls, sent = c.findIndex((x) => /send_message$/.test(x.tool)), mark = c.findIndex((x) => x.tool === 'notion-update-page' && x.input.properties?.State === 'Sending'); return { gap: c[sent].at - c[mark].at, between: c.slice(mark + 1, sent).map((x) => x.tool).sort().join() }; });
+    say('… once the draft is marked, only the draft and the to-do are read again before it goes', calls.between === 'fetch,fetch' && calls.gap < 3500, JSON.stringify(calls));
+    say('… the waiting line is held back while the card is in view', (await page.locator('#card .cue[data-tone="waiting"]').count()) === 0);
+    if (name === 'phone') { await p.close(); continue; }
+    await p.show('Tidy the icon set'); await p.show(title);
+    say('… and is there when the owner comes back', (await page.locator('#card .cue[data-tone="waiting"]').count()) === 1);
+    await p.close();
+  }
+  const p = await open(), { page } = p;
+  await p.show(JUNO); await p.w(600);
+  await p.setPrep(await p.prepOf(JUNO), { Text: 'Teal it is, Juno.' });
+  await p.btn('send').click(); await p.w(2500);
+  say('a draft that changed is said during the hold, not after it', /Not sent\. The draft or to-do changed\./.test(await p.foot()) && (await p.btn('undo').count()) === 0, await p.foot());
+  const focusOn = () => page.evaluate(() => { const a = document.activeElement; return a && a !== document.body && a.closest('#card') ? (a.matches('[data-send="send"],[data-send="outside"]') ? 'send' : 'card') : 'lost'; });
+  say('… the focus stays on the card, never on Send', (await focusOn()) === 'card', await focusOn());
+  await p.setPrep(await p.prepOf(JUNO), { Text: 'Let’s ship option two, Juno.' }); await p.reread(); await p.show('Tidy the icon set'); await p.show(JUNO); await p.w(600);
+  await page.evaluate(() => { window.__sendFault = { code: 'blocked_by_policy' }; });
+  await p.btn('send').focus(); await page.keyboard.press('Enter'); await holdOut(p); await p.w(2000);
+  say('… nor is it lost when a send is refused after the hold', /Not sent\./.test(await p.foot()) && (await focusOn()) === 'card', `${await p.foot()} / ${await focusOn()}`);
+  await p.close();
 });
 
 await run();

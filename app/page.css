@@ -364,23 +364,39 @@ dialog.planner{--gap:var(--ls-space-m);--width:calc(9 * var(--ls-space-xxl));pos
 .prep-say:empty{display:none}
 .say-b{padding:0;border:0;background:none;color:var(--ls-neutral-10);font:inherit;font-weight:var(--ls-weight-medium);text-decoration-line:underline;text-decoration-color:var(--ls-neutral-6);text-underline-offset:var(--ls-space-xxs);cursor:pointer}
 .say-b:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset);border-radius:var(--ls-radius-xs)}
-/* Send (main.js, sendActs): Undo in the main action's place, with a rail that drains over the five seconds it holds,
-   counted from how long it has run (--held), so a redraw never starts it again; with reduced motion, the digits alone */
-.send-undo{position:relative;overflow:hidden;min-inline-size:calc(var(--ls-space-xxl) * 3);font-variant-numeric:tabular-nums}
-.send-rail{position:absolute;z-index:1;inset:auto 0 0;block-size:var(--ls-space-xxs);background:color-mix(in srgb,currentColor 55%,transparent);transform-origin:left;animation:send-drain 5s linear var(--held,0ms) both}
-.send-rail:dir(rtl){transform-origin:right}
-@keyframes send-drain{to{scale:0 1}}
-@media (prefers-reduced-motion:reduce){.send-rail{display:none}}
+/* Send (main.js, sendB): one button through a whole send. Its faces share one cell, so it keeps its width; a new face
+   comes in from how long ago it changed (--since), and the ring empties from how long it has held (--held), so a redraw
+   starts neither again. Its focus ring shows for the keyboard only: a press by pointer leaves the focus on it. */
+.send-f{display:inline-flex;align-items:center;justify-content:center;gap:var(--ls-space-xs)}
+.send-i{flex:none;display:grid;place-items:center;inline-size:var(--ls-space-m);block-size:var(--ls-space-m)}
+.send-i .ico{inline-size:100%;block-size:100%}
+.send-f[data-turn]{animation:send-turn 180ms cubic-bezier(.23,1,.32,1) var(--since,0ms) both}
+@keyframes send-turn{from{opacity:0;filter:blur(2px);translate:0 var(--ls-space-xxs)}}
+.send-ring circle{fill:none;stroke:currentColor;stroke-width:1.75}
+.send-ring circle:first-child{opacity:.28}
+.send-ring circle:last-child{stroke-dasharray:1;stroke-linecap:round;rotate:-90deg;transform-origin:center}
+.send-ring[data-kind="drain"] circle:last-child{animation:send-drain 5s linear var(--held,0ms) both}
+.send-ring[data-kind="spin"] circle:last-child{stroke-dasharray:.28 1}
+.send-ring[data-kind="spin"]{animation:var(--ls-spin) 700ms linear infinite}
+@keyframes send-drain{to{stroke-dashoffset:1}}
+.send-n{display:none;font-variant-numeric:tabular-nums}
+.send-b[data-state="wait"]{opacity:.5;cursor:default}
+.send-b:is([data-state="busy"],[data-state="done"]){cursor:default;pointer-events:auto}
+.send-b:is([data-state="wait"],[data-state="busy"],[data-state="done"]):active{translate:none}
+.send-b[data-state="done"]{background:var(--ls-success-soft);color:var(--ls-success);box-shadow:none;outline:none;animation:send-done 240ms ease both}
+.send-b[data-state="done"]::before,.send-b[data-state="done"]::after{content:none}
+@keyframes send-done{from{background:var(--ls-neutral-10);color:var(--ls-neutral-1)}}
+:root:not([data-keyboard]) .send-b:focus-visible{outline:none}
+/* Review: where it goes is what to look at */
+.prep[data-review] .dest{border-radius:var(--ls-radius-xs);background:var(--ls-warning-soft);box-shadow:0 0 0 var(--ls-space-xs) var(--ls-warning-soft)}
+@media (prefers-reduced-motion:reduce){.send-f[data-turn],.send-b[data-state="done"]{animation:none}.send-ring[data-kind="drain"]{display:none}.send-b[data-state="hold"] .send-n{display:inline;white-space:pre}}
 .send-q{font-weight:var(--ls-weight-medium);margin-inline-end:var(--ls-space-xxs)}
-.send-done{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--ls-space-xs);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-9)}
-.send-done b{display:inline-flex;align-items:center;gap:var(--ls-space-xxs);font-weight:var(--ls-weight-medium);color:var(--ls-success)}
-.send-done:focus{outline:none}.send-done:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset);border-radius:var(--ls-radius-xs)}
-/* On a phone: the line beside a send's actions keeps a row of its own through a send (so the card does not jump), Did it
-   send? takes its own row (Sent and Not sent stay together), ••• is a whole target, and the footer scrolls clear of the
-   bottom bar */
+/* what Slack adds is the end of the message, not a line of its own */
+.draft+.send-added{margin-block-start:calc(-1 * var(--ls-space-xs))}
+/* On a phone: a line beside a send's actions takes a row of its own, Did it send? too (Sent and Not sent stay
+   together), ••• is a whole target, and the footer scrolls clear of the bottom bar */
 @media (--phone){
   .prep-acts[data-send-acts] .prep-say{flex-basis:100%}
-  .prep-acts[data-send-acts] .prep-say:empty{display:block;min-block-size:var(--ls-leading-s)}
   .prep-acts .send-q{flex-basis:100%}
   .prep-more .k-button[data-icon]{min-inline-size:var(--tap)}
   .prep-acts{scroll-margin-block-end:calc(var(--tray-clear) + var(--walk-actions,0px))}
@@ -2236,11 +2252,11 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
 .st-row[data-tall] .st-c>.st-chips{inline-size:100%}
 #settings .st-field input,#settings .st-c .k-select-trigger{--k-pad:var(--ls-space-s);--k-pad-top:var(--ls-space-xs);--k-pad-bottom:var(--ls-space-xs)}
 /* A field's line: faint until it is wanted, then one thin ink line and a soft halo in place of the kit's double ring. */
-#settings :is(.st-field :is(input,textarea),.st-c .k-select-trigger,.st-chips ui-combobox-chips){box-shadow:var(--st-line) var(--st-edge),var(--ls-shadow-s)}
-@media (hover:hover) and (pointer:fine){#settings :is(.st-field :is(input,textarea),.st-c .k-select-trigger,.st-chips ui-combobox-chips):hover{box-shadow:var(--st-line) var(--st-edge-on),var(--ls-shadow-s)}}
-#settings :is(.st-field :is(input,textarea):focus-visible,.st-c .k-select-trigger:is(:focus-visible,[aria-expanded=true]),.st-chips ui-combobox-chips:has(input:focus-visible)){outline:none;box-shadow:var(--st-line) var(--ls-neutral-10),var(--st-halo)}
+#settings :is(.st-field>:is(input,textarea),.st-c .k-select-trigger,.st-chips ui-combobox-chips){box-shadow:var(--st-line) var(--st-edge),var(--ls-shadow-s)}
+@media (hover:hover) and (pointer:fine){#settings :is(.st-field>:is(input,textarea),.st-c .k-select-trigger,.st-chips ui-combobox-chips):hover{box-shadow:var(--st-line) var(--st-edge-on),var(--ls-shadow-s)}}
+#settings :is(.st-field>:is(input,textarea):focus-visible,.st-c .k-select-trigger:is(:focus-visible,[aria-expanded=true]),.st-chips ui-combobox-chips:has(input:focus-visible)){outline:none;box-shadow:var(--st-line) var(--ls-neutral-10),var(--st-halo)}
 #settings .st-field input[aria-invalid=true]{box-shadow:var(--st-line) var(--ls-danger),0 0 0 var(--ls-space-xxs) color-mix(in srgb,var(--ls-danger) 12%,transparent)}
-@media (forced-colors:active){#settings :is(.st-field :is(input,textarea),.st-c .k-select-trigger,.st-chips ui-combobox-chips){border:var(--ls-border-s) solid}}
+@media (forced-colors:active){#settings :is(.st-field>:is(input,textarea),.st-c .k-select-trigger,.st-chips ui-combobox-chips){border:var(--ls-border-s) solid}}
 .st-field[data-state] input{padding-inline-end:calc(var(--ls-space-xxl) * 1.75)}
 #settings .st-field .st-save{background:var(--ls-neutral-10);color:var(--ls-neutral-1);box-shadow:none}
 #settings .st-save::before,#settings .st-save::after{content:none}
@@ -2264,6 +2280,7 @@ ui-popover-content.options:has(.settings),ui-popover-content.options[data-option
 .st-chips ui-combobox-chips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--ls-space-xxs);padding:var(--ls-space-xxs);cursor:text}
 .st-chips ui-combobox-input{display:contents}
 .st-chips input{flex:1 1 calc(var(--ls-space-xxl) * 2);min-inline-size:0;padding:var(--ls-space-xxs) var(--ls-space-xs);border:0;outline:none;background:none;color:var(--ls-neutral-10);font-family:inherit;font-size:var(--ls-text-input);line-height:var(--ls-leading-s)}
+#settings .st-chips input{border-radius:0;outline:none;box-shadow:none} /* the box around it is the field */
 .st-chips input::placeholder{color:var(--ls-neutral-8)}
 .st-chips ui-combobox-chip{display:inline-flex;align-items:center;gap:var(--ls-space-xxs);max-inline-size:100%;padding:var(--ls-space-xxs);padding-inline-start:var(--ls-space-xs);border-radius:var(--ls-radius-m);background:var(--ls-quiet);font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
 .st-chips ui-combobox-chip:focus-visible{outline:var(--ls-focus-ring);outline-offset:0}

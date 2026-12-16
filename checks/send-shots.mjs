@@ -49,7 +49,7 @@ async function shot(page, name, { keepFocus = false, sel = '#card .prep[data-rea
 }
 const hold = (p) => p.w(5600);
 /** The rail runs on the browser's own time and the page's clock is paused: put it where `ms` into the hold has it. */
-const rail = (page, ms) => page.evaluate((ms) => document.querySelector('.send-rail').getAnimations().forEach((x) => { x.pause(); x.currentTime = ms; }), ms);
+const rail = (page, ms) => page.evaluate((ms) => document.querySelector('.send-ring[data-kind="drain"] circle:last-child').getAnimations().forEach((x) => { x.pause(); x.currentTime = ms; }), ms);
 
 { // Slack, inside: rest, menu, the hold as it drains, checking, sending, slow, sent
   const p = await fresh({ mode: 'inside' }), { page } = p;
@@ -98,7 +98,7 @@ const rail = (page, ms) => page.evaluate((ms) => document.querySelector('.send-r
   await hold(p); await p.w(1500); await shot(page, '20-said-changed');
   await p.ctx.close();
 }
-{ // still reading (Checking…), another page sending, Update Fetch
+{ // still reading, another page sending, Update Fetch
   const p = await fresh({ mode: 'inside' }), { page } = p;
   await page.evaluate(() => { window.__notionDelay = { slack_list_user_channels: 60e3 }; });
   await p.show(JUNO); await shot(page, '21-wait-checking');

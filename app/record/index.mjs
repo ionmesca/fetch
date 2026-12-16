@@ -50,8 +50,11 @@
 //                        addresses (Gmail: To and Cc) }. The page is asked to redraw when what it waits on arrives
 //   freezeSend(item, text)  the press of Send, as the card drew it (`text`: the words it showed) → a frozen snapshot
 //                        for dispatch, or null when the card cannot send
-//   dispatch(snap, current)  send it, once, after reading everything again (`current()`: the hold is still the
-//                        owner's, asked just before the call) → { ok: true, url } (the page then saves the to-do as
+//   preflight(snap)      what a send has to check, read during the hold; it changes nothing → for dispatch, or
+//                        { ok: false, why } as dispatch gives it
+//   dispatch(snap, current, early)  send it, once: `early` (a preflight) when it passed less than 15 s ago, else one
+//                        now; then the draft and the to-do read once more (`current()`: the hold is still the
+//                        owner's, asked just before the call, and with true before anything is written) → { ok: true, url } (the page then saves the to-do as
 //                        sent: changes.mjs, sentHere) or { ok: false, why, after?, check? }: nothing sent for 'off' |
 //                        'changed' | 'gone' | 'checking' (ask again `after` ms from now) | 'unread' | 'busy' | 'already'
 //                        | 'refused' (with `cause`: 'consent' | 'disconnected' | 'policy'); 'stuck' (nothing sent, but the draft could not be put back: it stays Sending and
@@ -1532,20 +1535,26 @@ async function putBack(id) {
   return ok;
 }
 const inFlight = new Set(), ended = new Map(); // drafts whose call this tab made: not ended yet; ended (as sent or unsure)
-async function dispatch(snap, current = () => true) {
-  const id = pageId(snap?.prep), todo = pageId(snap?.todo), route = snap?.route, via = route?.via;
-  if (!mcp || !id || !todo || !hasOwn(VIA, via) || typeof snap?.text !== 'string' || !snap.account || !snap.seen) return { ok: false, why: 'changed' };
-  // the choice allows this audience: inside with any choice on, outside only with everyone, on the same domains
-  const allows = (c, conv) => (snap.audience === 'inside' ? c.mode !== 'off' : snap.audience === 'outside' && c.mode === 'everyone') && audienceOf(route, c.domains, conv) === snap.audience;
-  let after = 0, acct = null, conv = null, lease = null;
+// What a send reads before it goes (preflight) is read while the owner can still undo, and stands this long.
+const CHECKED = 15e3;
+/** The choice allows this audience: inside with any choice on, outside only with everyone, on the same domains. */
+const allowsSend = (snap, c, conv) => (snap.audience === 'inside' ? c.mode !== 'off' : snap.audience === 'outside' && c.mode === 'everyone') && audienceOf(snap.route, c.domains, conv) === snap.audience;
+const canTry = (snap) => !!mcp && !!pageId(snap?.prep) && !!pageId(snap?.todo) && hasOwn(VIA, snap?.route?.via) && typeof snap?.text === 'string' && !!snap.account && !!snap.seen;
+/** Everything a send checks by reading, and changes nothing: run during the hold, so that nothing is left to wait for
+ * when it ends (dispatch runs it again when it is old). { ok: true, at, r, t, acct, conv } or { ok: false, why, after }. */
+async function preflight(snap) {
+  if (!canTry(snap)) return { ok: false, why: 'changed' };
+  const id = pageId(snap.prep), todo = pageId(snap.todo), { route } = snap, { via } = route, at = Date.now();
+  let after = 0, acct = null, conv = null, r, t;
   const why = await enqueue(async () => {
-    // 1. the choice, read again on this device and in the database (read once more at the end)
-    const first = await readChoice();
+    const none = Symbol('unread'), row = (x) => readRow(x).catch(() => none);
+    const [first, draft, item, found] = await Promise.all([readChoice(), row(id), row(todo), lookUp(via, true)]);
+    // 1. the choice, on this device and in the database (read once more at the end)
     if (snap.audience === 'inside' ? first.mode === 'off' : !(snap.audience === 'outside' && first.mode === 'everyone')) return 'off';
-    if (via === 'gmail' && !allows(first, null)) return 'off';
+    if (via === 'gmail' && !allowsSend(snap, first, null)) return 'off';
     if (!sendCol || !plainOf(route, snap.text).ok || held.has(todo)) return 'changed';
-    // 2. the draft, read now: Ready, unexpired, the words and route the card showed, still this to-do's
-    let r; try { r = await readRow(id); } catch { return 'unread'; }
+    // 2. the draft: Ready, unexpired, the words and route the card showed, still this to-do's
+    r = draft; if (r === none) return 'unread';
     if (!usable(r)) { learn('prepared', id, r); return 'gone'; }
     const ds = ctx().ds.prepared, text = await wordsIn(id, r, 'Text', ds), sendTo = await wordsIn(id, r, 'Send to', ds);
     if (text.wait != null || sendTo.wait != null) { after = Math.max(text.wait ?? 0, sendTo.wait ?? 0); return 'checking'; }
@@ -1555,8 +1564,8 @@ async function dispatch(snap, current = () => true) {
     if (!now || JSON.stringify(now) !== JSON.stringify(route) || https(r['Target URL']) !== snap.target) return 'changed';
     const owners = list(r['To-do']).map(pageId);
     if (owners.length !== 1 || owners[0] !== todo) return 'changed';
-    // 3. the to-do, read now: there, open, as the card showed it, and not waiting on a message that may have gone
-    let t; try { t = await readRow(todo); } catch { return 'unread'; }
+    // 3. the to-do: there, open, as the card showed it, and not waiting on a message that may have gone
+    t = item; if (t === none) return 'unread';
     if (!t || closedOf(t.Status)) { learn('todos', todo, t); return 'changed'; }
     if (t.Status === STATUS.waiting && !/^nudge$/i.test(String(r.Kind ?? ''))) { learn('todos', todo, t); return 'changed'; }
     const waits = t.Status === STATUS.waiting ? String(t['Waiting on'] ?? '').trim() || null : null;
@@ -1565,17 +1574,34 @@ async function dispatch(snap, current = () => true) {
     if (title.wait != null) { after = title.wait; return 'checking'; }
     if (title.text == null) return 'unread';
     if ((title.text.trim() || 'Untitled') !== snap.seen.title) return 'changed';
-    // 4. the declaration, listed again, still gives this account
-    const found = await lookUp(via, true);
+    // 4. the declaration still gives this account
+    if (!found.got && found.again) return 'unread';
     if (!found.got || found.got.server !== snap.account.server || found.got.send !== snap.account.send) { sendAccounts[via] = found.got; redraw(); return 'changed'; }
     acct = found.got;
-    // 5. who it reaches, again: Slack's lists (and a DM's profile) read live, the same name and the same audience
+    // 5. who it reaches: Slack's lists (and a DM's profile) read live, the same name and the same audience
     if (via === 'slack') {
       conv = await readConversation(acct, route);
       conversations.set(convKey(route), { value: conv, at: Date.now(), done: true });
       if (!conv || conv.name !== snap.name) return 'changed';
     }
-    if (audienceOf(route, first.domains, conv) !== snap.audience) return 'changed';
+    return audienceOf(route, first.domains, conv) === snap.audience ? 'go' : 'changed';
+  });
+  return why === 'go' ? { ok: true, at, r, t, acct, conv } : { ok: false, why: why || 'unread', after };
+}
+const differs = (a, b, keys) => keys.some((k) => JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null));
+/** The send, once the hold has ended. `early`: the preflight begun with the hold, taken when it passed and is recent. */
+async function dispatch(snap, current = () => true, early = null) {
+  if (!canTry(snap)) return { ok: false, why: 'changed' };
+  let seen = early ? await Promise.resolve(early).catch(() => null) : null;
+  if (!seen?.ok || Date.now() - seen.at > CHECKED) seen = await preflight(snap);
+  if (!seen.ok) return seen;
+  if (!current(true)) return { ok: false, why: 'changed' };
+  const id = pageId(snap.prep), todo = pageId(snap.todo), { route } = snap, { via } = route, { r, t, acct, conv } = seen;
+  const allows = (c) => allowsSend(snap, c, conv);
+  let lease = null;
+  const why = await enqueue(async () => {
+    if (held.has(todo)) return 'changed';
+    if (Date.now() - seen.at > CHECKED) return 'checking'; // grew old behind another save: asked again
     // 6. the lease, held until the call has ended, then the attempt: one open or sent for this draft, whatever its
     // words, is never sent again; and the lease must still have time enough for what follows
     lease = await takeLease(id);
@@ -1588,21 +1614,22 @@ async function dispatch(snap, current = () => true) {
     // 7. Notion: the draft marked Sending, read back with the very words, route and to-do of step 2
     try { await call('notion-update-page', PREPARED(id, { State: 'Sending', 'date:Used at:start': new Date().toISOString(), 'date:Used at:is_datetime': 1 }), { write: true }); }
     catch { return (await putBack(id)) ? 'unread' : 'stuck'; }
-    let back; try { back = await readRow(id); } catch { back = undefined; }
-    if (!back || !/^sending$/i.test(back.State || '') || ['Text', 'Send to', 'Target URL', 'Kind', 'To-do'].some((k) => JSON.stringify(back[k] ?? null) !== JSON.stringify(r[k] ?? null))) return (await putBack(id)) ? 'changed' : 'stuck';
+    // and the to-do, read again beside it: still as step 3 found it
+    const [back, still] = await Promise.all([readRow(id).catch(() => undefined), readRow(todo).catch(() => undefined)]);
+    if (!back || !/^sending$/i.test(back.State || '') || differs(back, r, ['Text', 'Send to', 'Target URL', 'Kind', 'To-do'])) return (await putBack(id)) ? 'changed' : 'stuck';
+    if (!still || differs(still, t, ['Title', 'Status', 'Waiting on'])) { if (still) learn('todos', todo, still); return (await putBack(id)) ? (still === undefined ? 'unread' : 'changed') : 'stuck'; }
     learn('prepared', id, back);
     // 8. the choice, read again in both places as the last step: turned off or narrowed meanwhile, nothing goes
-    if (!allows(await readChoice(), conv)) return (await putBack(id)) ? 'off' : 'stuck';
+    if (!allows(await readChoice())) return (await putBack(id)) ? 'off' : 'stuck';
     return 'go';
   });
-  if (why === 'checking') { lease?.stop?.(); return { ok: false, why, after }; }
   if (why !== 'go') { lease?.stop?.(); return { ok: false, why: why || 'unread' }; }
   const check = placeOf(route, snap.target);
   const back = async (said) => { const ok = await enqueue(() => putBack(id)); lease.stop(); return ok ? { ok: false, why: said } : { ok: false, why: 'stuck', check }; };
   // 9. the hold is still the owner's, and this device's choice, read now, still allows it; then the one call: no
   // cache, no signal, waited for however long it takes
   if (!current()) return back('changed');
-  if (!allows(localChoice(), conv)) return back('off');
+  if (!allows(localChoice())) return back('off');
   const { input } = sendCall(route, { text: snap.text });
   inFlight.add(id);
   let res, err = null;
@@ -2015,6 +2042,9 @@ async function boot() {
   privateRead = loadPrivate(); // read beside Notion: the first read waits for it only before it shows anything
   mcp = await host.use('mcp');
   if (!mcp) { app.status({ kind: 'error', scene: 'door', title: 'Notion is not reachable from here', text: 'Open this page on claude.ai, signed in to your work account, with the Notion connector added.' }); return; }
+  // asked now, so an opened to-do does not wait for them and then move: whether its time can be blocked, and (with
+  // sending on) the choice and the accounts
+  calendarAccount(); privateRead.then(() => { if (sendCol && localChoice().mode !== 'off') sending(); });
   await read('open');
   // Back on the tab: read, unless a read landed in the last 20 seconds; then the read waits out the rest of them, so a
   // change made elsewhere in between still shows without waiting for the timer.
@@ -2056,7 +2086,7 @@ return {
   edit,
   draftable,
   deliver,
-  sending, setSending, audience, freezeSend, dispatch, sendState, answerSend,
+  sending, setSending, audience, freezeSend, preflight, dispatch, sendState, answerSend,
   block, freezeBlock, retryLink, calendarAccount, rememberBlock,
   relistCalendar() { calendarServer = undefined; calendarAccount(); },
   refresh: () => read('refresh'),

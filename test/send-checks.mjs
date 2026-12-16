@@ -510,7 +510,7 @@ if (scope('lease given back')) {
   // a send that ends with nothing sent gives its lease back: another tab can send straight away
   for (const what of ['Cancel at the end', 'the choice off at the end']) {
     const h = await page(), b = await h.another(), keep = (v) => h.storage.set('fetch-send:u-stand-in', J(v));
-    const r = await press(h, JUNO, { src: b.src, current: () => { if (what === 'Cancel at the end') return false; keep({ mode: 'off', domains: [] }); return true; } });
+    const r = await press(h, JUNO, { src: b.src, current: (peek) => { if (peek) return true; if (what === 'Cancel at the end') return false; keep({ mode: 'off', domains: [] }); return true; } });
     keep(INSIDE); await h.refresh(25e3); await h.tick(35e3);
     const y = await press(h, JUNO);
     ok(`lease given back: ${what}: another tab then sends, once`, r.ok === false && y.ok === true && sent(h).length === 1, J([r, y]));
@@ -523,6 +523,38 @@ if (scope('lease given back')) {
   const it = h.item(idOf(h, JUNO)); h.src.sendState(it); await h.tick(2000);
   const y = await settle(h, h.src.answerSend(it.start.prep, 'not'));
   ok('lease given back: an unclear end lets another page answer at once', u.why === 'unsure' && y.ok === true, J([u, y]));
+}
+
+if (scope('early')) {
+  // the checks read during the hold (preflight) stand for the send, but never hide what changed after them
+  const early = async (after, { wait = 5000, current } = {}) => {
+    const h = await page(); await can(h, JUNO);
+    const t = h.item(idOf(h, JUNO)), snap = h.src.freezeSend(t, t.start.text), pre = h.src.preflight(snap);
+    await h.tick(wait); await after?.(h);
+    const log = h.win.__notionCalls, from = log.length, r = await settle(h, h.src.dispatch(snap, current ? current(h) : () => true, pre));
+    return { h, r, pre: await pre, calls: log.slice(from) };
+  };
+  const a = await early();
+  const reads = a.calls.filter((c) => c.tool !== 'slack_send_message').map((c) => c.tool).slice(0, 3);
+  ok('early: checks that passed are not read again: marked, the draft and the to-do read once more, sent once', a.pre.ok && a.r.ok && sent(a.h).length === 1 && /update-page$/.test(reads[0]) && /fetch$/.test(reads[1]) && /fetch$/.test(reads[2]), J([a.r, reads]));
+  const nothing = (x, why) => x.r.ok === false && x.r.why === why && sent(x.h).length === 0 && prepRow(x.h, JUNO).State === 'Ready';
+  const b = await early((h) => { prepRow(h, JUNO).Text = 'Teal it is, Juno.'; });
+  ok('early: words changed after the checks: nothing sent, the draft Ready', nothing(b, 'changed'), J(b.r));
+  const c = await early((h) => { todoRow(h, JUNO).Status = 'Done'; });
+  ok('early: the to-do closed after the checks: nothing sent, the draft Ready', nothing(c, 'changed'), J(c.r));
+  const w = await early((h) => { Object.assign(todoRow(h, JUNO), { Status: 'Waiting', 'Waiting on': 'Juno Brandt' }); });
+  ok('early: the to-do waiting after the checks (answered elsewhere): nothing sent', nothing(w, 'changed'), J(w.r));
+  const d = await early((h) => { h.docs.set('data/users/u-stand-in/send', { mode: 'off', domains: [] }); });
+  ok('early: sending turned off elsewhere after the checks: nothing sent', nothing(d, 'off'), J(d.r));
+  const g = await early((h) => { h.win.__conversations = { CEXAMPLE01: { ...JUNO_CH, shared: true } }; }, { wait: 16e3 });
+  ok('early: checks more than 15 s old are read again: a channel shared meanwhile sends nothing', g.pre.ok && nothing(g, 'changed'), J(g.r));
+  // another save holds the queue until the checks are old: nothing is written on them, they are asked again
+  const q = await early((h) => { h.win.__notionDelay = { 'notion-update-page': 20e3 }; h.change(idOf(h, SAM), (x) => edit.sentHere(x, { url: null })); h.win.__conversations = { CEXAMPLE01: { ...JUNO_CH, shared: true } }; });
+  ok('early: checks that grew old behind another save are never sent on', q.pre.ok && nothing(q, 'checking') && !attempt(q.h, JUNO), J(q.r));
+  const s = await early(null, { current: () => () => false });
+  ok('early: stopped before anything is written: no call at all', s.r.ok === false && s.calls.length === 0 && !attempt(s.h, JUNO), J([s.r, s.calls.length]));
+  const u = await early((h) => { let n = 0; const real = h.win.__notionFail; Object.defineProperty(h.win, '__notionFail', { configurable: true, get: () => ({ tool: 'fetch', page: todoRow(h, JUNO).url, code: 'upstream_error' }), set() { n++; if (n > 1) Object.defineProperty(h.win, '__notionFail', { configurable: true, writable: true, value: real }); } }); });
+  ok('early: the to-do cannot be read once more: nothing sent, the draft Ready', nothing(u, 'unread'), J(u.r));
 }
 
 if (scope('off sticks')) {
