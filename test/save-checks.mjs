@@ -1320,6 +1320,27 @@ for (const [what, nth, of] of [['session', 2, (h, id) => mine(h, id).length], ['
   ok('Adding a to-do: the added to-do takes a change at once, once Notion made it (marked done, under its own id)', !!id && id !== t.id && addedRows(h)[0]?.Status === 'Done' && addedRows(h).length === 1, `${t.id} → ${id}; ${addedRows(h).map((r) => r.Status)}`);
 }
 
+/* ---------- Notion's hourly limit on list reads (plans below Business) ---------- */
+if (inScope('hourly limit')) {
+  // the refusal as the connector words it (seen on a real page, 17 Dec)
+  const said = 'Your workspace has used up its Query Data Source allowance for SQL and rows-mode queries. The allowance resets in about 5 minutes. {"error":{"code":"usage_limit_reached","retry_after_seconds":275}}';
+  let spent = true, tries = 0;
+  const h = await harness({ intercept: (call, tool, input) => (spent && tool === 'query-data-sources' ? (tries++, Promise.reject(Object.assign(new Error(said), { code: 'tool_error' }))) : call(tool, input)) });
+  const first = h.statuses.findLast((s) => s.kind === 'error');
+  ok('hourly limit: the page names it and when it reads again, not a change Notion refused', /hourly limit/.test(first?.title) && /again at \d\d:\d\d\./.test(first?.text), JSON.stringify(first));
+  const asked = tries;
+  await h.returnToTab(); await h.tick(2 * MIN);
+  ok('hourly limit: nothing is asked again before it opens', tries === asked, `${tries - asked} more`);
+  spent = false;
+  await h.tick(4 * MIN);
+  ok('hourly limit: the page reads by itself once it opens', (h.current?.items.length ?? 0) > 0);
+  spent = true;
+  await h.refresh();
+  ok('hourly limit: with to-dos on screen they stay, and it says why', h.current.items.length > 0 && /hourly limit/.test(h.statuses.findLast((s) => s.kind === 'error')?.title));
+  const r = await harness({ intercept: (call, tool, input) => (tool === 'query-data-sources' ? Promise.reject(Object.assign(new Error('validation_error'), { code: 'tool_error' })) : call(tool, input)) });
+  ok('a read Notion refuses for another reason is called a read, not a change', /read/.test(r.statuses.findLast((s) => s.kind === 'error')?.title));
+}
+
 /* ---------- part 3: every change that writes more than one row, against each failure ---------- */
 const rows = [];
 for (const a of ACTIONS) if (inScope(`table ${a.name}`)) {

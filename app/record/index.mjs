@@ -243,13 +243,27 @@ async function nameOf(tool) {
   const have = await toolNames(), other = otherOf(tool);
   return !have.has(tool) && have.has(other) ? other : tool;
 }
+let limited = 0, limitTimer = 0; // until when Notion's hourly limit holds, and the one read that follows it
+/** When Notion's hourly limit on list reads (plans below Business) opens again, by its own refusal; 0 for any other error. */
+function limitOf(e) {
+  const said = e?.code === 'tool_error' ? `${e.message} ${JSON.stringify(e.result ?? '')}` : '';
+  if (!/usage_limit_reached|Query Data Source (?:usage limit|allowance)/.test(said)) return 0;
+  const secs = Number(/retry_after_seconds\D{1,6}(\d+)/.exec(said)?.[1]) || 60 * Number(/resets in about (\d+) minute/.exec(said)?.[1]) || 600;
+  return Date.now() + Math.min(secs, 3600) * 1e3;
+}
+/** Until the limit opens the page asks for nothing by itself; then it reads once. */
+function waitOut(until) {
+  limited = until; clearTimeout(limitTimer);
+  limitTimer = setTimeout(() => { read(last ? 'timer' : 'retry'); }, until - Date.now() + 5e3);
+}
 /** One call to a Notion tool. A read that failed in a way that may pass is tried once more, after a short wait. A call
  * refused as not declared is tried once by its other spelling (a refused call did nothing, so a write may be too),
  * and a read by that spelling has the same second try. */
 async function call(tool, input, opts = {}) {
   // a write answered with the tool's error (isError) did not land as asked: it failed, whatever else it holds
   const wrong = (res) => (opts.write && res?.isError ? Object.assign(new Error(String(res.content?.[0]?.text || 'Notion answered with an error').slice(0, 160)), { code: 'tool_error' }) : null);
-  const res = await ask(tool, input, { ...opts, after: opts.after && ((res, e) => opts.after(res, e || wrong(res))) });
+  const res = await ask(tool, input, { ...opts, after: opts.after && ((res, e) => opts.after(res, e || wrong(res))) })
+    .catch((e) => { const until = limitOf(e); if (until) waitOut(until); throw e; });
   const e = wrong(res); if (e) throw e;
   return res;
 }
@@ -292,8 +306,9 @@ async function readAll(q, { cache = false, head = null, note = null } = {}) {
   throw Object.assign(new Error('More rows than the page reads'), { code: 'response_too_large' });
 }
 /** A connector failure, in words, with the one thing that fixes it. `scene` names the pup's picture for it: at a
- * closed door when the way in is what is missing (the page's puzzled pup is for everything else). */
-function trouble(e) {
+ * closed door when the way in is what is missing (the page's puzzled pup is for everything else). `reading`: it was a
+ * read that failed, not a change. */
+function trouble(e, reading = false) {
   const code = e?.code || 'upstream_error';
   if (code === 'needs_reauth') return { scene: 'door', title: 'Reconnect Notion', text: 'Your Notion connection has lapsed. Reconnect it in claude.ai, Settings, Connectors, then try again.', action: 'Try again' };
   if (code === 'server_not_connected' || code === 'server_not_found') return { scene: 'door', title: 'Add Notion to Claude', text: 'This page reads your to-dos through the Notion connector. Add it in claude.ai, Settings, Connectors, then try again.', action: 'Try again' };
@@ -304,7 +319,9 @@ function trouble(e) {
   if (code === 'capability_disabled' || code === 'capability_removed') return { scene: 'door', title: 'Open this page on claude.ai', text: 'It reads your to-dos through your Notion connector, which only works inside Claude.' };
   if (code === 'response_too_large') return { title: 'Notion sent too much at once', text: 'A part of your record is larger than this page can take in one read.', action: 'Try again' };
   if (code === 'timeout') return { title: 'Notion did not answer in time', text: 'It may be a moment. Your changes on the page were not affected.', action: 'Try again' };
-  if (code === 'tool_error') { console.warn('Today: Notion answered with an error', e?.message); return { title: 'Notion didn’t take the change', text: 'Try again.', action: 'Try again' }; }
+  const until = limitOf(e);
+  if (until) return { title: 'Notion’s hourly limit is reached', text: `Fetch reads your to-dos again at ${clock(until)}.`, action: 'Try again' };
+  if (code === 'tool_error') { console.warn('Today: Notion answered with an error', e?.message); return { title: reading ? 'Notion could not read your to-dos' : 'Notion didn’t take the change', text: 'Try again.', action: 'Try again' }; }
   return { title: 'Could not reach Notion', text: 'It may be a moment. Your changes on the page were not affected.', action: 'Try again' };
 }
 
@@ -535,7 +552,7 @@ function read(why) {
       }
     } catch (e) {
       readFailed = true;
-      const t = trouble(e);
+      const t = trouble(e, true);
       // the last visit's copy, and Notion's door is closed (not connected, not allowed): the copy is taken down
       if (last?.kept && t.scene === 'door') { last = null; latest = []; lastReadAt = 0; app.drop({ kind: 'error', ...t }); }
       else if (!last) app.status({ kind: 'error', ...t });
@@ -2102,11 +2119,11 @@ async function boot() {
   // change made elsewhere in between still shows without waiting for the timer.
   document.addEventListener('visibilitychange', () => {
     clearTimeout(returnTimer);
-    if (document.hidden || !last) return;
+    if (document.hidden || !last || Date.now() < limited) return;
     const wait = RETURN_COOLDOWN - (Date.now() - lastReadAt);
     if (wait <= 0) read('return'); else returnTimer = setTimeout(() => { if (!document.hidden && last) read('return'); }, wait);
   });
-  setInterval(() => { if (!document.hidden && last) read('timer'); }, EVERY);
+  setInterval(() => { if (!document.hidden && last && Date.now() >= limited) read('timer'); }, EVERY);
 }
 
 return {
