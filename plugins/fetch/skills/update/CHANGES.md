@@ -148,7 +148,7 @@ Before going back to an older page version, answer every "Did it send?" first, b
 3. From `Prepared`, read every `State = Ready` row, plus every `Sending`, `Used` and `Dismissed` row linked to an open to-do however old (keeping only `To-do`, `Kind`, `Source version` and `State`, not `Text`), so you never recreate them; a `Sending` row may already have gone, so leave it as it is and make no other message draft (`Reply`, `Nudge` or `Email`) for that to-do while it stands.
 ````
 
-### 12-4 · page · Keeps your page preferences on copies first set up with Version 10 or later (what you have opened, theme and today's order on every device; Block this time works there), keeps a meeting prep marked unread as unread, and opens Settings even when Notion refuses the lists
+### 12-4 · page · Keeps your page preferences on copies first set up with Version 10 or later (what you have opened, theme and today's order on every device; Block this time works there), keeps a meeting prep marked unread as unread, opens Settings even when Notion refuses the lists, and opens links to Notion pages again
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ## Version 11 (draft, alpha)

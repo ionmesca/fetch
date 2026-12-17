@@ -66,7 +66,7 @@ setup:
   schedule: "<Weekdays at HH:MM [and HH:MM], IANA timezone>"
   page_url: ""
   model: "Claude Opus 5.5"
-  template_version: "11"
+  template_version: "13"
   skipped: []
 ```
 
