@@ -141,7 +141,7 @@ export function fromView(row) {
   const out = {};
   for (const [k, v] of Object.entries(row)) {
     const words = typeof v === 'string' && !/^(?:url$|date:)/.test(k) && !/^(?:https?:\/\/\S+|__(?:YES|NO)__)$/.test(v) && !listed(v);
-    out[k] = words ? textOf(v) ?? bareOf(v) : v;
+    out[k] = words ? textOf(v) ?? bareOf(v) : /^date:/.test(k) && typeof v === 'string' ? v.replace(/\.000Z$/, 'Z') : v;
   }
   return mendLinks(out, row);
 }
@@ -516,7 +516,7 @@ export function toPage(raw, opts = {}) {
       id: t.id, title: t.title, area: t.area, type: t.type, project: t.project, projectKind: t.projectKind, impact: t.impact, emoji: '',
       state: t.state, pri: t.priority ? t.priority.toLowerCase() : null, est: t.estimate,
       waitingOn: t.state === 'waiting' ? t.waitingOn : null, waitingSince: t.state === 'waiting' ? t.waitingSince : null, due, dueOn: t.due, urgent: t.urgent || !!due?.late, day: t.doOn, people,
-      ready: t.doOn === t0 || !!msg, unread: !!last && (!lastSeen || String(last.at) > String(lastSeen)),
+      ready: t.doOn === t0 || !!msg, unread: !!last && (!lastSeen || Date.parse(last.at) > Date.parse(lastSeen)),
       act: last ? { where: last.where, text: last.text, ago: ago(last.at), logo: last.logo, who: last.who, key: last.key, ...(last.bot ? { bot: true } : {}) } : null,
       start: startOf(t, { msg, sheet }, who),
       ctx: t.context, decided: t.decided.length ? t.decided : null, openQ: t.open.length ? t.open : null,

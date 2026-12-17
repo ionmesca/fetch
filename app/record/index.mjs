@@ -515,7 +515,7 @@ async function anyNews() {
   let res; try { res = await call('query-data-sources', newsInput(CFG.eventsDsId)); } catch (e) { if (limitOf(e) || AUTH.includes(e?.code)) throw e; return true; } // not answered: every list is read
   asked = payloadOf(res).results || []; // met once a whole read is taken in
   // older than the newest row of that read, by Notion's clock: no news, but for one that showed in SQL a minute late
-  return asked.some((r) => !met.has(pageId(r.url)) && !(Date.parse(r.createdTime) < lastEvent - 2 * 60e3));
+  return asked.some((r) => !met.has(pageId(r.url)) && !(Date.parse(iso(r.createdTime)) < lastEvent - 2 * 60e3));
 }
 /** The lists a read asks for: null for all of them. */
 async function listsFor(why) {
@@ -594,7 +594,7 @@ function read(why) {
         for (const [id, p, n] of agreed) if (pins.get(id) === p && p.versions.length === n) pins.delete(id); // the lists agree
         readFailed = !stale && missed.length > 0;
         if (!stale && !only) {
-          wholeAt = began; wholeOn = todayKey(); lastEvent = Math.max(0, ...events.map((r) => Date.parse(r.createdTime) || 0));
+          wholeAt = began; wholeOn = todayKey(); lastEvent = Math.max(0, ...events.map((r) => Date.parse(iso(r.createdTime)) || 0));
           for (const r of [...events, ...asked]) met.add(pageId(r.url));
         }
         if (!stale) lastReadAt = Date.now();

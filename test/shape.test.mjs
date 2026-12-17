@@ -804,6 +804,7 @@ test('a row as its database\'s own view gives it is the row SQL gives: words bac
   assert.equal(row.Title, 'Ship [v2] *now*');
   assert.equal(row.Text, 'Question: this _week_?\n\n- a or b c\nsnake_case 5 * 3 < 4');
   assert.equal(row.Links, 'Meeting note | https://app.notion.com/p/43925377df2a8115acd1d045ab835167');
+  assert.equal(fromView({ 'date:Due:start': '2026-12-17T20:33:00.000Z' })['date:Due:start'], '2026-12-17T20:33:00Z', 'a time as SQL gives it');
   // as a real view gave it, 17 Dec 2026: every character that is itself escaped, formatting as tags
   assert.equal(fromView({ Context: 'Signs: A & B \\< C > D, 5 \\* 3, snake\\_case\\_name, \\~10%, \\$5 and \\$6, <code>code</code>, "quoted", \\[x\\], a\\|b; <b>bold</b> and <i>it</i>.' }).Context, 'Signs: A & B < C > D, 5 * 3, snake_case_name, ~10%, $5 and $6, code, "quoted", [x], a|b; bold and it.');
   assert.deepEqual([row['Person-locked fields'], row['Target URL'], row.Urgent, row['date:Due:start'], row.Estimate], ['["Status","Due"]', 'https://example.com/a_b_c', '__YES__', '2026-12-04', 5]);

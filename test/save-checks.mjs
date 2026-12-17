@@ -1344,14 +1344,15 @@ if (inScope('hourly limit')) {
 /* ---------- past the limit: the same lists through each database's own view ---------- */
 if (inScope('views')) {
   const limited = (on = () => true) => (call, tool, input, win) => { win.__limit = on() ? 1800 : 0; return call(tool, input); };
-  const strip = (x) => JSON.stringify(x, (k, v) => (['asOf', 'took', 'readAt', 'came', 'createdTime'].includes(k) ? undefined : v));
+  const strip = (x) => JSON.stringify(x, (k, v) => (['asOf', 'took', 'readAt', 'came', 'createdTime'].includes(k) ? undefined : v)).replace(/\.000Z/g, 'Z'); // the same moment, however written
   const sql = await harness(), view = await harness({ intercept: limited(), timers: true });
   const errors = () => view.statuses.filter((s) => s.kind === 'error').map((s) => s.title);
   ok('views: opened past the limit, every to-do is there, and nothing is said', view.current?.items.length === sql.current.items.length && !errors().length, `${view.current?.items.length} of ${sql.current.items.length} ${errors()}`);
   const by = (h) => new Map([...h.current.items, ...h.current.ended].map((t) => [t.id, strip(t)])), want = by(sql), got = by(view);
   const differ = [...want].filter(([id, t]) => got.get(id) !== t).map(([id, t]) => { const a = JSON.parse(t), b = JSON.parse(got.get(id) || '{}'); return `${a.title}: ${Object.keys({ ...a, ...b }).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).map((k) => `${k} ${JSON.stringify(a[k])?.slice(0, 90)} / ${JSON.stringify(b[k])?.slice(0, 90)}`).join('; ')}`; });
   ok(`views: … each as the lists give it (${want.size})`, !differ.length && got.size === want.size, differ.slice(0, 4).join(' | '));
-  ok('views: meetings and runs too', strip(view.current.meetings) === strip(sql.current.meetings) && strip(view.current.run) === strip(sql.current.run));
+  const round = (h) => strip([h.current.days, h.current.ahead, h.current.run]), held = (h) => [...h.current.days, ...h.current.ahead].reduce((n, x) => n + x.meetings.length, 0);
+  ok(`views: meetings (${held(view)}) and runs too`, held(view) > 10 && !!view.current.run && round(view) === round(sql));
   const t = view.current.items.find(plain);
   view.change(t.id, (x) => { x.done = 'Done'; }); await view.tick(MIN); await view.refresh();
   ok('views: a change made past the limit is saved, and a read after it agrees', rowOf(view, t.id).Status === 'Done' && !view.current.items.some((x) => x.id === t.id && !x.done) && !errors().length, JSON.stringify(view.statuses.slice(-2)));
