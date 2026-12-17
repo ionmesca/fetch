@@ -1,5 +1,5 @@
 // Lists every page file Fetch has released, so an update can tell an older page from an edited one.
-// Reads the history of main and writes the list beside the plugin's page files:
+// Reads the history of main (what people could install, not side branches) and writes the list beside the plugin's page files:
 //   node scripts/released-pages.mjs [<ref>]     (origin/main when no ref is given)
 // Run it when a release is cut. check-release.mjs stops a release whose list misses the one before it.
 import { execFileSync } from 'node:child_process';
@@ -13,7 +13,7 @@ const git = (...args) => execFileSync('git', args, { cwd, encoding: 'utf8', maxB
 /** Every released file's hash, each with the newest version that shipped it. */
 export function released(ref = 'origin/main') {
   const newest = new Map();
-  for (const commit of git('log', ref, '--format=%h', '--', setup + '/fetch-page/SHA256SUMS').split('\n').filter(Boolean)) {
+  for (const commit of git('log', ref, '--first-parent', '--format=%h', '--', setup + '/fetch-page/SHA256SUMS').split('\n').filter(Boolean)) {
     const version = Number(JSON.parse(git('show', commit + ':plugins/fetch/.claude-plugin/plugin.json')).version.split('.')[0]);
     for (const line of git('show', commit + ':' + setup + '/fetch-page/SHA256SUMS').split('\n').filter(Boolean)) {
       newest.set(line, Math.max(version, newest.get(line) ?? 0));
