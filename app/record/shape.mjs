@@ -278,12 +278,13 @@ export function lostLink(row) {
   return lines(row.Links).some(missing) || lines(row['Related work']).some(line => line.includes('|') && missing(line));
 }
 /** A URL property or link column can already contain the complete mention. Only unwrap a link
- * that fills the value. Never turn a URL mentioned in prose or in a link label into a destination. */
+ * that fills the value: <mention-page url="…">, or <mention url="…">, the form first seen on 17 December 2026.
+ * Never turn a URL mentioned in prose or in a link label into a destination. */
 function referenceUrl(value) {
   const text = String(value ?? '').trim();
-  const match = /^<mention-page\b[^>]*?\surl="(https:\/\/[^"\s]+)"[^>]*(?:\/>|>[^<]*<\/mention-page>)$/i.exec(text)
-    || /^\[[^\]]*\]\((https:\/\/[^)\s]+)\)$/i.exec(text);
-  if (match) return match[1].replace(/\\(.)/g, '$1').replace(/&amp;/g, '&');
+  const match = /^<(mention(?:-page)?)\s(?:[^>]*?\s)?url="(?<url>https:\/\/[^"\s]+)"[^>]*(?:\/>|>[^<]*<\/\1>)$/i.exec(text)
+    || /^\[[^\]]*\]\((?<url>https:\/\/[^)\s]+)\)$/i.exec(text);
+  if (match) return match.groups.url.replace(/\\(.)/g, '$1').replace(/&amp;/g, '&');
   return /[\s<>]/.test(text) ? null : https(text);
 }
 /** A line of Notion's markdown as plain words: tags and a link's target gone, escapes undone. */

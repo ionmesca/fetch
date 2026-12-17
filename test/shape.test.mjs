@@ -682,6 +682,12 @@ test('a link Notion turned into a mention: the line SQL gives without its URL is
   assert.deepEqual(linksOf(m.Links.split('\n')).map((l) => l.url), ['https://www.notion.so/example/release_notes', 'https://www.figma.com/design/x']);
   assert.equal(mendLinks(sql, {}).Links, sql.Links, 'a property the fetch does not hold stays as SQL gave it');
   assert.equal(mendLinks({ Links: 'A | ' }, { Links: '<mention-page url="https://www.notion.so/p">Page</mention-page>' }).Links, 'Page | https://www.notion.so/p', 'a bare mention keeps its words as the label');
+  // the form first seen on a real record on 17 Dec 2026: a shorter tag, and the bar escaped
+  const now = mendLinks({ Links: 'Meeting note | Weekly' }, { Links: 'Meeting note \\| <mention url="https://app.notion.com/p/0123">Weekly</mention>' });
+  assert.equal(now.Links, 'Meeting note | https://app.notion.com/p/0123');
+  assert.equal(lostLink(now), false);
+  for (const other of ['<mention url="user://1">Juno</mention>', '<mention url="https://www.notion.so/p">Page</mention-page>', '<mention-user url="https://www.notion.so/p">Juno</mention-user>'])
+    assert.deepEqual(linksOf([mendLinks({ Links: 'A | ' }, { Links: `A | ${other}` }).Links]), [], other);
 });
 
 test('started in an agent from the foot of a to-do with a prep sheet: a session is made, and the prep stays ready to read', () => {

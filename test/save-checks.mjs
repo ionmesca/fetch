@@ -72,6 +72,9 @@ if (inScope('mention')) {
   const before = calls();
   await h.returnToTab();
   ok('mention: a routine read reuses a complete link without another lookup', calls() === before);
+  row.__md.Links = `Release notes \\| <mention url="https://app.notion.com/p/0123456789abcdef0123456789abcdef">Revised notes</mention>`;
+  await h.refresh();
+  ok('mention: the shorter form Notion gives now is recovered too', links().length === 1 && links()[0] === 'https://app.notion.com/p/0123456789abcdef0123456789abcdef');
   row.Links = 'Minutes';
   row.__md.Links = 'Minutes';
   await h.tick(21000);
