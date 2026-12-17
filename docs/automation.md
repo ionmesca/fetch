@@ -32,8 +32,7 @@ with just a heartbeat naming `settings`. Fetch reads each guide when needed and 
   Without it, those enabled sources count as unread.
 - Before rating or filing in Steps 4 and 5, **Impact and projects** covers both. Without it, Fetch leaves
   `Impact`, `Project` and `Project kind` alone.
-- In Step 6, Fetch reads each draft guide before preparing that kind. A missing or incomplete guide leaves
-  existing drafts of that kind alone and blocks new ones of that kind. Other work continues.
+- In Step 6, after retiring stale drafts, Fetch reads **Drafts** whole before writing anything new when `draft_kinds` is non-empty, then reads each kind's guide before preparing that kind. If **Drafts** cannot be read whole, Fetch keeps existing drafts and writes no new draft of any kind or new `Meetings.Prep`. If one kind's guide cannot be read, Fetch leaves existing drafts of that kind alone and blocks new ones of that kind. Other work continues.
 
 1. **Load the active Notion window.** Reads the last run time, open to-dos, to-dos closed in the last 14 days, drafts, sessions, meetings and roll-ups to build the ticket and waiting-thread checklists.
 2. **Gather signals.** Reads every enabled source to its last page before moving on.
@@ -52,7 +51,7 @@ When the session can launch subagents and choose their models, the lead agent de
 Each run finishes by adding one `Automation run` row in `Events` whose `What` holds counts and exact source coverage.
 
 ```text
-+2 new, 5 updated, 0 wakes, 1 replies, 0 closed, 3 drafts, 0 source errors · read: slack 6/6 channels + dms + mentions + own; calendar 118 events (24 Nov–5 Jan); linear 4/4 tickets; notes 3; waiting threads 2/2
++2 new, 5 updated, 0 wakes, 1 replies, 0 closed, 3 drafts, 0 source errors · guides reading, impact, drafts, replies · read: slack 6/6 channels + dms + mentions + own; calendar 118 events (24 Nov–5 Jan); linear 4/4 tickets; notes 3; waiting threads 2/2
 ```
 
 Full coverage means every enabled source was read completely with `0 source errors`. Any shortfall is reported verbatim with its cause after `; errors:`. The page footer shows the last run time and names missed sources. No alert is sent when a run fails, so check `Events` if the footer looks stale.
@@ -64,11 +63,11 @@ By default the agent runs twice each weekday in your time zone. The minute varie
 ## Settings
 
 The task keeps identity, time zone, record IDs, enabled sources and their connections, set-up details
-and seven direct child links. The Settings child of your Notion hub holds your choices, including working
+and links to Settings and its guides. The Settings child of your Notion hub holds your choices, including working
 hours, watched channels, areas, types, projects, completed work, draft kinds and personal instructions.
 Change these on your Fetch page or in Notion. Use `/fetch:setup update` for connections and schedule.
 
-The six guides cover replies and nudges (including email and `Send to`), briefs, decisions, meeting prep,
+The guides cover choosing and writing drafts, replies and nudges (including email and `Send to`), briefs, decisions, meeting prep,
 impact and projects, and other tools.
 You can edit them. `/fetch:update` merges improvements with your changes and asks about conflicts.
 The [task's safety rules](../SECURITY.md#the-scheduled-agent) always apply.

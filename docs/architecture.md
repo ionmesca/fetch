@@ -17,6 +17,7 @@ plugins/fetch/                     plugin directory copied to an owner's machine
     assets/fetch-page/             BUILT AND COMMITTED: index.html, app.css, app.js, kit-assets.js, today-people.js, SHA256SUMS
     assets/RELEASED                the hash and newest version of every page file released before, by scripts/released-pages.mjs
   skills/update/                   /fetch:update skill and CHANGES.md version history
+    scripts/                       merge.py
 app/                               page source
   entry.mjs                        live entry point calling start(window.claude)
   start.mjs                        reads config and directory from markup, opens the record and starts the page

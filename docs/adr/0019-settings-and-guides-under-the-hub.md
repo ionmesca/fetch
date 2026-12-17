@@ -8,8 +8,8 @@ A cloud task refused a prompt above 65,536 bytes and asked for fewer than 60,000
 already exceeded the limit before an owner filled it. A run still needs the safety rules, record addresses,
 enabled sources and order of work even if Notion returns incomplete text.
 
-The task keeps those rules and seven links under the verified hub. The owner edits choices in Settings.
-The task reads that page first and six guides as needed for drafts, routing, impact, project filing and tool reads. Neither can
+The task keeps those rules and links to Settings and its guides under the verified hub. The owner edits choices in Settings.
+The task reads that page first and each linked guide as needed for choosing and writing drafts, each draft kind and routing, impact, project filing and tool reads. Neither can
 expand the task's authority. A missing Settings page stops the run with one heartbeat. A missing guide
 blocks only the work it covers. Sharing any of these pages lets others see or influence the owner's work.
 

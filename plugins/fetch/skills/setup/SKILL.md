@@ -23,7 +23,7 @@ and rerun before connecting. Do the work you can. For blocked steps give exact i
 4. Find the task by verified `setup.task_id`, otherwise by exact name (`Fetch — Work Sync` or `Today — Work Sync`).
    List only names and IDs before reading a match. Without task access ask the owner to check Scheduled tasks.
    Never assume it is missing. Offer a legacy rename once and rename only on yes.
-5. With a hub, follow [Find before creating](./references/instructions-page.md) for Settings and the six guides.
+5. With a hub, follow [Find before creating](./references/instructions-page.md) for Settings and every linked guide.
    Read the verified pages and task to resume. For an older task without links, use `/fetch:update`
    for the move before editing. With links and a legacy hub block, resume that update's proof and cleanup.
    Check the six databases, relations, views, an `Automation run` in Events and `setup.page_url` in the task.
@@ -98,11 +98,11 @@ Events.Tool. Continue only with the verified private hub URL and six data source
 
 ## Phase 3 — Scheduled task
 
-1. Prepare the seven texts and task in private files. For a new `Fetch — Work Sync` use
+1. Prepare Settings, the guides and the task in private files. For a new `Fetch — Work Sync` use
    [the whole template](./references/automation-work-template.md) through Step 7, `task_id: ""` and `skipped: []`.
    Fill the confirmed identity, IDs, schedule and sources. Clear unused examples. For edits start from the
    current task and pages. Keep every unrelated instruction. On resume finish only missing parts.
-2. Follow [Settings and the six guides](./references/instructions-page.md) to create, fill and verify the
+2. Follow [Settings and the seven guides](./references/instructions-page.md) to create, fill and verify the
    pages. Use **Link a new or moved task** there to fill `notion.settings_page_url` and `notion.guides`.
    The task alone holds set-up details. Keep choices on Settings alone.
 3. Apply [Every task save](./references/instructions-page.md#every-task-save) before every write, including

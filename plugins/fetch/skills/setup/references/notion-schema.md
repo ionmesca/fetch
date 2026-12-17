@@ -4,7 +4,7 @@ Single source of truth for the Notion record behind the Fetch page and automatio
 
 ## Layout
 
-Each person owns one private Notion hub page named **`Fetch`** (kept private, never moved to a shared teamspace) with seven direct private child pages ([Settings and six guides](./instructions-page.md)) and six databases. The automation reads the pages and writes only to the databases. The Fetch page can edit Settings. The task holds the seven links, identity, record IDs, enabled sources and set-up details.
+Each person owns one private Notion hub page named **`Fetch`** (kept private, never moved to a shared teamspace) with private child pages ([Settings and its guides](./instructions-page.md)) and six databases. The automation reads the pages and writes only to the databases. The Fetch page can edit Settings. The task holds those links, identity, record IDs, enabled sources and set-up details.
 
 | Database | Holds | Retention |
 | --- | --- | --- |

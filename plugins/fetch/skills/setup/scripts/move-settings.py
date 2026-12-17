@@ -4,7 +4,7 @@
     move-settings.py <working task> <move entry> <fresh output directory> [<original guides folder>]
 
 Input is the task after earlier entries, before the move's pairs. Output is task.md
-(with link slots), settings.yaml and the six guide texts. See instructions-page.md.
+(with link slots), settings.yaml and the first six guide texts. See instructions-page.md.
 """
 import difflib
 import json
@@ -228,6 +228,9 @@ def carry(guides, key, original, own, number):
 def move_words(task, entry, guides):
     """Each Moves line assigns its Before block (or each line in it) to a guide."""
     lines = task.split("\n")
+    rule = re.compile(r"\s*(?:-|\d+\.) \*\*")
+    template = Path(__file__).resolve().parents[1] / "references/automation-work-template.md"
+    stays = {label(l) for l in template.read_text(encoding="utf-8").split("\n") if rule.match(l)}
     replacements, destinations, claimed = {}, set(), set()
     pairs = re.findall(r"^\*\*Moves:\*\* ([^\n]+)\n\*\*Before:\*\*\n````\n(.*?)\n````$", entry, re.M | re.S)
     if len(pairs) != len(re.findall(r"^\*\*Moves:", entry, re.M)):
@@ -249,6 +252,9 @@ def move_words(task, entry, guides):
         for tag, a, b, x, y in diff.get_opcodes():
             if tag == "equal":
                 continue
+            # A rule that Fetch keeps in the task, which the person moved in among these, never leaves with them.
+            if stays.intersection(map(label, current[x:y])) - set(map(label, old)):
+                stop("a rule that stays in the task stands inside this passage, near line %d" % (start + x + 1))
             if b - a != y - x:
                 # A line inserted exactly at a destination boundary needs a human decision.
                 affected = set(keys[a:b] if a < b else keys[max(0, a-1):a+1])
@@ -262,8 +268,8 @@ def move_words(task, entry, guides):
                 if key == "-":
                     continue
                 i = start + x + offset
-                # A table moves only what goes in the draft: the Text column. Kind, When and expiry belong to the task.
-                if original.startswith("| `"):
+                # A table that stays in the task gives the guide only what goes in the draft: the Text column.
+                if original.startswith("| `") and "\n" + original + "\n" not in guides[key]:
                     cells, prior = own[2:-2].split(" | "), original[2:-2].split(" | ")
                     if not own.endswith(" |") or len(cells) != len(prior):
                         stop("resolve the changed table structure at line %d" % (i + 1))

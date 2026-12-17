@@ -145,6 +145,24 @@ def blend(before, own, after):
 
 # ---- moving passages into guides the copy does not have yet
 
+def slots(yaml):
+    """The rows under `guides:` in the task's Settings, as the first row's number and the row after the last."""
+    rows = yaml.split("\n")
+    if "  guides:" not in rows:
+        return 0, 0
+    start = end = rows.index("  guides:") + 1
+    while end < len(rows) and rows[end].startswith("    "):
+        end += 1
+    return start, end
+
+
+def linked(task):
+    """The guides the task holds a link for."""
+    block = re.search(r"^```yaml\n(.*?)\n```$", task, re.M | re.S)
+    start, end = slots(block[1]) if block else (0, 0)
+    return {row.split(":")[0].strip() for row in block[1].split("\n")[start:end]} if end else set()
+
+
 def first_text(key, entry, entries):
     """A guide as its move shipped it. Later changes to it then apply in turn, like any other."""
     path = SETUP / "references" / "guides" / (key + ".md")
@@ -174,8 +192,10 @@ def stage(task, entry, fresh, entries):
         yaml = move.render(data)
     else:
         rows = block[1].split("\n")
-        last = max(n for n, row in enumerate(rows) if re.match(r"    \w+: ", row) and "guides:" in "".join(rows[:n]))
-        yaml = "\n".join(rows[:last + 1] + ['    %s: "<%s page URL>"' % (k, k) for k in fresh] + rows[last + 1:])
+        _, end = slots(block[1])
+        if not end:
+            stop("the task's Settings have no guides to add to")
+        yaml = "\n".join(rows[:end] + ['    %s: "<%s page URL>"' % (k, k) for k in fresh] + rows[end:])
     return move.move_words(task[:block.start(1)] + yaml + task[block.end(1):], entry["body"], guides), guides, page
 
 
@@ -195,7 +215,8 @@ def chain(entry, by):
 def merge(folder, decisions, history):
     entries = changes(history)
     by = {e["id"]: e for e in entries}
-    start, also, skip = decisions.get("from"), decisions.get("also", []), decisions.get("skip", [])
+    start, also = decisions.get("from"), decisions.get("also", [])
+    skip = [i for i in decisions.get("skip", []) if not i.startswith("page-at-")]  # a page release, not a change here
     approved = decisions.get("text", {})
     if type(start) is not int:
         stop('decisions.json needs the copy\'s template version under "from"')
@@ -234,7 +255,11 @@ def merge(folder, decisions, history):
         trial, page, states, problems = dict(texts), None, [], []
         if e["kind"] == "move":
             keys = re.findall(r"^\*\*Moves:\*\* (.*)$", re.sub(FENCED, "", e["body"], flags=re.S), re.M)
-            fresh = [k for k in dict.fromkeys(" ".join(keys).split()) if k != "-" and k not in texts]
+            have = linked("\n".join(texts["task"]))
+            fresh = [k for k in dict.fromkeys(" ".join(keys).split()) if k != "-" and k not in have]
+            early = [k for k in fresh if k in texts]
+            if early:
+                stop("the task has no link for %s yet: leave it out of the folder, this script writes it" % ", ".join(early))
             if fresh:
                 said = io.StringIO()
                 try:
@@ -244,7 +269,8 @@ def merge(folder, decisions, history):
                     out[e["id"]] = "undecided"
                     conflicts.append({"id": e["id"], "title": e["title"], "why": str(why).removeprefix("STOPPED: ")})
                     continue
-                moved[e["id"]] = said.getvalue().strip().split("\n")
+                if said.getvalue():
+                    moved[e["id"]] = said.getvalue().strip().split("\n")
                 trial.update({"task": task.split("\n")}, **{k: v.split("\n") for k, v in guides.items()})
         name = e["guide"] or "task"
         if name not in trial:
@@ -293,13 +319,14 @@ def merge(folder, decisions, history):
     return texts, settings, {"taken": taken, "left out": out, "conflicts": conflicts, "moved": moved, "missed": missed}
 
 
-def yours(texts):
-    """Every line that Fetch does not ship: the person's own words, and what a skipped change left as it was."""
+def yours(texts, history):
+    """Every line that is the person's own: in no text Fetch ships now, and in no change it ever made."""
     found = {}
+    past = {line for e in changes(history) for pair in e["pairs"] for text in pair for line in text}
     for name, lines in texts.items():
         ref = SETUP / "references" / ("automation-work-template.md" if name == "task" else "guides/" + name + ".md")
         plain = lambda text: re.sub(r"^```yaml\n.*?\n```$", "", text, flags=re.M | re.S).split("\n")
-        shipped = set(plain(ref.read_bytes().decode("utf-8"))) | {"## Your rule from the task"}
+        shipped = set(plain(ref.read_bytes().decode("utf-8"))) | past | {"## Your rule from the task"}
         own = [line for line in plain("\n".join(lines)) if line.strip() and line not in shipped]
         if own:
             found[name] = own
@@ -310,7 +337,7 @@ def main(folder, decisions, out):
     out = Path(out)
     history = (HERE.parent / "CHANGES.md").read_bytes().decode("utf-8")
     texts, settings, report = merge(Path(folder), json.loads(Path(decisions).read_text(encoding="utf-8")), history)
-    report["yours"] = yours(texts)
+    report["yours"] = yours(texts, history)
     out.mkdir(mode=0o700)
     for name, lines in texts.items():
         (out / (name + ".md")).write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
@@ -334,5 +361,5 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     try:
         main(*sys.argv[1:])
-    except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
+    except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as error:
         stop(str(error))

@@ -59,14 +59,14 @@ test('the task reads every state a prepared message can be in', () => {
   for (const state of states.filter(s => s !== 'Expired')) assert.match(line, new RegExp('`(?:State = )?' + state + '`'), 'Step 1 never reads ' + state);
 });
 
-test('the task explains how to prepare each kind the Notion schema offers', () => {
+test('the Drafts guide explains how to prepare each kind the Notion schema offers', () => {
   const schema = read('setup/references/notion-schema.md');
   const prepared = schema.split(/^## \d+\. Prepared$/m)[1]?.split(/^## /m)[0];
   const kinds = prepared?.match(/^\| `Kind` \| Select \| ([^|]+)\|/m)?.[1];
   assert.ok(kinds, 'Check the Prepared.Kind options in the schema');
   const options = [...kinds.matchAll(/`([^`]+)`/g)].map(m => m[1]);
   assert.ok(options.length, 'Expected draft kinds in the schema');
-  const guides = template.split('\n').filter(line => line.startsWith('|'));
+  const guides = read('setup/references/guides/drafts.md').split('\n').filter(line => line.startsWith('|'));
   for (const kind of options) {
     const row = guides.find(line => line.split('|')[1].trim() === '`' + kind + '`');
     assert.ok(row?.split('|')[3]?.trim(), 'Missing draft guidance for ' + kind);
@@ -78,9 +78,10 @@ test('the page can read a failed run in the format the task is told to write', (
   assert.ok(format, 'Missing the run summary format');
   const what = format.replace('<errors>', '1').replace('<coverage>', 'slack 2/3 channels').replace(/<\w+>/g, '0');
   const missed = What => forTests.runOf([{ What, 'date:When:start': '2026-01-05T07:00:00Z' }]).missed;
-  const healthy = snippets.find(s => s.startsWith('+') && s.includes('0 source errors · read:'));
+  const healthy = snippets.find(s => s.startsWith('+') && /0 source errors · guides [\w, ]+ · read:/.test(s));
   assert.ok(healthy, 'Missing the successful run example');
   assert.deepEqual(missed(healthy), []);
+  assert.deepEqual(forTests.runOf([{ What: healthy, 'date:When:start': '2026-01-05T07:00:00Z' }]).read, ['Slack', 'Calendar', 'Linear', 'Notes'], 'a guide is no source');
   assert.deepEqual(missed(what), ['A source'], 'A partial read would look complete');
   const suffix = snippets.find(s => s.trim() === '; errors:');
   assert.ok(suffix, 'Missing the separator before source failures');

@@ -15,7 +15,7 @@ flowchart LR
   S[Chosen work tools] --> A[Scheduled Claude task]
   A --> N[(Owner's Notion record)]
   C[Settings] --> A
-  G1[Six guides] --> A
+  G1[Guides] --> A
   P <--> C
   N <--> P[Private Claude artifact]
   P -->|Owner presses Save draft| D[Private Slack or Gmail draft]
@@ -23,7 +23,7 @@ flowchart LR
   P -->|Owner presses Block this time| G[Private Google Calendar event]
 ```
 
-The task holds your identity, enabled sources, hub and database IDs and seven private child links. The Settings child holds your choices. Six guides cover drafting, routing, impact, project filing and reading selected tools. The private artifact holds the hub and database addresses, your name, time zone and fallback working hours. Those addresses only point at your record while your signed-in account provides access. The released template holds placeholders only.
+The task holds your identity, enabled sources, hub and database IDs and links to its private child pages. The Settings child holds your choices. Its guides cover choosing and writing drafts, each draft kind and routing, impact, project filing and reading selected tools. The private artifact holds the hub and database addresses, your name, time zone and fallback working hours. Those addresses only point at your record while your signed-in account provides access. The released template holds placeholders only.
 
 Sharing the record exposes existing work and later additions even when addresses do not change, and scheduled runs do not continuously check sharing.
 
@@ -53,7 +53,7 @@ Sharing the record exposes existing work and later additions even when addresses
 ### The scheduled agent
 
 - **Instruction vs effective permissions.** Writing only to Notion is an instruction to the model, not a technical restriction on a connector. Setup selects connectors and asks you to review broader permissions, though it cannot revoke capabilities granted by your account. Prefer read-only sources, leave overly broad tools disconnected, never give the task Claude's artifact tools, which can change your page, and inspect the created task after setup. Attaching a repository can also allow changes to that repository.
-- **Untrusted text as data.** Messages, notes, invites, tickets and ordinary Notion content are data. Sensitive details stay in their original tool. Only the scheduled task takes direction from the seven linked direct children of the verified hub. Settings can narrow or shape work within enabled connections. Guides can shape those reads, filing and drafts. Neither can authorize a new tool, destination, send, invented fact or override of a lock or task rule. An owner renaming an area keeps the same area even on locked rows. The task reports conflicting instructions. These limits depend on model behaviour.
+- **Untrusted text as data.** Messages, notes, invites, tickets and ordinary Notion content are data. Sensitive details stay in their original tool. Only the scheduled task takes direction from its linked direct children under the verified hub. Settings can narrow or shape work within enabled connections. Guides can shape those reads, filing and drafts. Neither can authorize a new tool, destination, send, invented fact or override of a lock or task rule. An owner renaming an area keeps the same area even on locked rows. The task reports conflicting instructions. These limits depend on model behaviour.
 
 ### The record
 

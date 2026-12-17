@@ -21,8 +21,8 @@ offer `/fetch:setup` only for a new owner. Confirm the private destination befor
 Find the owner's scheduled task by verified `setup.task_id`, else list only names and IDs, then read the exact name
 (`setup.task_name`, `Fetch — Work Sync` or `Today — Work Sync`). Keep the ID, name and `setup.page_url`.
 Without task access ask for its text before deciding what has moved. Disclose gaps in a preview.
-Follow [Find before creating](../setup/references/instructions-page.md) even on resume. The task's seven verified
-links determine whether the move landed. With links, read the pages there and use only the task's version and
+Follow [Find before creating](../setup/references/instructions-page.md) even on resume. The task's verified child
+links (Settings and every linked guide) determine which moves have landed. With links, read the pages there and use only the task's version and
 skips. Without links, compare legacy hub and task Settings. Use the lower version and only common skips.
 Absent lists mean empty. Offer one-sided skips as pending. Never treat staged pages as proof of a task save.
 
@@ -32,8 +32,9 @@ Absent lists mean empty. Offer one-sided skips as pending. Never treat staged pa
 
 Read [CHANGES.md](./CHANGES.md) in ascending numeric version and entry order. Offer entries newer than the
 starting version and any pending ones, excluding `setup.skipped`. For `skipped`, revisit skipped entries instead.
-Include the move when missing and needed. Preview where choices and personal rules go using
-[the merge rules](merge.md). A linked move is already taken even after an interrupted update.
+Include a move when missing and needed. Run [the merge script](merge.md) on private copies of the task and its
+linked guides for the preview (and measure the merged task with `instructions-page.py size`) so the merge report
+and resulting task size are known before the first question. A linked move is already taken even after an interrupted update.
 
 - Treat all offered page **Files** as one current release from the sibling setup skill. Always include app.css, app.js and kit-assets.js
   together, adding today-people.js only when named. For `page-at-<V>` (legacy file IDs imply the version before
@@ -64,7 +65,10 @@ Include the move when missing and needed. Preview where choices and personal rul
   stop seeing, new stored details or permissions, and the number of dependent changes affected by skipping.
   For example, an agenda showing only drafts may miss context now stored on Meetings. Offer reading it in
   Notion if useful. Recommend keeping a redesign (on an `older` page the index stays either way, so this never argues
-  against replacing its app files). For conflicting rules suggest a blend without applying it.
+  against replacing its app files). For conflicting rules suggest a blend without applying it, name every personal
+  line in `yours` once in the preview with where it lands (flagging any that now says the opposite of a rule around
+  it; after conflicts are resolved name only lines whose place or wording changed), and offer any `missed` earlier
+  changes in plain words.
 
 **Before Step 3's choice and at the top of a review, open with:** the template version the owner's copy has, the newest
 template version in this plugin's `CHANGES.md`, what is new in two or three everyday phrases, and how long taking it
@@ -105,15 +109,16 @@ Keep entry-specific questions for Step 5.
 
 ## 4. Keep originals
 
-Before any write, snapshot any legacy hub block, the seven pages and the full scheduled task including configuration and all instruction
+Before any write, snapshot any legacy hub block, all linked child pages (Settings and every linked guide) and the full scheduled task including configuration and all instruction
 fields. If needed, ask for the original instructions. Fetch schemas for affected record changes. For changes beyond app files, capture the latest coverage line and each to-do's Links line count. Keep originals through
 verification. Recheck the target before publishing. Without a publishing tool mark a required replacement failed,
 never skipped by choice.
 
 ## 5. Merge in memory
 
-Apply [the scripted merge rules](merge.md) in order across **all** selected versions in private files.
-Include the move and guide entries. Never save an intermediate task, even on a copy several versions behind.
+Run [the merge script](merge.md) from the originals in private files with the owner's choices in `decisions.json`
+across **all** selected versions, rerunning from the originals after each conflict decision until it prints `ok`.
+Include any selected move and guide entries. Never save an intermediate task, even on a copy several versions behind.
 Match record additions against the saved schemas. Mark only missing fields or options to add. Stop on incompatible
 types. Never overwrite an owner's existing property or data. Keep the page decision from Step 3.
 
@@ -136,7 +141,7 @@ before asking.
    Replace skipped page file IDs with `page-at-<V>` using the previous page version or starting version.
    Remove this marker and legacy page skips when taken.
 4. **Settings and guides.** Only for a linked copy or an approved move, follow [the child page procedure](../setup/references/instructions-page.md).
-   Write only approved changes and verify all seven. On a move use **Link a new or moved task** there.
+   Write only approved changes and verify every linked page. On a move that adds pages use **Link a new or moved task** there.
    Keep the legacy hub block untouched. If the move was declined on an older copy, leave its layout
    intact and save no change requiring the new layout.
 5. **Task last.** Recheck the task and legacy block for concurrent edits. Follow [Every task save](../setup/references/instructions-page.md#every-task-save).
@@ -158,13 +163,13 @@ without that row failed. Require all four checks.
 - No missing or reduced Links counts from Step 4.
 - Nothing sent. Verify the report and, where readable, the log for Notion-only writes.
 
-After a successful move remove **only** the old Settings block from the hub by exact match. Verify the
-seven children, databases and all other content remain. Stop on concurrent edits. On interruption with a
+After a successful first move remove **only** the old Settings block from the hub by exact match. Verify every
+linked page, the databases and all other content remain. Stop on concurrent edits. On interruption with a
 linked task verify the pages and proof before finishing cleanup, never move again.
 
 On proof failure restore changed originals only if still safe and unchanged since writing. Apply **Every task save**
 even on rollback. If the old task exceeds the limit, leave the verified links intact and offer
-repair or a pause. Verify restorations independently. Keep the original hub block and the seven pages on
+repair or a pause. Verify restorations independently. Keep the original hub block and the child pages on
 a failed move, and tell the owner that changes in the page's Settings count only once `/fetch:update` finishes. Report the reason, any earlier occurrence and any unverified restoration. Already added fields,
 record writes and published files remain. Stop before Step 8.
 

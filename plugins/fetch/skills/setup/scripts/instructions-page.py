@@ -2,13 +2,13 @@
 """Round-trip one Settings page or guide. Adapted from @bbinoy's Fetch PR #35.
 
     instructions-page.py plan <inventory.json>
-    instructions-page.py split <text file> <settings | guide version> [--max <characters>]
-    instructions-page.py join <fetched page file> <settings | guide version>
-    instructions-page.py check <text file> <fetched page file> <settings | guide version>
-    instructions-page.py link <inventory.json> <staging folder> <guide version>
+    instructions-page.py split <text file> <page key> [--max <characters>]
+    instructions-page.py join <fetched page file> <page key>
+    instructions-page.py check <text file> <fetched page file> <page key>
+    instructions-page.py link <inventory.json> <staging folder>
     instructions-page.py size <task file>
 
-See references/instructions-page.md for the connector steps. Data to stdout, errors to stderr.
+A page key is settings or a guide's key below. See references/instructions-page.md for the connector steps. Data to stdout, errors to stderr.
 """
 import json
 import re
@@ -18,7 +18,8 @@ from urllib.parse import urlsplit
 
 TITLES = {"settings": "Settings", "replies": "Guide: Replies and nudges",
           "briefs": "Guide: Briefs", "decisions": "Guide: Decisions", "prep": "Guide: Meeting prep",
-          "impact": "Guide: Impact and projects", "reading": "Guide: Reading"}
+          "impact": "Guide: Impact and projects", "reading": "Guide: Reading", "drafts": "Guide: Drafts"}
+VERSIONS = {"drafts": "13"}  # a guide ends with the version that shipped it, 11 for the first six
 INTRO = "Change these on your Fetch page, or here. Fetch reads them at every run."
 GUIDE = "Fetch reads this guide when needed. Keep this page private."
 FENCE = re.compile(r"^([ \t]*)```(.*)$")
@@ -46,8 +47,8 @@ def page_id(url):
 def plan(inventory):
     hub = page_id(inventory["hub"])
     linked = inventory.get("linked", {})
-    if "linked" in inventory and set(linked) != set(TITLES):
-        stop("incomplete task links")
+    if "linked" in inventory and set(TITLES) - set(linked) - set(VERSIONS) or set(linked) - set(TITLES):
+        stop("incomplete task links")  # only a guide that came later may still lack its link
     found = {}
     for page in inventory["children"]:
         title, url = page["title"], page["url"]
@@ -86,30 +87,30 @@ def read(path):
     return Path(path).read_bytes().decode("utf-8").removesuffix("\n")
 
 
-def marker(version):
-    if not re.fullmatch(r"[1-9]\d*", version):
-        stop("expected settings or a guide version")
-    return "End of guide, version " + version + "."
+def marker(key):
+    if key not in TITLES:
+        stop("expected one of " + ", ".join(TITLES))
+    return "End of guide, version " + VERSIONS.get(key, "11") + "."
 
 
-def split(text, version, limit):
+def split(text, key, limit):
     lines = text.split("\n")
     if "\r" in text or not lines[0] or not lines[-1] or any(FENCE.match(l) for l in lines):
         stop("check for empty boundary lines, carriage returns or a nested fence")
-    if version == "settings":
+    if key == "settings":
         body = INTRO + "\n\n```yaml\n" + text + "\n```"
     else:
         body = [GUIDE]
         for block in chunks(lines, limit):
             body.append("```markdown\n%s\n```" % "\n".join(block))
-        body.append(marker(version))
+        body.append(marker(key))
         body = "\n\n".join(body)
-    if join_text(body, version) != text:
+    if join_text(body, key) != text:
         stop("the blocks would not read back as the same text")
     return body
 
 
-def join_text(page, version):
+def join_text(page, key):
     """Accept the connector's content wrapper, checking all text outside code blocks too."""
     lines = page.replace("\r\n", "\n").split("\n")
     if lines and lines[0].lstrip().startswith("<page "):
@@ -117,7 +118,7 @@ def join_text(page, version):
         if start is None or [l.strip() for l in lines[-2:]] != ["</content>", "</page>"]:
             stop("incomplete fetch")
         lines = lines[start + 1:-2]
-    settings = version == "settings"
+    settings = key == "settings"
     out, i, outside = [], 0, []
     while i < len(lines):
         m = FENCE.match(lines[i])
@@ -141,9 +142,9 @@ def join_text(page, version):
         i = j + 1
     expected = [(0, INTRO if settings else GUIDE)]
     if not settings:
-        expected.append((len(out), marker(version)))
+        expected.append((len(out), marker(key)))
     if not out or outside != expected:
-        stop("check the opening line, blocks and final line for " + version)
+        stop("check the opening line, blocks and final line for " + key)
     return "\n".join(out)
 
 
@@ -154,11 +155,9 @@ def check(want, got):
         stop("the page differs at line %d" % (n + 1))
 
 
-def link(inventory, folder, version):
-    """Emit the final task only when all seven fresh reads match the staged texts."""
-    pages = plan(inventory)
-    if pages["missing"]:
-        stop("missing: " + ", ".join(pages["missing"]))
+def link(inventory, folder):
+    """Emit the final task only when the page behind every link it holds reads back as staged."""
+    pages = plan(inventory)["links"]
     task = (folder / "task.md").read_bytes().decode("utf-8")
     blocks = list(re.finditer(r"^```yaml\n(.*?)\n```$", task, re.M | re.S))
     if len(blocks) != 1:
@@ -168,15 +167,25 @@ def link(inventory, folder, version):
     hubs = re.findall(r'^  hub_page_url: "([^"]+)"$', yaml, re.M)
     if len(hubs) != 1 or page_id(hubs[0]) != page_id(inventory["hub"]):
         stop("the task names a different hub")
-    for key, url in pages["links"].items():
-        settings = key == "settings"
-        name = "settings.yaml" if settings else key + ".md"
-        check(read(folder / name), join_text(read(folder / (key + ".fetch")), "settings" if settings else version))
-        prefix = "  settings_page_url" if settings else "    " + key
-        field = re.compile("^" + prefix + r': "(<[^"\n]+>)"$', re.M)
-        if len(field.findall(yaml)) != 1:
-            stop("expected one empty link slot for " + key)
-        yaml = field.sub(lambda _: prefix + ": " + json.dumps(url), yaml)
+    for key, title in TITLES.items():
+        # A guide's link counts only under `guides:`, where the run looks for it.
+        place = re.search(r"^  guides:\n(?:    .*(?:\n|$))*" if key != "settings" else r"(?s).*", yaml, re.M)
+        rows = place[0] if place else ""
+        prefix = "  settings_page_url" if key == "settings" else "    " + key
+        field = re.compile("^" + prefix + r': "([^"\n]+)"$', re.M)
+        slots = field.findall(rows)
+        if not slots and key in VERSIONS and "guides." + key not in task:
+            continue  # a later guide this copy does not use
+        if len(slots) != 1:
+            stop("expected one link slot for " + key)
+        if key not in pages:
+            stop("missing: " + title)
+        if not slots[0].startswith("<") and page_id(slots[0]) != page_id(pages[key]):
+            stop("the task already links another page for " + key)
+        name = "settings.yaml" if key == "settings" else key + ".md"
+        check(read(folder / name), join_text(read(folder / (key + ".fetch")), key))
+        rows = field.sub(lambda _: prefix + ": " + json.dumps(pages[key]), rows)
+        yaml = yaml[:place.start()] + rows + yaml[place.end():]
     sys.stdout.buffer.write((task[:block.start(1)] + yaml + task[block.end(1):]).encode("utf-8"))
 
 
@@ -196,8 +205,8 @@ def size(path):
 def main(args):
     if args[:1] == ["plan"] and len(args) == 2:
         print(json.dumps(plan(json.loads(read(args[1])))))
-    elif args[:1] == ["link"] and len(args) == 4:
-        link(json.loads(read(args[1])), Path(args[2]), args[3])
+    elif args[:1] == ["link"] and len(args) == 3:
+        link(json.loads(read(args[1])), Path(args[2]))
     elif args[:1] == ["size"] and len(args) == 2:
         size(args[1])
     elif args[:1] == ["split"] and (len(args) == 3 or len(args) == 5 and args[3] == "--max"):

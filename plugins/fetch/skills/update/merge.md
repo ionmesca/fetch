@@ -1,6 +1,56 @@
-## Merge task and guide edits
+## Merge with the script
 
-Work on one copy of each text in strict version order, and by entry id within each version (e.g. `8-1`, `8-2`, …), tracking each taken change's state (`already there`, `clean`, `resolved`, `moved to skip`). Do all matching and merging by script, never by eye. A pair's **Before** (or **After**) *matches* the working copy when it appears once as whole lines (appearing more than once is a conflict). When it is not there as a whole, align it line by line: diff **Before** against **After** by line (`difflib.SequenceMatcher`, `autojunk=False`) to split unchanged lines (identical in both) from edited, removed or added lines. A same-length slice of the working copy aligns when every differing line is an unchanged line, every required anchor line matches verbatim — for **Before**, every line the pair edits or removes (or, if the pair only adds lines, the context lines directly before and after the insertion point); for **After**, every line the pair edits or adds (or, if the pair only removes lines, the context lines directly before and after the deletion point) — and the slice is anchored (at least one non-empty unchanged line matches verbatim, or matching required lines sit somewhere above and somewhere below every differing line in the slice). It matches line by line only when **exactly one** slice aligns.
+`scripts/merge.py` merges every text change in [CHANGES.md](./CHANGES.md) into private copies of the owner's task and guides without calling a connector. Every run starts again from the originals and writes to a fresh output folder, so a new decision never builds on a half-done merge.
+
+### Lay out the folder and run it
+
+1. In a private temporary folder outside any repository, save the original working `task.md`. Place only guides the task already links in this folder, also on a resumed move: recover each linked guide with `instructions-page.py join <fetch> <page key>` and save it as `<guide key>.md` (`join` removes the `End of guide, version …` line so it stays outside the merge, and `split` writes it back on save; preserve its version unless a taken change explicitly changes it). Leave out any guide the task does not link yet, even if an interrupted move already wrote that page: `merge.py` decides from the links in `task.md` and stops if an unlinked guide is in the folder. On an unmoved copy with a legacy hub block, reconcile hub and task values into `task.md` first (see **Move once** below).
+2. Write `decisions.json`:
+   ```json
+   {"from": 8, "also": ["7-2"], "skip": ["10-4"], "text": {"10-14/2": "the approved wording"}}
+   ```
+   - `from`: the copy's starting template version (required integer).
+   - `also`: optional list of earlier entry IDs to take now (such as `missed` entries, one-sided skips, or skipped changes revisited with `/fetch:update skipped`).
+   - `skip`: optional list of entry IDs the owner refused or kept skipped.
+   - `text`: optional object mapping `"<entry id>/<pair number>"` to the exact wording the owner approved where their wording and the update met.
+3. Run:
+   `python3 <update folder>/scripts/merge.py <originals folder> <decisions.json> <fresh output folder>`
+   The output folder must not exist yet. It receives the merged `task.md`, each merged or newly staged `<guide key>.md`, `settings.yaml` when a first move converted Settings, and `report.json`. The script's last printed line is `ok` when nothing is left to decide, or `DECIDE <n>` when `n` conflicts remain.
+4. In Step 2, run the script on private copies for the preview (using the copy's starting version and current skips) and run `instructions-page.py size` on the output `task.md`, so what is offered, what conflicts, every personal line, any missed changes and the size after merging are known before the first question. In Step 5, update `decisions.json` with the owner's choices and rerun into a new fresh output folder until it ends `ok`.
+
+### Read `report.json` and act on it
+
+- **`taken` and `left out`:** `taken` lists each applied entry ID and how it landed (`clean`, `kept their lines`, `approved wording`, `already there`, `listed`, `does not apply`); mention in one line any change that landed as `kept their lines`. `left out` lists each omitted entry ID and why (`skipped`, `undecided`, `needs <id>`).
+- **`conflicts`:** every change whose place or wording is in doubt is left out along with every later change that needs it. Resolve a conflict before relying on anything that needs it, using the four-part shape under **When the script stops or is missing** below: take **Their side** from `theirs`, **The update** from `title` and the `before` to `after` diff, and **What keeping theirs skips** from `title` and `skipping it also skips`. A `blend` the script proposes is only a proposal to show, never a decision taken. Put owner-approved wording under `text` as `"<id>/<pair>"` (or put `after` there if they choose **Take the update**), put a refused change in `skip`, and rerun from the originals. A move conflict has no `pair` (for example, `a rule that stays in the task stands inside this passage`, when the person moved one of Fetch's own rules in among the lines that leave): show what they changed, then offer to skip the change, or, with their approval, put that passage in the originals folder's `task.md` back in the order the change's **Before** shows, keeping their own words, and run again. When `theirs` is null (not found), `text` cannot place a replacement automatically, so agree on a skip or resolve that passage with the fallback rules below.
+- **`yours`:** lists every non-empty line outside the Settings block that is the person's own (in no text Fetch ships now and in no change it ever made), grouped by `task` or guide key. Name every line once in the preview, with where each ends up, and read each against the new rules around it; after conflicts are resolved, name only lines whose place or wording changed. When a line now says the opposite of a rule around it (for example a rule to log every thank-you beside a rule to skip them), say so plainly and ask the owner which should stand, even though it merged cleanly.
+- **`missed`:** earlier changes whose rewritten lines still stand in the copy because it never got them. Offer to take them along in plain words (by what each does for the person, not by ID unless asked); add any accepted IDs to `also` in `decisions.json` and rerun.
+- **`moved`:** the personal lines and Settings comments carried during a move; review each as described under **Move once**.
+
+### What Claude still does
+
+The script matches and splices text; Claude still handles judgement and non-text steps. Decide nothing the owner should decide: never apply a proposed `blend`, take a `missed` change, or resolve a contradiction in `yours` without asking. Check each taken entry's extra notes outside its pairs (such as `**Then:**` lines, warnings or entry-specific questions). Compare record additions against live schemas and add only missing fields or options. Judge meaning across `yours` and the new rules, explain anything the owner would stop seeing or gain, and run the verification, publishing and proving steps.
+
+## Move once
+
+Use [the child page procedure](../setup/references/instructions-page.md) for inventory, privacy and verification.
+
+On a `move` entry with no task links (the first move from a single-task copy):
+
+1. Before running `merge.py`, reconcile legacy hub and task values in the working `task.md` by script. Preserve the verified task's identity, IDs, connectors and setup. Carry the owner's live choices, including a hub-only page link after ownership verification. Ask on a disagreement with no clear winner.
+2. `merge.py` applies earlier entries in memory, converts Settings to `settings.yaml`, stages the starting guides (reconstructing earlier starting guides automatically by reversing later guide pairs when a move spans later guide releases), adds the link slots, carries differing personal lines from passages marked `**Moves:**` to the named guide, restores matching `Before` lines in `task.md`, and applies the move's pairs. (In a table, the whole row moves when the table itself moves to the guide, and only the Text cell in a four-column table or the last cell moves when the table stays in the task; When and expiry changes stay in the task, and drafts no longer expire by the clock, so say so.)
+3. Read `moved` in `report.json` and compare all edits with the originals, including insertions and deletions. Show the owner each moved line and its destination guide. Treat any appended rule under `## Your rule from the task`, changed structure or ambiguity as a proposed blend, and resolve conflicts before relying on later pairs. Comments in Settings do not move: `merge.py` lists every Settings comment in `moved`; pass over the ones Fetch shipped, and for the owner's own comments, unmatched edits or unsupported values, show the original and agree on a home. Never default, discard or silently enable a source; convert unfamiliar YAML locally by script, preserving values.
+4. On a resumed move, put only guides the task already links in the originals folder; compare any page an interrupted move already wrote with `merge.py`'s output for that guide, keeping exact matches and the person's later edits. With verified task links already in place, skip conversion for that move (`merge.py` decides from the task's Settings links). A skipped move leaves its staging out and blocks dependent changes; rerunning `merge.py` with that move in `skip` recomputes cleanly from the originals.
+
+On a later `move` entry for a copy that already has its pages (such as adding `Guide: Drafts`), place `task.md` and only the guides the task already links in the originals folder, also on a resumed move. `merge.py` keeps Settings and the existing guides as they are, stages only the new guide, carries personal wording from passages marked `**Moves:**` into it, adds the new link slot to `task.md`, and applies the move's pairs. If an interrupted move already wrote the new guide page, compare it with the script's output for that guide and keep the person's later edits, as step 4 above does. Show each moved line from `moved` and its destination, review `yours`, and verify the new child page before saving the task.
+
+## When the script stops or is missing
+
+If `merge.py` prints `STOPPED:` or `python3` is unavailable, tell the owner in one line why the script did not run, fall back to private scripts following the matching rules below verbatim, and never guess a match.
+
+- **On a first move without `merge.py`:** apply all earlier entries in memory first, including old steps naming both blocks (when an earlier edit touches a passage marked `**Moves:**` later, carry personal wording through in the blend). Save the exact move entry including its fences to a file and run `python3 <setup folder>/scripts/move-settings.py <working task> <entry file> <fresh folder>`. For a first move spanning later guide releases, reconstruct the starting guides by reversing later guide pairs newest first on private copies, pass that folder as the last argument to the move script, and apply only the chosen entries forward. Review the script's output as under **Move once** step 3, splice approved wording into the guide by script while restoring the matching `Before` lines in the working task only, then apply the move's pairs to the staged task as below.
+- **On a later move without `merge.py`:** a later move (one that adds a guide to a copy that already has its pages) has no way by hand: offer to skip it, because the copy keeps working without it.
+
+Work on one copy of each text in strict version order, and by entry id within each version (e.g. `8-1`, `8-2`, …), tracking each taken change's state (`already there`, `clean`, `resolved`, `moved to skip`). For a `guide` entry use the joined text of its **Guide** or the corresponding staged file as the working copy, with exactly the same conflict, dependency and skip rules. A new copy starts from the shipped guides. Do all matching and merging by script, never by eye. A pair's **Before** (or **After**) *matches* the working copy when it appears once as whole lines (appearing more than once is a conflict). When it is not there as a whole, align it line by line: diff **Before** against **After** by line (`difflib.SequenceMatcher`, `autojunk=False`) to split unchanged lines (identical in both) from edited, removed or added lines. A same-length slice of the working copy aligns when every differing line is an unchanged line, every required anchor line matches verbatim — for **Before**, every line the pair edits or removes (or, if the pair only adds lines, the context lines directly before and after the insertion point); for **After**, every line the pair edits or adds (or, if the pair only removes lines, the context lines directly before and after the deletion point) — and the slice is anchored (at least one non-empty unchanged line matches verbatim, or matching required lines sit somewhere above and somewhere below every differing line in the slice). It matches line by line only when **exactly one** slice aligns.
    - **Task or guide:**
      - **Already there:** every **After** of the change matches the working copy, or was replaced or removed by a later taken change whose **After** matches the working copy. Leave it; the change counts as taken. Check this first: an **After** can hold its own **Before**.
      - **Clean:** every **Before** of the change matches the working copy (all pairs together or none). Replace each whole-block match with **After**; for a line-by-line match (**clean with their lines kept**), apply the pair's edits to the other lines, leave their differing lines untouched, and tell the person in one line which change kept a line of theirs.
@@ -9,35 +59,3 @@ Work on one copy of each text in strict version order, and by entry id within ea
        2. **The update:** what this change wants to do (from the entry's title and diff).
        3. **What keeping theirs skips:** one line stating that keeping theirs skips the **whole** change and what the entry's title says they lose, plus only taken ids found on other changes' `**Needs:**` lines transitively (or "nothing else needs it" when none does); if that cascade would skip most or all of the changes on offer, state that count here.
        4. **Choices, in order:** when keeping theirs would skip most or all of the changes on offer, or when only one or two pairs of a multi-pair change conflict, show a blend (or the line-level result) and offer **1. Take the blend**, **2. Take the update**, **3. Keep mine (skip this change)**; otherwise offer **1. Keep mine (skip this change)**, **2. Take the update**, **3. Take a blend** (showing the blend first). Keeping theirs moves the change to skip.
-
-## Move once
-
-Use [the child page procedure](../setup/references/instructions-page.md) for inventory, privacy and verification.
-On a `move` entry with no task links:
-
-1. Reconcile legacy hub and task values in the working task by script. Preserve the verified task's identity,
-   IDs, connectors and setup. Carry the owner's live choices, including a hub-only page link after ownership
-   verification. Ask on a disagreement with no clear winner. Apply all earlier entries in memory, including
-   old steps naming both blocks. When an earlier edit touches a passage marked **Moves** later, carry
-   personal wording through in the blend. In the draft table the person's Text cell goes to the
-   guide. Resolve When and expiry changes in the task. Drafts no longer expire by the clock, so say so.
-2. Save the exact move entry including its fences to a file. Run
-   `python3 <setup folder>/scripts/move-settings.py <working task> <entry file> <fresh folder>`.
-   It stages `task.md`, `settings.yaml` and six guides. [Moves](./CHANGES.md) marks passages for the
-   script to compare. It carries differing lines to the named guide and reports each destination.
-   Compare all edits with the originals, including insertions and deletions. Show the owner each move
-   and destination. Treat any appended rule, changed structure or ambiguity as a proposed blend. Resolve
-   conflicts before applying pairs. The script lists every Settings comment, as comments do not move. Pass over
-   the ones Fetch shipped. For the owner's own comments, unmatched edits or unsupported values, show the
-   original and agree on a home. Splice the approved wording into the guide by script, restoring the
-   matching Before lines in the working task only. Never default, discard or silently enable a source.
-   Convert unfamiliar YAML locally by script, preserving values.
-3. Apply the move's pairs to the staged task as above. Compare each staged text with any interrupted write.
-   Keep exact matches and merge intervening edits. With verified task links skip conversion entirely.
-   A skipped move discards its staging and blocks dependent changes. Recompute from the originals.
-
-For a `guide` entry use the joined text of its **Guide** or the corresponding staged file as the working
-copy, with exactly the same conflict, dependency and skip rules. A new copy starts from the shipped guides.
-For a first move spanning later guide releases, reconstruct the starting guides by reversing later guide
-pairs newest first on private copies. Pass that folder as the last argument to the move script. Apply only the chosen entries forward.
-Keep the end line outside the merge. Preserve its version unless a taken change explicitly changes it.

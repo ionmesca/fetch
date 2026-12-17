@@ -30,7 +30,7 @@ roll-ups**. The **automation** writes it, the **page** reads and edits it, and i
 _Avoid_: workspace, databases, backend, Fetch record
 
 **Hub**:
-The one private page in the owner's notes tool that holds the **record**, **settings** and six **guides**, recognised by its **hub
+The one private page in the owner's notes tool that holds the **record**, **settings** and **guides**, recognised by its **hub
 signature**.
 _Avoid_: Fetch page (that is the **page**), workspace, root, home
 
@@ -45,7 +45,7 @@ reads them each run. Its task keeps identity, enabled sources, record IDs, links
 _Avoid_: config, page config, preferences
 
 **Guide**:
-One of six private **hub** children that tell the **automation** how to write or route a **draft**, rate
+A private **hub** child page that tells the **automation** how to choose, write or route a **draft**, rate
 **impact**, file a **project** or read certain **sources**. It reads each only when needed. The task's
 rules still apply.
 
@@ -750,7 +750,7 @@ _Avoid_: old name, alias
 ## Relationships
 
 - An **owner** has exactly one **copy**: one **hub**, one **record**, one **automation**, at most one **page**.
-- The **automation** links to the **hub**, the **record**, **settings** and six **guides**.
+- The **automation** links to the **hub**, the **record**, **settings** and its **guides**.
 - A **run** belongs to one **automation**, reads from **since** and the **fixed windows**, and ends with exactly one
   **heartbeat**. A **lead** may start several **readers**; each read has exactly one reader.
 - An **area** has zero or one **team**, named on its to-dos by the **area team**; a team may hold several areas.
