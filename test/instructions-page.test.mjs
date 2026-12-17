@@ -203,6 +203,15 @@ test('one move mechanism carries changes across subject areas and leaves task co
   assert.match(move(personal + '\n' + rating, 'conflict').stderr, /ambiguous/);
 });
 
+test('a sentence added to a passage reaches the guide alone, beside the new wording, with what it is about', () => {
+  ok(move(old(10).replace('When due | Write it.', 'When due | Write it. Sign Robin.').replace('Read mail.', 'Read mail. Skip receipts.')
+    .replace('Read the evidence.', 'Ask Sam first. Read the evidence.').replace('Read rows.', 'Read new rows.'), 'added'));
+  assert.equal(staged('added/replies.md'), 'Guide for replies.\n\n## Your rule from the task\n\nReply: Sign Robin.\n');
+  assert.match(staged('added/reading.md'), /^- \*\*Work Gmail:\*\* Skip receipts\.$/m);
+  assert.match(staged('added/reading.md'), /^- \*\*Personal Sheet:\*\* Read new rows\.$/m, 'a changed sentence is carried whole');
+  assert.match(staged('added/impact.md'), /Ask Sam first\./);
+});
+
 test('Version 8 after earlier merges keeps its older choices and never sends an oversized intermediate task', () => {
   const huge = 'Use short words. '.repeat(4000);
   const working = old(8).replace('Short, no jargon', huge).replace('projects: []\n', '');

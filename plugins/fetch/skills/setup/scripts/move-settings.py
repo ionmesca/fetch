@@ -198,6 +198,20 @@ def locate(lines, old):
     stop("resolve the missing or ambiguous passage starting " + old[0][:80])
 
 
+def added(original, own):
+    """Just the owner's sentences when they only added whole ones to Fetch's passage, else all of it."""
+    same = 0
+    while same < min(len(original), len(own)) and original[same] == own[same]:
+        same += 1
+    rest = original[same:]
+    if original and own.endswith(rest):
+        before, extra = own[:same].rstrip(), own[same:len(own) - len(rest)].strip()
+        if before.endswith((".", "!", "?")) and extra.endswith((".", "!", "?")):
+            named = re.match(r"\s*(?:-|\d+\.) \*\*.+?\*\*", original)  # the rule or tool they are about
+            return (named[0] + " " if named else "") + extra
+    return own
+
+
 def carry(guides, key, original, own, number):
     """Edit a verbatim passage in place, or stage the owner's wording for a reviewed blend."""
     if not own.strip():
@@ -207,7 +221,7 @@ def carry(guides, key, original, own, number):
     if original and guide.count(needle) == 1:
         guides[key] = guide.replace(needle, "\n" + own + "\n", 1)[1:-1]
     else:
-        guides[key] += "\n\n## Your rule from the task\n\n" + own
+        guides[key] += "\n\n## Your rule from the task\n\n" + added(original, own)
     print("Review line %d → %s.md: %s" % (number, key, own))
 
 
@@ -258,7 +272,7 @@ def move_words(task, entry, guides):
                     if words == prior[at]:
                         continue
                     replacements[i, i+1] = ["| " + " | ".join(cells) + " |"]
-                    carry(guides, key, "", label(original).strip("| `") + ": " + words, i + 1)
+                    carry(guides, key, "", label(original).strip("| `") + ": " + added(prior[at], words), i + 1)
                 else:
                     replacements[i, i+1] = [original]
                     carry(guides, key, original, own, i + 1)
