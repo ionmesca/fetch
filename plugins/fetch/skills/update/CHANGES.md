@@ -139,6 +139,7 @@ When `draft_kinds` in Settings (default `["reply","nudge","brief","decision","pr
 ````
 
 ### 13-5 · page · Shows what is still open before what is decided, gives preps, decisions and briefs clear headings with what is asked of you first, asks Notion far less often and keeps reading on free Notion plans past their hourly limit, folds a group wherever its heading is pressed, and nothing shrinks under a press
+**Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ## Version 12 (draft, alpha)
 
