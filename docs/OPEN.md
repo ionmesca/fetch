@@ -28,7 +28,7 @@ Fetch is public on GitHub under [Apache 2.0](../LICENSE). See [third-party notic
 
 - **#16. Run cost and quality.** Measure a typical morning and a first cloud run on the current version. Review the work produced alongside resource use. The [cost study](research/run-cost-2026-12-08.md) covers one account.
 - **#17. Loading speed.** Measure the call cache, parallel reads and separate `past` read on a live record before changing page size, columns or rendering. Keep drafts and sessions together with their to-dos so partial results cannot bypass save checks.
-- **#18. The hourly limit on free Notion plans.** Below Notion Business, SQL calls share a small hourly workspace limit: on 17 December 2026 it was used up within seconds of opening again, with test pages open. The page now asks far less (some 40 to 70 calls in an hour of use, not some 250) and reads through the databases' own views past the limit. Still open: the scheduled agent reads by SQL too and has no such way round, and a database of more than 3,000 rows is not read through its view.
+- **#18. The hourly limit on free Notion plans.** Below Notion Business, SQL calls share a small hourly workspace limit: on 17 December 2026 it was used up within seconds of opening again, with test pages open. The page now asks far less (some 40 to 75 calls in an hour of use, not some 180 to 250) and reads through the databases' own views past the limit. Still open: the scheduled agent reads by SQL too and has no such way round, and a database of more than 3,000 rows (`Events` gets there first) is not read through its view: its rows from before stay, and the page says so.
 
 ## To build
 

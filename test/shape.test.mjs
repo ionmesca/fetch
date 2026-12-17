@@ -804,6 +804,8 @@ test('a row as its database\'s own view gives it is the row SQL gives: words bac
   assert.equal(row.Title, 'Ship [v2] *now*');
   assert.equal(row.Text, 'Question: this _week_?\n\n- a or b c\nsnake_case 5 * 3 < 4');
   assert.equal(row.Links, 'Meeting note | https://app.notion.com/p/43925377df2a8115acd1d045ab835167');
+  // as a real view gave it, 17 Dec 2026: every character that is itself escaped, formatting as tags
+  assert.equal(fromView({ Context: 'Signs: A & B \\< C > D, 5 \\* 3, snake\\_case\\_name, \\~10%, \\$5 and \\$6, <code>code</code>, "quoted", \\[x\\], a\\|b; <b>bold</b> and <i>it</i>.' }).Context, 'Signs: A & B < C > D, 5 * 3, snake_case_name, ~10%, $5 and $6, code, "quoted", [x], a|b; bold and it.');
   assert.deepEqual([row['Person-locked fields'], row['Target URL'], row.Urgent, row['date:Due:start'], row.Estimate], ['["Status","Due"]', 'https://example.com/a_b_c', '__YES__', '2026-12-04', 5]);
   const view = (id, v) => `<view url="view://${id}">\n${JSON.stringify(v)}\n</view>`, ds = 'collection://00000000-0000-4000-8000-000000000001';
   const filtered = view('aa', { type: 'table', dataSourceUrl: ds, advancedFilter: { filters: [{ value: { type: 'exact' } }] } }), board = view('bb', { type: 'board', dataSourceUrl: ds }), all = view('cc', { type: 'table', dataSourceUrl: ds, name: 'Default view' });

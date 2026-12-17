@@ -145,12 +145,12 @@ export function fromView(row) {
   }
   return mendLinks(out, row);
 }
-/** Words that hold formatting, without it: bold, italics, struck out and code lose their marks (SQL gives none), a link
- * its address; a mark that is the character itself (escaped) stays. */
+/** Words that hold formatting, without it (SQL gives none): its tags or marks go, a link keeps its words; a character
+ * that is itself is escaped, and stays. */
 const bareOf = (v) => {
   const own = [], kept = v.replace(/\\(.)/g, (_, c) => `\uE000${own.push(c) - 1}\uE001`);
   const bare = kept.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/(\*\*|~~|`)(?=\S)([\s\S]*?\S)\1/g, '$2').replace(/(?<![\w*])\*(?=\S)([^*\n]*\S)\*(?![\w*])/g, '$1');
-  return bare.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\uE000(\d+)\uE001/g, (_, i) => own[i]);
+  return bare.replace(/\uE000(\d+)\uE001/g, (_, i) => own[i]);
 };
 const listed = (v) => { if (!v.startsWith('[')) return false; try { return Array.isArray(JSON.parse(v)); } catch { return false; } };
 

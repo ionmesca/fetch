@@ -80,11 +80,11 @@ export function briefOf(text) {
   return parts.map((part) => {
     let lines = part.split('\n').map(lineOf), head = null;
     const first = lines[0], value = first.kind === 'text' ? first.value : '', named = /^([A-Z][^:.?!]{1,32}(?:\([^)]*\))?):(?:\s+(\S.*))?$/.exec(value), inline = lines.filter((l) => l.kind === 'text' && leadOf(l.value).name).length;
-    if (lines.length > 1 && value && value.length <= 32 && !/[.?!:]$/.test(value)) { head = value; lines = lines.slice(1); }
+    // two lines that start with a name and a colon in one part: a list of names
+    if (named?.[2] && inline > 1) lines = lines.map((l) => (l.kind === 'text' && leadOf(l.value).name ? { kind: 'list', value: l.value } : l));
+    else if (lines.length > 1 && value && value.length <= 32 && !/[.?!:]$/.test(value)) { head = value; lines = lines.slice(1); }
     else if (named && !named[2] && lines.length > 1) { head = named[1]; lines = lines.slice(1); }
-    // "Question: …": a heading and its words on one line. Two such lines in one part are a list of names instead
-    else if (named?.[2] && inline > 1) lines = lines.map((l) => (l.kind === 'text' && leadOf(l.value).name ? { kind: 'list', value: l.value } : l));
-    else if (named?.[2] && parts.length > 1) { head = named[1]; lines = [lineOf(named[2]), ...lines.slice(1)]; }
+    else if (named?.[2] && parts.length > 1) { head = named[1]; lines = [lineOf(named[2]), ...lines.slice(1)]; } // "Question: …"
     const body = [];
     for (const { kind, value: v } of lines) {
       const run = body.at(-1)?.kind === kind ? body.at(-1) : body[body.push(kind === 'text' ? { kind, lines: [] } : { kind, items: [] }) - 1];
@@ -109,16 +109,16 @@ const pointsIn = (v) => {
     const c = s[i];
     if (open.length && c === open.at(-1)) open.pop();
     else if (ends[c] && closes(i, ends[c])) open.push(ends[c]); // one never closed on its line holds nothing
-    if (c === '\n' || (c === ';' && !open.length)) { out.push(at); at = ''; open.length = 0; } else at += c;
+    if (c === '\n' || (c === ';' && !open.length && !(/\S/.test(s[i + 1] || ' ') && /https?:\/\/\S*$/.test(at)))) { out.push(at); at = ''; open.length = 0; } else at += c;
   }
-  return [...out, at].map((x) => x.replace(/^\s*[-•*]\s*/, '').trim()).filter(Boolean);
+  return [...out, at].map((x) => x.trim().replace(/^[-•*]\s+/, '')).filter(Boolean);
 };
 const NOTHING = /^(?:nothing|none|n\/a|no decisions?|not)(?: (?:yet|decided|so far|decided yet))?[.]?$/i;
-/** What is decided and what is still open. "Nothing yet" is no point; what stands beside it in Decided is not decided
- * either (a wish, a proposal), so it is still open. */
+/** What is decided and what is still open. "Nothing yet" is no point; what follows it in Decided is not decided either
+ * (a wish, a proposal), so it is still open. */
 export function settledOf(decided, stillOpen) {
   const d = pointsIn(decided), o = pointsIn(stillOpen).filter((x) => !NOTHING.test(x)), real = d.filter((x) => !NOTHING.test(x));
-  return real.length < d.length ? { decided: [], open: [...o, ...real] } : { decided: d, open: o };
+  return NOTHING.test(d[0] || '') ? { decided: [], open: [...o, ...real] } : { decided: real, open: o };
 }
 /** A point as { words, aside }: what it says in brackets at its end, when that is long, reads better under it. */
 export function pointOf(p) {

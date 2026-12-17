@@ -306,7 +306,8 @@ async function readAll(q, opts = {}) {
 const VIEW_PAGES = 30, views = new Map(), viewed = new Map();
 async function throughView(q, note) {
   if (!viewed.has(q.ds)) viewed.set(q.ds, viewRows(q.ds, note).finally(() => setTimeout(() => viewed.delete(q.ds), 5e3)));
-  try { return (await viewed.get(q.ds))?.filter(q.test) ?? null; } catch (e) { console.warn('Today: not read through its view', q.key, e?.code); return null; }
+  // a view does not say when a row was made: a list read before does
+  try { return (await viewed.get(q.ds))?.filter(q.test).map((r) => ({ ...r, createdTime: listed[q.key]?.get(pageId(r.url))?.createdTime })) ?? null; } catch (e) { console.warn('Today: not read through its view', q.key, e?.code); return null; }
 }
 async function viewRows(ds, note) {
   if (!views.has(ds)) {
@@ -318,7 +319,8 @@ async function viewRows(ds, note) {
   for (let i = 0, cursor = null; i < VIEW_PAGES; i++) {
     if (note) note.calls++;
     const p = payloadOf(await call('query-data-sources', viewInput(view, cursor), { cache: FRESH }));
-    for (const r of p.results || []) rows.set(pageId(r.url), fromView(r));
+    if (!Array.isArray(p.results)) throw Object.assign(new Error('Notion\'s view gave no rows'), { code: 'tool_error' });
+    for (const r of p.results) rows.set(pageId(r.url), fromView(r));
     if (!p.next_cursor) return [...rows.values()];
     cursor = p.next_cursor;
   }
@@ -507,13 +509,13 @@ const HOUR = 36e5; let pastAt = 0, pastOn = '';
 // (met: the rows seen there, and those it wrote): every change by the automation or by a copy of the page writes one.
 // What writes none is read all the same: every list after WHOLE, the lists a person edits in Notion on a return, the
 // sessions while one is open.
-const WHOLE = 30 * 60e3, BY_HAND = ['todos', 'prepared', 'sessions'], met = new Set(); let wholeAt = 0, wholeOn = '';
+// (with the timer's five minutes: within half an hour)
+const WHOLE = 25 * 60e3, BY_HAND = ['todos', 'prepared', 'sessions'], met = new Set(); let wholeAt = 0, wholeOn = '', lastEvent = 0, asked = [];
 async function anyNews() {
   let res; try { res = await call('query-data-sources', newsInput(CFG.eventsDsId)); } catch (e) { if (limitOf(e) || AUTH.includes(e?.code)) throw e; return true; } // not answered: every list is read
-  const rows = payloadOf(res).results || [], before = wholeAt - 2 * 60e3; // a new row shows in SQL a minute late
-  const news = rows.filter((r) => !met.has(pageId(r.url)) && !(Date.parse(r.createdTime) < before));
-  for (const r of rows) met.add(pageId(r.url));
-  return news.length > 0;
+  asked = payloadOf(res).results || []; // met once a whole read is taken in
+  // older than the newest row of that read, by Notion's clock: no news, but for one that showed in SQL a minute late
+  return asked.some((r) => !met.has(pageId(r.url)) && !(Date.parse(r.createdTime) < lastEvent - 2 * 60e3));
 }
 /** The lists a read asks for: null for all of them. */
 async function listsFor(why) {
@@ -556,9 +558,9 @@ function read(why) {
         const stamps = notes.map((n) => n.oldest).filter(Boolean), slow = [...notes].sort((a, b) => b.ms - a.ms)[0];
         const note = { calls: notes.reduce((a, n) => a + n.calls, 0), kept: notes.reduce((a, n) => a + n.kept, 0), oldest: stamps.length ? Math.min(...stamps) : null };
         // when the rows were read: just now, or, for the last visit's copy, when the oldest of its answers was
-        const readAt = new Date(stale && note.oldest ? note.oldest : Date.now()).toISOString();
+        const readAt = new Date(stale && note.oldest ? note.oldest : Date.now()).toISOString(), standing = qs.filter((q) => q.key !== 'past' && kept(q)).map((q) => goodAt[q.key]).sort();
         for (const q of qs) if (!missed.includes(q.key) && !(q.key === 'past' && have) && !kept(q)) { good[q.key] = raw[q.key]; goodAt[q.key] = readAt; }
-        if (!stale && !only) { wholeAt = began; wholeOn = todayKey(); for (const r of [...(raw.events || []), ...(raw.runs || [])]) met.add(pageId(r.url)); }
+        const events = [...(raw.events || []), ...(raw.runs || [])]; // as read, for what is news after it
         if (!stale && !only && !have && !missed.includes('past')) { pastAt = Date.now(); pastOn = todayKey(); }
         await privateRead; // what the person has opened and folded, before the rows become the page's data
         // what the page knows beyond the lists (a save they do not show yet) is held over them
@@ -574,7 +576,7 @@ function read(why) {
         raw.todos = await withMade(qs.find((q) => q.key === 'todos'), raw.todos || []); // to-dos added in Quick action
         if (raw.todos) raw.todos = await mendRows(raw.todos, why === 'refresh');
         const twice = once(raw);
-        const data = toPage(raw, { person: CFG.personName, directory: DIRECTORY, readAt, seen: priv.seen, since: priv.since });
+        const data = toPage(raw, { person: CFG.personName, directory: DIRECTORY, readAt: standing[0] || readAt, seen: priv.seen, since: priv.since });
         data.took = { ms: Date.now() - began, calls: note.calls, slow: PART[slow.key] || 'to-dos', slowCalls: slow.calls };
         if (stale) data.kept = 'updating'; // main.js says so in the footer, until the read that follows lands
         if (last) { const until = Date.now() + 60e3; while ((pending || Date.now() - lastChange < QUIET) && Date.now() < until) await sleep(1000); }
@@ -591,6 +593,10 @@ function read(why) {
         Object.assign(listed, lists);
         for (const [id, p, n] of agreed) if (pins.get(id) === p && p.versions.length === n) pins.delete(id); // the lists agree
         readFailed = !stale && missed.length > 0;
+        if (!stale && !only) {
+          wholeAt = began; wholeOn = todayKey(); lastEvent = Math.max(0, ...events.map((r) => Date.parse(r.createdTime) || 0));
+          for (const r of [...events, ...asked]) met.add(pageId(r.url));
+        }
         if (!stale) lastReadAt = Date.now();
         if (!stale) areasRead = new Set([...(raw.todos || []), ...(raw.past || [])].map((r) => r.Area).filter(Boolean));
         last = data; latest = data.items; if (!stale) reconcileCalendar(raw.todos); app.adopt(data); // the page redraws when the person is not typing or choosing

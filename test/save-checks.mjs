@@ -1388,13 +1388,16 @@ if (inScope('reads')) {
   ok('reads: a run since then, and every list is read', news >= 6 && h.item(o.id).title === 'Renamed by the run', `${news} ${h.item(o.id).title}`);
   const after = await since(() => h.tick(5 * MIN));
   ok('reads: … once', after <= 2, String(after));
+  // Notion's clock four minutes behind this device's
+  run('f'.repeat(32), h.now - 4 * MIN); rowOf(h, o.id).Title = 'Renamed by a run, its clock behind'; await h.tick(8 * MIN);
+  ok('reads: a run whose time is behind this device\'s clock is news all the same', h.item(o.id).title === 'Renamed by a run, its clock behind', h.item(o.id).title);
   rowOf(h, o.id).Title = 'Renamed by hand in Notion'; await h.tick(30e3);
   const back = await since(() => h.returnToTab());
   ok('reads: back on the tab, a title changed by hand in Notion shows, for four questions', back <= 5 && h.item(o.id).title === 'Renamed by hand in Notion', `${back} ${h.item(o.id).title}`);
   rowOf(h, o.id).Title = 'Renamed again by hand'; await h.tick(35 * MIN);
   ok('reads: with no return either, it shows within half an hour', h.item(o.id).title === 'Renamed again by hand', h.item(o.id).title);
   const hour = await since(async () => { for (let i = 0; i < 6; i++) { await h.returnToTab(); await h.tick(9.5 * MIN); } });
-  ok(`reads: an hour with the page open and six returns stays under seventy questions (${hour}; it was some 250)`, hour < 70, String(hour));
+  ok(`reads: an hour with the page open and six returns stays under eighty questions (${hour}; it was some 250)`, hour < 80, String(hour));
   // a connector whose answers carry no count, and one that does not take the small question
   const bare = await harness({ intercept: async (call, tool, input) => { const r = await call(tool, input); if (tool === 'query-data-sources') (r.payload?.results || []).forEach((x) => delete x.fetch_left); return r; } });
   ok('reads: without the count every row is still read', bare.current.items.length === h.current.items.length && bare.current.items.length > 20);

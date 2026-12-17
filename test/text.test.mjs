@@ -81,6 +81,7 @@ test('a decision or a brief: "Heading: words" on one line is a heading too, and 
   assert.equal(g.head, 'Recommendation (guess)');
   assert.deepEqual(briefOf('What to do?\n\nOption one: short.\nOption two: long.')[1], { head: null, body: [{ kind: 'list', items: ['Option one: short.', 'Option two: long.'] }] });
   assert.equal(briefOf('Dana: asked for the numbers')[0].head, null, 'one line alone is a line');
+  assert.deepEqual(briefOf('Nora: yes\nTom: no')[0].body, [{ kind: 'list', items: ['Nora: yes', 'Tom: no'] }]);
   assert.deepEqual(['The question asked', 'Question', 'Goal', 'About', 'Draft answer (for #kit)', 'Questions people ask', 'Shared'].map(roleOf), ['ask', 'ask', 'ask', 'ask', 'answer', null, null]);
   assert.deepEqual(leadOf('This week (Nora): "sooner"; fewer tests'), { name: 'This week (Nora)', words: '"sooner"; fewer tests' });
   assert.equal(leadOf('It is ready. Note: later').name, ''); assert.equal(leadOf('https://example.com/a').name, ''); assert.equal(leadOf('At 14:00 we start').name, '');
@@ -94,6 +95,7 @@ test('what is decided and what is still open: a point each, whatever stands insi
   assert.deepEqual(of('nothing yet; Juno prefers a warning', 'colours'), { decided: [], open: ['colours', 'Juno prefers a warning'] }, 'beside "nothing yet" nothing is decided');
   for (const none of ['nothing yet', 'None.', 'n/a', 'Not yet', 'No decisions yet', '', null]) assert.deepEqual(of(none, none), { decided: [], open: [] }, String(none));
   assert.deepEqual(of('Nothing ships on Friday', '').decided, ['Nothing ships on Friday']);
+  assert.deepEqual(of('-10% agreed; *Nora* owns it; Launch Monday; Not yet', 'see https://example.com/a;b=1 first; c'), { decided: ['-10% agreed', '*Nora* owns it', 'Launch Monday'], open: ['see https://example.com/a;b=1 first', 'c'] });
   assert.deepEqual(pointOf('export format (Juno suggests a separate saved view)'), { words: 'Export format', aside: 'Juno suggests a separate saved view' });
   assert.deepEqual(pointOf('iOS first (short)'), { words: 'iOS first (short)', aside: '' });
 });
