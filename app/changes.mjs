@@ -10,6 +10,7 @@
 //   rename(x, title)           the owner's own words for it; a run never rewrites the title of a to-do it finds
 //   remove(x)                  one the owner typed, taken away again: Not mine in the record, and off every list here
 //   sent(x)                    its drafted message was sent: it waits on whom the message went to
+//   sentHere(x, { url })       the page sent it (docs/adr/0020): the same, with no Undo, and its activity line links `url`
 //   started(x)                 started by the owner, in an agent or by hand: In flight
 //   setState(x, state)         a state chosen from the menu: 'todo', 'flight' or 'waiting'
 //   mine(x), replied(x)        a Maybe is the owner's after all; the one it waited on answered
@@ -45,6 +46,14 @@ export function remove(x) { x.gone = true; x.removed = true; }
 export function sent(x, at = new Date().toISOString()) {
   const s = x.start;
   x.state = 'waiting'; x.waitingOn = s.to; x.waitingSince = at; x.acted = `Sent · waiting on ${s.to}`; x.start = { kind: 'do', label: 'Waiting for', text: `${s.to} to answer`, act: 'They replied' };
+}
+/** Sent from the page: a sent message has no Undo, so nothing is kept to put back (Put back never brings the draft
+ * back). `sentHere` tells the writes (shape.mjs, toWrites) to mark its draft Used from Sending and link the message. */
+export function sentHere(x, { url = null } = {}, at = new Date().toISOString()) {
+  const s = x.start;
+  x.sentHere = { url, word: s.word || 'message', to: s.to, via: s.route?.via || null };
+  sent(x, at);
+  delete x.was;
 }
 const STARTED = 'Started · in flight';
 /** `where`: the tool it was started in, when the page knows (it opened it, or the brief names it). */

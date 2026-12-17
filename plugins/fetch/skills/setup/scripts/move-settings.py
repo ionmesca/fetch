@@ -4,7 +4,7 @@
     move-settings.py <working task> <move entry> <fresh output directory> [<original guides folder>]
 
 Input is the task after earlier entries, before the move's pairs. Output is task.md
-(with link slots), settings.yaml and the six guide texts. See instructions-page.md.
+(with link slots), settings.yaml and the first six guide texts. See instructions-page.md.
 """
 import difflib
 import json
@@ -191,29 +191,58 @@ def locate(lines, old):
     if len(matches) == 1:
         return matches[0], matches[0] + len(old)
     # Interior insertions or deletions are safe to propose only between unique, ordered anchors.
-    first, last = anchors(old[0]), anchors(old[-1])
+    # A first or last line the owner took out leaves a blank line at that edge, and is nowhere else.
+    top, end = 0, len(old) - 1
+    while top < end and old[top].strip() and not anchors(old[top]):
+        top += 1
+    while end > top and old[end].strip() and not anchors(old[end]):
+        end -= 1
+    first, last = anchors(old[top]), anchors(old[end])
+    if len(first) == len(last) == 1 and ((top and lines[first[0]-1].strip()) or (end < len(old) - 1 and "".join(lines[last[0]+1:last[0]+2]).strip())):
+        first = []
     if not matches and len(first) == len(last) == 1 and first[0] < last[0]:
         if not any(l.startswith("#") for l in lines[first[0]+1:last[0]]):
             return first[0], last[0] + 1
     stop("resolve the missing or ambiguous passage starting " + old[0][:80])
 
 
+def added(original, own):
+    """Just the owner's sentences when they only added whole ones to Fetch's passage, else all of it."""
+    same = 0
+    while same < min(len(original), len(own)) and original[same] == own[same]:
+        same += 1
+    rest = original[same:]
+    if original and own.endswith(rest):
+        before, extra = own[:same].rstrip(), own[same:len(own) - len(rest)].strip()
+        if before.endswith((".", "!", "?")) and extra.endswith((".", "!", "?")):
+            named = re.match(r"\s*(?:-|\d+\.) \*\*.+?\*\*", original)  # the rule or tool they are about
+            return (named[0] + " " if named else "") + extra
+    return own
+
+
 def carry(guides, key, original, own, number):
     """Edit a verbatim passage in place, or stage the owner's wording for a reviewed blend."""
-    if not own.strip():
-        stop("resolve a deletion in %s at line %d" % (key, number))
     guide = "\n" + guides[key] + "\n"
+    if not own.strip():  # a line the owner took out stays out, when the guide holds it as it was
+        if guide.count("\n" + original + "\n") != 1:
+            stop("resolve a deletion in %s at line %d" % (key, number))
+        guides[key] = guide.replace("\n" + original + "\n", "\n", 1)[1:-1]
+        print("Left out of %s.md, as in this copy: %s" % (key, original))
+        return
     needle = "\n" + original + "\n"
     if original and guide.count(needle) == 1:
         guides[key] = guide.replace(needle, "\n" + own + "\n", 1)[1:-1]
     else:
-        guides[key] += "\n\n## Your rule from the task\n\n" + own
+        guides[key] += "\n\n## Your rule from the task\n\n" + added(original, own)
     print("Review line %d → %s.md: %s" % (number, key, own))
 
 
 def move_words(task, entry, guides):
     """Each Moves line assigns its Before block (or each line in it) to a guide."""
     lines = task.split("\n")
+    template = Path(__file__).resolve().parents[1] / "references/automation-work-template.md"
+    rules = lambda text: {m[1] for m in (re.match(r"\W*\d*\W*\*\*(.+?)\*\*", l) for l in text) if m}
+    stays = rules(template.read_text(encoding="utf-8").split("\n"))
     replacements, destinations, claimed = {}, set(), set()
     pairs = re.findall(r"^\*\*Moves:\*\* ([^\n]+)\n\*\*Before:\*\*\n````\n(.*?)\n````$", entry, re.M | re.S)
     if len(pairs) != len(re.findall(r"^\*\*Moves:", entry, re.M)):
@@ -235,7 +264,23 @@ def move_words(task, entry, guides):
         for tag, a, b, x, y in diff.get_opcodes():
             if tag == "equal":
                 continue
+            # A rule that Fetch keeps in the task, which the person moved in among these, never leaves with them.
+            if stays & rules(current[x:y]) - rules(old):
+                stop("a rule that stays in the task stands inside this passage, near line %d" % (start + x + 1))
             if b - a != y - x:
+                # A row added to a table that moves whole stays in it, after the row it stands under.
+                above = "\n" + old[a-1] + "\n"
+                if 0 < a == b and all(l.startswith("|") for l in [old[a-1], *current[x:y]]) and above in guides.get(keys[a-1], ""):
+                    guides[keys[a-1]] = guides[keys[a-1]].replace(above, above + "\n".join(current[x:y]) + "\n", 1)
+                    print("Review line %d → %s.md: %s" % (start + x + 1, keys[a-1], "\n".join(current[x:y])))
+                    replacements[start + x, start + y] = []
+                    continue
+                gone = [(k, l) for k, l in zip(keys[a:b], old[a:b]) if l.strip()]
+                if x == y and gone and "-" not in {k for k, _ in gone}:
+                    for key, line in gone:
+                        carry(guides, key, line, "", start + x + 1)
+                    replacements[start + x, start + y] = old[a:b]
+                    continue
                 # A line inserted exactly at a destination boundary needs a human decision.
                 affected = set(keys[a:b] if a < b else keys[max(0, a-1):a+1])
                 if len(affected) != 1 or "-" in affected or any(s.startswith("|") for s in old[a:b]):
@@ -248,8 +293,8 @@ def move_words(task, entry, guides):
                 if key == "-":
                     continue
                 i = start + x + offset
-                # A table moves only what goes in the draft: the Text column. Kind, When and expiry belong to the task.
-                if original.startswith("| `"):
+                # A table that stays in the task gives the guide only what goes in the draft: the Text column.
+                if original.startswith("| `") and "\n" + original + "\n" not in guides[key]:
                     cells, prior = own[2:-2].split(" | "), original[2:-2].split(" | ")
                     if not own.endswith(" |") or len(cells) != len(prior):
                         stop("resolve the changed table structure at line %d" % (i + 1))
@@ -258,7 +303,7 @@ def move_words(task, entry, guides):
                     if words == prior[at]:
                         continue
                     replacements[i, i+1] = ["| " + " | ".join(cells) + " |"]
-                    carry(guides, key, "", label(original).strip("| `") + ": " + words, i + 1)
+                    carry(guides, key, "", label(original).strip("| `") + ": " + added(prior[at], words), i + 1)
                 else:
                     replacements[i, i+1] = [original]
                     carry(guides, key, original, own, i + 1)

@@ -17,6 +17,7 @@
     "check:browser": "node checks/all.mjs",
     "check:quick": "node scripts/check.mjs --quick",
     "check": "node scripts/check.mjs",
+    "rehearse": "node scripts/rehearse.mjs",
     "vendor:kit": "node scripts/vendor-kit.mjs",
     "validate": "claude plugin validate . --strict && claude plugin validate ./plugins/fetch --strict"
   },

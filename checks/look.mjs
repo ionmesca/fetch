@@ -190,6 +190,16 @@ if (!phone) {
     say('Go through is words alone and leaves the count on the heading', readyCount > 1 && await walks.evaluate((b) =>
       b.dataset.variant === 'ghost' && b.textContent.trim() === 'Go through' && !b.querySelector('.ico') &&
       b.getAttribute('aria-label') === 'Go through Ready or planned today'));
+    { // pressed on the arrow's edge, in the grey before it and at the far end: what moves under a press loses the click
+      const bar = page.locator('.bh:has([data-arg="work:focus:ready"])'), fold = page.locator('.bh-fold[data-arg="work:focus:ready"]'), lost = [];
+      for (const at of ['before', 'edge', 'end', 'edge']) {
+        const b = await (at === 'before' ? bar : fold).boundingBox(), was = await fold.getAttribute('aria-expanded');
+        await page.mouse.move(at === 'end' ? b.x + b.width - 3 : b.x + 3, b.y + b.height / 2); await page.mouse.down(); await w(250); await page.mouse.up(); await w(600);
+        if (await fold.getAttribute('aria-expanded') === was) lost.push(at);
+      }
+      say('a group folds wherever its heading is pressed, its edges too', !lost.length, lost.join());
+      await page.mouse.move(width - 4, 4); await w();
+    }
     { // this browser has a pointer that hovers: the words wait for it, or for keyboard focus, in room kept for them
       const seen = () => walks.evaluate((b) => getComputedStyle(b).opacity), place = () => walks.evaluate((b) => JSON.stringify([b.getBoundingClientRect(), b.closest('.bh').querySelector('.bh-fold').getBoundingClientRect()]));
       await page.mouse.move(width - 4, 4); await w();
@@ -700,7 +710,7 @@ if (!phone) {
       const stk = page.locator('.shelf .stk').nth(2); await stk.scrollIntoViewIfNeeded(); const b = await stk.boundingBox(), scale = () => stk.locator('.tile').evaluate((x) => Number(getComputedStyle(x).scale) || 1), fill = () => stk.evaluate((x) => getComputedStyle(x).backgroundColor);
       await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 3 }); await w(500); const over = await scale(), bare = await fill();
       await page.mouse.down(); await w(300); const held = await scale(); await page.mouse.up(); await w(400); const pinned = await scale(), under = await fill();
-      say(`a sticker held down gives a little (${held}), unlike one under the pointer (${over}) or pinned (${pinned}), and a pinned one has the quiet fill`, held < 1 && over > 1 && pinned > 1 && under !== bare && under !== 'rgba(0, 0, 0, 0)');
+      say(`a sticker held down keeps its size (${held}, ${over} under the pointer, ${pinned} pinned), and a pinned one has the quiet fill`, held === over && over > 1 && pinned > 1 && under !== bare && under !== 'rgba(0, 0, 0, 0)');
       await away();
       say('the Start stack, which has no card, does not answer the pointer like a button', await page.evaluate(() => { const li = document.querySelector('.stacks li.pt:not([data-before])'); return !!li && getComputedStyle(li).cursor === 'default'; }));
       say('the sheet has no rim layer that scrolls through its content, and its closing tools say what their number is', await page.evaluate(() => { const s = document.querySelector('.report>.prog'), card = s.parentElement, t = document.querySelector('.pg-wins .tally'); return getComputedStyle(s, '::before').content === 'none' && getComputedStyle(s, '::after').content === 'none' && card.scrollHeight <= card.clientHeight + 1 && s.scrollHeight > s.clientHeight && (!t || t.querySelectorAll('.tally-b').length > 1 || /^[\d,]+ closed in$/.test(t.querySelector('.tally-w')?.textContent.trim() || '')); }));
@@ -840,7 +850,7 @@ if (!phone) {
     const rich = await page.evaluate(() => { const d = JSON.parse(document.getElementById('today-data').textContent), on = new Set([...document.querySelectorAll('.bands .row-t[data-id]')].map((r) => r.dataset.id)); return d.items.find((x) => on.has(x.id) && x.decided && x.openQ && x.trail.length > 2)?.id || ''; });
     if (rich) {
       await page.evaluate((id) => document.querySelector(`.row-t[data-id="${CSS.escape(id)}"]`)?.click(), rich); await w(500);
-      say('Decided and Still open: two short lines, each under its name', (await page.locator('.panel .pair dt').count()) === 2 && await page.evaluate(() => { const [a, b] = [...document.querySelectorAll('.panel .pair dd')].map((el) => el.getBoundingClientRect()); return b.top > a.top && Math.abs(a.left - b.left) < 1; }));
+      say('Still open, then Decided: a point a line, each with its mark, all from one edge', await page.evaluate(() => { const [o, d, ...more] = document.querySelectorAll('.panel .points'), mark = (x) => getComputedStyle(x.querySelector('li'), '::before').content, left = [...document.querySelectorAll('.panel .points li p')].map((p) => Math.round(p.getBoundingClientRect().left)); return !more.length && o.dataset.points === 'open' && d.dataset.points === 'decided' && mark(o) !== mark(d) && new Set(left).size === 1; }));
       const n = await page.evaluate((id) => JSON.parse(document.getElementById('today-data').textContent).items.find((x) => x.id === id).trail.length, rich);
       say('Latest activity shows the ask and the latest word; Earlier activity opens the rest between them, in order', (await page.locator('.panel .feed .ev').count()) === 2 && /Earlier activity \(\d+\)/.test(await text('.panel .sec-h .k-button')));
       await page.locator('.panel .sec-h .k-button').click(); await w();
@@ -1424,7 +1434,7 @@ check('a meeting\'s prep reads as a brief', async () => {
   await settle(brief, 900);
   const read = (within) => brief.evaluate((within) => {
     const d = document.querySelector(`${within} .draft`), links = [...d.querySelectorAll('.rels a.rel')];
-    return { heads: [...d.querySelectorAll('.part-p > b')].map((b) => b.textContent), links: links.map((a) => [a.querySelector('.rel-t').textContent, a.href, !!a.querySelector('.rel-m svg, .rel-m img'), a.target, a.title]),
+    return { heads: [...d.querySelectorAll('.part-p > h4')].map((b) => b.textContent), links: links.map((a) => [a.querySelector('.rel-t').textContent, a.href, !!a.querySelector('.rel-m svg, .rel-m img'), a.target, a.title]),
       points: [...d.querySelectorAll('.brief-l li')].map((li) => li.textContent), raw: /\| ?https?:|https?:\/\/|^- /m.test(d.innerText), wide: d.getBoundingClientRect().width / parseFloat(getComputedStyle(d).fontSize) };
   }, within);
   const asBrief = (b) => b.heads.join('|') === 'About|Read first|What to know|Bring' && b.links.length === 4 && b.links.every(([, href, mark, target]) => /^https:\/\//.test(href) && mark && target === '_blank') &&

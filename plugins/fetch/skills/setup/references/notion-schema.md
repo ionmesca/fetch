@@ -4,7 +4,7 @@ Single source of truth for the Notion record behind the Fetch page and automatio
 
 ## Layout
 
-Each person owns one private Notion hub page named **`Fetch`** (kept private, never moved to a shared teamspace) with seven direct private child pages ([Settings and six guides](./instructions-page.md)) and six databases. The automation reads the pages and writes only to the databases. The Fetch page can edit Settings. The task holds the seven links, identity, record IDs, enabled sources and set-up details.
+Each person owns one private Notion hub page named **`Fetch`** (kept private, never moved to a shared teamspace) with private child pages ([Settings and its guides](./instructions-page.md)) and six databases. The automation reads the pages and writes only to the databases. The Fetch page can edit Settings. The task holds those links, identity, record IDs, enabled sources and set-up details.
 
 | Database | Holds | Retention |
 | --- | --- | --- |
@@ -17,9 +17,9 @@ Each person owns one private Notion hub page named **`Fetch`** (kept private, ne
 
 ### Page window and out-of-Notion stores
 
-- **Window loaded by the page.** Read all open to-dos and those closed in the last 14 days. Track progress also reads `Done` rows from 15 to 35 days ago. The page reads `Ready` drafts, active and recently updated sessions, recent activity, the last week of `Automation run` rows and meetings from 14 days ago through 28 days ahead. The page does not read `Daily Roll-up`.
+- **Window loaded by the page.** Read all open to-dos and those closed in the last 14 days. Track progress also reads `Done` rows from 15 to 35 days ago. The page reads `Ready` and `Sending` drafts, active and recently updated sessions, recent activity, the last week of `Automation run` rows and meetings from 14 days ago through 28 days ahead. The page does not read `Daily Roll-up`.
 - **People directory (not in Notion):** no colleague directory ships with Fetch, so faces on the page are doodles picked from each name. `To-dos.People IDs` and `To-dos.People` are still written so an owner who adds their own directory can match on them.
-- **Page-private state (not in Notion):** each viewer's last-seen timestamps per to-do (for unread dots), meeting prep read timestamps (`prepRead`, keyed by occurrence, day and text hash, kept for 14 days), pending offline write queue, and UI layout preferences (theme, divider width, folded bands) live in the Claude artifact's private `db`.
+- **Page-private state (not in Notion):** each viewer's last-seen timestamps per to-do (for unread dots), meeting prep read timestamps (`prepRead`, keyed by occurrence, day and text hash, kept for 14 days), pending offline write queue, send choice and attempt records (with the send choice also confirmed in browser storage on each device), and UI layout preferences (theme, divider width, folded bands) live in the Claude artifact's private `db`.
 
 ---
 
@@ -64,8 +64,8 @@ One row per to-do. Subtasks (`Parts`) and follow-ups (`Follows`) are rows in thi
 | `Wake reason` | Text | One sentence + optional URL; cleared once acknowledged | Automation (sets on wake), Page (clears) | "Back" badge on the to-do after wake |
 | `Next step` | Text | One concrete action the person can take next | Automation, Person | Fallback card action when no live `Prepared` row exists |
 | `Context` | Text | 1–3 sentences of background | Automation | Details → About |
-| `Decided` | Text | Semicolon-separated list of settled points | Automation | Details → Decided / Still open table |
-| `Still open` | Text | Semicolon-separated list of unresolved questions | Automation | Details → Decided / Still open table |
+| `Decided` | Text | Semicolon-separated list of settled points (agreed or called by the person who decides); empty when none, and no `;` inside a point | Automation | Details → Decided / Still open table |
+| `Still open` | Text | Semicolon-separated list of unresolved questions, preferences, proposals or suggestions (with who holds them); empty when none, and no `;` inside a point | Automation | Details → Decided / Still open table |
 | `Outcome` | Text | Short result recorded when closed (`Done` or `Not mine`) | Automation, Page, Person | Done history, Calendar earlier weeks |
 | `Links` | Text | One per line: `Label \| URL` (bare plain-text `https://` URL, never a Notion mention or Markdown link) for everything that is not a ticket or pull request (Slack threads, documents, notes, designs); excludes the to-do's own Notion URL | Automation, Person | Details → Links buttons with tool marks |
 | `Related work` | Text | One per line: `kind \| label \| state \| url` (bare plain-text `https://` URL) for every ticket and pull request the to-do depends on (`kind`: `ticket`, `pr`; the page also reads `doc`, which the automation does not write. `state`: `todo`, `flight`, `waiting`, `done`, refreshed every run) | Automation | Nested rows under a to-do for external tickets/PRs with live state |
@@ -84,7 +84,7 @@ One row per to-do. Subtasks (`Parts`) and follow-ups (`Follows`) are rows in thi
 
 ## 2. Prepared
 
-One row per draft or preparation prepared ahead for the person. Copying a draft is never sending it; the person marks a row `Used` after sending or starting. On the person's press of Save draft, the page puts a message in their own Slack or Gmail drafts (never sending it); the automation never sends and never saves drafts.
+One row per draft or preparation prepared ahead for the person. Copying a draft is never sending it; the person marks a row `Used` after sending or starting. On the person's press of Save draft, the page puts a message in their own Slack or Gmail drafts; once the person turns sending on, the page can also send a prepared message on their press. The automation never sends and never saves drafts.
 
 | Property | Notion type | Allowed values / format | Written by | Needed on page for |
 | --- | --- | --- | --- | --- |
@@ -95,12 +95,12 @@ One row per draft or preparation prepared ahead for the person. Copying a draft 
 | `To` | Text | Recipient name, the person's own name (for self-directed prep), or agent target (e.g. `Maya Chen`, `Claude Code`) | Automation | Prepared sentence ("Reply to Maya Chen in #project-alpha") |
 | `Where` | Text | Exact destination: the channel, the person, the meeting/PR/doc, or the agent (e.g. `#project-alpha`, `DM Sam Patel`, `Thread in #project-alpha`, `Meeting "Weekly sync"`, `PR #42`, `Personal Gmail`; for a `Brief`, the agent that runs it, such as `Claude Code`); never only the tool, such as `Slack`. Required | Automation | Prepared sentence and destination icon |
 | `Target URL` | URL | Bare `https://` permalink to the Slack message or thread, email, meeting, PR, ticket or doc the draft answers or prepares for. Required on every draft | Automation | "Open thread" / "Open" button |
-| `Send to` | Text | Where a `Reply`, `Nudge` or `Email` goes, as one JSON object, written only from ids, addresses and subjects read in the source (never guessed); empty otherwise. Slack: `{"via":"slack","conversation":"C…, D… or G… id","kind":"dm\|group\|private\|public","mode":"post\|thread","root":"<thread ts, 10 digits.6 digits; thread only>","outside":true\|false,"name":"#channel or person"}`. Gmail: `{"via":"gmail","mode":"new\|reply","to":["…"],"cc":["…"],"subject":"…","message":"<id of the message answered; reply only>","thread":"<thread id; reply only>","outside":true\|false}` (for a reply, `subject` is the thread's own). Another email client: `{"via":"outlook"\|"email","to":["…"],"cc":["…"],"subject":"…","outside":true\|false}`. `outside` is true when any address is not on `person.email`'s domain or is a personal mail domain, or the Slack conversation is shared with another organisation; unknown counts as true. The page refuses anything else (an unknown key, a missing field or one of the wrong type, a Slack route on an `Email`, a Slack route whose conversation or thread is not the one a Slack permalink in `Target URL` names) and offers Copy only | Automation | Save draft (Slack and Gmail only) and the card's top line; an email's subject |
+| `Send to` | Text | Where a `Reply`, `Nudge` or `Email` goes, as one JSON object, written only from ids, addresses and subjects read in the source (never guessed); empty otherwise. Slack: `{"via":"slack","conversation":"C…, D… or G… id","kind":"dm\|group\|private\|public","mode":"post\|thread","root":"<thread ts, 10 digits.6 digits; thread only>","outside":true\|false,"name":"#channel or person"}`. Gmail: `{"via":"gmail","mode":"new\|reply","to":["…"],"cc":["…"],"subject":"…","message":"<id of the message answered; reply only>","thread":"<thread id; reply only>","outside":true\|false}` (for a reply, `subject` is the thread's own). Another email client: `{"via":"outlook"\|"email","to":["…"],"cc":["…"],"subject":"…","outside":true\|false}`. `outside` is true when any address is not on `person.email`'s domain or is a personal mail domain, or the Slack conversation is shared with another organisation; unknown counts as true. When sending, the page works out inside or outside itself, and `outside` never makes a message inside. The page refuses anything else (an unknown key, a missing field or one of the wrong type, a Slack route on an `Email`, a Slack route whose conversation or thread is not the one a Slack permalink in `Target URL` names) and offers Copy only | Automation | Save draft, sending once turned on (Slack and Gmail only), the card's top line and an email's subject |
 | `Source version` | Text | Timestamp or ID of the newest source message/update this draft reflects | Automation | Detecting stale drafts when the source moves on; avoiding redrafting dismissed items |
-| `State` | Select | `Ready`, `Used`, `Dismissed`, `Expired` | Automation (`Ready`, `Expired`), Page (`Used`, `Dismissed`) | Only `Ready` rows count as live prepared work |
+| `State` | Select | `Ready`, `Sending`, `Used`, `Dismissed`, `Expired`. The page marks a draft `Sending` just before it sends it, and leaves it `Sending` while the outcome is unclear; only the page writes `Sending`, and the scheduled agent leaves such a row alone | Automation (`Ready`, `Expired`), Page (`Sending`, `Used`, `Dismissed`; back to `Ready` on a refused send) | Live prepared work (`Ready`) and in-progress or unclear sends (`Sending`) |
 | `Made at` | Date (with time) | ISO 8601 datetime | Automation | Ordering and catch-up staleness check |
 | `Expires at` | Date (with time) | ISO 8601 datetime | Automation | Expiring time-bound acknowledgements, nudges, and preps |
-| `Used at` | Date (with time) | ISO 8601 datetime | Page | Showing what was handled today |
+| `Used at` | Date (with time) | ISO 8601 datetime; also holds when the page marked a draft `Sending` | Page | Showing what was handled today and when a send began |
 
 ---
 

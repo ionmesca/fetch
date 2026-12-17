@@ -2,7 +2,7 @@
 // Save draft makes. Nothing here calls a connector.   node --test test/*.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { draftCall, draftNames, routeOf, slackLink, subjectOf } from '../app/record/send.mjs';
+import { draftCall, draftNames, listNames, placeOf, profileNames, routeOf, sendCall, sendNames, sentOf, slackLink, subjectOf } from '../app/record/send.mjs';
 
 const J = (o) => JSON.stringify(o);
 const THREAD = { via: 'slack', conversation: 'CEXAMPLE01', kind: 'public', mode: 'thread', root: '1700000000.000100', outside: false, name: '#charts-squad' };
@@ -153,4 +153,58 @@ test('a draft tool by either of its spellings, and never another tool', () => {
   assert.deepEqual(draftNames('slack'), ['slack_send_message_draft', 'send_message_draft']);
   assert.deepEqual(draftNames('gmail'), ['create_draft', 'gmail_create_draft']);
   for (const via of ['outlook', 'email', '__proto__', 'constructor', '']) assert.deepEqual(draftNames(via), [], via);
+});
+
+test('the send call: every address given, a reply by its thread, never a draft or a message id', () => {
+  const words = 'Thanks,\nRobin';
+  assert.deepEqual(sendCall(routeOf(J(THREAD), 'Reply').route, { text: words }), { via: 'slack', input: { channel_id: 'CEXAMPLE01', message: words, thread_ts: '1700000000.000100' } });
+  assert.deepEqual(sendCall(routeOf(J(DM), 'Nudge').route, { text: 'Hi' }), { via: 'slack', input: { channel_id: 'DEXAMPLE02', message: 'Hi' } });
+  assert.deepEqual(sendCall(routeOf(J(NEW), 'Email').route, { text: words }), { via: 'gmail', input: { to: ['bookings@example.com'], subject: 'Table for six', body: words } });
+  const reply = sendCall(routeOf(J(REPLY), 'Reply').route, { text: 'Yes' });
+  assert.deepEqual(reply, { via: 'gmail', input: { to: ['a@example.com'], cc: ['b@example.org'], subject: 'Re: Plan', body: 'Yes', replyThreadId: '18c0ffee00000001' } });
+  for (const k of ['replyToMessageId', 'draftId', 'bcc', 'htmlBody', 'includeSignature']) assert.ok(!(k in reply.input), k);
+  assert.throws(() => sendCall(routeOf(J({ via: 'outlook', to: ['a@example.com'], subject: 'x', outside: false }), 'Email').route, { text: 'x' }));
+});
+
+test('the send tool and the conversation read by either spelling, and never another tool', () => {
+  assert.deepEqual(sendNames('slack'), ['slack_send_message', 'send_message']);
+  assert.deepEqual(sendNames('gmail'), ['send_message', 'gmail_send_message']);
+  assert.deepEqual(listNames('slack'), ['slack_list_user_channels', 'list_user_channels']);
+  assert.deepEqual(profileNames('slack'), ['slack_read_user_profile', 'read_user_profile']);
+  assert.deepEqual(listNames('gmail'), []); assert.deepEqual(profileNames('gmail'), []);
+  for (const via of ['outlook', '__proto__', 'constructor', '']) { assert.deepEqual(sendNames(via), [], via); assert.deepEqual(listNames(via), [], via); assert.deepEqual(profileNames(via), [], via); }
+});
+
+test('where to check a message that may have gone: built from the route, a Slack link only for the same conversation', () => {
+  const at = 'https://example.slack.com/archives/CEXAMPLE01/p1700000000000100';
+  assert.equal(placeOf(routeOf(J(THREAD), 'Reply').route, at), at);
+  assert.equal(placeOf(routeOf(J(THREAD), 'Reply').route, 'https://example.slack.com/archives/COTHER0001/p1700000000000100'), null);
+  assert.equal(placeOf(routeOf(J(THREAD), 'Reply').route, 'https://evil.example/archives/CEXAMPLE01'), null);
+  assert.equal(placeOf(routeOf(J(REPLY), 'Reply').route, null), 'https://mail.google.com/mail/u/0/#all/18c0ffee00000001');
+  assert.equal(placeOf(routeOf(J(NEW), 'Email').route, 'https://mail.google.com/mail/u/0/#inbox/x'), 'https://mail.google.com/mail/u/0/#sent');
+});
+
+test('a send answered: sent only with an id, a time stamp or a link; anything else is unclear', () => {
+  const slack = routeOf(J(THREAD), 'Reply').route, mail = routeOf(J(NEW), 'Email').route;
+  assert.deepEqual(sentOf({ payload: { ok: true, channel: 'CEXAMPLE01', ts: '1700000001.000200' } }, slack, null), { url: null });
+  assert.deepEqual(sentOf({ payload: { ok: true, ts: '1700000001.000200', permalink: 'https://example.slack.com/archives/CEXAMPLE01/p1700000001000200' } }, slack), { url: 'https://example.slack.com/archives/CEXAMPLE01/p1700000001000200' });
+  assert.deepEqual(sentOf({ payload: { id: '18c0ffee99999999', threadId: '18c0ffee99999999' } }, mail), { url: 'https://mail.google.com/mail/u/0/#all/18c0ffee99999999' });
+  for (const res of [null, {}, { payload: { ok: true } }, { payload: 'sent' }, { payload: { ts: 'soon' } }, { content: [{ type: 'text', text: 'Message sent' }] }]) assert.equal(sentOf(res, slack), null, JSON.stringify(res));
+  assert.equal(sentOf({ payload: { ok: true } }, mail), null);
+});
+
+test('a Slack answer names the message by its link or time stamp, only in the conversation it was sent to', () => {
+  const r = routeOf(J(THREAD), 'Reply').route, at = (c) => `https://example.slack.com/archives/${c}/p1700000000000900`;
+  assert.deepEqual(sentOf({ structuredContent: { message_link: at('CEXAMPLE01'), message_context: { message_ts: '1700000000.000900', channel_id: 'CEXAMPLE01' } } }, r), { url: at('CEXAMPLE01') });
+  assert.deepEqual(sentOf({ structuredContent: { message_link: at('COTHER0001'), message_context: { message_ts: '1700000000.000900' } } }, r), { url: null }, 'never a link to another conversation');
+  assert.equal(sentOf({ structuredContent: { ok: true } }, r), null);
+});
+
+test('Gmail\'s own link to the message, when it is on mail.google.com itself', () => {
+  const mail = routeOf(J(NEW), 'Email').route;
+  const view = 'https://mail.google.com/mail/?authuser=robin@example.com#all/18c0ffee99999999';
+  assert.deepEqual(sentOf({ payload: { id: '18c0ffee99999999', threadId: '18c0ffee99999999', viewUrl: view } }, mail), { url: view });
+  for (const odd of ['https://mail.google.com.example.org/mail/#all/x', 'http://mail.google.com/mail/#all/x', 'https://evil.example/https://mail.google.com/', 'javascript:alert(1)', 42]) {
+    assert.deepEqual(sentOf({ payload: { id: '18c0ffee99999999', viewUrl: odd } }, mail), { url: 'https://mail.google.com/mail/u/0/#all/18c0ffee99999999' }, String(odd));
+  }
 });

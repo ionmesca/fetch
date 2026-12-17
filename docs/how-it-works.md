@@ -24,7 +24,8 @@ already published and you have not answered yet.
 2. **It prepares a reply.** You get one to-do with the original thread and a draft pointing to the
    release notes. If Fetch can’t verify a link, it should leave it out.
 3. **You decide what to send.** Open **Quick action** (`⌘K`), search for the to-do and check the draft.
-   Copy it or press **Save draft** if available. Send it yourself in Slack.
+   Copy it or press **Save draft** if available, and send it yourself in Slack. If you turned sending on,
+   press **Send** here.
 4. **You choose what happens next.** Mark the to-do done if that settles it. If you ask for confirmation
    and choose **Mark sent**, the to-do moves to **Waiting**. A later run checks the thread and brings
    it back to **Not started** when the answer arrives. A genuinely new request gets a linked follow-up.
@@ -51,9 +52,9 @@ Hover a Work group heading (always visible on a phone) and press **Go through** 
 ## What the page can and cannot do
 
 - **Supported edits.** Mark a to-do done, not mine, sent or started, change its status, snooze or wake it, plan a slot, add a new to-do and edit a message draft or copy a brief.
-- **Actions you control.** The page never sends messages. If enabled, **Save draft** puts a private draft in your Slack or Gmail account (if the account is unclear, copy the text instead). If enabled, **Block this time** reserves a private busy event on your primary Google Calendar after a five-second window to cancel.
+- **Actions you control.** The page sends nothing unless you turn sending on and press **Send**, one message at a time with five seconds to undo. Messages that leave your company, or on Slack whose recipients the page cannot confirm, keep **Save draft** under **Inside only**, or take a review first (showing every address for email, or saying "Can't confirm who this reaches" on Slack) if you chose **Everyone**; Slack channels shared with another company always keep **Save draft** ("Slack doesn't allow this in shared channels"), because Slack's connector cannot post there. If enabled, **Save draft** puts a private draft in your Slack or Gmail account (if the account is unclear, copy the text instead). If enabled, **Block this time** reserves a private busy event on your primary Google Calendar after a five-second window to cancel.
 - **Notion-only fields.** Priority, area, work type, project, due date and estimate have no page controls yet. Edit them in Notion and add the field name to `Person-locked fields` so later runs keep your change.
-- **Refreshing.** The page reads Notion on open, when you return to the tab and every five minutes while visible. Press the fetched time or choose **Fetch again** in **Quick action** to refresh immediately without triggering an automation run. **Try again** appears if a read fails.
+- **Refreshing.** The page reads Notion on open and when you return to the tab. While it is visible it asks every five minutes whether anything changed, and reads again when something did. Press the fetched time or choose **Fetch again** in **Quick action** to refresh immediately without triggering an automation run. **Try again** appears if a read fails.
 
 ## What stays yours
 

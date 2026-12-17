@@ -27,9 +27,11 @@ There’s no Fetch server. Your work lives in Notion. The task and page store li
 for your record. Keep all three private. You can share this repository or the demo below.
 
 The task is instructed to write only to Notion. Connectors can grant broader access, so
-[check permissions](SECURITY.md) before leaving it unattended. Two optional page actions use other accounts.
+[check permissions](SECURITY.md) before leaving it unattended. Three optional page actions use other accounts.
 
 - **Save draft** puts a private draft in Slack or Gmail. You send it there.
+- **Send** is off until you turn it on. It sends one prepared message on your press, with five seconds to
+  undo. Choose colleagues only, or everyone with a review first.
 - **Block this time** gives you five seconds to cancel, then adds a private busy event with the
   to-do title to your primary Google Calendar.
 

@@ -30,15 +30,15 @@ const linked = template.includes('settings_page_url:') || Number(version) >= 11 
   existsSync(new URL('setup/references/settings-page.md', skills));
 const pending = { skip: linked ? false : 'awaiting the Version 11 template and guides' };
 
-test('the shipped task is under 58,000 bytes empty and 59,000 filled', pending, () => {
+test('the shipped task is under 54,000 bytes empty and 55,000 filled', pending, () => {
   const filled = template.replace(/^```yaml\n([\s\S]*?)^```/m, block => {
-    for (const key of ['settings_page_url', 'replies', 'briefs', 'decisions', 'prep', 'impact', 'reading']) {
+    for (const key of ['settings_page_url', 'replies', 'briefs', 'decisions', 'prep', 'impact', 'reading', 'drafts']) {
       assert.match(block, new RegExp('^ +' + key + ':', 'm'));
     }
     const settings = block.replace(/^( +)(\w+): ".*"$/gm, (line, indent, key) => {
       let value;
       if (key.endsWith('_ds_id')) value = 'collection://00000000-0000-4000-8000-000000000000';
-      else if (['hub_page_url', 'settings_page_url', 'replies', 'briefs', 'decisions', 'prep', 'impact', 'reading'].includes(key))
+      else if (['hub_page_url', 'settings_page_url', 'replies', 'briefs', 'decisions', 'prep', 'impact', 'reading', 'drafts'].includes(key))
         value = 'https://www.notion.so/' + 'a'.repeat(60) + '-0123456789abcdef0123456789abcdef';
       else value = ({
         page_url: 'https://example.com/artifact/' + 'a'.repeat(36), task_id: 'task-' + 'b'.repeat(32),
@@ -54,7 +54,7 @@ test('the shipped task is under 58,000 bytes empty and 59,000 filled', pending, 
   });
   assert.ok(filled.includes('robin@example.com'));
   const emptyBytes = Buffer.byteLength(template), filledBytes = Buffer.byteLength(filled);
-  assert.ok(emptyBytes < 58000 && filledBytes < 59000, emptyBytes + ' bytes empty, ' + filledBytes + ' filled');
+  assert.ok(emptyBytes < 54000 && filledBytes < 55000, emptyBytes + ' bytes empty, ' + filledBytes + ' filled');
 });
 
 test('the exact UTF-8 bytes include final lines, even for an oversized personal value', () => {
@@ -72,7 +72,7 @@ function roundTrip(text, kind, max = 1800) {
   const parts = blocks(body);
   assert.ok(parts.length > 0);
   if (kind === 'settings') assert.equal(parts.length, 1);
-  else assert.equal(body.trim().split('\n').at(-1), 'End of guide, version ' + kind + '.');
+  else assert.equal(body.trim().split('\n').at(-1), 'End of guide, version ' + (kind === 'drafts' ? 13 : 11) + '.');
   for (const { lang, text } of parts) {
     assert.equal(lang, kind === 'settings' ? 'yaml' : 'markdown');
     const lines = text.split('\n'), size = t => Buffer.byteLength(t, 'utf16le') / 2;
@@ -87,35 +87,35 @@ function roundTrip(text, kind, max = 1800) {
   return body;
 }
 
-test('the six shipped guides and Settings round-trip exactly', pending, () => {
-  for (const guide of ['briefs', 'decisions', 'prep', 'replies', 'impact', 'reading'])
-    roundTrip(read('setup/references/guides/' + guide + '.md'), '11');
+test('the seven shipped guides and Settings round-trip exactly', pending, () => {
+  for (const guide of ['briefs', 'decisions', 'prep', 'replies', 'impact', 'reading', 'drafts'])
+    roundTrip(read('setup/references/guides/' + guide + '.md'), guide);
   const settings = read('setup/references/settings-page.md').match(/^```yaml\n([\s\S]*?)^```/m)[1];
   roundTrip(settings, 'settings');
 });
 
 test('long lines, quotes, blank lines and small blocks survive, malformed pages stop', () => {
   const words = 'Keep the facts.\n' + '🐕'.repeat(1000) + '\n\nLast paragraph.\nCheck links.';
-  const body = roundTrip(words, '11', 600);
+  const body = roundTrip(words, 'replies', 600);
   assert.ok(blocks(body).length > 1);
   for (const damaged of [body.slice(0, 100), body.replace(/End of guide.*/, ''), body.replace('11.', '10.'),
     body + 'extra', body.replace('facts', 'words'), body.replace('markdown', 'yaml')]) {
-    assert.match(run('check', file('want', words), file('cut', fetched(damaged)), '11').stderr, /^STOPPED:/);
+    assert.match(run('check', file('want', words), file('cut', fetched(damaged)), 'replies').stderr, /^STOPPED:/);
   }
-  assert.match(run('split', file('nested', 'a\n```\nb'), '11').stderr, /STOPPED:/);
+  assert.match(run('split', file('nested', 'a\n```\nb'), 'replies').stderr, /STOPPED:/);
   const settings = roundTrip('instructions: ' + JSON.stringify('Say "yes".\n' + words) + '\nunknown: true', 'settings');
   assert.match(run('join', file('two', settings + '```yaml\nrole: ""\n```'), 'settings').stderr, /STOPPED:/);
 });
 
 const id = n => String(n).padStart(32, '0');
 const titles = ['Settings', 'Guide: Replies and nudges', 'Guide: Briefs', 'Guide: Decisions', 'Guide: Meeting prep',
-  'Guide: Impact and projects', 'Guide: Reading'];
+  'Guide: Impact and projects', 'Guide: Reading', 'Guide: Drafts'];
 // both addresses Notion gives a page: what its tools return today, and the older one
 const children = titles.map((title, i) => ({ title, url: (i % 2 ? 'https://www.notion.so/' : 'https://app.notion.com/p/') + id(i + 1) + (i % 2 ? '' : '?pvs=204'), parent: id(0) }));
 const plan = (children, linked) => run('plan', file('inventory', JSON.stringify({ hub: id(0), children, linked })));
 
-test('resume creates only missing children and a second run reuses all seven', () => {
-  for (const count of [0, 2, 5, 7]) {
+test('resume creates only missing children and a second run reuses all eight', () => {
+  for (const count of [0, 2, 5, 8]) {
     const found = JSON.parse(ok(plan(children.slice(0, count))));
     assert.deepEqual(found.missing, titles.slice(count));
     assert.deepEqual(Object.values(found.links), children.slice(0, count).map(p => p.url));
@@ -203,6 +203,15 @@ test('one move mechanism carries changes across subject areas and leaves task co
   assert.match(move(personal + '\n' + rating, 'conflict').stderr, /ambiguous/);
 });
 
+test('a sentence added to a passage reaches the guide alone, beside the new wording, with what it is about', () => {
+  ok(move(old(10).replace('When due | Write it.', 'When due | Write it. Sign Robin.').replace('Read mail.', 'Read mail. Skip receipts.')
+    .replace('Read the evidence.', 'Ask Sam first. Read the evidence.').replace('Read rows.', 'Read new rows.'), 'added'));
+  assert.equal(staged('added/replies.md'), 'Guide for replies.\n\n## Your rule from the task\n\nReply: Sign Robin.\n');
+  assert.match(staged('added/reading.md'), /^- \*\*Work Gmail:\*\* Skip receipts\.$/m);
+  assert.match(staged('added/reading.md'), /^- \*\*Personal Sheet:\*\* Read new rows\.$/m, 'a changed sentence is carried whole');
+  assert.match(staged('added/impact.md'), /Ask Sam first\./);
+});
+
 test('Version 8 after earlier merges keeps its older choices and never sends an oversized intermediate task', () => {
   const huge = 'Use short words. '.repeat(4000);
   const working = old(8).replace('Short, no jargon', huge).replace('projects: []\n', '');
@@ -214,15 +223,23 @@ test('Version 8 after earlier merges keeps its older choices and never sends an 
   assert.match(staged('eight/settings.yaml'), /projects: \[\]/);
   const folder = join(dir, 'eight');
   const inventory = file('hub.json', JSON.stringify({ hub: id(0), children }));
-  const finalize = () => run('link', inventory, folder, '11');
+  const finalize = () => run('link', inventory, folder);
   for (const key of ['settings', 'briefs', 'decisions', 'replies', 'prep', 'impact', 'reading']) {
     assert.equal(finalize().stdout, '', 'no task while a read-back is missing');
     const name = key === 'settings' ? 'settings.yaml' : key + '.md';
-    file('eight/' + key + '.fetch', fetched(ok(run('split', join(folder, name), key === 'settings' ? key : '11'))));
+    file('eight/' + key + '.fetch', fetched(ok(run('split', join(folder, name), key))));
   }
   const linked = ok(finalize());
-  for (const child of children) assert.ok(linked.includes(child.url));
+  for (const child of children.slice(0, 7)) assert.ok(linked.includes(child.url));
   ok(run('size', file('final', linked)));
+  const task = staged('eight/task.md');
+  file('eight/task.md', task + 'Read `guides.drafts`.\n');
+  assert.match(finalize().stderr, /link slot for drafts/, 'a task that reads a guide needs its link');
+  file('eight/task.md', task.replace(/^```$/m, '  other:\n    drafts: "<drafts page URL>"\n```') + 'Read `guides.drafts`.\n');
+  assert.match(finalize().stderr, /link slot for drafts/, 'a link anywhere else does not count');
+  file('eight/task.md', task.replace(/^(    briefs: .*)$/m, '  # my notes\n\n$1 # mine'));
+  assert.match(ok(finalize()), /  # my notes\n\n    briefs: "https:.*" # mine\n/, 'notes between the links stay');
+  file('eight/task.md', task);
   file('eight/prep.fetch', staged('eight/prep.fetch').replace('Guide for prep.', 'Later edit.'));
   assert.match(finalize().stderr, /differs/);
   assert.equal(finalize().stdout, '');

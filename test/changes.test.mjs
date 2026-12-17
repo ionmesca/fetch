@@ -327,3 +327,13 @@ test('copyOnWrite produces identical Notion writes to full structuredClone for e
     assert.deepEqual(toWrites(cow.items, db.items, makeCtx()), toWrites(full.items, db.items, makeCtx()), `${name}: undo writes identical`);
   }
 });
+
+test('sent from the page: it waits on them, with no Undo, and Put back never brings the draft back', () => {
+  const t = message('a', { start: { kind: 'message', word: 'reply', to: 'Mo', where: '#kit-crew', text: 'Hi Mo', prep: 'draft-1', then: 'Mark sent', route: { via: 'slack' } } });
+  make(t, (x) => edit.sentHere(x, { url: 'https://example.slack.com/archives/CEXAMPLE01/p1700000001000200' }, '2026-12-04T09:40:00.000Z'));
+  assert.deepEqual([t.state, t.waitingOn, t.waitingSince], ['waiting', 'Mo', '2026-12-04T09:40:00.000Z']);
+  assert.equal(t.was, undefined, 'nothing to undo');
+  assert.equal(t.start.kind, 'do');
+  edit.putBack(t);
+  assert.equal(t.start.kind, 'do'); assert.equal(t.state, 'waiting', 'still sent');
+});

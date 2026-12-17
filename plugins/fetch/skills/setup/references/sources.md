@@ -1,7 +1,9 @@
 # Chosen sources
 
 Follow only the sections the owner selected, including when adding a source later. Use the actual connector
-for a test read. Keep unchosen sources off. Group optional questions and accept defaults together.
+for a test read. Keep unchosen sources off. Group optional questions and accept defaults together. When
+adding a source to an existing task, attach its connector to the task in Phase 3 (not during the interview);
+if this session's task tool cannot change connectors, follow [Task connectors](./manual-task.md#task-connectors).
 
 ## Slack
 

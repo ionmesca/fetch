@@ -1,0 +1,1 @@
+{"artifacts":[{"slug":"11111111-2222-4333-8444-555555555555","title":"Fetch","description":"","version":"1796200000-aaaa","ownership":"mine","updated_at":"2026-12-01T08:00:00Z","url":"https://claude.ai/artifact/ExampleFetchPage"}]}

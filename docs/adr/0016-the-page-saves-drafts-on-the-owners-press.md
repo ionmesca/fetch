@@ -4,6 +4,9 @@ status: accepted
 
 # The page saves a private draft on the owner's press, and never sends
 
+> [0020](0020-the-page-sends-on-the-owners-press.md) replaces the part that says the page never sends. Saving a draft is
+> as decided here.
+
 Copying a prepared message, pasting it into Slack or Gmail and coming back to mark it sent was the one step of a reply
 that the page could not take. On a `Reply`, `Nudge` or `Email` whose Prepared row holds a valid route (`Send to`), the
 page now offers **Save draft**: on the person's press it puts the words, exactly as they stand in Notion, in the

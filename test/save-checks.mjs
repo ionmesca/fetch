@@ -72,6 +72,9 @@ if (inScope('mention')) {
   const before = calls();
   await h.returnToTab();
   ok('mention: a routine read reuses a complete link without another lookup', calls() === before);
+  row.__md.Links = `Release notes \\| <mention url="https://app.notion.com/p/0123456789abcdef0123456789abcdef">Revised notes</mention>`;
+  await h.refresh();
+  ok('mention: the shorter form Notion gives now is recovered too', links().length === 1 && links()[0] === 'https://app.notion.com/p/0123456789abcdef0123456789abcdef');
   row.Links = 'Minutes';
   row.__md.Links = 'Minutes';
   await h.tick(21000);
@@ -1317,6 +1320,92 @@ for (const [what, nth, of] of [['session', 2, (h, id) => mine(h, id).length], ['
   ok('Adding a to-do: the added to-do takes a change at once, once Notion made it (marked done, under its own id)', !!id && id !== t.id && addedRows(h)[0]?.Status === 'Done' && addedRows(h).length === 1, `${t.id} → ${id}; ${addedRows(h).map((r) => r.Status)}`);
 }
 
+/* ---------- Notion's hourly limit on list reads (plans below Business) ---------- */
+if (inScope('hourly limit')) {
+  // the refusal as the connector words it (seen on a real page, 17 Dec)
+  const said = 'Your workspace has used up its Query Data Source allowance for SQL and rows-mode queries. The allowance resets in about 5 minutes. {"error":{"code":"usage_limit_reached","retry_after_seconds":275}}';
+  let spent = true, tries = 0;
+  const h = await harness({ intercept: (call, tool, input) => (spent && tool === 'query-data-sources' ? (tries++, Promise.reject(Object.assign(new Error(said), { code: 'tool_error' }))) : call(tool, input)) });
+  const first = h.statuses.findLast((s) => s.kind === 'error');
+  ok('hourly limit: the page names it and when it reads again, not a change Notion refused', /hourly limit/.test(first?.title) && /again at \d\d:\d\d\./.test(first?.text), JSON.stringify(first));
+  const asked = tries;
+  await h.returnToTab(); await h.tick(2 * MIN);
+  ok('hourly limit: nothing is asked again before it opens', tries === asked, `${tries - asked} more`);
+  spent = false;
+  await h.tick(4 * MIN);
+  ok('hourly limit: the page reads by itself once it opens', (h.current?.items.length ?? 0) > 0);
+  spent = true;
+  await h.refresh();
+  ok('hourly limit: with to-dos on screen they stay, and it says why', h.current.items.length > 0 && /hourly limit/.test(h.statuses.findLast((s) => s.kind === 'error')?.title));
+  const r = await harness({ intercept: (call, tool, input) => (tool === 'query-data-sources' ? Promise.reject(Object.assign(new Error('validation_error'), { code: 'tool_error' })) : call(tool, input)) });
+  ok('a read Notion refuses for another reason is called a read, not a change', /read/.test(r.statuses.findLast((s) => s.kind === 'error')?.title));
+}
+
+/* ---------- past the limit: the same lists through each database's own view ---------- */
+if (inScope('views')) {
+  const limited = (on = () => true) => (call, tool, input, win) => { win.__limit = on() ? 1800 : 0; return call(tool, input); };
+  const strip = (x) => JSON.stringify(x, (k, v) => (['asOf', 'took', 'readAt', 'came', 'createdTime'].includes(k) ? undefined : v)).replace(/\.000Z/g, 'Z'); // the same moment, however written
+  const sql = await harness(), view = await harness({ intercept: limited(), timers: true });
+  const errors = () => view.statuses.filter((s) => s.kind === 'error').map((s) => s.title);
+  ok('views: opened past the limit, every to-do is there, and nothing is said', view.current?.items.length === sql.current.items.length && !errors().length, `${view.current?.items.length} of ${sql.current.items.length} ${errors()}`);
+  const by = (h) => new Map([...h.current.items, ...h.current.ended].map((t) => [t.id, strip(t)])), want = by(sql), got = by(view);
+  const differ = [...want].filter(([id, t]) => got.get(id) !== t).map(([id, t]) => { const a = JSON.parse(t), b = JSON.parse(got.get(id) || '{}'); return `${a.title}: ${Object.keys({ ...a, ...b }).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).map((k) => `${k} ${JSON.stringify(a[k])?.slice(0, 90)} / ${JSON.stringify(b[k])?.slice(0, 90)}`).join('; ')}`; });
+  ok(`views: … each as the lists give it (${want.size})`, !differ.length && got.size === want.size, differ.slice(0, 4).join(' | '));
+  const round = (h) => strip([h.current.days, h.current.ahead, h.current.run]), held = (h) => [...h.current.days, ...h.current.ahead].reduce((n, x) => n + x.meetings.length, 0);
+  ok(`views: meetings (${held(view)}) and runs too`, held(view) > 10 && !!view.current.run && round(view) === round(sql));
+  const t = view.current.items.find(plain);
+  view.change(t.id, (x) => { x.done = 'Done'; }); await view.tick(MIN); await view.refresh();
+  ok('views: a change made past the limit is saved, and a read after it agrees', rowOf(view, t.id).Status === 'Done' && !view.current.items.some((x) => x.id === t.id && !x.done) && !errors().length, JSON.stringify(view.statuses.slice(-2)));
+  const o = view.current.items.filter(plain)[1]; rowOf(view, o.id).Title = 'Renamed by hand past the limit'; await view.tick(30e3); await view.returnToTab();
+  ok('views: back on the tab past the limit, a change made in Notion shows', view.item(o.id).title === 'Renamed by hand past the limit', view.item(o.id).title);
+  // the limit reached while the page is open, and opened again
+  let on = false; const mid = await harness({ intercept: limited(() => on), timers: true });
+  on = true; await mid.refresh(); const during = mid.current.items.length;
+  on = false; await mid.tick(40 * MIN);
+  ok('views: reached while the page is open, and opened again: the page goes on, and says nothing', during === sql.current.items.length && mid.current.items.length === during && !mid.statuses.some((s) => s.kind === 'error'), JSON.stringify(mid.statuses.filter((s) => s.kind === 'error')));
+  // no view that holds every row: the limit is said, as before
+  const none = await harness({ intercept: async (call, tool, input, win) => { win.__limit = 1800; const r = await call(tool, input); if (tool === 'fetch' && /<views>/.test(r.payload?.text || '')) r.payload.text = r.payload.text.replace(/<view url[\s\S]*Default view[\s\S]*?<\/view>/, ''); return r; } });
+  ok('views: with only a view that filters, no list is cut short: the limit is said', !none.current && /hourly limit/.test(none.statuses.findLast((s) => s.kind === 'error')?.title), JSON.stringify(none.statuses.at(-1)));
+}
+
+/* ---------- how often the page asks: Notion counts every list call against that limit ---------- */
+if (inScope('reads')) {
+  let asked = [];
+  const count = (call, tool, input) => { if (tool === 'query-data-sources') asked.push(input.data.query); return call(tool, input); };
+  const since = async (fn) => { asked = []; await fn(); return asked.length; }, isNews = (q) => /ORDER BY "createdTime"/.test(q);
+  const h = await harness({ timers: true, intercept: count }), eventRows = () => h.win.__notionRows[dsOf('events')];
+  const run = (id, at) => eventRows().push({ url: `https://www.notion.so/${id}`, What: 'made up', Kind: 'Automation run', createdTime: new Date(at).toISOString(), 'date:When:start': new Date(at).toISOString(), 'To-do': '[]' });
+  const whole = await since(() => h.refresh());
+  ok(`reads: every list is asked for once, and again only for its next fifty rows (${whole})`, whole <= 7 + Object.values(h.win.__notionRows).reduce((n, rows) => n + Math.floor(rows.length / 50), 0), String(whole));
+  const quiet = await since(() => h.tick(5 * MIN));
+  ok('reads: with nothing new, five minutes cost one question, and one more while a session is open', quiet === 2 && isNews(asked[0]) && asked[1].includes(dsOf('sessions')), JSON.stringify(asked));
+  const t = h.current.items.find(plain);
+  h.change(t.id, (x) => { x.pri = x.pri === 'High' ? 'Low' : 'High'; }); await h.tick(2 * MIN);
+  const own = await since(() => h.tick(5 * MIN));
+  ok('reads: a change made here is no news to this page', own <= 2, JSON.stringify(asked.map((q) => q.slice(0, 60))));
+  run('e'.repeat(32), h.now); await h.tick(2 * MIN);
+  const o = h.current.items.filter(plain)[1]; rowOf(h, o.id).Priority = 'Low'; rowOf(h, o.id).Title = 'Renamed by the run';
+  const news = await since(() => h.tick(6 * MIN));
+  ok('reads: a run since then, and every list is read', news >= 6 && h.item(o.id).title === 'Renamed by the run', `${news} ${h.item(o.id).title}`);
+  const after = await since(() => h.tick(5 * MIN));
+  ok('reads: … once', after <= 2, String(after));
+  // Notion's clock four minutes behind this device's
+  run('f'.repeat(32), h.now - 4 * MIN); rowOf(h, o.id).Title = 'Renamed by a run, its clock behind'; await h.tick(8 * MIN);
+  ok('reads: a run whose time is behind this device\'s clock is news all the same', h.item(o.id).title === 'Renamed by a run, its clock behind', h.item(o.id).title);
+  rowOf(h, o.id).Title = 'Renamed by hand in Notion'; await h.tick(30e3);
+  const back = await since(() => h.returnToTab());
+  ok('reads: back on the tab, a title changed by hand in Notion shows, for four questions', back <= 5 && h.item(o.id).title === 'Renamed by hand in Notion', `${back} ${h.item(o.id).title}`);
+  rowOf(h, o.id).Title = 'Renamed again by hand'; await h.tick(35 * MIN);
+  ok('reads: with no return either, it shows within half an hour', h.item(o.id).title === 'Renamed again by hand', h.item(o.id).title);
+  const hour = await since(async () => { for (let i = 0; i < 6; i++) { await h.returnToTab(); await h.tick(9.5 * MIN); } });
+  ok(`reads: an hour with the page open and six returns stays under eighty questions (${hour}; it was some 250)`, hour < 80, String(hour));
+  // a connector whose answers carry no count, and one that does not take the small question
+  const bare = await harness({ intercept: async (call, tool, input) => { const r = await call(tool, input); if (tool === 'query-data-sources') (r.payload?.results || []).forEach((x) => delete x.fetch_left); return r; } });
+  ok('reads: without the count every row is still read', bare.current.items.length === h.current.items.length && bare.current.items.length > 20);
+  const deaf = await harness({ timers: true, intercept: (call, tool, input) => (tool === 'query-data-sources' && isNews(input.data.query) ? Promise.reject(Object.assign(new Error('no such column: createdTime'), { code: 'tool_error' })) : count(call, tool, input)) });
+  ok('reads: the small question refused, every list is read as before', (await since(() => deaf.tick(5 * MIN))) >= 6 && !deaf.src.readFailed());
+}
+
 /* ---------- part 3: every change that writes more than one row, against each failure ---------- */
 const rows = [];
 for (const a of ACTIONS) if (inScope(`table ${a.name}`)) {
@@ -1336,6 +1425,71 @@ for (const a of ACTIONS) if (inScope(`table ${a.name}`)) {
   rows.push(line);
 }
 // The Calendar call is outside Notion retries. Exercise the boundary over the same lagging record.
+if (inScope('private notes')) {
+  // the page's private document (`today`): made on a new copy, never written over, and what is taken out of it stays out
+  const after = async (h, p) => { await h.tick(50); return p; }; // on the hand-moved clock
+  {
+    // the stand-in's store against the real one, as it answered on a live page on 16 December 2026. A stand-in kinder
+    // than the store hid two faults from every check here: change these only after asking a live page again
+    const h = await harness({ db: { fresh: true } }), col = (await after(h, h.db())).collection('data/users/u-stand-in'), d = col.doc('contract'), e = col.doc('only-leased');
+    const err = await after(h, d.update({ a: 1 }).then(() => null, (x) => x.code));
+    ok('private notes: the store refuses an update of a document that is not there', err === 'invalid_argument' && (await after(h, d.get())).exists === false, String(err));
+    await after(h, d.set({ m: { a: '1', b: '2' }, l: [1, 2] })); await after(h, d.update({ m: { a: '1', c: null }, l: [3] }));
+    const got = JSON.stringify((await after(h, d.get())).data());
+    ok('private notes: … merges an object, so a key left out stays, and replaces a list', got === '{"m":{"a":"1","b":"2","c":null},"l":[3]}', got);
+    await after(h, e.acquire({ holder: 'x', ttlMs: 1000 }));
+    ok('private notes: … and a lease alone makes no document', (await after(h, e.get())).exists === false);
+  }
+  const KEY = 'data/users/u-stand-in/today', apps = { Google_Calendar: ['create_event', 'get_event'] };
+  const reopen = async (h) => harness({ db: { seed: structuredClone(h.docs.get(KEY)) } });
+  {
+    const h = await harness({ db: { fresh: true } }); await h.tick(5000);
+    ok('private notes: a new copy keeps them from its first visit', !!h.docs.get(KEY)?.since, JSON.stringify(h.docs.get(KEY)));
+    const id = h.current.items[0].id;
+    h.src.seen(id); h.src.setPref('theme', 'dark'); h.src.setPref('today', { picked: [id], hand: [id], at: '2026-12-04T08:41:00.000Z' }); await h.tick(5000);
+    const b = await reopen(h);
+    ok('private notes: what was opened, the theme and today\'s order are there on the next visit', !!h.docs.get(KEY)?.seen?.[id] && b.src.pref('theme') === 'dark' && b.src.pref('today')?.picked?.[0] === id, JSON.stringify(h.docs.get(KEY)));
+  }
+  {
+    const h = await harness({ db: { fresh: true }, apps }), t = h.current.items.find(plain);
+    h.src.calendarAccount(); await h.tick(100);
+    const job = h.src.block(h.src.freezeBlock(t, { day: '2026-12-07', s: 1080, e: 1110 })); await h.tick(40000);
+    const r = await job;
+    ok('private notes: Block this time works on a new copy, once', r?.ok === true && h.calls().filter((c) => c.tool === 'create_event').length === 1, JSON.stringify(r));
+  }
+  {
+    const h = await harness({ db: { fresh: true } }), b = await h.another();
+    h.src.rememberBlock('x1', { state: 'unsure' }).catch(() => {}); b.src.setPref('theme', 'dark'); h.src.setPref('listW', 400); await h.tick(20000);
+    const d = h.docs.get(KEY) || {};
+    ok('private notes: two tabs on a new copy: neither writes over the other', d.calendarAttempts_x1?.state === 'unsure' && d.theme === 'dark' && d.listW === 400, JSON.stringify(d));
+  }
+  {
+    const h = await harness({ db: { seed: { since: '2026-11-20T08:00:00.000Z', theme: 'dark', later: 'kept' }, blank: 2 } });
+    h.src.setPref('listW', 400); await h.tick(30000);
+    const d = h.docs.get(KEY);
+    ok('private notes: a first read that finds nothing, not confirmed, never writes over what is stored', d.theme === 'dark' && d.later === 'kept' && d.since === '2026-11-20T08:00:00.000Z' && d.listW === 400 && h.src.pref('theme') === 'dark', JSON.stringify(d));
+  }
+  {
+    const h = await harness({ db: { fresh: true } }); await h.tick(5000);
+    h.docs.delete(KEY); h.src.setPref('theme', 'dark'); await h.tick(5000);
+    ok('private notes: gone while the page is open: made again with what the page knows', h.docs.get(KEY)?.theme === 'dark' && !!h.docs.get(KEY)?.since, JSON.stringify(h.docs.get(KEY)));
+  }
+  for (const op of ['set', 'acquire', 'update']) {
+    const h = await harness({ db: { fresh: true }, early: () => {} }); h.docs.delete(KEY);
+    h.win.__dbFail = { path: '/today', op }; h.src.setPref('theme', 'dark'); await h.tick(90000);
+    ok(`private notes: a store that did not answer once (${op}) is asked again`, h.docs.get(KEY)?.theme === 'dark', JSON.stringify(h.docs.get(KEY)));
+  }
+  {
+    const seed = { since: '2026-11-20T08:00:00.000Z', later: 'kept', prepRead: { 'm1/2026-12-03/11': '2026-12-03T08:00:00.000Z', 'm2/2026-12-04/c22': '2026-12-04T08:00:00.000Z' } };
+    const h = await harness({ db: { seed } });
+    h.src.setPref('prepRead', { 'm1/2026-12-03/11': '2026-12-03T08:00:00.000Z' }); await h.tick(5000);
+    const b = await reopen(h), reads = b.src.pref('prepRead');
+    ok('private notes: a prep marked unread stays unread on the next visit, the others stay read', !reads?.['m2/2026-12-04/c22'] && reads?.['m1/2026-12-03/11'] === '2026-12-03T08:00:00.000Z' && Object.values(reads).every((v) => typeof v === 'string' && v), JSON.stringify(reads));
+    ok('private notes: what is stored never holds a value an older page would fail on, and keeps what it does not know', Object.values(h.docs.get(KEY).prepRead).every((v) => typeof v === 'string') && h.docs.get(KEY).later === 'kept', JSON.stringify(h.docs.get(KEY)));
+    b.src.setPref('prepRead', { ...reads, 'm2/2026-12-04/c22': '2026-12-04T09:00:00.000Z' }); await b.tick(5000);
+    ok('private notes: … and read again when marked read again', (await reopen(b)).src.pref('prepRead')?.['m2/2026-12-04/c22'] === '2026-12-04T09:00:00.000Z');
+  }
+}
 if (inScope('calendar block')) {
 {
   const apps = { Google_Calendar: ['create_event', 'get_event'] };

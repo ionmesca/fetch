@@ -13,9 +13,11 @@ plugins/fetch/                     plugin directory copied to an owner's machine
   LICENSE, NOTICE.md, licenses/    licence and third-party notices shipped with the plugin
   TRADEMARK.md                     name and pup brand policy
   skills/setup/                    /fetch:setup skill, references, scripts and built assets
-    scripts/                       fill-page.py, check-files.py, check-areas.py
+    scripts/                       fill-page.py, check-files.py, check-areas.py, instructions-page.py, move-settings.py
     assets/fetch-page/             BUILT AND COMMITTED: index.html, app.css, app.js, kit-assets.js, today-people.js, SHA256SUMS
+    assets/RELEASED                the hash and newest version of every page file released before, by scripts/released-pages.mjs
   skills/update/                   /fetch:update skill and CHANGES.md version history
+    scripts/                       merge.py
 app/                               page source
   entry.mjs                        live entry point calling start(window.claude)
   start.mjs                        reads config and directory from markup, opens the record and starts the page
@@ -30,7 +32,7 @@ app/                               page source
   groups.mjs                       pure Work grouping, sorting and list-control normalisation
   text.mjs                         pure trail formatting and prep brief parsing
   settings.mjs, settings-view.mjs  the Settings catalogue (pure) and its dialog
-  record/                          Notion host client (index.mjs), schema/SQL (shape.mjs), drafts (send.mjs), calendar (calendar.mjs), Settings page lines (settings-page.mjs)
+  record/                          Notion host client (index.mjs), schema/SQL (shape.mjs), drafts and sending (send.mjs), who a message reaches (audience.mjs), calendar (calendar.mjs), Settings page lines (settings-page.mjs)
 pup/                               hand-drawn pup sheets (marks.html, scenes.html), stickers/, extractor (pup.mjs), generated scene-defs.gen.mjs
 host/                              artifact runtime stand-in (stand-in.mjs, stand-in-entry.mjs, invented fixtures.mjs, optional ?teams in teams.mjs)
 brand/                             brand seam (index.mjs selector, open/ adapter)
@@ -82,6 +84,7 @@ The colleague directory is a build parameter (`{ directory }` passed to `openRec
 | Notion access | [record/index.mjs](../app/record/index.mjs) | `openRecord` owns the host calls, paging, queue, retries, preferences and read lag. |
 | Row formats | [record/shape.mjs](../app/record/shape.mjs) | `queries`, `toPage` and `toWrites` translate between the schema and the page. The stand-in uses `answer`. |
 | Private drafts | [record/send.mjs](../app/record/send.mjs) | Validate `Send to` and prepare a Slack or Gmail draft call. Only `deliver` calls the tool ([ADR 0016](adr/0016-the-page-saves-drafts-on-the-owners-press.md)). |
+| Sending | [record/audience.mjs](../app/record/audience.mjs), [record/send.mjs](../app/record/send.mjs) | Decide inside, outside or unknown, and prepare the one send call. Only `dispatch` makes it ([ADR 0020](adr/0020-the-page-sends-on-the-owners-press.md)). |
 | Calendar blocks | [record/calendar.mjs](../app/record/calendar.mjs) | Prepare and validate the event. Only `block` creates it ([ADR 0017](adr/0017-the-page-blocks-time-on-the-owners-press.md)). |
 | Adding a to-do | [capture.mjs](../app/capture.mjs), [days.mjs](../app/days.mjs) | Parse dates and titles against a clock the tests can set. |
 | Work | [changes.mjs](../app/changes.mjs), [groups.mjs](../app/groups.mjs) | To-do state transitions, merging fresh reads, sort order and saved list preferences. |
@@ -95,9 +98,13 @@ Tests call modules through their public interfaces (`test/shape.test.mjs` uses e
 
 ## The read path
 
-The page reads on open, on tab focus return, every five minutes while visible and whenever the owner presses the fetched time or chooses **Fetch again**. `readFailed()` tracks read errors independently of save errors and missed automation sources.
+The page reads every list on open and whenever the owner presses the fetched time or chooses **Fetch again**. On tab focus return and every five minutes while visible it first asks whether `Events` holds a row it has not met (`anyNews`), which every automation run and every copy of the page writes for a change. With news, on a new day or after half an hour it reads every list again; otherwise a return reads To-dos, Prepared and Sessions (what a person edits in Notion), and the timer only Sessions while one is open. `readFailed()` tracks read errors independently of save errors and missed automation sources.
 
-Reads run seven SQL queries across five databases (`shape.mjs`, `queries`, skipping `Daily Roll-up`), paged at 50 rows until an empty page returns. On the first visit read, the first query runs alone so Claude's Notion permission prompt fires cleanly, then the remaining queries run in parallel.
+Reads run seven SQL queries across five databases (`shape.mjs`, `queries`, skipping `Daily Roll-up`), paged at 50 rows until a page holds as many rows as its own count says were left (`ROWS_LEFT`; the connector's `has_more` is not trusted).
+
+Notion's plans below Business allow few SQL calls an hour, shared by the workspace. When one is refused for that, the same lists are read through each database's own unfiltered view (`throughView`, `viewIn`, `fromView`), which that limit does not count, filtered in the page by each query's `test`. A database with no such view keeps the rows read before, and the page names the limit.
+
+On the first visit read, the first query runs alone so Claude's Notion permission prompt fires cleanly, then the remaining queries run in parallel.
 
 [The queries](../app/record/shape.mjs) use local midnight and day strings in the reader’s time zone.
 
@@ -143,6 +150,16 @@ Plain text matching `base` overwrites external formatting while differing plain 
 Marking a draft used and **Save draft** (`deliver`) use the same `checking` guard, and `deliver` also verifies the frozen route, `Target URL` conversation/thread and live account declaration before calling the draft tool once. Because `~` and `$` escaping was unobserved in live captures, the stand-in tests both `bare` and `escaped` markdown modes in `test/save-checks.mjs`.
 
 Notion has no conditional write primitive, so a narrow race window remains between read and write.
+
+### Sending a message
+
+`preflight(snap)` runs the read-only checks during the hold, in the save queue, each from a fresh read: the sending choice (this browser and the private database, the narrower of the two), the draft, the to-do, the declared account and who it reaches. `dispatch(snap, current, early)` sends what the card drew, once ([ADR 0020](adr/0020-the-page-sends-on-the-owners-press.md)), with `snap` frozen at the press. It reuses `early` (the preflight) when it passed less than 15 seconds ago, else runs `preflight(snap)` again. In the save queue it then takes a short lease on the draft's attempt (`data/users/<id>/sent-<draft id>`), notes the attempt `open`, marks the draft `Sending` in Notion, reads the draft and the to-do once more unchanged, and reads the sending choice last of all. The call itself runs outside the queue, so a slow answer holds up no save, and is never bounded, repeated or aborted.
+
+- **Sent** needs an ID or a link in the answer. The page then saves the to-do with `sentHere` (`changes.mjs`) through the ordinary save path. **Update Fetch** repeats that save only.
+- **Refused** needs an error code that proves the call never ran (`NEVER_RAN`). The draft goes back to `Ready`. `tool_error` does not prove it.
+- **Unclear** is everything else. The draft stays `Sending`, and `sendState` says when the owner can be asked.
+
+A draft whose attempt is `open` or `sent` is never sent again, even if its row says `Ready`. `test/send-checks.mjs` and `checks/send.mjs` assert on what the stand-in would have delivered (`window.__sent`), not only on the screen.
 
 ### The Settings page
 
@@ -194,10 +211,14 @@ Internal repo names (such as `fetch:adopted`) and the vendored kit's `--ls-` CSS
 | To-dos, drafts, sessions, events, meetings, roll-ups | Owner's Notion record | Owner and anyone with Notion access |
 | The owner's choices (Settings page) | A child page of the owner's hub in Notion | Owner and anyone with Notion access |
 | Open item, theme, folds, divider, Progress range, `winSeen`, sidebar pin, ball timestamp, the Settings page's ID | Artifact database under viewer ID | That viewer |
+| The sending choice | Browser `localStorage` (`fetch-send:<viewer id>`) and the artifact database (`send`), the narrower counting | That device, that viewer |
+| Attempts to send (`sent-<draft id>`: state, time, link, never the words) | Artifact database under viewer ID | That viewer |
 | Theme/layout cache and last-read day | Browser `localStorage` | That device |
 | Last visit's list answers | Requested from the host’s connector cache | Retention and isolation depend on the host |
 | Live view state and pending saves | Tab memory | That tab |
 | Personal build settings | `private/settings.json` (git-ignored) | Local builder only |
+
+The page writes its private document (`data/users/<id>` -> `today`) with the store's `update`, only after reading it (or confirming it is missing), so it never overwrites fields written by another tab or newer version. Two rules of that store shape how it writes: an `update` of a missing document is refused, so on a new copy the page creates the document once under a short lease (`thereNow`) with `since` alone before updating it; and `update` merges nested objects so an omitted key stays stored, so a removed key (such as a meeting prep marked unread in `prepRead`) is written as `''` and read as gone.
 
 ## The vendored kit
 

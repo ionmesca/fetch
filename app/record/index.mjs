@@ -38,6 +38,33 @@
 //                        sends, writes nothing to Notion → { ok: true, url } or { ok: false, why: 'changed' | 'gone' |
 //                        'unread' (nothing called) | 'checking' (nothing called: ask again `after` ms from now) |
 //                        'consent' | 'policy' | 'disconnected' | 'refused' | 'unsure' }
+//   sending()            the owner's choice for sending, as it stands on this device (docs/adr/0020): { mode: 'off' |
+//                        'inside' | 'everyone', domains, tools: { slack, gmail } (the account each
+//                        sends with: { server, send, read } | null | undefined while listing), known (read yet) }
+//   setSending({ mode, domains })  the owner's choice from Settings → { ok: true } or { ok: false, why: 'device' (this
+//                        device cannot keep it: off here unless it already was) | 'elsewhere' (off here, the database
+//                        not written) | 'failed' (nothing turned on) | 'unavailable' (no private store) }
+//   audience(item)       what a message's card can do now: { can: 'send' (inside: one press) | 'review' (outside or unknown, with
+//                        everyone) | 'no' (Save draft) | 'wait' (still reading: draw Checking…), audience: 'inside' |
+//                        'outside' | 'unknown', account, name (Slack: the channel's or the colleague's, from the page's own reads) |
+//                        addresses (Gmail: To and Cc) }. The page is asked to redraw when what it waits on arrives
+//   freezeSend(item, text)  the press of Send, as the card drew it (`text`: the words it showed) → a frozen snapshot
+//                        for dispatch, or null when the card cannot send
+//   preflight(snap)      what a send has to check, read during the hold; it changes nothing → for dispatch, or
+//                        { ok: false, why } as dispatch gives it
+//   dispatch(snap, current, early)  send it, once: `early` (a preflight) when it passed less than 15 s ago, else one
+//                        now; then the draft and the to-do read once more (`current()`: the hold is still the
+//                        owner's, asked just before the call, and with true before anything is written) → { ok: true, url } (the page then saves the to-do as
+//                        sent: changes.mjs, sentHere) or { ok: false, why, after?, check? }: nothing sent for 'off' |
+//                        'changed' | 'gone' | 'checking' (ask again `after` ms from now) | 'unread' | 'busy' | 'already'
+//                        | 'refused' (with `cause`: 'consent' | 'disconnected' | 'policy'); 'stuck' (nothing sent, but the draft could not be put back: it stays Sending and
+//                        the question comes); 'unsure' (it may have gone: the draft stays Sending, `check` the link)
+//   sendState(item)      for a message whose draft Notion holds as Sending: { state: 'going' | 'ask' | 'sent', url,
+//                        check }, or null for any other. 'sent': the record is still to be written (Update Fetch saves
+//                        sentHere and never sends); one another page sent is 'going' for two minutes, while that
+//                        page saves it
+//   answerSend(prep, 'sent' | 'not')  the owner's answer to Did it send?, only once it is asked → { ok: true } (for
+//                        'sent' the page then saves sentHere) or { ok: false, why: 'changed' | 'unread' | 'stuck' }
 //   freezeBlock, block    capture the destination and time, then verify the row and reserve it once.
 //   retryLink             retry only the Notion association.
 //   readFailed()         the last read failed in whole or in part
@@ -65,9 +92,12 @@
 // opened, which groups are folded, the divider's place, the theme) goes in the artifact's own database (`db`), under
 // his user id, which nobody else can read.
 //
-// Reading: on open, on return to the tab, on Fetch again, and every five minutes while the page is visible. One SQL query
-// per database (shape.mjs, queries), fifty rows a call, paged by url until a page comes back empty (the connector's "more
-// rows" flag is not trusted); on the first read the first call goes alone, because it is the one that asks the person to
+// Reading: every list on open and on Fetch again. On return to the tab and every five minutes while the page is visible it
+// asks one thing, whether Events holds a row it has not met (anyNews), and reads every list again only when it does, on
+// a new day or after half an hour (Notion's plans below Business allow so many list calls an hour, shared by the
+// workspace); a return reads the lists a person edits in Notion either way. One SQL query per database (shape.mjs,
+// queries), fifty rows a call, paged by url until a page holds all that was left, by the count in its own rows (the
+// connector's "more rows" flag is not trusted); on the first read the first call goes alone, because it is the one that asks the person to
 // allow Notion, then every list is read side by side. The connector keeps each list call's answer for a week (its
 // call cache: per viewer and artifact, in Claude, not in the page): the first read of a visit asks for those kept
 // answers, so the page opens on the last visit's copy at once, says so, and reads Notion again behind it (KEPT, below).
@@ -116,10 +146,11 @@
 import { blocked } from '../changes.mjs';
 import { at, todayKey } from '../days.mjs';
 import { clip } from '../text.mjs';
-import { VIA, draftCall, draftNames, routeOf } from './send.mjs';
+import { VIA, draftCall, draftNames, listNames, placeOf, profileNames, routeOf, sendCall, sendNames, sentOf } from './send.mjs';
+import { answerText, audienceOf, narrower, plainOf, policyOf, readSlack } from './audience.mjs';
 import { zoneOf, blockCall, eventOf, acceptsBlock, matchesBlock } from './calendar.mjs';
 import { blockOf, childOf, entryAt, entryLine, keyAt, keyLine, updateOf, valuesOf, withLine } from './settings-page.mjs';
-import { STATUS, actionQuery, addTodo, clearWake, editText, dsId, https, inputOf, iso, keyQuery, list, lostLink, mendLinks, multi, pageId, queries, rowQuery, statusOf, textOf, toPage, toWrites } from './shape.mjs';
+import { ROWS_LEFT, STATUS, actionQuery, addTodo, clearWake, editText, dsId, https, inputOf, iso, keyQuery, list, lostLink, mendLinks, databaseIn, fromView, multi, newsInput, pageId, queries, rowQuery, statusOf, textOf, toPage, toWrites, viewIn, viewInput } from './shape.mjs';
 
 const SERVER = 'Notion', EVERY = 5 * 60e3, QUIET = 8e3, RETURN_COOLDOWN = 20e3;
 // The connector's call cache, for the window's list reads only (never one row by its id, never a write). A read of
@@ -215,13 +246,28 @@ async function nameOf(tool) {
   const have = await toolNames(), other = otherOf(tool);
   return !have.has(tool) && have.has(other) ? other : tool;
 }
+let limited = 0, limitTimer = 0; // until when Notion's hourly limit holds, and the one read that follows it
+/** When Notion's hourly limit on list reads (plans below Business) opens again, by its own refusal; 0 for any other error. */
+function limitOf(e) {
+  const said = e?.code === 'tool_error' ? `${e.message} ${JSON.stringify(e.result ?? '')}` : '';
+  if (!/usage_limit_reached|Query Data Source (?:usage limit|allowance)/.test(said)) return 0;
+  const secs = Number(/retry_after_seconds\D{1,6}(\d+)/.exec(said)?.[1]) || 60 * Number(/resets in about (\d+) minute/.exec(said)?.[1]) || 600;
+  return Date.now() + Math.min(secs, 3600) * 1e3;
+}
+/** Until the limit opens the page reads through the databases' views (throughView) or, where it cannot, asks for
+ * nothing by itself; then it reads once. */
+function waitOut(until) {
+  limited = until; clearTimeout(limitTimer);
+  limitTimer = setTimeout(() => { read(last ? 'timer' : 'retry'); }, until - Date.now() + 5e3);
+}
 /** One call to a Notion tool. A read that failed in a way that may pass is tried once more, after a short wait. A call
  * refused as not declared is tried once by its other spelling (a refused call did nothing, so a write may be too),
  * and a read by that spelling has the same second try. */
 async function call(tool, input, opts = {}) {
   // a write answered with the tool's error (isError) did not land as asked: it failed, whatever else it holds
   const wrong = (res) => (opts.write && res?.isError ? Object.assign(new Error(String(res.content?.[0]?.text || 'Notion answered with an error').slice(0, 160)), { code: 'tool_error' }) : null);
-  const res = await ask(tool, input, { ...opts, after: opts.after && ((res, e) => opts.after(res, e || wrong(res))) });
+  const res = await ask(tool, input, { ...opts, after: opts.after && ((res, e) => opts.after(res, e || wrong(res))) })
+    .catch((e) => { const until = limitOf(e); if (until) waitOut(until); throw e; });
   const e = wrong(res); if (e) throw e;
   return res;
 }
@@ -244,11 +290,43 @@ async function ask(tool, input, { write = false, cache = false, after = null } =
   }
 }
 const payloadOf = (res) => { const p = res?.payload ?? res; if (typeof p === 'string') { try { return JSON.parse(p) || {}; } catch { return {}; } } return p || {}; };
-/** Every row a query keeps: fifty at a time, each page the rows after the last url of the one before, until a page is
- * empty. A row met twice is kept once; a page that does not move on stops the read as failed, never short. `cache`:
+/** Every row a query keeps: fifty at a time, each page the rows after the last url of the one before, until a page
+ * holds as many as its rows say were left (ROWS_LEFT; without that count, until one is empty). A row met twice is kept once; a page that does not move on stops the read as failed, never short. `cache`:
  * how the connector's call cache is used (FRESH or KEPT; none for a read of one row). `head`: the answer to the first
  * page, when it was already asked. `note` counts the calls, and those answered from the cache, with the oldest's time. */
-async function readAll(q, { cache = false, head = null, note = null } = {}) {
+async function readAll(q, opts = {}) {
+  if (Date.now() < limited) { const rows = await throughView(q, opts.note); if (rows) return rows; }
+  try { return await bySql(q, opts); } catch (e) {
+    const rows = limitOf(e) ? await throughView(q, opts.note) : null;
+    if (rows) return rows; throw e;
+  }
+}
+/** A query's rows while Notion's hourly limit holds, through its database's own view (shape.mjs, viewIn); null when
+ * that has no view holding every row, or it cannot be read: the limit is then said. Queries of one database share a read. */
+const VIEW_PAGES = 30, views = new Map(), viewed = new Map();
+async function throughView(q, note) {
+  if (!viewed.has(q.ds)) viewed.set(q.ds, viewRows(q.ds, note).finally(() => setTimeout(() => viewed.delete(q.ds), 5e3)));
+  // a view does not say when a row was made: a list read before does
+  try { return (await viewed.get(q.ds))?.filter(q.test).map((r) => ({ ...r, createdTime: listed[q.key]?.get(pageId(r.url))?.createdTime })) ?? null; } catch (e) { console.warn('Today: not read through its view', q.key, e?.code); return null; }
+}
+async function viewRows(ds, note) {
+  if (!views.has(ds)) {
+    views.hub ??= pageText(hubOf()).catch((e) => { views.hub = null; throw e; });
+    const db = databaseIn(await views.hub, ds);
+    views.set(ds, db ? viewIn(await pageText(db), ds) : null);
+  }
+  const view = views.get(ds), rows = new Map(); if (!view) return null;
+  for (let i = 0, cursor = null; i < VIEW_PAGES; i++) {
+    if (note) note.calls++;
+    const p = payloadOf(await call('query-data-sources', viewInput(view, cursor), { cache: FRESH }));
+    if (!Array.isArray(p.results)) throw Object.assign(new Error('Notion\'s view gave no rows'), { code: 'tool_error' });
+    for (const r of p.results) rows.set(pageId(r.url), fromView(r));
+    if (!p.next_cursor) return [...rows.values()];
+    cursor = p.next_cursor;
+  }
+  return null;
+}
+async function bySql(q, { cache = false, head = null, note = null } = {}) {
   const rows = [], ids = new Set();
   let after = '';
   for (let i = 0; i < 200; i++) {
@@ -256,7 +334,9 @@ async function readAll(q, { cache = false, head = null, note = null } = {}) {
     if (note) { note.calls++; const at = res?.cache?.storedAt; if (at) { note.kept++; note.oldest = Math.min(note.oldest ?? at, at); } }
     const got = payloadOf(res).results || [];
     if (!got.length) return rows;
-    for (const r of got) { const id = pageId(r.url); if (id && !ids.has(id)) { ids.add(id); rows.push(r); } }
+    const left = Number(got[0][ROWS_LEFT]);
+    for (const r of got) { delete r[ROWS_LEFT]; const id = pageId(r.url); if (id && !ids.has(id)) { ids.add(id); rows.push(r); } }
+    if (left === got.length) return rows;
     const next = String(got[got.length - 1].url || '');
     if (!(next > after)) throw Object.assign(new Error('Notion\'s read did not move on'), { code: 'tool_error' });
     after = next;
@@ -264,8 +344,9 @@ async function readAll(q, { cache = false, head = null, note = null } = {}) {
   throw Object.assign(new Error('More rows than the page reads'), { code: 'response_too_large' });
 }
 /** A connector failure, in words, with the one thing that fixes it. `scene` names the pup's picture for it: at a
- * closed door when the way in is what is missing (the page's puzzled pup is for everything else). */
-function trouble(e) {
+ * closed door when the way in is what is missing (the page's puzzled pup is for everything else). `reading`: it was a
+ * read that failed, not a change. */
+function trouble(e, reading = false) {
   const code = e?.code || 'upstream_error';
   if (code === 'needs_reauth') return { scene: 'door', title: 'Reconnect Notion', text: 'Your Notion connection has lapsed. Reconnect it in claude.ai, Settings, Connectors, then try again.', action: 'Try again' };
   if (code === 'server_not_connected' || code === 'server_not_found') return { scene: 'door', title: 'Add Notion to Claude', text: 'This page reads your to-dos through the Notion connector. Add it in claude.ai, Settings, Connectors, then try again.', action: 'Try again' };
@@ -276,7 +357,9 @@ function trouble(e) {
   if (code === 'capability_disabled' || code === 'capability_removed') return { scene: 'door', title: 'Open this page on claude.ai', text: 'It reads your to-dos through your Notion connector, which only works inside Claude.' };
   if (code === 'response_too_large') return { title: 'Notion sent too much at once', text: 'A part of your record is larger than this page can take in one read.', action: 'Try again' };
   if (code === 'timeout') return { title: 'Notion did not answer in time', text: 'It may be a moment. Your changes on the page were not affected.', action: 'Try again' };
-  if (code === 'tool_error') { console.warn('Today: Notion answered with an error', e?.message); return { title: 'Notion didn’t take the change', text: 'Try again.', action: 'Try again' }; }
+  const until = limitOf(e);
+  if (until) return { title: 'Notion’s hourly limit is reached', text: `Fetch reads your to-dos again at ${clock(until)}.`, action: 'Try again' };
+  if (code === 'tool_error') { console.warn('Today: Notion answered with an error', e?.message); return { title: reading ? 'Notion could not read your to-dos' : 'Notion didn’t take the change', text: 'Try again.', action: 'Try again' }; }
   return { title: 'Could not reach Notion', text: 'It may be a moment. Your changes on the page were not affected.', action: 'Try again' };
 }
 
@@ -422,28 +505,51 @@ let reading = null, readFailed = false, saidFailed = false, keptTried = false, p
 // The to-dos done before the window (`past`) change little: read on the first read, on a new day, on Fetch again, and
 // otherwise once an hour; between, the rows of the last read stand.
 const HOUR = 36e5; let pastAt = 0, pastOn = '';
+// A read nobody asked for (the timer, a return to the tab) first asks whether Events holds a row the page has not met
+// (met: the rows seen there, and those it wrote): every change by the automation or by a copy of the page writes one.
+// What writes none is read all the same: every list after WHOLE, the lists a person edits in Notion on a return, the
+// sessions while one is open.
+// (with the timer's five minutes: within half an hour)
+const WHOLE = 25 * 60e3, BY_HAND = ['todos', 'prepared', 'sessions'], met = new Set(); let wholeAt = 0, wholeOn = '', lastEvent = 0, asked = [];
+async function anyNews() {
+  let res; try { res = await call('query-data-sources', newsInput(CFG.eventsDsId)); } catch (e) { if (limitOf(e) || AUTH.includes(e?.code)) throw e; return true; } // not answered: every list is read
+  asked = payloadOf(res).results || []; // met once a whole read is taken in
+  // older than the newest row of that read, by Notion's clock: no news, but for one that showed in SQL a minute late
+  return asked.some((r) => !met.has(pageId(r.url)) && !(Date.parse(iso(r.createdTime)) < lastEvent - 2 * 60e3));
+}
+/** The lists a read asks for: null for all of them. */
+async function listsFor(why) {
+  if (!['timer', 'return'].includes(why) || !last || last.kept || readFailed || !CFG.eventsDsId || wholeOn !== todayKey() || Date.now() - wholeAt >= WHOLE || Date.now() < limited) return null;
+  try { if (await anyNews()) return null; } catch (e) { if (limitOf(e)) return null; throw e; }
+  return why === 'return' ? BY_HAND : last.items.some((t) => (t.runs || []).some((x) => !['finished', 'failed'].includes(x.state))) ? ['sessions'] : [];
+}
 const keptDay = () => { try { const d = localStorage.getItem(DAY); return /^\d{4}-\d\d-\d\d$/.test(d || '') ? d : null; } catch { return null; } };
+/** What is read beside the record, and costs none of Notion's hourly list calls. */
+const beside = () => { readSettings(); if (choiceAt) refreshChoice(); };
 function read(why) {
   if (!mcp) return null;
   reading ??= (async () => {
     try {
+      let only = null;
       for (let attempt = 0; attempt < 3; attempt++) {
         await queue; // the saves before this read land first
         const began = Date.now(), known = rev;
         let qs = queries(CFG, todayKey()), cache = FRESH, head = null, stale = false;
+        if (!attempt) only = await listsFor(why); // none of them, with nothing new: the page is drawn from the rows it has, its times as of now
         if (!last) {
           // The first call alone: it is the one that asks the person to allow Notion. On the first read of a visit it asks
           // for the answer the connector kept from the last one: kept, the page opens on that copy and reads again.
           const day = keptTried ? null : keptDay() || todayKey(); keptTried = true;
           const kq = day ? queries(CFG, day) : qs;
-          head = await call('query-data-sources', inputOf(kq[0], ''), { cache: day ? KEPT : FRESH });
+          head = await call('query-data-sources', inputOf(kq[0], ''), { cache: day ? KEPT : FRESH }).catch((e) => { if (limitOf(e)) return null; throw e; }); // readAll goes on from there
           if (day && head?.cache?.storedAt) { qs = kq; cache = KEPT; stale = true; }
           else if (day && day !== todayKey()) head = null; // read just now, for another day's window: not used
         }
         const raw = {}, missed = [], notes = qs.map((q) => ({ key: q.key, calls: 0, kept: 0, oldest: null, ms: 0 }));
+        const kept = (q) => !!only && !only.includes(q.key) && !!good[q.key]; // not asked for this time: its last rows stand
         const have = !stale && why !== 'refresh' && !!good.past && pastOn === todayKey() && Date.now() - pastAt < HOUR;
         await Promise.all(qs.map(async (q, i) => {
-          if (q.key === 'past' && have) { raw.past = good.past; return; }
+          if ((q.key === 'past' && have) || kept(q)) { raw[q.key] = good[q.key]; return; }
           try { raw[q.key] = q.ds ? await readAll(q, { cache, note: notes[i], head: i ? null : head }) : []; }
           catch (e) { if (!i || AUTH.includes(e?.code)) throw e; raw[q.key] = good[q.key] || []; missed.push(q.key); }
           notes[i].ms = Date.now() - began;
@@ -452,16 +558,17 @@ function read(why) {
         const stamps = notes.map((n) => n.oldest).filter(Boolean), slow = [...notes].sort((a, b) => b.ms - a.ms)[0];
         const note = { calls: notes.reduce((a, n) => a + n.calls, 0), kept: notes.reduce((a, n) => a + n.kept, 0), oldest: stamps.length ? Math.min(...stamps) : null };
         // when the rows were read: just now, or, for the last visit's copy, when the oldest of its answers was
-        const readAt = new Date(stale && note.oldest ? note.oldest : Date.now()).toISOString();
-        for (const q of qs.slice(1)) if (!missed.includes(q.key) && !(q.key === 'past' && have)) { good[q.key] = raw[q.key]; goodAt[q.key] = readAt; }
-        if (!stale && !have && !missed.includes('past')) { pastAt = Date.now(); pastOn = todayKey(); }
+        const readAt = new Date(stale && note.oldest ? note.oldest : Date.now()).toISOString(), standing = qs.filter((q) => q.key !== 'past' && kept(q)).map((q) => goodAt[q.key]).sort();
+        for (const q of qs) if (!missed.includes(q.key) && !(q.key === 'past' && have) && !kept(q)) { good[q.key] = raw[q.key]; goodAt[q.key] = readAt; }
+        const events = [...(raw.events || []), ...(raw.runs || [])]; // as read, for what is news after it
+        if (!stale && !only && !have && !missed.includes('past')) { pastAt = Date.now(); pastOn = todayKey(); }
         await privateRead; // what the person has opened and folded, before the rows become the page's data
         // what the page knows beyond the lists (a save they do not show yet) is held over them
         const agreed = [], lists = {};
         for (const q of qs) {
           if (!raw[q.key]) continue;
           // the last visit's copy is no fresh list: it lets nothing the page knows go, and is not what a change is compared with
-          const fresh = !stale && !missed.includes(q.key);
+          const fresh = !stale && !missed.includes(q.key) && !kept(q);
           if (fresh) lists[q.key] = new Map(raw[q.key].map((r) => [pageId(r.url), r]));
           const h = hold(q, raw[q.key], fresh); raw[q.key] = h.rows; agreed.push(...h.agreed);
         }
@@ -469,7 +576,7 @@ function read(why) {
         raw.todos = await withMade(qs.find((q) => q.key === 'todos'), raw.todos || []); // to-dos added in Quick action
         if (raw.todos) raw.todos = await mendRows(raw.todos, why === 'refresh');
         const twice = once(raw);
-        const data = toPage(raw, { person: CFG.personName, directory: DIRECTORY, readAt, seen: priv.seen, since: priv.since });
+        const data = toPage(raw, { person: CFG.personName, directory: DIRECTORY, readAt: standing[0] || readAt, seen: priv.seen, since: priv.since });
         data.took = { ms: Date.now() - began, calls: note.calls, slow: PART[slow.key] || 'to-dos', slowCalls: slow.calls };
         if (stale) data.kept = 'updating'; // main.js says so in the footer, until the read that follows lands
         if (last) { const until = Date.now() + 60e3; while ((pending || Date.now() - lastChange < QUIET) && Date.now() < until) await sleep(1000); }
@@ -486,6 +593,10 @@ function read(why) {
         Object.assign(listed, lists);
         for (const [id, p, n] of agreed) if (pins.get(id) === p && p.versions.length === n) pins.delete(id); // the lists agree
         readFailed = !stale && missed.length > 0;
+        if (!stale && !only) {
+          wholeAt = began; wholeOn = todayKey(); lastEvent = Math.max(0, ...events.map((r) => Date.parse(iso(r.createdTime)) || 0));
+          for (const r of [...events, ...asked]) met.add(pageId(r.url));
+        }
         if (!stale) lastReadAt = Date.now();
         if (!stale) areasRead = new Set([...(raw.todos || []), ...(raw.past || [])].map((r) => r.Area).filter(Boolean));
         last = data; latest = data.items; if (!stale) reconcileCalendar(raw.todos); app.adopt(data); // the page redraws when the person is not typing or choosing
@@ -501,13 +612,13 @@ function read(why) {
         }
         console.info(`Today: ${stale ? 'showing the last visit' : 'read Notion'} (${why}) in ${Date.now() - began} ms, ${note.calls} calls${note.kept ? ` (${note.kept} kept)` : ''}: ${raw.todos.length} to-dos, ${raw.past?.length ?? 0} done before, ${raw.events?.length ?? 0} events, ${raw.meetings?.length ?? 0} meetings. By list: ${notes.map((n) => `${n.key} ${n.calls} in ${n.ms} ms`).join(', ')}.`);
         if (stale) { attempt--; continue; } // now Notion as it is
-        if (['open', 'refresh', 'retry', 'timer', 'return'].includes(why)) readSettings(); else tidyAreas(); // beside the record, after it
+        if (['open', 'refresh', 'retry', 'timer', 'return'].includes(why)) beside(); else tidyAreas(); // beside the record, after it
         try { localStorage.setItem(DAY, todayKey()); } catch { /* this device keeps nothing: the next visit asks with its own day */ }
         return;
       }
     } catch (e) {
       readFailed = true;
-      const t = trouble(e);
+      const t = trouble(e, true);
       // the last visit's copy, and Notion's door is closed (not connected, not allowed): the copy is taken down
       if (last?.kept && t.scene === 'door') { last = null; latest = []; lastReadAt = 0; app.drop({ kind: 'error', ...t }); }
       else if (!last) app.status({ kind: 'error', ...t });
@@ -518,6 +629,7 @@ function read(why) {
         else app.asOf(); // a failed background read offers Try again without interrupting work
       }
       console.warn('Today: read failed', e?.code, e?.message);
+      if (last && SET.state === 'reading') readSettings(); // a page read by its id: Notion may still give it (OPEN.md #18)
     } finally { reading = null; }
   })();
   return reading;
@@ -584,7 +696,7 @@ function fetched(res) {
   if (!m) throw Object.assign(new Error('Notion\'s answer held no properties'), { code: 'tool_error' });
   // a page in Notion's trash is still answered, marked <page … deleted>: it is gone from the record
   if (/<page\b[^>]*\sdeleted[\s>]/.test(text)) return null;
-  const row = JSON.parse(m[1]), at = p?.metadata?.last_edited_time ?? p?.last_edited_time ?? /<page\b[^>]*\slast[-_]edited[-_]time="([^"]+)"/.exec(text)?.[1];
+  const row = JSON.parse(m[1]), at = p?.page_last_edited_at ?? p?.metadata?.last_edited_time ?? p?.last_edited_time ?? /<page\b[^>]*\slast[-_]edited[-_]time="([^"]+)"/.exec(text)?.[1];
   if (typeof at === 'string') row[EDITED] = at;
   return row;
 }
@@ -769,7 +881,9 @@ function took(u, p, res, input = p.op.input, row = null) {
     if (!id) return;
     p.id = id; started.set(u.todo, id);
     if (!read && !made.has(id)) made.set(id, { key: 'sessions', row: structuredClone(asRow(id, op.input.pages[0].properties)), at: Date.now() });
-  } else if (!isCreate(op)) {
+  } else if (isCreate(op)) {
+    if (res) met.add(createdId(res, op.input)); // its Events line: no news to this page
+  } else {
     know(op.input.page_id, input.properties);
     const id = pageId(op.input.page_id), key = listOf(op);
     if (key && p.before) pinRow(key, id, asRow(id, p.before), asRow(id, row || { ...p.before, ...input.properties }), Object.keys(input.properties));
@@ -1010,10 +1124,52 @@ function add(words) {
 /* ---------- private state: the artifact's own database ---------- */
 // The document is written only once it has been read (or is known not to exist): a read that is slow or fails must
 // never be taken for an empty document and written over. Until then, what the person changes is kept here and merged in.
+// The store's `update` is what writes it, so a page never replaces what another page or a newer version put there. Two
+// rules of that store shape this part: it refuses a document that is not there (a new copy has none: made once, below),
+// and it merges objects, so a key left out of a map stays stored (what is taken out is written as '', and read as gone).
 let privTimer = 0, docRead = false, lookedAt = 0; // lookedAt: when the document was last read
+let docThere = false, making = null, misses = 0, readsKept = new Set(); // readsKept: the prepRead keys stored with a time
 const touched = new Set();
+const NONE = () => Object.assign(new Error('The store did not confirm the private notes'), { code: 'unavailable' });
+/** The document there to update. One that a read the store confirmed says is missing is made, with the day it began and
+ * nothing else, under a short lease: of two tabs on a new copy one makes it, and neither writes over the other. */
+function thereNow() {
+  if (docThere) return Promise.resolve();
+  return (making ??= (async () => {
+    const lease = await bounded(doc.acquire({ holder: TAB, ttlMs: 10e3 }), LIMIT.read), snap = await bounded(doc.get(), LIMIT.read);
+    if (snap?.exists) { docThere = true; adoptPrivate(snap); return; } // made by another page meanwhile: taken in first
+    if (snap?.metadata?.fromCache !== false || !lease?.acquired) throw NONE();
+    await bounded(doc.set({ since: priv.since ??= dayBack() }), LIMIT.write);
+    docThere = true;
+  })().finally(() => { making = null; }));
+}
+/** `fields()` merged into the document: worked out once it is there, and once more when it turns out to have gone. */
+async function putPrivate(fields) {
+  for (let again = false; ; again = true) {
+    await thereNow();
+    try { await bounded(doc.update(fields()), LIMIT.write); return; }
+    catch (e) {
+      const snap = again ? null : await bounded(doc.get(), LIMIT.read).catch(() => null);
+      if (!snap || snap.exists || snap.metadata?.fromCache !== false) throw e;
+      docThere = false;
+    }
+  }
+}
+/** What the page keeps, as it is written. */
+function privateFields() {
+  // what was opened is kept for the to-dos Notion holds now; the last visit's copy does not say which those are
+  const ids = new Set(latest.map((t) => t.id)), seen = Object.fromEntries(Object.entries(priv.seen).filter(([id]) => ids.has(id) || !latest.length || last?.kept));
+  const reads = { ...priv.prepRead };
+  for (const k of readsKept) if (!(k in reads)) reads[k] = ''; // marked unread
+  // one this page neither read nor changed is left as it is: another page may have written it since
+  const own = Object.fromEntries(['theme', 'listW', 'range', 'navShut', 'looked', 'winSeen', 'today', 'settingsPage'].filter((k) => priv[k] != null || touched.has(k)).map((k) => [k, priv[k] ?? null]));
+  return { ...own, shut: priv.shut ?? {}, seen, since: priv.since, prepRead: reads };
+}
 function keep() {
   try { localStorage.setItem(MIRROR, JSON.stringify({ theme: priv.theme, listW: priv.listW, shut: priv.shut, range: priv.range, navShut: priv.navShut, today: priv.today, settingsPage: priv.settingsPage })); } catch { /* this device keeps nothing */ }
+  keepSoon(1500);
+}
+function keepSoon(ms) {
   clearTimeout(privTimer);
   privTimer = setTimeout(async () => {
     if (!doc || !docRead) return;
@@ -1022,18 +1178,20 @@ function keep() {
     // in the last ten seconds is not read again, and the look is given two seconds: a slow database does not hold
     // the save back.
     if (Date.now() - lookedAt > 10e3) try { const snap = await Promise.race([doc.get(), sleep(2e3).then(() => null)]), there = snap?.data?.()?.today; if (snap) lookedAt = Date.now(); if (laterToday(there, priv.today)) { priv.today = there; app.prefs(); } } catch { /* not read: written as this page has it */ }
-    // what was opened is kept for the to-dos Notion holds now; the last visit's copy does not say which those are
-    const ids = new Set(latest.map((t) => t.id)), seen = Object.fromEntries(Object.entries(priv.seen).filter(([id]) => ids.has(id) || !latest.length || last?.kept));
-    doc.update({ theme: priv.theme ?? null, listW: priv.listW ?? null, shut: priv.shut ?? {}, range: priv.range ?? null, navShut: priv.navShut ?? null, seen, since: priv.since, looked: priv.looked ?? null, winSeen: priv.winSeen ?? null, prepRead: priv.prepRead ?? {}, today: priv.today ?? null, settingsPage: priv.settingsPage ?? null }).catch((e) => console.warn('Today: private state not kept', e?.code || e));
-  }, 1500);
+    let sent;
+    try { await putPrivate(() => (sent = privateFields())); misses = 0; for (const [k, v] of Object.entries(sent.prepRead)) if (v) readsKept.add(k); else readsKept.delete(k); }
+    catch (e) { console.warn('Today: private state not kept', e?.code || e); if (++misses < 4) keepSoon(15e3 * misses); }
+  }, ms);
 }
 const dayBack = () => new Date(Date.now() - 864e5).toISOString(); // on the first open, a day back is new
 /** Whether one copy of today's order (`{ picked, hand, at }`) was set later than another. */
 const laterToday = (a, b) => !!a && (!b || String(a.at || '') > String(b.at || ''));
 /** The document as read, merged under what the person changed while it was being read. */
 function adoptPrivate(snap) {
-  const v = (snap?.exists === false ? null : snap?.data?.()) || {};
-
+  const v = { ...(snap?.exists === false ? null : snap?.data?.()) };
+  docThere ||= !!snap?.exists;
+  // a key written as '' was taken out (marked unread); a page before this one kept none
+  if (v.prepRead) { v.prepRead = Object.fromEntries(Object.entries(v.prepRead).filter(([, at]) => at)); readsKept = new Set(Object.keys(v.prepRead)); }
   for (const k of ['calendarAttempts', 'calendarTimes', 'theme', 'listW', 'shut', 'range', 'navShut', 'winSeen', 'prepRead', 'settingsPage']) if (v[k] != null && !touched.has(k)) priv[k] = v[k];
   for (const key of ['calendarAttempts', 'calendarTimes']) {
     priv[key] = { ...priv[key] };
@@ -1081,9 +1239,11 @@ async function loadPrivate() {
     const [db, user] = await Promise.all([host.use('db'), host.use('user')]);
     const id = db && user ? await user.id() : null;
     if (!id) { priv.since = dayBack(); return; }
+    sendUser = id; sendCol = db.collection(`data/users/${id}`);
     loadLists(id);
     doc = db.collection(`data/users/${id}`).doc('today');
-    const got = doc.get();
+    // nothing found, and not confirmed by the store, is no answer: it is asked again, never taken for a new copy
+    const got = (async () => { for (let i = 0; ; i++) { const s = await doc.get(); if (s?.exists || s?.metadata?.fromCache === false) return s; if (i > 4) throw NONE(); await sleep(2e3); } })();
     const snap = await Promise.race([got, sleep(10e3).then(() => 'slow')]);
     if (snap !== 'slow') { adoptPrivate(snap); return; }
     // slow: the page goes on without it, and takes it in when it comes; nothing is written before then
@@ -1174,11 +1334,11 @@ const accounts = {}; // via → { server, draft } or null, once the listing answ
 const hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 /** The account for `via` as the declaration lists it now: { got: { server, draft } | null, again } (`again`: the
  * listing did not answer or listed nothing, so it is worth asking again). */
-async function lookUp(via) {
-  const want = CFG.send?.[via], names = draftNames(via);
+async function lookUp(via, send = false) {
+  const want = CFG.send?.[via], names = send ? sendNames(via) : draftNames(via);
   const server = typeof want === 'string' ? want : typeof want?.server === 'string' ? want.server : null;
-  if (want?.draft != null && !names.includes(want.draft)) return { got: null, again: false }; // never another tool
-  const draftIn = (s) => (Array.isArray(s?.tools) ? names.find((n) => s.tools.some((t) => t?.name === n)) : undefined), has = (s) => !!draftIn(s);
+  if (!send && want?.draft != null && !names.includes(want.draft)) return { got: null, again: false }; // never another tool
+  const toolIn = (s, ns) => (Array.isArray(s?.tools) ? ns.find((n) => s.tools.some((t) => t?.name === n)) : undefined), has = (s) => !!toolIn(s, names);
   const listed = async (...a) => (await bounded(mcp.listTools(...a), LIMIT.read))?.servers || [];
   let all;
   try {
@@ -1186,7 +1346,10 @@ async function lookUp(via) {
   } catch { return { got: null, again: true }; }
   const named = new RegExp(`(?:^|[^a-z0-9])${VIA[via].name}(?:$|[^a-z0-9])`, 'i'); // "Slack", "claude.ai Slack", "claude_ai_Slack"; never "Slackbot"
   const could = server ? all.filter((s) => s.server === server && has(s)) : all.filter((s) => typeof s.server === 'string' && named.test(s.server) && has(s));
-  return { got: could.length === 1 ? { server: could[0].server, draft: draftIn(could[0]) } : null, again: !all.length };
+  const one = could.length === 1 ? could[0] : null;
+  // sending: the send tool, and (Slack) the list of the person's conversations and the profile read on the same server,
+  // each by either spelling
+  return { got: one && (send ? { server: one.server, send: toolIn(one, names), list: toolIn(one, listNames(via)) ?? null, profile: toolIn(one, profileNames(via)) ?? null } : { server: one.server, draft: toolIn(one, names) }), again: !all.length };
 }
 const sameAccount = (a, b) => !!a && !!b && a.server === b.server && a.draft === b.draft;
 /** The account a draft for `via` ('slack' or 'gmail') is saved in: { server, draft }, or null (none, not yet known,
@@ -1242,6 +1405,427 @@ async function deliver(route, snap) {
     return { ok: false, why: 'refused' };
   }
 }
+/* ---------- sending a message (docs/adr/0020-the-page-sends-on-the-owners-press.md) ---------- */
+// The page sends a prepared Reply, Nudge or Email itself only on the owner's press, and only once the owner turned
+// sending on. The scheduled agent writes every draft's words, route and `outside` mark from what strangers wrote, so
+// nothing it can write turns sending on or calls a destination inside:
+//   - The choice (off, inside, everyone, and the company's domains) is kept on this device (localStorage, `fetch-send:`
+//     and the viewer's id) and in the page's per-viewer database (`data/users/<id>/send`), never in Notion, and the
+//     narrower of the two counts. A narrower one the store confirms is kept on this device too, so a database widened
+//     again later turns nothing back on here. A missing, unread, unconfirmed (fromCache) or odd value is off, and a device with no
+//     choice of its own is off: nothing the database holds turns it on, or is offered here. Both are read again as the
+//     last step before the call, and this device's once more just before it.
+//   - Who a message reaches is the page's own check (audience.mjs): an email's addresses against the confirmed domains,
+//     a Slack conversation by the person's own conversation lists and, for a DM, the colleague's profile, read live
+//     (audience.mjs, readSlack). Anything unknown keeps Save draft, or with everyone goes after a review that says so.
+//   - One call, once: after the hold, everything the card showed is read again; any difference stops it. A lease on
+//     the draft's attempt document (`sent-<draft id>`), held and renewed from before the attempt is read until the call
+//     has ended, covers two tabs, and keeps another page from answering Did it send? while this one's call still waits
+//     (on Claude's permission prompt, say). The attempt is noted `open` there before the draft is marked Sending in
+//     Notion, and a draft with an attempt open or sent is never sent again, whatever Notion says of it. The call is
+//     made once, never repeated, and waited for however long it takes (outside the save queue, so the page's saves go
+//     on meanwhile).
+//   - Its answer: an id or a link is sent (attempt `sent`); an error whose code proves the call never ran puts the
+//     draft back (attempt `none`, Notion Ready); anything else is unclear: the draft stays Sending on every device, and
+//     the owner is asked, once the call can no longer land, whether it went.
+const SEND_KEY = 'fetch-send:', SEND_DOC = 'send';
+// LEASE: how long the lease is asked for, RENEW how often it is renewed, LEFT the least it must have left before the
+// attempt is written (a slow database can eat into it)
+const LEASE = 3 * 60e3, RENEW = 30e3, LEFT = 30e3, CONVO = 3 * 60e3, AGAIN_READ = 30e3;
+// An unclear send is asked about once its call can no longer land: when it ended here, else this long after it began
+// (the runtime gives up on a call after about 130 s: LAND).
+const ASK_AFTER = 4 * 60e3;
+// The codes that prove a call never ran. Any other, tool_error included, says nothing of whether it was sent.
+const NEVER_RAN = new Set(['not_in_manifest', 'blocked_by_policy', 'not_granted', 'capability_disabled', 'capability_removed', 'server_not_connected', 'server_not_found', 'needs_reauth', 'selection_required', 'approval_required', 'consent_required', 'bad_request', 'transform_error', 'self_only', 'held_export']);
+/** What the owner can do about a call that never ran: allow it, connect the app again, or nothing here (policy). */
+const causeOf = (code) => (['approval_required', 'consent_required', 'not_granted'].includes(code) ? 'consent' : ['server_not_connected', 'server_not_found', 'needs_reauth', 'selection_required'].includes(code) ? 'disconnected' : 'policy');
+const TAB = crypto.randomUUID(); // this page in this tab: the lease's holder
+const RANKS = ['off', 'inside', 'everyone'];
+let sendUser = null, sendCol = null; // the viewer, and their private collection in the page's database (loadPrivate)
+let choice = { mode: 'off', domains: [], known: false }, choiceAt = 0, choosing = null;
+/** The page asked to draw again. A page that fails to draw never changes what a send says (sent, unclear). */
+const redraw = () => { try { app?.redraw?.(); } catch (e) { console.warn('Today: the page could not draw', e?.message); } };
+const sameChoice = (a, b) => a.mode === b.mode && a.domains.join() === b.domains.join();
+/** This device's choice: off when it keeps none, or cannot be read. `mine`: whether this device keeps one at all. */
+function localChoice() {
+  try { const v = localStorage.getItem(SEND_KEY + sendUser); return { ...policyOf(v == null ? null : JSON.parse(v)), mine: v != null }; } catch { return { ...policyOf(null), mine: false }; }
+}
+function keepChoice(v) {
+  try { localStorage.setItem(SEND_KEY + sendUser, JSON.stringify(v)); return sameChoice(localChoice(), v); } catch { return false; }
+}
+/** The database's choice, or null when it holds none, did not answer, or the store did not confirm it: off. */
+async function dbChoice() {
+  try {
+    const snap = await bounded(sendCol.doc(SEND_DOC).get(), LIMIT.read);
+    return snap?.exists && snap.metadata?.fromCache === false ? policyOf(snap.data?.()) : null;
+  } catch { return null; }
+}
+/** The choice as it stands now: the narrower of this device's and the database's. One narrowed on another device is
+ * kept here, unless this device's own changed while the database was read (the owner has just chosen). */
+async function readChoice() {
+  await privateRead;
+  if (!sendCol) return policyOf(null);
+  const was = localChoice(), there = await dbChoice(), here = localChoice(), now = narrower(here, there);
+  if (there && here.mine && sameChoice(was, here) && !sameChoice(now, here)) keepChoice(now);
+  return now;
+}
+function refreshChoice() {
+  return (choosing ??= readChoice().then((c) => {
+    const was = JSON.stringify(choice);
+    choice = { ...c, known: true }; choiceAt = Date.now();
+    if (JSON.stringify(choice) !== was) redraw();
+  }).finally(() => { choosing = null; }));
+}
+function sending() {
+  if (Date.now() - choiceAt > AGAIN_READ) refreshChoice();
+  return { mode: choice.mode, domains: [...choice.domains], tools: { slack: listedFor('slack'), gmail: listedFor('gmail') }, known: choice.known };
+}
+/** The owner's choice from Settings. Narrower (or off): this device first, so it holds here at once, then the database,
+ * so the other devices stop too. Wider: the database first and read back, then this device. A device that is off (or
+ * never chose), turned on while the database holds a choice that is not, writes the database the wider mode and every
+ * domain of both (never this device), so the owner's other devices are not narrowed by it. */
+async function setSending(want) {
+  await privateRead;
+  if (!sendCol) return { ok: false, why: 'unavailable' };
+  const next = policyOf(want), here = localChoice();
+  const keepHere = () => keepChoice(next);
+  const keepThere = async (v = next) => {
+    try {
+      await bounded(sendCol.doc(SEND_DOC).set({ ...v, at: new Date().toISOString() }), LIMIT.write);
+      const snap = await bounded(sendCol.doc(SEND_DOC).get(), LIMIT.read);
+      return !!snap?.exists && snap.metadata?.fromCache === false && sameChoice(policyOf(snap.data?.()), v);
+    } catch { return false; }
+  };
+  if (here.mode === 'off' && next.mode !== 'off') {
+    const there = await dbChoice();
+    if (there && there.mode !== 'off') {
+      const both = { mode: RANKS[Math.max(RANKS.indexOf(there.mode), RANKS.indexOf(next.mode))], domains: [...new Set([...there.domains, ...next.domains])] };
+      const r = !(await keepThere(both)) ? { ok: false, why: 'failed' } : keepHere() ? { ok: true } : { ok: false, why: 'device' };
+      await refreshChoice();
+      return r;
+    }
+  }
+  let r;
+  if (next.mode === 'off' || sameChoice(narrower(next, here), next)) {
+    const a = keepHere() || (next.mode === 'off' && localChoice().mode === 'off'), b = await keepThere();
+    r = a && b ? { ok: true } : { ok: false, why: a ? 'elsewhere' : 'device' };
+  } else r = !(await keepThere()) ? { ok: false, why: 'failed' } : keepHere() ? { ok: true } : { ok: false, why: 'device' };
+  await refreshChoice();
+  return r;
+}
+// The account each app sends with: { server, send, list, profile } or null, undefined while the listing has not answered.
+const sendAccounts = {}, unlisted = new Set(); // unlisted: the listing did not answer, or held nothing
+/** The account for Settings: null only when a listing that answered holds none (the owner has not allowed sending);
+ * undefined while that is not known (the listing takes about a second on a live page, or it did not answer). */
+const listedFor = (via) => { const a = sendable(via); return unlisted.has(via) ? undefined : a; };
+function sendable(via) {
+  if (!hasOwn(VIA, via) || !mcp?.listTools) return null;
+  if (hasOwn(sendAccounts, via)) return sendAccounts[via];
+  sendAccounts[via] = undefined;
+  lookUp(via, true).then(({ got, again }) => {
+    sendAccounts[via] = got; if (again) unlisted.add(via); else unlisted.delete(via);
+    redraw();
+    if (again) setTimeout(() => { if (sendAccounts[via] === got) { delete sendAccounts[via]; redraw(); } }, AGAIN_READ);
+  });
+  return undefined;
+}
+/** Who a Slack route reaches, as the person's own conversation lists and (a DM) the colleague's profile say it
+ * (audience.mjs, readSlack): the evidence, or null when it cannot be told. Read live, never from the call cache. */
+function readConversation(acct, route) {
+  const ask = async (kind, input) => {
+    const tool = kind === 'list' ? acct?.list : kind === 'profile' ? acct?.profile : null;
+    if (!tool) return null;
+    try { return answerText(await bounded(mcp.callTool(acct.server, tool, input, { cache: false }), LIMIT.read)); } catch { return null; }
+  };
+  return readSlack(route, ask);
+}
+// a route's conversation as last read → { value, at, done, reading }: kept a few minutes for drawing; the evidence
+// carries no domains, so a change of them needs no new read
+const conversations = new Map(), convKey = (r) => `${r.kind}|${r.conversation}|${r.name}`;
+function conversation(acct, route) {
+  const key = convKey(route);
+  let c = conversations.get(key);
+  if (!c || (!c.reading && Date.now() - c.at > CONVO)) {
+    c = { ...c, reading: true }; conversations.set(key, c);
+    readConversation(acct, route).then((value) => { conversations.set(key, { value, at: Date.now(), done: true }); redraw(); });
+  }
+  return c.done ? c.value : undefined;
+}
+// Each draft's attempt, from the page's database: { state: 'open' | 'sent' | 'none', at, url, … } or null (none yet).
+const attemptDoc = (id) => sendCol.doc(`sent-${id}`);
+const attempts = new Map(); // draft id → { v, at } as last read; reading: those being read
+const attemptReads = new Set();
+const written = new Map(); // draft id → the attempt this tab last wrote there, as JSON with its keys in order
+const canon = (v) => JSON.stringify(v, v && typeof v === 'object' ? Object.keys(v).sort() : undefined);
+/** A draft's attempt as the store holds it. A read the store has not confirmed (fromCache: the real store may answer
+ * a document this tab has just written from its cache) is taken only when it stops a send (open or sent), or is the
+ * very attempt this tab last wrote there; any other could hide one written elsewhere, and is no answer. */
+async function readAttempt(id) {
+  const snap = await bounded(attemptDoc(id).get(), LIMIT.read);
+  const v = snap?.exists ? { ...snap.data() } : null;
+  if (snap?.metadata?.fromCache !== false && !(v?.state === 'open' || v?.state === 'sent') && written.get(id) !== canon(v)) throw Object.assign(new Error('The store did not confirm the attempt'), { code: 'unavailable' });
+  attempts.set(id, { v, at: Date.now() });
+  return v;
+}
+async function writeAttempt(id, v) { written.delete(id); await bounded(attemptDoc(id).set(v), LIMIT.write); written.set(id, canon(v)); attempts.set(id, { v, at: Date.now() }); }
+/** A draft's attempt for drawing: undefined until it has been read (and while a read fails). */
+function attemptOf(id) {
+  if (!sendCol) return null;
+  const a = attempts.get(id);
+  if ((!a || Date.now() - a.at > AGAIN_READ) && !attemptReads.has(id)) {
+    attemptReads.add(id);
+    readAttempt(id).catch(() => {}).finally(() => setTimeout(() => { attemptReads.delete(id); redraw(); }, a ? 0 : 1000));
+  }
+  return a?.v;
+}
+/** The lease on a draft's attempt, taken now and renewed every RENEW until stop(), whatever one renewal does: { until }
+ * (when it runs out, on this device's clock from before it asked: the store's clock may differ), { busy } when another
+ * page holds it, or null when the store did not answer. stop() gives it back: the store has no release, so it is asked
+ * for once more at its shortest, after any renewal under way and before this tab takes it again. */
+const givenBack = new Map(); // draft id → its lease being given back
+async function takeLease(id) {
+  await givenBack.get(id);
+  const ask = (ttlMs) => bounded(attemptDoc(id).acquire({ holder: TAB, ttlMs }), LIMIT.read).catch(() => null);
+  const l = { until: Date.now() + LEASE, live: true, timer: 0, asking: null };
+  const got = await ask(LEASE);
+  if (!got) return null;
+  if (!got.acquired) return { busy: true };
+  const renew = () => { l.timer = setTimeout(async () => {
+    const at = Date.now();
+    l.asking = ask(LEASE);
+    if ((await l.asking)?.acquired) l.until = at + LEASE;
+    if (l.live) renew();
+  }, RENEW); };
+  renew();
+  l.stop = () => {
+    if (!l.live) return;
+    l.live = false; clearTimeout(l.timer);
+    const back = Promise.resolve(l.asking).then(() => ask(1000)).then(() => { if (givenBack.get(id) === back) givenBack.delete(id); });
+    givenBack.set(id, back);
+  };
+  return l;
+}
+/** The words and route an attempt was for, as one short mark (the words themselves are not kept). */
+const hashOf = (text, route) => { let h = 0x811c9dc5; for (const c of `${text}\u0000${JSON.stringify(route)}`) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0; return h.toString(16); };
+
+/** A Slack conversation that is never sent to, whatever the choice. */
+const barred = (conv) => !!(conv?.shared || conv?.mismatch);
+// why a card that could send cannot (audience, `why`): plainOf's refusals as the page names them
+const WORDS = { long: 'long', slack: 'slack' };
+function audience(item) {
+  const s = item?.start, route = s?.kind === 'message' ? s.route : null, wait = { can: 'wait', audience: 'unknown' }, no = { can: 'no', audience: 'unknown' };
+  if (!route || s.sending || !hasOwn(VIA, route.via) || route.copyOnly) return no;
+  // off on this device is off, at once: a page that never turned sending on draws today's card, never Checking…
+  if (!sendCol || localChoice().mode === 'off') return no;
+  const account = sendable(route.via);
+  if (account === undefined) return wait;
+  if (!account) return no;
+  const c = sending();
+  if (!c.known) return wait;
+  if (c.mode === 'off') return no;
+  // from here sending is on and a tool is declared: a card that cannot send says why
+  const not = (why, more = {}) => ({ can: 'no', audience: 'unknown', why, ...more });
+  // a Reply or an Email to a to-do already waiting may be a second draft of one that went; a Nudge is what it gets
+  if (item.state === 'waiting' && !s.nudge) return not('waiting');
+  const plain = plainOf(route, s.text);
+  if (!plain.ok) return not(WORDS[plain.refused] || 'characters');
+  const at = attemptOf(pageId(s.prep));
+  if (at === undefined) return wait;
+  if (at?.state === 'open' || at?.state === 'sent') return not(at.state === 'sent' ? 'sent' : 'attempt'); // never sent again
+  const conv = route.via === 'slack' ? conversation(account, route) : null;
+  if (conv === undefined) return wait;
+  const who = audienceOf(route, c.domains, conv);
+  // unknown (a group message, a hidden email, an answer that does not read): with everyone the owner may still send it
+  // after a review that says so (docs/adr/0020)
+  // a channel shared with another company is never sent to (Slack's connector says it cannot post there), nor an ID that
+  // is not the conversation the draft names
+  const can = who === 'inside' ? 'send' : c.mode === 'everyone' && !barred(conv) ? 'review' : 'no';
+  return { can, audience: who, account, ...(route.via === 'slack' ? { name: conv?.name ?? null } : { addresses: [...route.to, ...route.cc] }), ...(can === 'no' ? { why: conv?.mismatch ? 'mismatch' : who !== 'outside' ? 'unknown' : c.mode === 'everyone' ? 'shared' : 'outside' } : {}) };
+}
+function freezeSend(item, text) {
+  const a = audience(item), s = item?.start;
+  if (a.can !== 'send' && a.can !== 'review') return null;
+  return Object.freeze({
+    todo: item.id, prep: pageId(s.prep), text: String(text ?? ''), route: Object.freeze(structuredClone(s.route)), target: https(s.url),
+    account: Object.freeze({ ...a.account }), audience: a.audience, name: a.name ?? null,
+    seen: Object.freeze({ status: statusOf(item), title: item.title, waitingOn: item.state === 'waiting' ? item.waitingOn ?? null : null }),
+  });
+}
+const PREPARED = (id, properties) => ({ page_id: id, command: 'update_properties', properties, allow_async: false });
+/** Nothing went: the attempt is none and, when Notion holds the draft as Sending, it is Ready again. False when either
+ * could not be written: the draft stays Sending, and the owner is asked. */
+async function putBack(id) {
+  let ok = true;
+  try { await writeAttempt(id, { state: 'none', at: Date.now() }); } catch { ok = false; }
+  try {
+    const r = await readRow(id);
+    if (r && /^sending$/i.test(r.State || '')) {
+      await call('notion-update-page', PREPARED(id, { State: 'Ready', 'date:Used at:start': null }), { write: true });
+      const back = await readRow(id);
+      if (!back || /^sending$/i.test(back.State || '')) ok = false;
+      learn('prepared', id, back);
+    }
+  } catch { ok = false; }
+  return ok;
+}
+const inFlight = new Set(), ended = new Map(); // drafts whose call this tab made: not ended yet; ended (as sent or unsure)
+// What a send reads before it goes (preflight) is read while the owner can still undo, and stands this long.
+const CHECKED = 15e3;
+/** The choice allows this audience: inside with any choice on, outside or unknown only with everyone. */
+const modeAllows = (snap, c) => (snap.audience === 'inside' ? c.mode !== 'off' : ['outside', 'unknown'].includes(snap.audience) && c.mode === 'everyone');
+/** … and the message still reaches whom it did. One reviewed as unknown was pressed for whoever it reaches. */
+const allowsSend = (snap, c, conv) => modeAllows(snap, c) && !barred(conv) && (snap.audience === 'unknown' || audienceOf(snap.route, c.domains, conv) === snap.audience);
+const canTry = (snap) => !!mcp && !!pageId(snap?.prep) && !!pageId(snap?.todo) && hasOwn(VIA, snap?.route?.via) && typeof snap?.text === 'string' && !!snap.account && !!snap.seen;
+/** Everything a send checks by reading, and changes nothing: run during the hold, so that nothing is left to wait for
+ * when it ends (dispatch runs it again when it is old). { ok: true, at, r, t, acct, conv } or { ok: false, why, after }. */
+async function preflight(snap) {
+  if (!canTry(snap)) return { ok: false, why: 'changed' };
+  const id = pageId(snap.prep), todo = pageId(snap.todo), { route } = snap, { via } = route, at = Date.now();
+  let after = 0, acct = null, conv = null, r, t;
+  const why = await enqueue(async () => {
+    const none = Symbol('unread'), row = (x) => readRow(x).catch(() => none);
+    const [first, draft, item, found] = await Promise.all([readChoice(), row(id), row(todo), lookUp(via, true)]);
+    // 1. the choice, on this device and in the database (read once more at the end)
+    if (!modeAllows(snap, first)) return 'off';
+    if (via === 'gmail' && !allowsSend(snap, first, null)) return 'off';
+    if (!sendCol || !plainOf(route, snap.text).ok || held.has(todo)) return 'changed';
+    // 2. the draft: Ready, unexpired, the words and route the card showed, still this to-do's
+    r = draft; if (r === none) return 'unread';
+    if (!usable(r)) { learn('prepared', id, r); return 'gone'; }
+    const ds = ctx().ds.prepared, text = await wordsIn(id, r, 'Text', ds), sendTo = await wordsIn(id, r, 'Send to', ds);
+    if (text.wait != null || sendTo.wait != null) { after = Math.max(text.wait ?? 0, sendTo.wait ?? 0); return 'checking'; }
+    if (text.text == null || sendTo.text == null) return 'unread';
+    if (!same(text.text, snap.text)) return 'changed';
+    const now = routeOf(sendTo.text, String(r.Kind ?? ''), https(r['Target URL'])).route;
+    if (!now || JSON.stringify(now) !== JSON.stringify(route) || https(r['Target URL']) !== snap.target) return 'changed';
+    const owners = list(r['To-do']).map(pageId);
+    if (owners.length !== 1 || owners[0] !== todo) return 'changed';
+    // 3. the to-do: there, open, as the card showed it, and not waiting on a message that may have gone
+    t = item; if (t === none) return 'unread';
+    if (!t || closedOf(t.Status)) { learn('todos', todo, t); return 'changed'; }
+    if (t.Status === STATUS.waiting && !/^nudge$/i.test(String(r.Kind ?? ''))) { learn('todos', todo, t); return 'changed'; }
+    const waits = t.Status === STATUS.waiting ? String(t['Waiting on'] ?? '').trim() || null : null;
+    if ((t.Status || STATUS.todo) !== snap.seen.status || waits !== snap.seen.waitingOn) { learn('todos', todo, t); return 'changed'; }
+    const title = await wordsIn(todo, t, 'Title', ctx().ds.todos);
+    if (title.wait != null) { after = title.wait; return 'checking'; }
+    if (title.text == null) return 'unread';
+    if ((title.text.trim() || 'Untitled') !== snap.seen.title) return 'changed';
+    // 4. the declaration still gives this account
+    if (!found.got && found.again) return 'unread';
+    if (!found.got || found.got.server !== snap.account.server || found.got.send !== snap.account.send) { sendAccounts[via] = found.got; redraw(); return 'changed'; }
+    acct = found.got;
+    // 5. who it reaches: Slack's lists (and a DM's profile) read live, the same name and the same audience
+    if (via === 'slack') {
+      conv = await readConversation(acct, route);
+      conversations.set(convKey(route), { value: conv, at: Date.now(), done: true });
+      if (snap.audience !== 'unknown' && (!conv || conv.name !== snap.name)) return 'changed';
+    }
+    return allowsSend(snap, first, conv) ? 'go' : 'changed';
+  });
+  return why === 'go' ? { ok: true, at, r, t, acct, conv } : { ok: false, why: why || 'unread', after };
+}
+const differs = (a, b, keys) => keys.some((k) => JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null));
+/** The send, once the hold has ended. `early`: the preflight begun with the hold, taken when it passed and is recent. */
+async function dispatch(snap, current = () => true, early = null) {
+  if (!canTry(snap)) return { ok: false, why: 'changed' };
+  let seen = early ? await Promise.resolve(early).catch(() => null) : null;
+  if (!seen?.ok || Date.now() - seen.at > CHECKED) seen = await preflight(snap);
+  if (!seen.ok) return seen;
+  if (!current(true)) return { ok: false, why: 'changed' };
+  const id = pageId(snap.prep), todo = pageId(snap.todo), { route } = snap, { via } = route, { r, t, acct, conv } = seen;
+  const allows = (c) => allowsSend(snap, c, conv);
+  let lease = null;
+  const why = await enqueue(async () => {
+    if (held.has(todo)) return 'changed';
+    if (Date.now() - seen.at > CHECKED) return 'checking'; // grew old behind another save: asked again
+    // 6. the lease, held until the call has ended, then the attempt: one open or sent for this draft, whatever its
+    // words, is never sent again; and the lease must still have time enough for what follows
+    lease = await takeLease(id);
+    if (!lease) return 'unread';
+    if (lease.busy) return 'busy';
+    let had; try { had = await readAttempt(id); } catch { return 'unread'; }
+    if (had?.state === 'open' || had?.state === 'sent') return 'already';
+    if (lease.until - Date.now() < LEFT) return 'busy';
+    try { await writeAttempt(id, { state: 'open', hash: hashOf(snap.text, route), via, at: Date.now() }); } catch { return 'unread'; } // may have landed: open, never sent
+    // 7. Notion: the draft marked Sending, read back with the very words, route and to-do of step 2
+    try { await call('notion-update-page', PREPARED(id, { State: 'Sending', 'date:Used at:start': new Date().toISOString(), 'date:Used at:is_datetime': 1 }), { write: true }); }
+    catch { return (await putBack(id)) ? 'unread' : 'stuck'; }
+    // and the to-do, read again beside it: still as step 3 found it
+    const [back, still] = await Promise.all([readRow(id).catch(() => undefined), readRow(todo).catch(() => undefined)]);
+    if (!back || !/^sending$/i.test(back.State || '') || differs(back, r, ['Text', 'Send to', 'Target URL', 'Kind', 'To-do'])) return (await putBack(id)) ? 'changed' : 'stuck';
+    if (!still || differs(still, t, ['Title', 'Status', 'Waiting on'])) { if (still) learn('todos', todo, still); return (await putBack(id)) ? (still === undefined ? 'unread' : 'changed') : 'stuck'; }
+    learn('prepared', id, back);
+    // 8. the choice, read again in both places as the last step: turned off or narrowed meanwhile, nothing goes
+    if (!allows(await readChoice())) return (await putBack(id)) ? 'off' : 'stuck';
+    return 'go';
+  });
+  if (why !== 'go') { lease?.stop?.(); return { ok: false, why: why || 'unread' }; }
+  const check = placeOf(route, snap.target);
+  const back = async (said) => { const ok = await enqueue(() => putBack(id)); lease.stop(); return ok ? { ok: false, why: said } : { ok: false, why: 'stuck', check }; };
+  // 9. the hold is still the owner's, and this device's choice, read now, still allows it; then the one call: no
+  // cache, no signal, waited for however long it takes
+  if (!current()) return back('changed');
+  if (!allows(localChoice())) return back('off');
+  const { input } = sendCall(route, { text: snap.text });
+  inFlight.add(id);
+  let res, err = null;
+  try { res = mcp.callTool(acct.server, acct.send, input); redraw(); res = await res; } catch (e) { err = e || {}; }
+  inFlight.delete(id);
+  if (err && NEVER_RAN.has(err.code)) { const r = await back('refused'); return r.why === 'refused' ? { ...r, cause: causeOf(err.code) } : r; }
+  const got = err || res?.isError ? null : sentOf(res, route);
+  if (!got) { lease.stop(); ended.set(id, { state: 'unsure' }); redraw(); console.warn('Today: a send did not say whether it went', err?.code); return { ok: false, why: 'unsure', check }; }
+  ended.set(id, { state: 'sent', url: got.url });
+  try { await writeAttempt(id, { state: 'sent', url: got.url, via, at: attempts.get(id)?.v?.at ?? Date.now(), went: Date.now() }); } catch { /* open there: never sent again, and this tab knows it went */ }
+  lease.stop(); redraw();
+  return { ok: true, url: got.url };
+}
+/** When a call begun from another page can no longer land: four minutes after it began (the attempt's time, else the
+ * draft's Used at, a whole minute as Notion keeps it, counted to its end). */
+const askFrom = (at, used) => Math.max(at?.at ?? 0, (Date.parse(iso(used) || '') || 0) + 60e3) + ASK_AFTER;
+// A send another page made is being saved by that page: only after this long is its record one Fetch could not save.
+const SAVING = 2 * 60e3;
+const askTimers = new Map(); // draft id → { at, timer }: the next moment its state changes by itself
+function redrawAt(id, at) {
+  const t = askTimers.get(id); if (t && t.at <= at) return;
+  clearTimeout(t?.timer);
+  askTimers.set(id, { at, timer: setTimeout(() => { askTimers.delete(id); redraw(); }, at - Date.now() + 1000) });
+}
+function sendState(item) {
+  const s = item?.start;
+  if (s?.kind !== 'message' || !s.sending) return null;
+  const id = pageId(s.prep), check = placeOf(s.route, s.url), end = ended.get(id), at = attemptOf(id);
+  if (inFlight.has(id)) return { state: 'going', url: null, check };
+  if (!end && at?.state === 'sent' && Date.now() < (at.went ?? 0) + SAVING) { redrawAt(id, at.went + SAVING); return { state: 'going', url: null, check }; }
+  if (end?.state === 'sent' || at?.state === 'sent') return { state: 'sent', url: end?.url ?? at?.url ?? null, check };
+  if (end) return { state: 'ask', url: null, check };
+  if (at === undefined) return { state: 'going', url: null, check };
+  const asks = askFrom(at, s.used);
+  if (Date.now() >= asks) return { state: 'ask', url: null, check };
+  redrawAt(id, asks);
+  return { state: 'going', url: null, check };
+}
+function answerSend(prep, answer) {
+  const id = pageId(prep);
+  if (!id || !['sent', 'not'].includes(answer)) return Promise.resolve({ ok: false, why: 'changed' });
+  // a page with no database of its own cannot tell whether a call is still waiting: it is answered where it was sent
+  if (!sendCol) return Promise.resolve({ ok: false, why: 'device' });
+  return enqueue(async () => {
+    // the lease first: a page whose call still waits renews it, and nothing is changed under that call
+    const lease = await takeLease(id);
+    if (!lease) return { ok: false, why: 'unread' };
+    if (lease.busy) return { ok: false, why: 'busy' };
+    try {
+      let r, at; try { r = await readRow(id); at = await readAttempt(id); } catch { return { ok: false, why: 'unread' }; }
+      if (!r || !/^sending$/i.test(r.State || '')) { learn('prepared', id, r); return { ok: false, why: 'changed' }; }
+      // asked only once the call can no longer land, and never of one known to have gone
+      if (inFlight.has(id) || at?.state === 'sent' || (!ended.has(id) && Date.now() < askFrom(at, r['date:Used at:start']))) return { ok: false, why: 'changed' };
+      if (answer === 'not') return (await putBack(id)) ? { ok: true } : { ok: false, why: 'stuck' };
+      try { await writeAttempt(id, { state: 'sent', url: null, via: at?.via ?? null, at: at?.at ?? Date.now(), went: Date.now(), answered: true }); } catch { return { ok: false, why: 'unread' }; }
+      ended.set(id, { state: 'sent', url: null });
+      return { ok: true };
+    } finally { lease.stop(); }
+  });
+}
 /* ---------- blocking time ---------- */
 // The declaration is authoritative. A named account still has to list the exact tool once.
 async function calendarListing(input = blockCall({ day: todayKey(), s: 600, e: 630 }, { title: 'Busy', timeZone: zoneOf() }).input, read = false) {
@@ -1280,7 +1864,7 @@ function samePlan(row, snap) {
 // A null tombstone also masks an entry from an older page's nested map.
 async function calendarValue(key, id, value) {
   if (!docRead || !doc) throw new Error('Private state unavailable');
-  await bounded(doc.update({ [key + '_' + id]: value }), LIMIT.write);
+  await putPrivate(() => ({ [key + '_' + id]: value }));
   if (value) (priv[key] ??= {})[id] = value; else if (priv[key]) delete priv[key][id];
 }
 const rememberBlock = (id, value) => calendarValue('calendarAttempts', id, value);
@@ -1339,7 +1923,8 @@ async function block(snap, current = () => true) {
       const key = 'calendarAttempts_' + id;
       const previous = Object.hasOwn(stored || {}, key) ? stored[key] : stored?.calendarAttempts?.[id];
       if (previous) { priv.calendarAttempts[id] = previous; return why('unsure'); }
-      await rememberBlock(id, { state: 'unsure', slot });
+      // not remembered, nothing is made: a block whose answer is lost must be found again
+      try { await rememberBlock(id, { state: 'unsure', slot }); } catch (e) { console.warn('Today: block not begun', e?.code || e); return why('read'); }
       if (!current() || start <= Date.now()) { await rememberBlock(id, null); return why('changed'); }
       let response;
       try { response = await bounded(mcp.callTool(account, call.tool, call.input), LIMIT.write); }
@@ -1594,16 +2179,19 @@ async function boot() {
   privateRead = loadPrivate(); // read beside Notion: the first read waits for it only before it shows anything
   mcp = await host.use('mcp');
   if (!mcp) { app.status({ kind: 'error', scene: 'door', title: 'Notion is not reachable from here', text: 'Open this page on claude.ai, signed in to your work account, with the Notion connector added.' }); return; }
+  // asked now, so an opened to-do does not wait for them and then move: whether its time can be blocked, and (with
+  // sending on) the choice and the accounts
+  calendarAccount(); privateRead.then(() => { if (sendCol && localChoice().mode !== 'off') sending(); });
   await read('open');
   // Back on the tab: read, unless a read landed in the last 20 seconds; then the read waits out the rest of them, so a
   // change made elsewhere in between still shows without waiting for the timer.
   document.addEventListener('visibilitychange', () => {
     clearTimeout(returnTimer);
-    if (document.hidden || !last) return;
+    if (document.hidden || !last || (readFailed && Date.now() < limited)) return;
     const wait = RETURN_COOLDOWN - (Date.now() - lastReadAt);
     if (wait <= 0) read('return'); else returnTimer = setTimeout(() => { if (!document.hidden && last) read('return'); }, wait);
   });
-  setInterval(() => { if (!document.hidden && last) read('timer'); }, EVERY);
+  setInterval(() => { if (!document.hidden && last && !(readFailed && Date.now() < limited)) read('timer'); }, EVERY);
 }
 
 return {
@@ -1635,6 +2223,7 @@ return {
   edit,
   draftable,
   deliver,
+  sending, setSending, audience, freezeSend, preflight, dispatch, sendState, answerSend,
   block, freezeBlock, retryLink, calendarAccount, rememberBlock,
   relistCalendar() { calendarServer = undefined; calendarAccount(); },
   refresh: () => read('refresh'),

@@ -42,7 +42,7 @@
 // an array), a checkbox as "__YES__" / "__NO__". Times are read in the reader's own time zone (the browser's).
 import { calendarLink } from './calendar.mjs';
 import { DAY_END, DAY_START, addDays, at, dIdx, dayLabel, hasTime, isWorkday, keyOf, longestFree, minOfDay, now, stamp, tm, todayKey, weekday, workdays } from '../days.mjs';
-import { ago, whereShort } from '../text.mjs';
+import { ago, settledOf, whereShort } from '../text.mjs';
 import { movedOf } from '../progress.mjs';
 import { routeOf } from './send.mjs';
 
@@ -77,8 +77,8 @@ export function queries(cfg, today) {
       where: `("Status" IS NULL OR "Status" NOT IN ('Done', 'Not mine') OR ${edge('Done at', '>=')} OR ("date:Done at:start" IS NULL AND ${edge('Last updated', '>=')}))`,
       test: (r) => !has(r.Status) || !['Done', 'Not mine'].includes(r.Status) || onEdge(r, 'Done at', '>=', back) || (!has(r['date:Done at:start']) && onEdge(r, 'Last updated', '>=', back)) },
     { key: 'prepared', ds: cfg.preparedDsId, params: [],
-      where: `"State" = 'Ready'`,
-      test: (r) => r.State === 'Ready' },
+      where: `"State" IN ('Ready', 'Sending')`, // Sending: the page has begun to send it (docs/adr/0020)
+      test: (r) => r.State === 'Ready' || r.State === 'Sending' },
     { key: 'sessions', ds: cfg.sessionsDsId, params: [...B],
       where: `("State" IS NULL OR "State" NOT IN ('Finished', 'Failed') OR ${edge('Updated at', '>=')})`,
       test: (r) => !has(r.State) || !['Finished', 'Failed'].includes(r.State) || onEdge(r, 'Updated at', '>=', back) },
@@ -97,12 +97,15 @@ export function queries(cfg, today) {
   ];
 }
 
+/** How many rows a page of a query could hold: each row's answer carries it, so a page that holds them all is known to
+ * be the last without asking for an empty one (Notion's hourly limit counts every call). */
+export const ROWS_LEFT = 'fetch_left';
 /** The tool input for one page of one query: the rows whose url sorts after `after` (the last url of the page before),
  * fifty at a time, in url order. Paging by key, not by count: a row that leaves the set between two pages (closed,
  * moved out of the window) shifts nothing, so no row that stays is skipped. ('' starts at the first row.) */
 export function inputOf(q, after = '') {
   const url = dsUrl(q.ds);
-  return { data: { mode: 'sql', data_source_urls: [url], query: `SELECT * FROM "${url}" WHERE (${q.where}) AND "url" > ? ORDER BY "url" LIMIT ${PAGE}`.replace(/\s+/g, ' ').trim(), params: [...q.params, after] } };
+  return { data: { mode: 'sql', data_source_urls: [url], query: `SELECT *, COUNT(*) OVER () AS "${ROWS_LEFT}" FROM "${url}" WHERE (${q.where}) AND "url" > ? ORDER BY "url" LIMIT ${PAGE}`.replace(/\s+/g, ' ').trim(), params: [...q.params, after] } };
 }
 
 /** One row of a data source, by its page id (32 hex characters, no dashes), wherever it stands: for reading back a
@@ -115,11 +118,47 @@ export const actionQuery = (ds, aid) => ({ key: 'action', ds, params: [aid], whe
  * Action ID, and the External key is the one the scheduled agent matches rows by. */
 export const keyQuery = (ds, key) => ({ key: 'external', ds, params: [key], where: '"External key" = ?', test: (r) => r['External key'] === key });
 
+/** The newest rows of Events, by when they were written: what the page asks instead of reading every list again. The
+ * automation writes one for each run and each change, and every copy of the page one for each change made there. */
+export const newsInput = (ds) => { const url = dsUrl(ds); return { data: { mode: 'sql', data_source_urls: [url], query: `SELECT "url", "createdTime" FROM "${url}" ORDER BY "createdTime" DESC LIMIT 20`, params: [] } }; };
+
+/* The same rows through a database's saved view, which Notion's hourly limit does not count (its own refusal says so):
+ * the view every database is made with, which holds every row. The rows come as SQL names them, the text in Notion's
+ * markdown, and the page keeps those a query's `test` keeps. */
+/** The address of a data source's database, as the hub page names it, or null. */
+export const databaseIn = (hub, ds) => [...String(hub || '').matchAll(/<database\b[^>]*>/g)].map(([tag]) => (tag.includes(`data-source-url="${dsUrl(ds)}"`) ? /\surl="([^"]+)"/.exec(tag)?.[1] : null)).find(Boolean) ?? null;
+/** The view of a database (as a fetch of it answers) that holds every row of `ds`: a table with no filter. Null: none. */
+export function viewIn(text, ds) {
+  for (const [, url, said] of String(text || '').matchAll(/<view url="(view:\/\/[0-9a-f-]+)">\s*(\{[\s\S]*?\})\s*<\/view>/g)) {
+    let v; try { v = JSON.parse(said); } catch { continue; }
+    if (v.type === 'table' && v.dataSourceUrl === dsUrl(ds) && !Object.keys(v).some((k) => /filter/i.test(k))) return url;
+  }
+  return null;
+}
+export const viewInput = (view, cursor) => ({ data: { mode: 'view', view_url: view, page_size: 100, ...(cursor ? { start_cursor: cursor } : {}) } });
+/** A view's row as SQL gives it: its text properties back from markdown, a link's address kept in Links and Related work. */
+export function fromView(row) {
+  const out = {};
+  for (const [k, v] of Object.entries(row)) {
+    const words = typeof v === 'string' && !/^(?:url$|date:)/.test(k) && !/^(?:https?:\/\/\S+|__(?:YES|NO)__)$/.test(v) && !listed(v);
+    out[k] = words ? textOf(v) ?? bareOf(v) : /^date:/.test(k) && typeof v === 'string' ? v.replace(/\.000Z$/, 'Z') : v;
+  }
+  return mendLinks(out, row);
+}
+/** Words that hold formatting, without it (SQL gives none): its tags or marks go, a link keeps its words; a character
+ * that is itself is escaped, and stays. */
+const bareOf = (v) => {
+  const own = [], kept = v.replace(/\\(.)/g, (_, c) => `\uE000${own.push(c) - 1}\uE001`);
+  const bare = kept.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/(\*\*|~~|`)(?=\S)([\s\S]*?\S)\1/g, '$2').replace(/(?<![\w*])\*(?=\S)([^*\n]*\S)\*(?![\w*])/g, '$1');
+  return bare.replace(/\uE000(\d+)\uE001/g, (_, i) => own[i]);
+};
+const listed = (v) => { if (!v.startsWith('[')) return false; try { return Array.isArray(JSON.parse(v)); } catch { return false; } };
+
 /** What Notion's SQL returns for one page of a query, from rows as its index holds them: the rows the query keeps,
  * after the url `after`, in url order (SQL compares text byte by byte), PAGE at most. For the stand-in for Notion. */
 export function answer(q, rows, after = '') {
   const keep = rows.filter(q.test).filter((r) => r.url > String(after ?? '')).sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0));
-  return { results: keep.slice(0, PAGE), has_more: keep.length > PAGE };
+  return { results: keep.slice(0, PAGE).map((r) => ({ ...r, [ROWS_LEFT]: keep.length })), has_more: keep.length > PAGE };
 }
 
 
@@ -217,14 +256,14 @@ function todoOf(r) {
     area: txt(r.Area), sticker: oneMark(txt(r['Area sticker'])), team: txt(r['Area team']), type: txt(r.Type), project: txt(r.Project), projectKind: txt(r['Project kind']), impact: impactOf(r.Impact), side: txt(r.Side), origin: txt(r.Origin), source: txt(r.Source),
     people: list(r.People), waitingOn: txt(r['Waiting on']), waitingSince: date(r, 'Waiting since'),
     snoozeUntil: date(r, 'Snooze until'), stateBefore: txt(r['State before snooze']), wake: txt(r['Wake reason']),
-    next: txt(r['Next step']), context: txt(r.Context), decided: semis(r.Decided), open: semis(r['Still open']), outcome: txt(r.Outcome),
+    next: txt(r['Next step']), context: txt(r.Context), ...settledOf(r.Decided, r['Still open']), outcome: txt(r.Outcome),
     links: lines(r.Links), related: lines(r['Related work']),
     partOf: list(r['Part of']).map(pageId), parts: list(r.Parts).map(pageId), follows: list(r.Follows).map(pageId), meeting: list(r.Meeting).map(pageId),
     locked: list(r['Person-locked fields']), reasons: txt(r['Field reasons']), created: date(r, 'Created at') || valid(r.createdTime), updated: date(r, 'Last updated'), doneAt: date(r, 'Done at'),
     came: valid(r.createdTime) || date(r, 'Created at'), // when the row was written: `Created at` is the source's time, which can be days before
   };
 }
-const preparedOf = (r) => ({ id: pageId(r.url), url: r.url, headline: txt(r.Headline), todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), text: r.Text == null ? '' : String(r.Text), to: txt(r.To), where: txt(r.Where), target: https(r['Target URL']), sendTo: txt(r['Send to']), state: txt(r.State), made: date(r, 'Made at'), expires: date(r, 'Expires at') });
+const preparedOf = (r) => ({ id: pageId(r.url), url: r.url, headline: txt(r.Headline), todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), text: r.Text == null ? '' : String(r.Text), to: txt(r.To), where: txt(r.Where), target: https(r['Target URL']), sendTo: txt(r['Send to']), state: txt(r.State), made: date(r, 'Made at'), expires: date(r, 'Expires at'), used: date(r, 'Used at') });
 const sessionOf = (r) => ({ id: pageId(r.url), url: r.url, label: txt(r.Label) || 'Agent session', todo: list(r['To-do']).map(pageId)[0] || null, tool: txt(r.Tool), link: https(r.Link), state: txt(r.State), by: txt(r['Started by']), updated: date(r, 'Updated at'), result: txt(r.Result) });
 const eventOf = (r) => ({ id: pageId(r.url), what: txt(r.What) || '', todo: list(r['To-do']).map(pageId)[0] || null, kind: txt(r.Kind), who: txt(r.Who), where: txt(r.Where), tool: txt(r.Tool), url: referenceUrl(r['userDefined:URL'] ?? r.URL), when: date(r, 'When'), wrote: valid(r.createdTime) || date(r, 'When') });
 const meetingOf = (r) => ({ id: pageId(r.url), eventId: txt(r['Event ID']), title: txt(r.Title) || 'Busy', focus: /^focus$/i.test(txt(r.Kind) || ''), start: date(r, 'Start'), end: date(r, 'End'), allDay: yes(r['All day']), rsvp: txt(r.RSVP), attendees: list(r.Attendees), organizer: txt(r.Organizer), recurring: yes(r.Recurring), prep: txt(r.Prep), link: https(r['Meeting URL']), notes: referenceUrl(r['Notes URL']) });
@@ -278,12 +317,13 @@ export function lostLink(row) {
   return lines(row.Links).some(missing) || lines(row['Related work']).some(line => line.includes('|') && missing(line));
 }
 /** A URL property or link column can already contain the complete mention. Only unwrap a link
- * that fills the value. Never turn a URL mentioned in prose or in a link label into a destination. */
+ * that fills the value: <mention-page url="…">, or <mention url="…">, the form first seen on 17 December 2026.
+ * Never turn a URL mentioned in prose or in a link label into a destination. */
 function referenceUrl(value) {
   const text = String(value ?? '').trim();
-  const match = /^<mention-page\b[^>]*?\surl="(https:\/\/[^"\s]+)"[^>]*(?:\/>|>[^<]*<\/mention-page>)$/i.exec(text)
-    || /^\[[^\]]*\]\((https:\/\/[^)\s]+)\)$/i.exec(text);
-  if (match) return match[1].replace(/\\(.)/g, '$1').replace(/&amp;/g, '&');
+  const match = /^<(mention(?:-(?:page|database|data-source))?)\s(?:[^>]*?\s)?url="(?<url>https:\/\/[^"\s]+)"[^>]*(?:\/>|>[^<]*<\/\1>)$/i.exec(text)
+    || /^\[[^\]]*\]\((?<url>https:\/\/[^)\s]+)\)$/i.exec(text);
+  if (match) return match.groups.url.replace(/\\(.)/g, '$1').replace(/&amp;/g, '&');
   return /[\s<>]/.test(text) ? null : https(text);
 }
 /** A line of Notion's markdown as plain words: tags and a link's target gone, escapes undone. */
@@ -326,7 +366,9 @@ function startOf(t, { msg, sheet }, who) {
     const to = who(msg.to) || msg.to || 'them', where = msg.where || (email ? 'email' : 'Slack');
     // where it goes (send.mjs): a route the page can save a draft by, or show; a refused one leaves it Copy only
     const { route = null } = routeOf(msg.sendTo, msg.kind, msg.target);
-    return { kind: 'message', word, label: `${nudge ? 'Nudge' : email ? 'Email' : 'Reply'} to ${to} in ${where}`, text: msg.text, act: `Copy ${word}`, then: 'Mark sent', where, to, nudge, url: msg.target, prep: msg.id, route };
+    // `sending`: the page has begun to send it (its row is Sending since `used`), and may not know whether it went
+    const sending = /^sending$/i.test(msg.state || '');
+    return { kind: 'message', word, label: `${nudge ? 'Nudge' : email ? 'Email' : 'Reply'} to ${to} in ${where}`, text: msg.text, act: `Copy ${word}`, then: 'Mark sent', where, to, nudge, url: msg.target, prep: msg.id, route, sending, ...(sending ? { used: msg.used } : {}) };
   }
   const k = sheet ? String(sheet.kind).toLowerCase() : null;
   const s = sheet ? { copy: sheet.text, sheet: k, prep: sheet.id, to: k === 'brief' ? sheet.to || null : who(sheet.to) || sheet.to || null, where: sheet.where || null, url: sheet.target } : {};
@@ -370,8 +412,11 @@ export function toPage(raw, opts = {}) {
     return isFull(n) && !shared(n) && /^\p{Lu}/u.test(f) ? f : n;
   };
 
-  const prepared = (raw.prepared || []).map(preparedOf).filter((p) => p.todo && /^ready$/i.test(p.state || '') && !(p.expires && new Date(p.expires) < nowAt))
-    .sort((a, b) => String(b.made || '').localeCompare(String(a.made || '')));
+  // a message being sent is the to-do's message whatever else is ready, and the clock never expires it: whether it went
+  // is still to be told
+  const sendingOf = (p) => /^sending$/i.test(p.state || '') && /^(reply|nudge|email)$/i.test(p.kind || '');
+  const prepared = (raw.prepared || []).map(preparedOf).filter((p) => p.todo && (sendingOf(p) || (/^ready$/i.test(p.state || '') && !(p.expires && new Date(p.expires) < nowAt))))
+    .sort((a, b) => sendingOf(b) - sendingOf(a) || String(b.made || '').localeCompare(String(a.made || '')));
   const sessions = (raw.sessions || []).map(sessionOf).filter((s) => s.todo).sort((a, b) => String(a.updated || '').localeCompare(String(b.updated || '')));
   const calendar = (raw.meetings || []).map(meetingOf).filter((m) => m.start);
   const meetingsById = new Map(calendar.filter((m) => m.id).map((m) => [m.id, m]));
@@ -471,10 +516,10 @@ export function toPage(raw, opts = {}) {
       id: t.id, title: t.title, area: t.area, type: t.type, project: t.project, projectKind: t.projectKind, impact: t.impact, emoji: '',
       state: t.state, pri: t.priority ? t.priority.toLowerCase() : null, est: t.estimate,
       waitingOn: t.state === 'waiting' ? t.waitingOn : null, waitingSince: t.state === 'waiting' ? t.waitingSince : null, due, dueOn: t.due, urgent: t.urgent || !!due?.late, day: t.doOn, people,
-      ready: t.doOn === t0 || !!msg, unread: !!last && (!lastSeen || String(last.at) > String(lastSeen)),
+      ready: t.doOn === t0 || !!msg, unread: !!last && (!lastSeen || Date.parse(last.at) > Date.parse(lastSeen)),
       act: last ? { where: last.where, text: last.text, ago: ago(last.at), logo: last.logo, who: last.who, key: last.key, ...(last.bot ? { bot: true } : {}) } : null,
       start: startOf(t, { msg, sheet }, who),
-      ctx: t.context, decided: t.decided.length ? t.decided.join('; ') : null, openQ: t.open.length ? t.open.join('; ') : null,
+      ctx: t.context, decided: t.decided.length ? t.decided : null, openQ: t.open.length ? t.open : null,
       seen: t.created ? keyOf(t.created) : null, origin: t.origin ? t.origin.toLowerCase() : null, source: t.source ? t.source.split(/[ :(]/)[0].toLowerCase() : null,
       notion: https(t.url), kids: kidsOf(t), trail: trail.map(({ at: _, ...x }) => x),
       // every session in the order it was last updated, as the record holds it: the detail shows the newest as it stands
@@ -685,8 +730,11 @@ export function toWrites(before, after, ctx) {
     // 3. a message marked sent, or a draft dismissed: the Prepared row says so
     const prepB = b.start?.prep, prepA = a.start?.prep;
     const P = ctx.ds?.prepared, S = ctx.ds?.sessions;
+    // sent from the page (`sentHere`): its draft goes from Sending to Used, whatever its words now
+    const here = sent && !!a.sentHere && !b.sentHere;
+    if (here && prepB) own.push(when(update(prepB, { State: 'Used', ...dates({ 'Used at': nowIso }) }, a.id, [], P), { State: 'Sending' }));
     // a draft is marked used only while it still holds the words the person copied (`copied`: the source compares them)
-    if (sent && prepB) { own.push({ ...when(update(prepB, { State: 'Used', ...dates({ 'Used at': nowIso }) }, a.id, [], P), { State: 'Ready' }), copied: b.start.text ?? '', copyOf: 'draft' }); what.push(`Marked sent to ${b.start.to}`); }
+    else if (sent && prepB) { own.push({ ...when(update(prepB, { State: 'Used', ...dates({ 'Used at': nowIso }) }, a.id, [], P), { State: 'Ready' }), copied: b.start.text ?? '', copyOf: 'draft' }); what.push(`Marked sent to ${b.start.to}`); }
     else if (unsent && prepA) { own.push(when(update(prepA, { State: 'Ready', ...dates({ 'Used at': null }) }, a.id, [], P), { State: 'Used' })); what.push('Marked not sent'); }
     if (a.start?.dismissed && !b.start?.dismissed && prepA) { own.push(when(update(prepA, { State: 'Dismissed' }, a.id, [], P), { State: 'Ready' })); what.push('Dismissed a draft'); }
     else if (b.start?.dismissed && !a.start?.dismissed && prepA) { own.push(when(update(prepA, { State: 'Ready' }, a.id, [], P), { State: 'Dismissed' })); what.push('Brought a draft back'); }
@@ -734,6 +782,8 @@ export function toWrites(before, after, ctx) {
       ops.push({ ...update(page, props, a.id, locks, ctx.ds?.todos), main: true, ...('Wake reason' in props ? { wake: b.n.wake } : {}), ...('Title' in props ? { titled: ctx.titled?.[a.id] ?? b.title } : {}) });
     }
     ops.push(...own);
+    // a message sent from the page is activity on the to-do, not an edit: one line that links the message
+    if (here) { const h = a.sentHere, tool = h.via === 'gmail' ? 'Gmail' : 'Slack'; ops.push({ tool: 'notion-create-pages', todo: a.id, event: true, input: { parent: { data_source_id: ctx.ds.events }, pages: [{ properties: { What: `Sent your ${h.word || 'message'} to ${h.to || 'them'}`, 'Action ID': `page-${ctx.uid()}`, 'To-do': [page], Kind: 'Status change', Who: ctx.person || 'Person', Where: tool, Tool: tool, ...(h.url ? { 'userDefined:URL': h.url } : {}), ...dates({ When: nowIso }) } }], allow_async: false } }); continue; }
     ops.push({ tool: 'notion-create-pages', todo: a.id, event: true, input: { parent: { data_source_id: ctx.ds.events }, pages: [{ properties: { What: what.join('; ') || 'Edited on the page', 'Action ID': `page-${ctx.uid()}`, 'To-do': [page], Kind: 'Person edit', Who: ctx.person || 'Person', Where: 'Page', Tool: 'Page', ...dates({ When: nowIso }) } }], allow_async: false } });
   }
   return ops;
@@ -767,9 +817,12 @@ const ESCAPED = /[!-/:-@[-`{-~]/; // ASCII punctuation: what a backslash in Noti
 // and, when two or more stand unescaped, strikethrough (~) and an equation ($). A fetch escapes each that is a
 // character, so one left bare says the words carry rich text, whose plain words the markdown does not give for sure.
 const FORMAT = /[*_`[\]]/, PAIRED = /[~$]/;
+// An address or a URL typed in a text property comes back as a link to itself ([a@example.com](mailto:a@example.com)): its label is
+// the plain words. Any other link is rich text.
+const SELF = /^\[((?:\\[!-/:-@[-`{-~]|[^\\[\]<>*`])+)\]\(([^()\s<>]+)\)/, unescaped = (x) => x.replace(/\\([!-/:-@[-`{-~])/g, '$1');
 /** A text property as a fetch gives it (Notion's markdown: special characters escaped, a new line as <br />) back to
  * the words; null when it holds markdown this page cannot read back for sure: a backslash before anything else, a tag
- * other than <br />, or formatting (FORMAT, PAIRED). Never a guess at what rich text says. */
+ * other than <br />, or formatting (FORMAT, PAIRED) but for a link to its own label (SELF). Never a guess at what rich text says. */
 export function textOf(v) {
   const s = String(v ?? '');
   let out = '';
@@ -778,6 +831,7 @@ export function textOf(v) {
     const c = s[i];
     if (c === '\\') { const n = s[i + 1]; if (n == null || !ESCAPED.test(n)) return null; out += n; i += 2; continue; }
     if (c === '<') { const m = /^<br\s*\/?>/.exec(s.slice(i)); if (!m) return null; out += '\n'; i += m[0].length; continue; }
+    if (c === '[') { const m = SELF.exec(s.slice(i)), words = m && unescaped(m[1]), to = m && unescaped(m[2]); if (!m || (to !== words && to !== `mailto:${words}`)) return null; out += words; i += m[0].length; continue; }
     if (FORMAT.test(c)) return null;
     if (PAIRED.test(c) && (bare[c] = (bare[c] || 0) + 1) > 1) return null;
     out += c; i++;

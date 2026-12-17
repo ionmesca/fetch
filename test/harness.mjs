@@ -33,6 +33,7 @@ export const dsOf = (key) => `collection://00000000-0000-4000-8000-00000000000${
  *   some accounts' Notion connector does, and lists them with listTools; `named` holds each name the page called
  *   unlisted: listTools gives Notion no tools (a connector not chosen yet, or a declaration spelt the other way), so
  *   the page learns the spelling from a refused call
+ *   db: { fresh, blank }  a new copy with nothing stored; the first `blank` reads of the notes find nothing, unconfirmed
  *   db: { seed, delay } the page preferences stored for the owner before the page opens, and how long (ms) the
  *   artifact's database takes to give them; `docs` holds what it stores (by path)
  *   storage: a Map that stands in for this device's localStorage (none: the device keeps nothing)
@@ -44,9 +45,14 @@ export const dsOf = (key) => `collection://00000000-0000-4000-8000-00000000000${
  *   Settings sits elsewhere, fixtures.mjs, hubPages); `settingsCalls` counts the page's settings hook
  *   listing(server, all): listTools in place of the default (`all()` gives the default's answer); it may throw, as a
  *   listing that does not answer does, or answer differently from one call to the next
+ * `another()` opens a second tab of the page over the same stand-in, database and device storage, and resolves to its
+ * source and what it was told ({ src, statuses, close }), once it has read. close(): the tab is gone (every call it
+ * makes from then on, a lease's renewal too, never answers).
+ *   noDb: the page has no database of its own (the runtime gives none)
+ *   timers: the page's own reads every five minutes happen too (left out: only what a check asks for)
  */
 const APPS = { Slack: ['slack_send_message_draft'], Gmail: ['create_draft'] };
-export async function harness({ intercept, prefixed = false, unlisted = false, db = null, storage = null, early = null, apps = APPS, noList = false, send = null, listing = null, settings = 'hub' } = {}) {
+export async function harness({ intercept, prefixed = false, unlisted = false, db = null, noDb = false, storage = null, early = null, apps = APPS, noList = false, send = null, listing = null, settings = 'hub', timers = false } = {}) {
   let time = Date.parse('2026-12-04T08:40:00Z'), serial = 0;
   const tasks = new Map(), logs = [], adopts = [], statuses = [];
   const later = (fn, ms = 0, ...args) => { const id = ++serial; tasks.set(id, { fn: () => fn(...args), at: time + (Number(ms) || 0) }); return id; };
@@ -57,6 +63,8 @@ export async function harness({ intercept, prefixed = false, unlisted = false, d
   const doc = Object.assign(new EventTarget(), { getElementById: (id) => elements[id], createElement: () => ({}), body: { append(el) { elements[el.id] = el; } }, hidden: false });
   const win = new EventTarget();
   if (db?.seed) win.__dbSeed = { 'data/users/u-stand-in/today': db.seed };
+  if (db?.fresh) win.__dbSeed = {}; // a new copy: nothing stored yet
+  if (db?.blank) win.__dbBlank = db.blank;
   if (db?.delay) win.__dbGetDelay = db.delay;
   let plan = null, writes = 0;
   const route = (real, tool, input, opts) => {
@@ -72,7 +80,7 @@ export async function harness({ intercept, prefixed = false, unlisted = false, d
     }
     return intercept ? intercept((t, i) => real.callTool('Notion', t, i, opts), tool, input, win) : real.callTool('Notion', tool, input, opts);
   };
-  const ctx = vm.createContext({ window: win, document: doc, console: { info: (...a) => logs.push(a), warn: (...a) => logs.push(a), error: (...a) => logs.push(['ERROR', ...a]) }, Date: ClockDate, Event, CustomEvent: CE, structuredClone, crypto: webcrypto, localStorage: { getItem: (k) => storage?.get(k) ?? null, setItem(k, v) { storage?.set(k, String(v)); } }, setTimeout: later, clearTimeout: (id) => tasks.delete(id), setInterval: () => 0 });
+  const ctx = vm.createContext({ window: win, document: doc, console: { info: (...a) => logs.push(a), warn: (...a) => logs.push(a), error: (...a) => logs.push(['ERROR', ...a]) }, Date: ClockDate, Event, CustomEvent: CE, structuredClone, crypto: webcrypto, localStorage: { getItem: (k) => storage?.get(k) ?? null, setItem(k, v) { storage?.set(k, String(v)); } }, setTimeout: later, clearTimeout: (id) => tasks.delete(id), setInterval: (fn, ms) => { if (!timers) return 0; const go = () => { later(go, ms); fn(); }; return later(go, ms); } });
   const modules = new Map();
   async function load(p) {
     if (modules.has(p)) return modules.get(p);
@@ -91,7 +99,7 @@ export async function harness({ intercept, prefixed = false, unlisted = false, d
   const others = Object.entries(apps).map(([server, tools]) => ({ server, authStatus: 'unknown', tools: tools.map(standIn.namespace.declaredTool || (name => ({name}))) }));
   const all = async () => ({ servers: [{ server: 'Notion', authStatus: 'unknown', tools: unlisted ? [] : listed.map((n) => ({ name: n, description: '' })) }, ...others] });
   const listTools = async (server) => (listing ? listing(server, all) : all());
-  const host = { use: async (name) => { const a = await real.use(name); return name === 'mcp' ? { callTool: (s, t, i, o) => (s === 'Notion' ? call(a, s, t, i, o) : a.callTool(s, t, i, o)), ...(noList ? {} : { listTools }) } : a; } };
+  const host = { use: async (name) => { const a = await real.use(name); if (noDb && name === 'db') return null; return name === 'mcp' ? { callTool: (s, t, i, o) => (s === 'Notion' ? call(a, s, t, i, o) : a.callTool(s, t, i, o)), ...(noList ? {} : { listTools }) } : a; } };
   const src = record.namespace.openRecord(host, cfg);
   // `current` is the page's data as last read, with the to-dos the page holds after its merge: `items` the open ones
   // and those closed in this sitting, `ended` those the record closed
@@ -125,8 +133,23 @@ export async function harness({ intercept, prefixed = false, unlisted = false, d
   /** A to-do typed in Quick action, as main.js adds it: shown at once, saved behind. */
   const add = (words) => { const t = src.add(words); current = hold(current, [...held(), t]); return t; };
   const undo = (c) => { current = hold(current, structuredClone(c.before.items)); src.save(structuredClone(c.after), structuredClone(c.before)); };
+  /** A second tab: its own page over the same host, read once. */
+  const another = async () => {
+    let closed = false; const never = () => new Promise(() => {});
+    const gone = (f) => (...a) => (closed ? never() : f(...a));
+    const db = (d) => ({ collection: (p) => { const c = d.collection(p); return { ...c, doc: (k) => Object.fromEntries(Object.entries(c.doc(k)).map(([m, f]) => [m, typeof f === 'function' ? gone(f) : f])) }; } });
+    const tab = { use: async (name) => { const a = await host.use(name); return name === 'db' && a ? db(a) : name === 'mcp' && a ? { ...a, callTool: gone(a.callTool) } : a; } };
+    const said = [], other = record.namespace.openRecord(tab, cfg);
+    other.start({ settings() {}, adopt() {}, status(s) { said.push(s); }, prefs() {}, added() {}, redraw() {} });
+    await tick(2000);
+    return { src: other, statuses: said, close() { closed = true; } };
+  };
   return {
-    win, src, app, logs, adopts, statuses, tick, tables, change, changeAll, undo, add, named,
+    /** The device slept: its clock moved on, and nothing ran. */
+    sleep(ms) { time += ms; },
+    /** The stand-in's database itself, to check it against what the real store does. */
+    db: () => real.use('db'),
+    win, src, app, logs, adopts, statuses, tick, tables, change, changeAll, undo, add, named, another, storage,
     get docs() { return win.__dbDocs; },
     returnToTab: async () => { doc.dispatchEvent(new Event('visibilitychange')); await tick(30000); },
     refresh: async (ms = 15000) => { src.refresh(); await tick(ms); },

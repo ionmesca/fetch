@@ -1,6 +1,6 @@
 // FETCH CHECK RUNNER. One entry point for both the fast agent loop (`pnpm check:quick`) and the full pre-merge gate
 // (`pnpm check`), with concise output on pass and actionable failure lines + rerun commands on fail.
-//   node scripts/check.mjs           full gate: check:open, build, test, build:stand-in, check:browser (8 runs), validate
+//   node scripts/check.mjs           full gate: check:open, build, test, build:stand-in, check:browser (9 runs), validate
 //   node scripts/check.mjs --quick   fast loop: check:open + unit tests (~4 s), plus targeted browser smoke
 //                                    (desktop Work list/rail/split, calendar panel keyboard, dark Teams cut,
 //                                    320 px impact help + Work/snooze/search, and split build) when any file under
@@ -147,6 +147,10 @@ async function runQuickBrowser(files) {
     const ws = Math.min(budget, 4);
     runs.push({ label: 'quick writes', slots: ws, args: ['checks/writes.mjs', '--quiet', `--jobs=${ws}`] });
   }
+  if (files.some((f) => f === 'checks/send.mjs')) {
+    const ss = Math.min(budget, 4);
+    runs.push({ label: 'quick send', slots: ss, args: ['checks/send.mjs', '--quiet', `--jobs=${ss}`] });
+  }
   const filtered = only ? runs.filter((r) => `${r.label} ${r.args.join(' ')}`.toLowerCase().includes(only.toLowerCase())) : runs;
   if (only && !filtered.length) {
     console.error(`FAIL --only=${only}: no quick browser run matches (available: ${runs.map((r) => r.label).join(', ')})`);
@@ -193,7 +197,8 @@ if (quick) {
   if (forceUi || uiChanged.length > 0 || only) {
     if (!await runQuickBrowser(files)) process.exit(1);
     const ranWrites = files.includes('checks/writes.mjs') && (!only || 'quick writes'.includes(only.toLowerCase()));
-    const skipped = ['390', 'dark phone', 'full desktop/dark/320 walks', ...(ranWrites ? [] : ['writes'])].join(', ');
+    const ranSend = files.includes('checks/send.mjs') && (!only || 'quick send'.includes(only.toLowerCase()));
+    const skipped = ['390', 'dark phone', 'full desktop/dark/320 walks', ...(ranWrites ? [] : ['writes']), ...(ranSend ? [] : ['send'])].join(', ');
     console.log(`done check:quick in ${fmt(Date.now() - tAll)} (not run: ${skipped}; run pnpm check before committing)`);
   } else {
     console.log(`skip ${'quick browser'.padEnd(18)}         no app/build/check files changed (pass -- --ui or run pnpm check)`);

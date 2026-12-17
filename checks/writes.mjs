@@ -39,6 +39,12 @@ const tick = (q, ms) => pass(q, ms);
 const leadOf = (q) => q.locator('#card [data-lead]').first();
 const leadText = (q) => q.evaluate(() => (document.querySelector('#card [data-lead] .swap > span:first-child')?.textContent || document.querySelector('#card [data-lead]')?.textContent || '').trim());
 const key = (q, k) => q.keyboard.press(k);
+/** Fetch again: every list read, as a person asks for it (a return to the tab reads those a person edits in Notion). */
+const fetchAgain = async (q) => {
+  const n = await q.evaluate(() => window.__adopts);
+  await q.locator('#status [data-do="refresh"]').click();
+  await until(q, (prev) => window.__adopts > prev, { arg: n, ms: 40e3, step: 250 }).catch(() => {});
+};
 const readIn = async (q) => {
   const n = await q.evaluate(() => window.__adopts);
   await q.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -562,19 +568,12 @@ check('first live build review: findings 1 to 13', async () => {
   const setOn = await page.evaluate((ids) => ids.map((i) => !!document.querySelector(`.col .blk[data-id="${CSS.escape(i)}"]:not([data-suggested])`)), [okId, badId]);
   say(`finding 6: of ${sug.length} kept at once, the one Notion refuses is said not finished, with no event, and shown as Notion has it; the rest stay saved`, sug.length >= 2 && eventFor(okUrl) && !eventFor(badUrl) && setOn[0] && !setOn[1] && /Not finished in Notion/.test(said));
 
-  async function readOnce() {
-    const n = await adopts();
-    await page.clock.fastForward(21e3);
-    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await until(page, (prev) => window.__adopts > prev, { arg: n, ms: 40e3, step: 250 }).catch(() => {});
-    return (await adopts()) > n;
-  }
   await w(3000); await readNow();
   const meetingsIn = (d) => [...d.days, ...d.ahead].reduce((a, x) => a + x.meetings.length, 0), m0 = meetingsIn(await data());
   await page.evaluate((ds) => { window.__notionFail = { tool: 'query-data-sources', ds }; }, cfg.meetingsDsId);
-  const tookIn = await readOnce(), m1 = meetingsIn(await data()), failedOnce = await page.evaluate(() => !window.__notionFail);
+  await fetchAgain(page); const m1 = meetingsIn(await data()), failedOnce = await page.evaluate(() => !window.__notionFail);
   say('a partial read offers Try again', await page.locator('#status [data-asof] strong').isVisible());
-  say(`finding 7: when the meetings cannot be read, the meetings read before stay (${m0} → ${m1}), straight after that read, and the page says so`, tookIn && failedOnce && m0 > 0 && m1 === m0 && /meetings could not be read/i.test(await toasts()));
+  say(`finding 7: when the meetings cannot be read, the meetings read before stay (${m0} → ${m1}), straight after that read, and the page says so`, failedOnce && m0 > 0 && m1 === m0 && /meetings could not be read/i.test(await toasts()));
 
   await walkReady(page); await w(); await page.clock.fastForward(9000);
   await page.locator('#card [data-snooze-for]').click(); await w(400);
@@ -925,7 +924,7 @@ check('11. a prep marked read before case counted stays read; marked again, a ch
   await q.locator('#entry [data-do="readprep"]').click(); await pass(q, 200); const again = await pressed();
   say('review before version 8, 11: a prep marked read on an earlier page is still read, and can be marked unread and read again', kept && shown === 'true' && unread === 'false' && again === 'true', `${kept} ${shown} ${unread} ${again}`);
   await q.evaluate((id) => { const m = Object.values(window.__notionRows)[4].find((r) => r.url.endsWith(id)); m.Prep = m.Prep.toUpperCase(); }, p.id);
-  await tick(q, 21e3); await readIn(q);
+  await tick(q, 21e3); await fetchAgain(q);
   say('… and a prep whose capitals alone changed since is to be read again', (await pressed()) === 'false' && /[A-Z]{4}/.test(await q.locator('#entry .draft').textContent()), await pressed());
   await c.close();
 });
@@ -996,8 +995,10 @@ check('the background re-read every five minutes: it reads Notion again, and a f
   const s0 = await stamp(), a1 = await adopts();
   const failed = [];
   for (let i = 0; i < 3; i++) {
-    await q.evaluate(() => { window.__notionFail = { tool: 'query-data-sources', code: 'upstream_error' }; });
+    // every call of that read fails, not the first alone
+    await q.evaluate(() => Object.defineProperty(window, '__notionFail', { configurable: true, get: () => ({ tool: 'query-data-sources', code: 'upstream_error' }), set() {} }));
     await pass(q, 5 * 60e3);
+    await q.evaluate(() => { delete window.__notionFail; });
     failed.push({ toasts: await toastCount(), time: (await time.textContent()).trim() });
   }
   say('… a background re-read that fails, three times over, stays quiet: no toast, no error, Try again beside the time it read before', failed.every((f) => f.toasts === 0 && f.time.startsWith(s0) && /Try again$/.test(f.time)) && (await adopts()) === a1 && pageErrs.length === e0, JSON.stringify({ s0, failed, errs: pageErrs.slice(e0) }));

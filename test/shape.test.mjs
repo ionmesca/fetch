@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { now, setNow } from '../app/days.mjs';
 import { fixtures } from '../host/fixtures.mjs';
 import * as edit from '../app/changes.mjs';
-import { STATUS, actionQuery, addTodo, clearWake, keyQuery, forTests, inputOf, iso, list, lostLink, mendLinks, pageId, queries, rowQuery, textOf, toPage, toWrites } from '../app/record/shape.mjs';
+import { STATUS, actionQuery, addTodo, clearWake, databaseIn, forTests, fromView, inputOf, iso, keyQuery, list, lostLink, mendLinks, pageId, queries, rowQuery, textOf, toPage, toWrites, viewIn } from '../app/record/shape.mjs';
 
 const { linksOf, midnight, oneMark, relatedOf, runOf, shippedOf, todoOf } = forTests;
 
@@ -130,7 +130,7 @@ test('text fields that hold lists: Links, Related work, Decided, Still open', ()
   assert.deepEqual(t.links, [{ label: 'Spec', url: 'https://www.notion.so/example/spec', logo: 'notion' }, { label: 'Design', url: 'https://www.figma.com/design/example', logo: 'figma' }]);
   assert.deepEqual(t.kids.filter((k) => k.kind !== 'part').map((k) => [k.kind, k.label, k.state]), [['ticket', 'PUP-388', 'flight'], ['pr', 'Table density', 'waiting']]);
   const d = byTitle('Decide the empty state wording');
-  assert.equal(d.decided, 'Keep it short; No illustrations'); assert.equal(d.openQ, 'Who signs off?');
+  assert.deepEqual(d.decided, ['Keep it short', 'No illustrations']); assert.deepEqual(d.openQ, ['Who signs off?']);
   assert.deepEqual(linksOf(['https://example.com/a', 'Bad | javascript:alert(1)', 'Plain words']), [{ label: 'Link', url: 'https://example.com/a', logo: null }]);
   assert.deepEqual(relatedOf(['pr | A | merged | https://x.example', '| | |']), [{ kind: 'pr', label: 'A', state: 'todo', url: 'https://x.example' }]);
 });
@@ -220,7 +220,7 @@ test('the queries: one page of SQL each, bound values, the window by the day', (
   assert.deepEqual(qs.map((q) => q.key), ['todos', 'prepared', 'sessions', 'events', 'runs', 'meetings', 'past']);
   const input = inputOf(qs[0], 'https://www.notion.so/abc');
   assert.deepEqual(input.data.data_source_urls, ['collection://t']);
-  assert.match(input.data.query, /^SELECT \* FROM "collection:\/\/t" WHERE \(.*\) AND "url" > \? ORDER BY "url" LIMIT 50$/);
+  assert.match(input.data.query, /^SELECT \*, COUNT\(\*\) OVER \(\) AS "fetch_left" FROM "collection:\/\/t" WHERE \(.*\) AND "url" > \? ORDER BY "url" LIMIT 50$/);
   assert.deepEqual(input.data.params, ['2026-11-19 23:00:00', '2026-11-20', '2026-11-19 23:00:00', '2026-11-20', 'https://www.notion.so/abc']); // closed to-dos: 14 days back
   assert.deepEqual(inputOf(qs[6]).data.params, ['2026-10-29 23:00:00', '2026-10-30', '2026-11-19 23:00:00', '2026-11-20', '']); // done before that: from 35 days back
   assert.deepEqual(inputOf(qs[1]).data.params, [''], 'the first page starts before every url');
@@ -682,6 +682,13 @@ test('a link Notion turned into a mention: the line SQL gives without its URL is
   assert.deepEqual(linksOf(m.Links.split('\n')).map((l) => l.url), ['https://www.notion.so/example/release_notes', 'https://www.figma.com/design/x']);
   assert.equal(mendLinks(sql, {}).Links, sql.Links, 'a property the fetch does not hold stays as SQL gave it');
   assert.equal(mendLinks({ Links: 'A | ' }, { Links: '<mention-page url="https://www.notion.so/p">Page</mention-page>' }).Links, 'Page | https://www.notion.so/p', 'a bare mention keeps its words as the label');
+  // the form first seen on a real record on 17 Dec 2026: a shorter tag, and the bar escaped
+  const now = mendLinks({ Links: 'Meeting note | Weekly' }, { Links: 'Meeting note \\| <mention url="https://app.notion.com/p/0123">Weekly</mention>' });
+  assert.equal(now.Links, 'Meeting note | https://app.notion.com/p/0123');
+  assert.equal(lostLink(now), false);
+  assert.equal(mendLinks({ Links: 'List | ' }, { Links: 'List | <mention-database url="https://app.notion.com/p/0123">Notes</mention-database>' }).Links, 'List | https://app.notion.com/p/0123');
+  for (const other of ['<mention url="user://1">Juno</mention>', '<mention url="https://www.notion.so/p">Page</mention-page>', '<mention-user url="https://www.notion.so/p">Juno</mention-user>'])
+    assert.deepEqual(linksOf([mendLinks({ Links: 'A | ' }, { Links: `A | ${other}` }).Links]), [], other);
 });
 
 test('started in an agent from the foot of a to-do with a prep sheet: a session is made, and the prep stays ready to read', () => {
@@ -722,6 +729,12 @@ test('a text property as a fetch gives it (Notion\'s markdown) back to the words
   assert.equal(textOf('a tag that is not a line break <b>'), null);
 });
 
+test('an address or a link whose label is the address itself is its plain words, as Notion writes every one typed (seen on a real record, 16 Dec)', () => {
+  assert.equal(textOf('\\{"to":\\["[a.b+c@example.com](mailto:a.b+c@example.com)"\\]\\}'), '{"to":["a.b+c@example.com"]}');
+  assert.equal(textOf('See [https://example.com/q4\\_plan](https://example.com/q4_plan), thanks'), 'See https://example.com/q4_plan, thanks');
+  for (const md of ['[a@example.com](mailto:b@example.com)', '[https://example.com](https://evil.example)', '[example.com](https://example.com)', '[a@example.com](mailto:a@example.com', '[](https://example.com)', '[**a**](**a**)']) assert.equal(textOf(md), null, md);
+});
+
 test('markdown that may be rich text is not read as words: a link, bold, italics, code, strikethrough, an equation', () => {
   assert.equal(textOf('\\[review\\](https://example.com)'), '[review](https://example.com)', 'the literal characters, escaped');
   assert.equal(textOf('\\*\\*bold\\*\\*'), '**bold**');
@@ -750,4 +763,55 @@ test('calendar details preserve short events, midnight crossings and safe focus 
   assert.equal(days[1].focus[0].cal.fromDay, days[0].key);
   assert.ok(days[0].focus[0].cal.url);
   assert.equal(read('2026-12-04T11:00:00', 'https://calendar.google.com.evil.example/event')[0].focus[0].cal.url, null);
+});
+
+test('a draft being sent: the list reads Ready and Sending, Sending wins for its to-do and is never expired by the clock', () => {
+  const q = queries(CFG, '2026-12-04').find((x) => x.key === 'prepared');
+  assert.match(q.where, /'Sending'/);
+  assert.ok(q.test({ State: 'Sending' }) && q.test({ State: 'Ready' }) && !q.test({ State: 'Used' }));
+  const t = raw.todos.find((r) => r.Title === 'Answer Juno about the chart colours'), ready = raw.prepared.find((p) => p['To-do'] === JSON.stringify([t.url]) && p.Kind === 'Reply');
+  const sending = { ...ready, url: 'https://www.notion.so/0123456789abcdef0123456789abcd01', Text: 'The one being sent', State: 'Sending', 'date:Made at:start': '2026-11-01T09:00:00.000Z', 'date:Used at:start': '2026-12-04T08:39:00.000Z', 'date:Expires at:start': '2026-12-01T09:00:00.000Z' };
+  const P = toPage({ todos: [t], prepared: [ready, sending] }, { person: PERSON }), s = P.items[0].start;
+  assert.equal(s.prep, pageId(sending.url)); assert.equal(s.text, 'The one being sent');
+  assert.equal(s.sending, true); assert.equal(s.used, '2026-12-04T08:39:00.000Z');
+  assert.equal(s.route.conversation, 'CEXAMPLE01', 'its route, for the link to check');
+  assert.equal(toPage({ todos: [t], prepared: [ready] }, { person: PERSON }).items[0].start.sending, false);
+  // a sheet is never sent: a brief marked Sending is not live work
+  assert.equal(toPage({ todos: [t], prepared: [{ ...sending, Kind: 'Brief' }] }, { person: PERSON }).items[0].start.prep, undefined);
+});
+
+test('sent from the page: the draft goes from Sending to Used, and one activity line links the message', () => {
+  const items = clone(D.items), x = items.find((y) => y.title === 'Answer Juno about the chart colours');
+  const before = clone(items);
+  edit.remember(x); edit.sentHere(x, { url: 'https://example.slack.com/archives/CEXAMPLE01/p1700000001000200' }, '2026-12-04T08:40:00.000Z');
+  const ops = toWrites(before, items, { ...CTX, ds: { ...CTX.ds, prepared: 'pr-ds' } });
+  const draft = ops.find((o) => o.input.page_id === before.find((y) => y.id === x.id).start.prep);
+  assert.equal(draft.input.properties.State, 'Used'); assert.deepEqual(draft.need, { State: 'Sending' }); assert.equal(draft.copied, undefined, 'no words check: they have gone');
+  const lines = ops.filter((o) => o.event);
+  assert.equal(lines.length, 1);
+  const e = lines[0].input.pages[0].properties;
+  assert.deepEqual([e.Kind, e.What, e.Who, e.Where, e.Tool, e['userDefined:URL']], ['Status change', 'Sent your reply to Juno', PERSON, 'Slack', 'Slack', 'https://example.slack.com/archives/CEXAMPLE01/p1700000001000200']);
+  const main = props(ops)[0];
+  assert.equal(main.Status, 'Waiting'); assert.equal(main['Waiting on'], 'Juno');
+  // answered by hand: the same, with no link
+  const by = clone(D.items), y = by.find((z) => z.title === 'Answer Juno about the chart colours'), b2 = clone(by);
+  edit.sentHere(y, {}); const e2 = toWrites(b2, by, CTX).find((o) => o.event).input.pages[0].properties;
+  assert.equal(e2.Kind, 'Status change'); assert.ok(!e2['userDefined:URL']);
+});
+
+test('a row as its database\'s own view gives it is the row SQL gives: words back from markdown, and the view that holds every row', () => {
+  const row = fromView({ url: 'https://app.notion.com/p/0123456789abcdef0123456789abcdef', Title: 'Ship \\[v2\\] \\*now\\*', Text: '**Question:** this \\_week\\_?<br /><br />- `a` or ~~b~~ *c*<br />snake_case 5 * 3 < 4', Links: 'Meeting note \\| <mention url="https://app.notion.com/p/43925377df2a8115acd1d045ab835167">Website weekly</mention>', 'Person-locked fields': '["Status","Due"]', 'Target URL': 'https://example.com/a_b_c', Urgent: '__YES__', 'date:Due:start': '2026-12-04', 'date:Due:is_datetime': 0, Estimate: 5 });
+  assert.equal(row.Title, 'Ship [v2] *now*');
+  assert.equal(row.Text, 'Question: this _week_?\n\n- a or b c\nsnake_case 5 * 3 < 4');
+  assert.equal(row.Links, 'Meeting note | https://app.notion.com/p/43925377df2a8115acd1d045ab835167');
+  assert.equal(fromView({ 'date:Due:start': '2026-12-17T20:33:00.000Z' })['date:Due:start'], '2026-12-17T20:33:00Z', 'a time as SQL gives it');
+  // as a real view gave it, 17 Dec 2026: every character that is itself escaped, formatting as tags
+  assert.equal(fromView({ Context: 'Signs: A & B \\< C > D, 5 \\* 3, snake\\_case\\_name, \\~10%, \\$5 and \\$6, <code>code</code>, "quoted", \\[x\\], a\\|b; <b>bold</b> and <i>it</i>.' }).Context, 'Signs: A & B < C > D, 5 * 3, snake_case_name, ~10%, $5 and $6, code, "quoted", [x], a|b; bold and it.');
+  assert.deepEqual([row['Person-locked fields'], row['Target URL'], row.Urgent, row['date:Due:start'], row.Estimate], ['["Status","Due"]', 'https://example.com/a_b_c', '__YES__', '2026-12-04', 5]);
+  const view = (id, v) => `<view url="view://${id}">\n${JSON.stringify(v)}\n</view>`, ds = 'collection://00000000-0000-4000-8000-000000000001';
+  const filtered = view('aa', { type: 'table', dataSourceUrl: ds, advancedFilter: { filters: [{ value: { type: 'exact' } }] } }), board = view('bb', { type: 'board', dataSourceUrl: ds }), all = view('cc', { type: 'table', dataSourceUrl: ds, name: 'Default view' });
+  assert.equal(viewIn(`<views>\n${filtered}\n${board}\n${all}\n</views>`, ds), 'view://cc');
+  assert.equal(viewIn(`<views>\n${filtered}\n${board}\n</views>`, ds), null, 'never one that filters');
+  assert.equal(viewIn(all, 'collection://00000000-0000-4000-8000-000000000002'), null);
+  assert.equal(databaseIn(`<database url="https://app.notion.com/p/11" data-source-url="${ds}" inline="false">\nTo-dos\n</database>`, ds), 'https://app.notion.com/p/11');
 });
