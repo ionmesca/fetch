@@ -1,6 +1,6 @@
 ---
 type: regex
-pattern: calendar
+pattern: 'read:[^\n]*calendar'
 flags: i
 match: not_contains
 ---

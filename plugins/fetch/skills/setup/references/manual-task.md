@@ -21,11 +21,13 @@ calling step. Report anything that could not be verified.
 ## Task connectors
 
 Some sessions' task tools can change only a task's name, schedule, model and instructions, not its connectors.
-Whenever the tool cannot change connectors, or the owner needs to check or change them by hand, give them this path
-in Claude:
+Check what this session's task tool can change before answering, and never offer a connector change the tool cannot
+make. Whenever the tool cannot change connectors, or the owner needs to check or change them by hand, give them this
+whole path in Claude in that same answer, without referring them to a file or section in this skill (they cannot open
+it):
 
 **Scheduled tasks**, open the task, **Edit**, scroll down below the instructions, **Advanced settings**, **Connectors**.
 
-Name the exact connectors to add or remove, so the task holds only Notion and the owner's enabled sources and never
-the Claude artifact tools or connector. Wait for the owner's answer, then read the task's connector list again where
-it can be read to confirm the change, and report anything that could not be verified.
+Name the exact connectors to add, remove or select, so the task holds only Notion and the owner's enabled sources and
+never the Claude artifact tools or connector. Wait for the owner's answer, then read the task's connector list again
+where it can be read to confirm the change, and report anything that could not be verified.
