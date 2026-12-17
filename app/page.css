@@ -36,7 +36,6 @@ html,body{overscroll-behavior:none}
 .sky[aria-checked="true"] .sun{opacity:0;scale:60%;rotate:12deg}
 .sky[aria-checked="false"] .moon{opacity:0;scale:60%;rotate:-12deg}
 .sky .tilt{transform-origin:16px 22px;transition:rotate var(--ls-duration) var(--ls-ease)}
-.sky:active svg{scale:97%}
 .sky:focus-visible{outline:var(--ls-focus-ring);outline-offset:var(--ls-focus-offset)}
 @media (prefers-reduced-motion:reduce){.sky svg,.sky .tilt{transition-duration:0s}}
 /* What the pup brings (main.js, fetched): beside Work's title, the pup's ball as a sticker with the count, its
@@ -399,7 +398,7 @@ dialog.planner{--gap:var(--ls-space-m);--width:calc(9 * var(--ls-space-xxl));pos
 @media (--phone){
   .prep-acts[data-send-acts] .prep-say{flex-basis:100%}
   .prep-acts .send-q{flex-basis:100%}
-  .prep-more .k-button[data-icon]{min-inline-size:var(--tap)}
+  .prep-acts[data-send-acts] .prep-more .k-button[data-icon]{min-inline-size:var(--tap)}
   .prep-acts{scroll-margin-block-end:calc(var(--tray-clear) + var(--walk-actions,0px))}
 }
 .part-p b{display:block;font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-medium)}
@@ -731,7 +730,6 @@ ui-menu-item[aria-current="true"]>.ico{margin-inline-start:auto}
 :root[data-keyboard] :is(.k-menu,.k-popover,ui-select-content,.k-toggle-thumb,.k-toggle-group button,.sky svg,.sky .tilt,.k-button,.k-chip,.st){transition:none}
 :is(.k-menu,.k-popover,ui-select-content)[data-ending-style]{pointer-events:none}
 @media (prefers-reduced-motion:reduce){
-  .sky:active svg{rotate:none;scale:none}
   .sky[aria-checked] :is(.sun,.moon){scale:none;rotate:none}
   .play .cheer{animation:none}
 }
@@ -859,8 +857,8 @@ button.row-t::after{content:"";position:absolute;inset:0;border-radius:inherit}
    in it, a faint line through the page: this one sheet goes without them. Its head, shadow and corners are as ever. */
 .app .sheet.prog::before,.app .sheet.prog::after{content:none}
 /* How far a drawing moves under the pointer, pinned and pressed. With reduced motion nothing grows or lifts: the fill says it. */
-.prog{--grow:1.1;--pin:1.14;--give:.96;--rise:calc(-1 * var(--ls-space-xxs))}
-@media (prefers-reduced-motion:reduce){.prog{--grow:1;--pin:1;--give:1;--rise:0px}}
+.prog{--grow:1.1;--pin:1.14;--rise:calc(-1 * var(--ls-space-xxs))}
+@media (prefers-reduced-motion:reduce){.prog{--grow:1;--pin:1;--rise:0px}}
 .prog>*{flex:none}
 .prog :is(ul,ol){margin:0;padding:0;list-style:none}
 /* A part out of sight is not laid out or painted until it is scrolled to (the sheet is nine screens long); its room
@@ -1287,11 +1285,11 @@ li.wk{padding-inline:var(--ls-space-s)}
 li.pt{cursor:default}
 .stk[aria-expanded="true"] .tile,.tk[aria-expanded="true"] .art-f{scale:var(--pin);rotate:0deg}
 .leaf[aria-expanded="true"]>span{translate:0 var(--rise);scale:1.06;rotate:0deg;background:var(--paper);color:var(--edge)}
-/* Pinned (its card stays): the quiet fill under the drawing. Pressed comes last, so it shows over hover and pinned
-   alike: the drawing gives a little, then settles back in the transition it already has. */
+/* Pinned (its card stays): the quiet fill under the drawing. Pressed shows the same fill at once; the drawing
+   keeps its size. */
 :is(.stk,.tk,.leaf)[data-pinned]{background:var(--ls-quiet-strong)}
 .leaf[data-pinned]{border-radius:var(--ls-radius-l)}
-:is(.stk,.tk):active :is(.tile,.art-f),:is(.bdg,.medal):active>.art,.leaf:active>span{scale:var(--give)}
+:is(.stk,.tk,.leaf,.bdg,.medal):active{background:var(--ls-quiet-strong)}
 :is(.tally-b,.fkey,.wk,.time,.wg-row,.stream)[aria-expanded="true"]{background:var(--ls-quiet-strong)}
 .pk-art[aria-expanded="true"] .pk-f,.pocket[data-open] .pk-f{translate:0 calc(-1 * var(--ls-space-xxs));scale:1.05;rotate:0deg}
 .pk-art[aria-expanded="true"] .jacket-f,.pocket[data-open] .jacket-f{transform:perspective(calc(var(--ls-space-xxl) * 7)) rotateX(-26deg)}
@@ -1812,8 +1810,6 @@ h1 .area-m{--art:var(--ls-space-xl);margin-inline-end:var(--ls-space-xs);vertica
 .play .cheer{position:absolute;inset:0;inline-size:100%;block-size:100%;display:none;pointer-events:none}
 .play[data-cheer] .cheer{display:block}
 @media (prefers-reduced-motion:no-preference){
-  .play{transform-origin:50% 85%;transition:scale var(--ls-duration) var(--ls-ease)}
-  .play:active{scale:.97;transition-duration:var(--ls-hover-in)}
   .play[data-cheer] .cheer{animation:pup-cheer 1s both}
   @keyframes pup-cheer{0%{scale:.6;opacity:0}30%,65%{scale:1;opacity:1}100%{scale:1.1;opacity:0}}
 }

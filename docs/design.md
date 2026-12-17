@@ -187,7 +187,7 @@ Scaled marks (`unitFor`, `marksOf`) never round up, filling the final partial ma
 
 One shared floating **card** tracks hover, focus or tap/pin across all objects, staying clear of the target, its claim and the phone tray (scrolling into view when pinned). Every named to-do links to Work (up to five weeks back as read-only summary). Day cards show five stickers with closing tools, impact chips and meeting/free-time/switch stats. Track progress persists range and scroll position, and **See it in Work** jumps to the matching Work group.
 
-Each picture is one tab stop with arrow navigation, Enter pinning, `aria-label` descriptions and live announcements. Motion uses transform lift, press shrink and one-time `winSeen` sticker drops and medal tips (no loops, skipped on keyboard or reduced motion).
+Each picture is one tab stop with arrow navigation, Enter pinning, `aria-label` descriptions and live announcements. Motion uses transform lift and one-time `winSeen` sticker drops and medal tips (no loops, skipped on keyboard or reduced motion).
 
 ## Drawn sets
 
@@ -214,7 +214,7 @@ When deliveries wait, the small mark shows the full face holding the ball (awake
 - Group with space before dividers, avoid boxed list rows (reserve boxes for distinct standalone objects) and keep one card level per view.
 - Use control pill radii on single-line controls, keep pills pill-shaped and nest popup rows concentrically.
 - Inside filled bars or rows, keep quiet actions inset evenly (`xs` text, 24 px tall, transparent at rest, one step brighter on hover).
-- Controls confirm actions subtly (colour hover, at most 1 px press travel and no shrinking, which loses a click at a wide control's edge; only the pup and the pictures in Track progress give, fading popups, sliding selection marks, pending state preventing double submits).
+- Controls confirm actions subtly (colour hover, at most 1 px press travel and nothing that shrinks, which loses a click at a wide control's edge, fading popups, sliding selection marks, pending state preventing double submits).
 - Decorative grass blades before Key bend on fine-pointer hover, take zero space and hide on touch or reduced motion.
 - Write short, specific sentence-case copy (titles name things, buttons state actions) and offer Undo for reversible edits. Toasts leave after five seconds while the page is in view, even when another window is in use. New to-dos, draft saves and calendar blocks use the specific feedback above.
 
