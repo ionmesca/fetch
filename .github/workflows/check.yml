@@ -1,6 +1,5 @@
-# The gate on every pull request: the same `pnpm check` a contributor runs before a commit
-# (CONTRIBUTING.md, "The checks"). It needs no account and no private file: every check runs over the
-# stand-in and its invented record. `pnpm validate` is skipped here (no `claude` CLI on the runner).
+# Run the full checks plus release verification on the stand-in. The runner has no Claude CLI,
+# so contributors run plugin validation locally (CONTRIBUTING.md, "The checks").
 name: check
 
 on:
@@ -21,21 +20,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4
+        with:
+          fetch-depth: 0  # Release verification needs the history of main to identify earlier page files.
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1   # v4; the version comes from packageManager in package.json
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020   # v4
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # A build that changes any tracked file, or adds one, means the committed build was stale (AGENTS.md,
-      # "Build and check"): checked before the long browser runs so it fails fast.
-      - name: Committed build matches its source
-        run: |
-          pnpm build
-          test -z "$(git status --porcelain)" || { git status --porcelain; git diff --stat; exit 1; }
       - name: Playwright's Chromium
         run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm check
+      - run: pnpm check -- --ci
       - name: Screenshots, when a check fails
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4

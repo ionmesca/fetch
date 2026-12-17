@@ -40,7 +40,9 @@ Browser runs must finish with `no errors logged`. A fresh clone runs generic pri
 
 The browser budget allocates roughly one page per core (~1 minute on a 10-core Mac, ~7 minutes on a 2-vCPU GitHub runner). Use `node checks/phone-shots.mjs` and `node checks/phone-board.mjs` for manual phone contact sheets.
 
-On every pull request, `.github/workflows/check.yml` runs `pnpm build` (failing if committed assets differ from source) and `pnpm check`. Worst-case visual datasets ([docs/design.md](docs/design.md#worst-case-data), [docs/OPEN.md](docs/OPEN.md)) are not automated yet, so inspect them by hand after layout changes.
+On every pull request and push to `main`, GitHub runs `pnpm check -- --ci`. It builds the plugin once, fails if the checkout changed and runs the same checks as `pnpm check:release` before the unit and browser tests. Use this command in a clean checkout to reproduce the workflow locally.
+
+Inspect [worst-case visual datasets](docs/design.md#worst-case-data) by hand after layout changes. The browser checks don't cover them yet.
 
 ## Data
 
