@@ -52,9 +52,9 @@ def describe(source, names):
     """Say whether a page's files are today's, an earlier release's, or neither."""
     try:
         now = {name: h for h, name, _ in hashes(SUMS)}
-        before = {(h, name): rest[0] for h, name, rest in hashes(RELEASED)}
+        before = {(h, name) for h, name, _ in hashes(RELEASED)}
         listed = None if os.path.isdir(source) else {name: h for h, name, _ in hashes(source)}
-    except (OSError, UnicodeDecodeError, IndexError):
+    except (OSError, UnicodeDecodeError):
         stop("a list of hashes cannot be read")
     verdict = "current"
     for name in names:
@@ -64,7 +64,7 @@ def describe(source, names):
         if h == now.get(name):
             print("current     " + name)
         elif (h, name) in before:
-            print("Version " + before[h, name].ljust(4) + name)
+            print("earlier     " + name)
             verdict = "older" if verdict == "current" else verdict
         else:
             print("unknown     " + name)
