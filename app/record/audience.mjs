@@ -107,12 +107,12 @@ export function entryOf(text, id) {
   if (times === 0) return { found: null, cursor: p.cursor };
   const at = p.lines.indexOf(line);
   if (times !== 1 || at < 1) return null;
-  const header = p.lines[at - 1], channel = /^### #([a-z0-9][a-z0-9._-]*)$/.exec(header), dm = /^### DM with (\S.*)$/.exec(header);
+  const header = p.lines[at - 1], channel = /^### #([\p{L}\p{M}\p{N}._-]+)$/u.exec(header), dm = /^### DM with (\S.*)$/.exec(header);
   if (id.startsWith('D')) {
     const user = /^- \*\*User ID:\*\* ([UW][A-Z0-9]{6,})$/.exec(p.lines[at + 2] || '')?.[1];
     return dm && p.lines[at + 1] === '- **Type:** Direct Message' && user ? { found: { name: dm[1].trim(), user }, cursor: p.cursor } : null;
   }
-  return channel ? { found: { name: channel[1] }, cursor: p.cursor } : null;
+  return channel ? { found: { name: channel[1].normalize('NFC') }, cursor: p.cursor } : null;
 }
 const LABELS = ['User ID', 'Display Name', 'Real Name', 'Email', 'Bot', 'Restricted'];
 /** A detailed profile of `user`: { name (Real Name, else Display Name), domain (its email's, or null), guest
@@ -146,7 +146,7 @@ export async function readSlack(route, ask) {
     // a complete (no more results) slack_connect ids_only list, with these filters: absent from it is proved absent
     const connectIds = async (q) => { const l = channelsOf(await ask('list', { ...q, shared: 'slack_connect', format: 'ids_only' })); return l && !l.cursor ? l.ids : null; };
     if (route.kind === 'public' || route.kind === 'private') {
-      const name = String(route.name || '').trim().replace(/^#/, '').toLowerCase();
+      const name = String(route.name || '').trim().replace(/^#/, '').normalize('NFC').toLowerCase();
       if (!name) return null;
       const q = { types: `${route.kind}_channel`, name_prefix: name, limit: LIMIT, exclude_archived: true };
       // membership from ids_only (no free text in it), the name from the full list with the same filters, and the

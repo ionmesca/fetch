@@ -670,7 +670,7 @@ function ready(t) {
   const editing = editable && frozen == null && e?.status !== 'conflict' && editingNow(s.prep) ? ' data-editing' : '';
   if (msg) DRAWN.set(id, { key: drawnOf(t), text });
   // the header as the page checked it: its own name for the conversation, and Outside from its own check
-  const checked = n?.dest ? { name: n.name, outside: n.outside } : sends || a?.audience === 'outside' ? { name: a.name, outside: a.audience === 'outside' } : null;
+  const checked = n?.dest ? checkedOf(n, s.route) : sends || a?.audience === 'outside' ? checkedOf({ name: a.name, outside: a.audience === 'outside', unsure: a.audience === 'unknown' }, s.route) : null;
   return `<div class="prep" data-ready="${k}"${msg ? ` data-msg="${esc(id)}"` : ''}${n?.phase === 'review' ? ' data-review' : ''}${editing}>${msg ? messageHead(s, checked) : sheetHead(t, k)}${subjectLine(s)}${body}${fold}${sends || frozen != null || n || a?.can === 'wait' ? signedLine(s.route) : ''}${msg ? messageActs(t) : sheetActs(t, k)}</div>`;
 }
 /** Read full draft, or Show less: a long draft's fold. */
@@ -3629,7 +3629,8 @@ async function saveDraft(id) {
 }
 /* ---------- Send: the page sends a message itself, on the owner's press (docs/adr/0020-the-page-sends-on-the-owners-press.md) ---------- */
 // What a message's card can do is the record's to say (SRC.audience): Send for a message that stays inside (one press,
-// then five seconds of Undo), Review and then Send outside for one that leaves, else today's card. One button, in one
+// then five seconds of Undo), Review and then Send outside for one that leaves (Send anyway, with a line that says so,
+// when the page could not tell who it reaches), else today's card. One button, in one
 // place and at one width, goes through all of it: Send, Undo, Sending, Sent (sendB). What a send has to check is read
 // while the owner can still undo (SRC.preflight). Words stand beside the button only when the owner has something to do. What goes is what the card last drew (DRAWN): the press freezes those words (SRC.freezeSend).
 // The hold is counted by Date.now and sends nothing when it ends more than LATE after its time, on Escape, on pagehide,
@@ -3651,6 +3652,10 @@ sendVoice.setAttribute('aria-live', 'polite'); sendVoice.style.inset = '0 auto a
 function announce(words) { sendVoice.textContent = ''; setTimeout(() => { sendVoice.textContent = words; }, 60); }
 /** What a card in its said state says, for the voice. */
 const saidWords = (n, t) => (SAID[n.why] || SAID.refused)(appOf(t?.start.route))[0] || 'Not sent';
+/** What the page itself found of where a message goes, for its header. When it could not tell (`unsure`), the name it
+ * read, if any, beside the route's own mark; never a mark of its own. */
+const checkedOf = (n, route) => (!n.unsure ? { name: n.name, outside: n.outside } : n.name ? { name: n.name, outside: route?.outside } : null);
+const UNSURE = 'Can’t confirm who this reaches';
 /** What the record says a message's card can do now, or null for one sending has nothing to do with. */
 const canSend = (t) => { const s = t.start; return s.kind === 'message' && s.prep && s.route && !s.route.copyOnly && live(t) && SRC.audience ? SRC.audience(t) : null; };
 /** This card's Send, for the draft it shows now. */
@@ -3696,7 +3701,7 @@ const SAID = {
 };
 /** Why a card that sending is on for cannot send: one quiet line over today's card. None for outside (its badge
  * says it) or an attempt (its own states speak). */
-const WHY_NOT = { unknown: () => 'Can’t tell who this reaches', long: () => 'Too long to send from here', slack: () => 'Has a mention or link Slack would change', characters: () => 'Has characters that can’t be sent from here', waiting: (t) => `Already waiting on ${firstName(t.waitingOn) || 'them'}` };
+const WHY_NOT = { unknown: () => UNSURE, shared: () => 'Slack doesn’t allow this in shared channels', long: () => 'Too long to send from here', slack: () => 'Has a mention or link Slack would change', characters: () => 'Has characters that can’t be sent from here', waiting: (t) => `Already waiting on ${firstName(t.waitingOn) || 'them'}` };
 /** Where Did it send? sends the owner first: the place the route names. */
 const lookWords = (r, url) => (r.via === 'gmail' ? (/#all\//.test(url) ? 'Check the thread' : 'Check Gmail') : r.mode === 'thread' ? 'Check the thread' : 'Check Slack');
 /** A message's footer while sending is in play, or { say } (a line over today's card), or null (today's card). */
@@ -3737,8 +3742,8 @@ function sendFoot(t) {
   // who it reaches is still being read: the button it is about to be, not yet to press
   if (a.can === 'wait') return foot((s.route.outside ? sendB(id, 'Review', { state: 'wait', wide: true }) : sendB(id, 'Send', { state: 'wait', ico: icon('paper-plane') })) + menu, line);
   if (a.can === 'send') return foot(pressB(id, 'send', again || 'Send', { ico: again ? '' : icon('paper-plane') }) + menu, line);
-  if (n?.phase === 'review' && n.key === copyKey(t)) return foot(pressB(id, 'outside', 'Send outside', { wide: true }) + quietSend('cancel', 'Cancel', id));
-  return foot(pressB(id, 'review', again || 'Review', { wide: true }) + menu, line);
+  if (n?.phase === 'review' && n.key === copyKey(t)) return foot(pressB(id, 'outside', n.unsure ? 'Send anyway' : 'Send outside', { wide: true }) + quietSend('cancel', 'Cancel', id), n.unsure ? UNSURE : '');
+  return foot(pressB(id, 'review', again || 'Review', { wide: true }) + menu, line || (a.audience === 'unknown' ? UNSURE : ''));
 }
 /** What Slack's connector adds under every message it sends (seen on a real send): shown, as the card shows all that goes. */
 const signedLine = (r) => (r?.via === 'slack' ? '<p class="send-added">Sent using Claude</p>' : '');
@@ -3748,7 +3753,7 @@ const signedLine = (r) => (r?.via === 'slack' ? '<p class="send-added">Sent usin
 function sentCard(t, n) {
   if (t.state !== 'waiting') return '';
   const s = n.start;
-  return `<div class="prep" data-ready="${esc(s.word || 'reply')}" data-sent>${messageHead(n.url ? { ...s, url: n.url } : s, { name: n.name, outside: n.outside })}${subjectLine(s)}<div class="draft draft-f">${esc(n.text)}</div>${signedLine(s.route)}<div class="f-acts prep-acts">${sendB(t.id, 'Sent', { state: 'done', ico: icon('check'), wide: n.outside })}</div></div>`;
+  return `<div class="prep" data-ready="${esc(s.word || 'reply')}" data-sent>${messageHead(n.url ? { ...s, url: n.url } : s, checkedOf(n, s.route))}${subjectLine(s)}<div class="draft draft-f">${esc(n.text)}</div>${signedLine(s.route)}<div class="f-acts prep-acts">${sendB(t.id, 'Sent', { state: 'done', ico: icon('check'), wide: n.outside })}</div></div>`;
 }
 const onSendCard = (h) => S.view === h.view && (S.view === 'walk' ? S.cur : S.sel) === h.id;
 /** Why a hold, or a send not yet called, is no longer the owner's to go: left (another to-do or view), changed (the
@@ -3773,23 +3778,23 @@ async function pressSend(id, kind) {
     const now = item(id); if (!now || now.start.prep !== s.prep || wordsOf(now) !== d.text) return changed();
   }
   const snap = SRC.freezeSend(item(id), d.text);
-  if (!snap || snap.audience !== (kind === 'outside' ? 'outside' : 'inside')) return changed();
+  if (!snap || snap.audience !== (kind !== 'outside' ? 'inside' : review.unsure ? 'unknown' : 'outside')) return changed();
   startHold(id, snap);
 }
 function openReview(id) {
   const t = item(id), d = DRAWN.get(id);
   if (!t || !d || d.key !== drawnOf(t) || d.text !== wordsOf(t)) { render(); toast('The draft changed. Check it, then send.'); return; }
   const a = canSend(t); if (a?.can !== 'review') { render(); return; }
-  SN.set(id, { phase: 'review', prep: t.start.prep, key: copyKey(t), text: d.text, dest: destOf(t.start, a.name), name: a.name, outside: true });
+  SN.set(id, { phase: 'review', prep: t.start.prep, key: copyKey(t), text: d.text, dest: destOf(t.start, a.name), name: a.name, outside: true, unsure: a.audience === 'unknown' });
   render(); focusSoon(`#card [data-send="cancel"][data-id="${CSS.escape(id)}"]`);
   document.querySelector(`#card .prep[data-msg="${CSS.escape(id)}"] .dest`)?.scrollIntoView({ block: 'nearest' }); // where it goes, in view
-  announce(`Review. Outside, to ${SN.get(id).dest}.`);
+  announce(a.audience === 'unknown' ? `Review. ${UNSURE}. To ${SN.get(id).dest}.` : `Review. Outside, to ${SN.get(id).dest}.`);
 }
 function startHold(id, snap) {
   if (holdSend) endHold(holdSend, 'another');
   cancelBlock(); // one hold at a time
   const t = item(id);
-  const h = holdSend = { phase: 'hold', id, prep: t.start.prep, key: copyKey(t), text: snap.text, snap, dest: destOf(t.start, snap.name), name: snap.name, outside: snap.audience === 'outside', at: Date.now(), view: S.view };
+  const h = holdSend = { phase: 'hold', id, prep: t.start.prep, key: copyKey(t), text: snap.text, snap, dest: destOf(t.start, snap.name), name: snap.name, outside: snap.audience !== 'inside', unsure: snap.audience === 'unknown', at: Date.now(), view: S.view };
   SN.set(id, h); render();
   const undo = document.querySelector(`#card [data-send="undo"][data-id="${CSS.escape(id)}"]`);
   undo?.focus({ preventScroll: true });
@@ -3848,7 +3853,7 @@ async function go(h) {
   } catch { r = { ok: false, why: 'unread' }; }
   clearTimeout(h.slow); clearInterval(h.watch);
   if (r.ok) { sentHere(h, r.url); return; }
-  const keep = { prep: h.prep, key: h.key, text: h.text, dest: h.dest, name: h.name, outside: h.outside };
+  const keep = { prep: h.prep, key: h.key, text: h.text, dest: h.dest, name: h.name, outside: h.outside, unsure: h.unsure };
   if (r.why === 'unsure') { SN.set(h.id, { phase: 'ask', ...keep, check: r.check }); renderFree(); announce(`Did it send? ${appOf(h.snap.route)} didn’t confirm it.`); return; }
   const left = broken(h), stopped = ['changed', 'checking'].includes(r.why);
   if ((h.left || left === 'left') && stopped) { SN.delete(h.id); if (!h.left) { toast('Not sent'); announce('Not sent'); } renderFree(); return; }
@@ -3868,7 +3873,7 @@ function cancelChecking(h) {
  * sentHere). If Notion refuses that, a read shows the draft as Sending and sent: Update Fetch writes the record only. */
 function sentHere(h, url) {
   const t = item(h.id), box = document.querySelector(`#card .prep[data-msg="${CSS.escape(h.id)}"]`), inCard = !!box?.contains(document.activeElement) || document.activeElement === document.body;
-  SN.set(h.id, { phase: 'sent', prep: h.prep, start: t?.start, text: h.text, url, at: SRC.now(), name: h.name, outside: h.outside, id: h.id, view: S.view, fresh: true, blockH: document.querySelector('#card .meta-b')?.offsetHeight || 0 });
+  SN.set(h.id, { phase: 'sent', prep: h.prep, start: t?.start, text: h.text, url, at: SRC.now(), name: h.name, outside: h.outside, unsure: h.unsure, id: h.id, view: S.view, fresh: true, blockH: document.querySelector('#card .meta-b')?.offsetHeight || 0 });
   const to = t?.start.to, words = `Sent${to ? `. Waiting on ${firstName(to)}` : ''}`;
   change(h.id, '', (x) => edit.sentHere(x, { url }), 'success', (x) => x.start?.kind === 'message' && x.start.prep === h.prep, false);
   // its card in view says Sent itself; anywhere else (a walk moves on) a toast does, with no Undo
@@ -3891,7 +3896,7 @@ async function answer(id, which) {
     renderFree(); announce(err); return;
   }
   LOOKED.delete(prep);
-  if (which === 'yes') { sentHere({ id, prep, text: n?.text ?? s.text, name: n?.name, outside: n?.outside }, null); return; }
+  if (which === 'yes') { sentHere({ id, prep, text: n?.text ?? s.text, name: n?.name, outside: n?.outside, unsure: n?.unsure }, null); return; }
   SN.delete(id);
   if (now?.start.prep === prep) now.start.sending = false; // Ready again in Notion: held on screen until a read agrees
   toast('Marked not sent'); announce('Marked not sent');

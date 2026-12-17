@@ -44,7 +44,7 @@
 //   setSending({ mode, domains })  the owner's choice from Settings → { ok: true } or { ok: false, why: 'device' (this
 //                        device cannot keep it: off here unless it already was) | 'elsewhere' (off here, the database
 //                        not written) | 'failed' (nothing turned on) | 'unavailable' (no private store) }
-//   audience(item)       what a message's card can do now: { can: 'send' (inside: one press) | 'review' (outside, with
+//   audience(item)       what a message's card can do now: { can: 'send' (inside: one press) | 'review' (outside or unknown, with
 //                        everyone) | 'no' (Save draft) | 'wait' (still reading: draw Checking…), audience: 'inside' |
 //                        'outside' | 'unknown', account, name (Slack: the channel's or the colleague's, from the page's own reads) |
 //                        addresses (Gmail: To and Cc) }. The page is asked to redraw when what it waits on arrives
@@ -1332,7 +1332,7 @@ async function deliver(route, snap) {
 //     last step before the call, and this device's once more just before it.
 //   - Who a message reaches is the page's own check (audience.mjs): an email's addresses against the confirmed domains,
 //     a Slack conversation by the person's own conversation lists and, for a DM, the colleague's profile, read live
-//     (audience.mjs, readSlack). Anything unknown keeps Save draft.
+//     (audience.mjs, readSlack). Anything unknown keeps Save draft, or with everyone goes after a review that says so.
 //   - One call, once: after the hold, everything the card showed is read again; any difference stops it. A lease on
 //     the draft's attempt document (`sent-<draft id>`), held and renewed from before the attempt is read until the call
 //     has ended, covers two tabs, and keeps another page from answering Did it send? while this one's call still waits
@@ -1540,8 +1540,6 @@ function audience(item) {
   const not = (why, more = {}) => ({ can: 'no', audience: 'unknown', why, ...more });
   // a Reply or an Email to a to-do already waiting may be a second draft of one that went; a Nudge is what it gets
   if (item.state === 'waiting' && !s.nudge) return not('waiting');
-  // Slack: the list of the person's conversations, and for a DM the profile read; a group message is never sent
-  if (route.via === 'slack' && (!account.list || (route.kind === 'dm' && !account.profile) || route.kind === 'group')) return not('unknown');
   const plain = plainOf(route, s.text);
   if (!plain.ok) return not(WORDS[plain.refused] || 'characters');
   const at = attemptOf(pageId(s.prep));
@@ -1550,8 +1548,11 @@ function audience(item) {
   const conv = route.via === 'slack' ? conversation(account, route) : null;
   if (conv === undefined) return wait;
   const who = audienceOf(route, c.domains, conv);
-  const can = who === 'inside' ? 'send' : who === 'outside' && c.mode === 'everyone' ? 'review' : 'no';
-  return { can, audience: who, account, ...(route.via === 'slack' ? { name: conv?.name ?? null } : { addresses: [...route.to, ...route.cc] }), ...(can === 'no' ? { why: who === 'outside' ? 'outside' : 'unknown' } : {}) };
+  // unknown (a group message, a hidden email, an answer that does not read): with everyone the owner may still send it
+  // after a review that says so (docs/adr/0020)
+  // a channel shared with another company is never sent to: Slack's connector says it cannot post there
+  const can = who === 'inside' ? 'send' : c.mode === 'everyone' && !conv?.shared ? 'review' : 'no';
+  return { can, audience: who, account, ...(route.via === 'slack' ? { name: conv?.name ?? null } : { addresses: [...route.to, ...route.cc] }), ...(can === 'no' ? { why: who !== 'outside' ? 'unknown' : c.mode === 'everyone' ? 'shared' : 'outside' } : {}) };
 }
 function freezeSend(item, text) {
   const a = audience(item), s = item?.start;
@@ -1582,8 +1583,10 @@ async function putBack(id) {
 const inFlight = new Set(), ended = new Map(); // drafts whose call this tab made: not ended yet; ended (as sent or unsure)
 // What a send reads before it goes (preflight) is read while the owner can still undo, and stands this long.
 const CHECKED = 15e3;
-/** The choice allows this audience: inside with any choice on, outside only with everyone, on the same domains. */
-const allowsSend = (snap, c, conv) => (snap.audience === 'inside' ? c.mode !== 'off' : snap.audience === 'outside' && c.mode === 'everyone') && audienceOf(snap.route, c.domains, conv) === snap.audience;
+/** The choice allows this audience: inside with any choice on, outside or unknown only with everyone. */
+const modeAllows = (snap, c) => (snap.audience === 'inside' ? c.mode !== 'off' : ['outside', 'unknown'].includes(snap.audience) && c.mode === 'everyone');
+/** … and the message still reaches whom it did. One reviewed as unknown was pressed for whoever it reaches. */
+const allowsSend = (snap, c, conv) => modeAllows(snap, c) && !conv?.shared && (snap.audience === 'unknown' || audienceOf(snap.route, c.domains, conv) === snap.audience);
 const canTry = (snap) => !!mcp && !!pageId(snap?.prep) && !!pageId(snap?.todo) && hasOwn(VIA, snap?.route?.via) && typeof snap?.text === 'string' && !!snap.account && !!snap.seen;
 /** Everything a send checks by reading, and changes nothing: run during the hold, so that nothing is left to wait for
  * when it ends (dispatch runs it again when it is old). { ok: true, at, r, t, acct, conv } or { ok: false, why, after }. */
@@ -1595,7 +1598,7 @@ async function preflight(snap) {
     const none = Symbol('unread'), row = (x) => readRow(x).catch(() => none);
     const [first, draft, item, found] = await Promise.all([readChoice(), row(id), row(todo), lookUp(via, true)]);
     // 1. the choice, on this device and in the database (read once more at the end)
-    if (snap.audience === 'inside' ? first.mode === 'off' : !(snap.audience === 'outside' && first.mode === 'everyone')) return 'off';
+    if (!modeAllows(snap, first)) return 'off';
     if (via === 'gmail' && !allowsSend(snap, first, null)) return 'off';
     if (!sendCol || !plainOf(route, snap.text).ok || held.has(todo)) return 'changed';
     // 2. the draft: Ready, unexpired, the words and route the card showed, still this to-do's
@@ -1624,12 +1627,12 @@ async function preflight(snap) {
     if (!found.got || found.got.server !== snap.account.server || found.got.send !== snap.account.send) { sendAccounts[via] = found.got; redraw(); return 'changed'; }
     acct = found.got;
     // 5. who it reaches: Slack's lists (and a DM's profile) read live, the same name and the same audience
-    if (via === 'slack') {
+    if (via === 'slack' && snap.audience !== 'unknown') {
       conv = await readConversation(acct, route);
       conversations.set(convKey(route), { value: conv, at: Date.now(), done: true });
       if (!conv || conv.name !== snap.name) return 'changed';
     }
-    return audienceOf(route, first.domains, conv) === snap.audience ? 'go' : 'changed';
+    return allowsSend(snap, first, conv) ? 'go' : 'changed';
   });
   return why === 'go' ? { ok: true, at, r, t, acct, conv } : { ok: false, why: why || 'unread', after };
 }

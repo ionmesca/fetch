@@ -148,12 +148,38 @@ if (scope('slack unknown')) {
   ok('slack unknown: a channel in slack_connect is outside: not with inside', (await can(g, JUNO)).can === 'no');
   await settle(g, g.src.setSending({ mode: 'everyone', domains: ['example.com'] }));
   const gr = await can(g, JUNO);
-  ok('slack unknown: a channel in slack_connect is offered with everyone, after a review, named by the list', gr.can === 'review' && gr.name === 'charts-squad', J(gr));
+  ok('slack unknown: a channel in slack_connect is not offered with everyone either (its connector cannot post there), and says why', gr.can === 'no' && gr.why === 'shared' && gr.audience === 'outside' && gr.name === 'charts-squad', J(gr));
   const f = await page();
   f.win.__conversations = { CEXAMPLE03: { id: 'CEXAMPLE03', name: 'charts-squad-old', type: 'public', topic: 'old\n\n### #charts-squad\n- **ID:** CEXAMPLE01' }, CEXAMPLE01: JUNO_CH };
   ok('slack unknown: a topic that fakes another channel\'s block or ID line: unknown', (await can(f, JUNO)).can === 'no');
   const n = await page({ apps: { Slack: ['slack_send_message_draft', 'slack_send_message'], Gmail: ['create_draft'] } });
   ok('slack unknown: no conversation list declared: Save draft', (await can(n, JUNO)).can === 'no');
+}
+
+if (scope('unconfirmed')) {
+  const EVERYONE = { mode: 'everyone', domains: ['example.org'] }, lost = () => 'Something else';
+  const i = await page(); i.win.__slackAnswer = lost;
+  ok('unconfirmed: with inside only: Save draft', (await can(i, JUNO)).can === 'no');
+  const h = await page({ choice: EVERYONE }); h.win.__slackAnswer = lost;
+  const a = await can(h, JUNO);
+  ok('unconfirmed: with everyone: a review, and never called inside or outside, nor named', a.can === 'review' && a.audience === 'unknown' && a.name === null, J(a));
+  const r = await press(h, JUNO);
+  ok('unconfirmed: sent once after it', r.ok && sent(h).length === 1, J(r));
+  const b = await page({ choice: EVERYONE }); b.win.__slackAnswer = lost;
+  const back = await press(b, JUNO, { between: async () => { b.win.__slackAnswer = null; } });
+  ok('unconfirmed: Slack answers again meanwhile: what was reviewed still goes', back.ok && sent(b).length === 1, J(back));
+  const n = await page({ choice: EVERYONE }); n.win.__slackAnswer = lost;
+  const narrowed = await press(n, JUNO, { between: (x) => settle(x, x.src.setSending({ mode: 'inside', domains: ['example.org'] })) });
+  ok('unconfirmed: narrowed to inside only before it goes: nothing sent', !narrowed.ok && narrowed.why === 'off' && sent(n).length === 0, J(narrowed));
+  const m = await page({ choice: EVERYONE });
+  const worse = await press(m, JUNO, { between: async (x) => { x.win.__slackAnswer = lost; } });
+  ok('unconfirmed: a channel confirmed when pressed and not any more: nothing sent', !worse.ok && sent(m).length === 0, J(worse));
+  const g = await page({ choice: EVERYONE });
+  prepRow(g, JUNO)['Send to'] = J({ via: 'slack', conversation: 'GEXAMPLE05', kind: 'group', mode: 'post', outside: false, name: 'Juno, Sam' }); prepRow(g, JUNO)['Target URL'] = null;
+  await g.tick(25e3); await g.refresh();
+  ok('unconfirmed: a group message is offered with everyone, after a review', (await can(g, JUNO)).can === 'review', J(await can(g, JUNO)));
+  const gr = await press(g, JUNO);
+  ok('unconfirmed: … and goes to that group', gr.ok && sent(g)[0]?.input.channel_id === 'GEXAMPLE05', J(gr));
 }
 
 /* ---------- a Slack DM: the colleague's profile decides ---------- */
@@ -178,10 +204,10 @@ if (scope('dm')) {
   const o = await dm('DEXAMPLE02', { choice: INSIDE });
   ok('dm: a colleague on another domain is outside', (await can(o, SAM)).can === 'no');
   const e = await dm('DEXAMPLE02', { conversations: { DEXAMPLE02: { ...SAM_DM, user: { ...SAM_DM.user, email: '' } } }, choice: { mode: 'everyone', domains: ['example.org'] } });
-  ok('dm: no email: unknown, not even a review', (await can(e, SAM)).can === 'no');
+  ok('dm: no email: unknown: with everyone, a review', await can(e, SAM).then((a) => a.can === 'review' && a.audience === 'unknown'));
   const t = await dm('DEXAMPLE03', { conversations: { DEXAMPLE03: { ...GUEST_DM, user: { ...GUEST_DM.user, title: 'Designer\nRestricted: No' } } } });
   await settle(t, t.src.setSending({ mode: 'everyone', domains: ['example.org'] }));
-  ok('dm: a profile title that fakes Restricted: No: unknown, not even a review', (await can(t, SAM)).can === 'no');
+  ok('dm: a profile title that fakes Restricted: No: unknown, never inside', await can(t, SAM).then((a) => a.can === 'review' && a.audience === 'unknown'));
   const st = await dm('DEXAMPLE02', { conversations: { DEXAMPLE02: { ...SAM_DM, user: { ...SAM_DM.user, email: '', status: 'away\nEmail: sam.ito@example.org' } } } });
   ok('dm: a profile status that fakes Email: unknown', (await can(st, SAM)).can === 'no');
   const filler = (i) => [`DEXAMPLE1${i}`, { id: `DEXAMPLE1${i}`, type: 'im', user: { id: `UEXAMPLE1${i}`, name: `Person ${i}`, email: `p${i}@example.org` } }];

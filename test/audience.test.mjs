@@ -112,6 +112,9 @@ test('a channel: a member of it in "internal" by the ids_only list, its name fro
   assert.equal((await readSlack({ ...SLACK, kind: 'private' }, slack({ internal: [{ ...CHANNEL, type: 'private' }] }).ask))?.name, 'charts-squad');
   assert.equal(await readSlack({ ...SLACK, name: '#charts' }, slack({ internal: [CHANNEL] }).ask), null, 'a prefix that matches a longer name');
   assert.equal(await readSlack({ ...SLACK, name: '' }, s.ask), null, 'no name in the route');
+  for (const name of ['büro', 'équipe-été', '営業', '_random', '-ops', 'v1.2'])
+    assert.equal((await readSlack({ ...SLACK, name }, slack({ internal: [{ ...CHANNEL, name }] }).ask))?.name, name, `a channel called ${name}`);
+  assert.equal((await readSlack({ ...SLACK, name: 'bu\u0308ro' }, slack({ internal: [{ ...CHANNEL, name: 'büro' }] }).ask))?.name, 'büro', 'the same letters written another way');
   assert.deepEqual(await readSlack(SLACK, slack({ internal: [], connect: [CHANNEL] }).ask), { id: 'CEXAMPLE01', name: 'charts-squad', shared: true }, 'in slack_connect');
   assert.equal(await readSlack(SLACK, slack({ internal: [] }).ask), null, 'in neither');
   const faker = { id: 'CEXAMPLE03', name: 'charts-squad-old', type: 'public', topic: 'old\n\n### #charts-squad\n- **ID:** CEXAMPLE01' };

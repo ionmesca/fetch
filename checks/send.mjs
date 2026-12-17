@@ -317,7 +317,23 @@ check('send: who it reaches is the page\'s own check', async () => {
   const p2 = await open({ mode: 'everyone' }), q = p2.page;
   await q.evaluate((c) => { window.__conversations = c; }, shared);
   await p2.show(JUNO);
-  say('a channel in Slack Connect, everyone: Review and Outside', (await p2.btn('review').count()) === 1 && /Outside/.test(await p2.head()), await p2.head());
+  say('a channel in Slack Connect, everyone: Save draft, why, and Outside', (await p2.btn('review').count()) === 0 && /Save draft/.test(await p2.foot()) && /Slack doesn’t allow this in shared channels/.test(await p2.foot()) && /Outside/.test(await p2.head()), `${await p2.foot()} / ${await p2.head()}`);
+  // Slack answers in a way the page cannot read: it says so, and the owner decides
+  const pu = await open({ mode: 'everyone' }), u = pu.page;
+  await u.evaluate(() => { window.__slackAnswer = () => 'Something else'; });
+  await pu.show(JUNO);
+  say('a reach the page cannot tell, everyone: Review, why, and no Outside it did not find', (await pu.btn('review').count()) === 1 && /Can’t confirm who this reaches/.test(await pu.foot()) && !/Outside/.test(await pu.head()), `${await pu.foot()} / ${await pu.head()}`);
+  await pu.w(600); await pu.btn('review').click(); await pu.w(800);
+  say('… reviewed: Send anyway and Cancel, the line still there', (await pu.foot()).startsWith('Send anyway Cancel') && /Can’t confirm who this reaches/.test(await pu.foot()), await pu.foot());
+  await pu.btn('outside').click(); await pu.w(300);
+  say('… the hold is the same: Undo', (await pu.foot()) === 'Undo', await pu.foot());
+  await holdOut(pu); await pu.w(2000);
+  say('… and it goes once', (await pu.sent()).length === 1 && (await pu.foot()) === 'Sent', await pu.foot());
+  const pi = await open({ mode: 'inside' });
+  await pi.page.evaluate(() => { window.__slackAnswer = () => 'Something else'; });
+  await pi.show(JUNO);
+  say('… with inside only: Save draft, and why', /Save draft/.test(await pi.foot()) && /Can’t confirm who this reaches/.test(await pi.foot()) && (await pi.btn('review').count()) === 0, await pi.foot());
+  await pu.close(); await pi.close();
   const p3 = await open({ mode: 'inside' }), r = p3.page;
   const prep = await p3.prepOf(VENUE);
   await p3.setPrep(prep, { 'Send to': JSON.stringify({ via: 'gmail', mode: 'new', to: ['juno@company.com'], cc: ['robin@example.org'], subject: 'Chart colours', outside: false }) });
@@ -524,7 +540,7 @@ check('send: a card that cannot send says why, in one quiet line', async () => {
   await p.setPrep(prep, { Text: 'Let’s ship option two, Juno.' });
   await page.evaluate(() => { window.__conversations = {}; });
   await p.reread(); await p.show('Tidy the icon set'); await p.w(200e3); await p.show(JUNO);
-  say('a conversation the page cannot read: Can’t tell who this reaches', (await p.foot()).includes('Can’t tell who this reaches'), await p.foot());
+  say('a conversation the page cannot read: Can’t confirm who this reaches', (await p.foot()).includes('Can’t confirm who this reaches'), await p.foot());
   await p.close();
   const q = await open({ mode: 'inside' });
   const todo = await q.page.evaluate((t) => Object.values(window.__notionRows)[0].find((r) => r.Title === t)?.url, JUNO);

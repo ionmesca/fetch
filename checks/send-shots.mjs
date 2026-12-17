@@ -68,6 +68,13 @@ const rail = (page, ms) => page.evaluate((ms) => document.querySelector('.send-r
   await p.w(10e3); await shot(page, '09-sent');
   await p.ctx.close();
 }
+{ // Slack, everyone, and the page cannot tell who it reaches: Review with a line, then Send anyway
+  const p = await fresh(), { page } = p;
+  await page.evaluate(() => { window.__slackAnswer = () => 'Something else'; });
+  await p.show(JUNO); await shot(page, '09-unconfirmed');
+  await p.w(600); await p.btn('review').click(); await p.w(800); await shot(page, '09-unconfirmed-review');
+  await p.ctx.close();
+}
 { // Gmail, outside, everyone: Review, the review, Send outside held, Did it send? before and after its link
   const p = await fresh(), { page } = p;
   await p.show(VENUE); await shot(page, '10-review-rest-gmail');

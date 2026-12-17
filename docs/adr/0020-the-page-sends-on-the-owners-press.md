@@ -41,12 +41,15 @@ The page, from what it can check itself. `outside` in `Send to` never makes a me
 - **A Slack channel.** Inside only when a list the page reads live, of the owner's channels not shared outside Slack's
   own organisation, holds that channel's ID, and the list of shared ones does not. The page asks for IDs alone,
   because a name list also carries topics that anyone in a channel can write. A channel in the list of shared ones is
-  outside.
+  outside, and is never sent to: Slack's connector says it cannot post there.
 - **A Slack direct message.** Inside only when it is not shared outside, the other person is a full member and not a
   guest, and their email is on a confirmed domain. A field found twice in their profile counts as unknown, since
   people write parts of it themselves.
 - `outside` in the route still makes any Slack message outside. Group messages are unknown.
-- Anything else is unknown. Unknown gets Save draft.
+- Anything else is unknown: a hidden email, a bot, an answer from Slack that does not read. With `inside`, unknown gets
+  Save draft. With `everyone` it gets a review that says **Can't confirm who this reaches**, then **Send anyway**: the
+  owner chose to send outside too, so doubt costs them a second look, not the send. The card never shows a mark or a
+  name there as checked when it was not.
 
 ## What the owner sees
 
@@ -91,7 +94,7 @@ add the message it answers to the body.
   send.
 - The lease is there for two tabs. It covers two devices too in practice, though the page does not promise that.
 - The proof in Slack is the connector's own text, read strictly. If its wording changes, Slack messages keep Save
-  draft.
+  draft, or with `everyone` go after a review.
 - A company address can still reach someone outside, through a group or a forward, and a Slack channel can have
   guests. The page cannot see either.
 - A sent message has no Undo.
