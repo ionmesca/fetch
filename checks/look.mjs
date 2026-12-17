@@ -190,6 +190,16 @@ if (!phone) {
     say('Go through is words alone and leaves the count on the heading', readyCount > 1 && await walks.evaluate((b) =>
       b.dataset.variant === 'ghost' && b.textContent.trim() === 'Go through' && !b.querySelector('.ico') &&
       b.getAttribute('aria-label') === 'Go through Ready or planned today'));
+    { // pressed on the arrow's edge, in the grey before it and at the far end: what moves under a press loses the click
+      const bar = page.locator('.bh:has([data-arg="work:focus:ready"])'), fold = page.locator('.bh-fold[data-arg="work:focus:ready"]'), lost = [];
+      for (const at of ['before', 'edge', 'end', 'edge']) {
+        const b = await (at === 'before' ? bar : fold).boundingBox(), was = await fold.getAttribute('aria-expanded');
+        await page.mouse.move(at === 'end' ? b.x + b.width - 3 : b.x + 3, b.y + b.height / 2); await page.mouse.down(); await w(250); await page.mouse.up(); await w(600);
+        if (await fold.getAttribute('aria-expanded') === was) lost.push(at);
+      }
+      say('a group folds wherever its heading is pressed, its edges too', !lost.length, lost.join());
+      await page.mouse.move(width - 4, 4); await w();
+    }
     { // this browser has a pointer that hovers: the words wait for it, or for keyboard focus, in room kept for them
       const seen = () => walks.evaluate((b) => getComputedStyle(b).opacity), place = () => walks.evaluate((b) => JSON.stringify([b.getBoundingClientRect(), b.closest('.bh').querySelector('.bh-fold').getBoundingClientRect()]));
       await page.mouse.move(width - 4, 4); await w();

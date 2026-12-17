@@ -3701,7 +3701,7 @@ const SAID = {
 };
 /** Why a card that sending is on for cannot send: one quiet line over today's card. None for outside (its badge
  * says it) or an attempt (its own states speak). */
-const WHY_NOT = { unknown: () => UNSURE, shared: () => 'Slack doesn’t allow this in shared channels', mismatch: () => 'Doesn’t match a conversation you’re in', long: () => 'Too long to send from here', slack: () => 'Has a mention or link Slack would change', characters: () => 'Has characters that can’t be sent from here', waiting: (t) => `Already waiting on ${firstName(t.waitingOn) || 'them'}` };
+const WHY_NOT = { sent: () => 'Already sent', unknown: () => UNSURE, shared: () => 'Slack doesn’t allow this in shared channels', mismatch: () => 'Doesn’t match a conversation you’re in', long: () => 'Too long to send from here', slack: () => 'Has a mention or link Slack would change', characters: () => 'Has characters that can’t be sent from here', waiting: (t) => `Already waiting on ${firstName(t.waitingOn) || 'them'}` };
 /** Where Did it send? sends the owner first: the place the route names. */
 const lookWords = (r, url) => (r.via === 'gmail' ? (/#all\//.test(url) ? 'Check the thread' : 'Check Gmail') : r.mode === 'thread' ? 'Check the thread' : 'Check Slack');
 /** A message's footer while sending is in play, or { say } (a line over today's card), or null (today's card). */

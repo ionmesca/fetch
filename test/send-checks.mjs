@@ -246,6 +246,10 @@ if (scope('twice')) {
   const ti = g.item(idOf(g, JUNO));
   const two = await settle(g, Promise.all([g.src.dispatch(g.src.freezeSend(ti, ti.start.text), () => true), b.src.dispatch(b.src.freezeSend(ti, ti.start.text), () => true)]));
   ok('twice: two tabs pressing at once send once', sent(g).length === 1 && two.filter((r) => r.ok).length === 1, JSON.stringify(two));
+  // the page opened again on an older list, which still shows the draft as Ready
+  const gb = await g.another();
+  let ga; for (let i = 0; i < 20; i++) { ga = gb.src.audience(ti); if (ga.can !== 'wait') break; await g.tick(1000); }
+  ok('twice: a message that went, shown as Ready by an older list, offers no send and says it was sent', ga.can === 'no' && ga.why === 'sent', J(ga));
 
   const u = await page();
   u.win.__sendFault = { landsThenFails: true };

@@ -214,7 +214,7 @@ When deliveries wait, the small mark shows the full face holding the ball (awake
 - Group with space before dividers, avoid boxed list rows (reserve boxes for distinct standalone objects) and keep one card level per view.
 - Use control pill radii on single-line controls, keep pills pill-shaped and nest popup rows concentrically.
 - Inside filled bars or rows, keep quiet actions inset evenly (`xs` text, 24 px tall, transparent at rest, one step brighter on hover).
-- Controls confirm actions subtly (colour hover, at most 1 px press travel, fading popups, sliding selection marks, pending state preventing double submits).
+- Controls confirm actions subtly (colour hover, at most 1 px press travel and no shrinking, which loses a click at a wide control's edge; only the pup and the pictures in Track progress give, fading popups, sliding selection marks, pending state preventing double submits).
 - Decorative grass blades before Key bend on fine-pointer hover, take zero space and hide on touch or reduced motion.
 - Write short, specific sentence-case copy (titles name things, buttons state actions) and offer Undo for reversible edits. Toasts leave after five seconds while the page is in view, even when another window is in use. New to-dos, draft saves and calendar blocks use the specific feedback above.
 

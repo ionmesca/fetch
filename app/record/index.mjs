@@ -1563,7 +1563,7 @@ function audience(item) {
   if (!plain.ok) return not(WORDS[plain.refused] || 'characters');
   const at = attemptOf(pageId(s.prep));
   if (at === undefined) return wait;
-  if (at?.state === 'open' || at?.state === 'sent') return not('attempt'); // never sent again
+  if (at?.state === 'open' || at?.state === 'sent') return not(at.state === 'sent' ? 'sent' : 'attempt'); // never sent again
   const conv = route.via === 'slack' ? conversation(account, route) : null;
   if (conv === undefined) return wait;
   const who = audienceOf(route, c.domains, conv);
