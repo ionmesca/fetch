@@ -59,7 +59,7 @@ For a plugin-only instruction fix that requires no record, automation or page mi
 A template release ships as one commit (or merge) containing all of the following.
 
 1. Source changes with `pnpm check` passing.
-2. Rebuilt `plugins/fetch/skills/setup/assets/fetch-page/` files and `SHA256SUMS`.
+2. Rebuilt `plugins/fetch/skills/setup/assets/fetch-page/` files and `SHA256SUMS`, and `assets/RELEASED` brought up to the last release with `node scripts/released-pages.mjs`.
 3. A new version section in `plugins/fetch/skills/update/CHANGES.md` (never append entries to a released version), with minimal **Before** / **After** blocks for `automation` changes (small enough to avoid conflicting on personal edits), exact properties/options/views for `record` changes and `**Files:**` for `page` changes.
 4. `template_version` bumped in `plugins/fetch/skills/setup/references/automation-work-template.md`.
 5. `version` bumped in `plugins/fetch/.claude-plugin/plugin.json` with the template version as its major number (installs pin to this version).

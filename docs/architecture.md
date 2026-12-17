@@ -13,8 +13,9 @@ plugins/fetch/                     plugin directory copied to an owner's machine
   LICENSE, NOTICE.md, licenses/    licence and third-party notices shipped with the plugin
   TRADEMARK.md                     name and pup brand policy
   skills/setup/                    /fetch:setup skill, references, scripts and built assets
-    scripts/                       fill-page.py, check-files.py, check-areas.py
+    scripts/                       fill-page.py, check-files.py, check-areas.py, instructions-page.py, move-settings.py
     assets/fetch-page/             BUILT AND COMMITTED: index.html, app.css, app.js, kit-assets.js, today-people.js, SHA256SUMS
+    assets/RELEASED                the hash and newest version of every page file released before, by scripts/released-pages.mjs
   skills/update/                   /fetch:update skill and CHANGES.md version history
 app/                               page source
   entry.mjs                        live entry point calling start(window.claude)
