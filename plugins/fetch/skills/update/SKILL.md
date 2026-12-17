@@ -42,32 +42,60 @@ Include the move when missing and needed. Preview where choices and personal rul
   artifact on this account, with a tool that shows whose it is (`list_artifacts` marks it `mine`). When it is not
   theirs, do not compare, publish to or hand out that link: say so and offer `/fetch:setup` to publish their own. When
   no tool can tell, go on and say so in one line.
-- Then check the owner's artifact listing when available. Compare the relevant SHA-256 values with the setup skill’s SHA256SUMS by script.
-  If hashes are missing, read the files back by `paths` into a separate temporary folder and run the
-  setup skill's `scripts/check-files.py` there with those names. Never execute or publish downloaded code.
-  Identical files need no replacement. An older single-file page cannot take a file update. A difference
-  means older **or** customized. Unknown is not evidence of an unchanged design. Use read-backs only for verification.
-  With no pending entries, offer the current page only for a verified difference on an eligible page.
+- Then check the owner's artifact listing when available. If it returns SHA-256 hashes, save them as
+  `<sha-256>  <name>` lines in a temporary text file and run the setup skill's
+  `scripts/check-files.py --released <hash file> <names>` (for the offered files: `app.css app.js kit-assets.js`, plus
+  `today-people.js` when named). If hashes are missing, read those files back by `paths` into a separate temporary
+  folder and run `scripts/check-files.py --released <folder> <names>` there. Without `python3`, compare the listing's
+  hashes (or the read-back files) with the setup skill's `SHA256SUMS` by another script: all equal is `current`,
+  anything else is `unknown`. Never execute or publish downloaded code.
+  Read the script's last line:
+  - `current`: identical files need no replacement.
+  - `older`: every checked file is an earlier Fetch release and none was edited. Say plainly that the page is an
+    earlier Fetch page, its app files were never edited, and replacing them loses nothing of theirs (their `index.html`
+    stays either way).
+  - `unknown` (at least one file Fetch never released here: edited, or from another edition) or `STOPPED` (or if the
+    check cannot run): treat the page as unknown or customized. Unknown is not evidence of an unchanged design.
+  `--released` only describes an existing page; `older` never counts as verified for publishing or for adding a send
+  tool, which both keep the plain form of `scripts/check-files.py` ending `ok`. An older single-file page cannot take
+  a file update. Use read-backs only for verification. With no pending entries, offer the current page on an eligible
+  page only when the script's last line is `older` or `unknown` (never on `STOPPED` or when no check ran).
 - Compare new outputs with what the current page and rules use. Explain any information the owner would
   stop seeing, new stored details or permissions, and the number of dependent changes affected by skipping.
   For example, an agenda showing only drafts may miss context now stored on Meetings. Offer reading it in
-  Notion if useful. Recommend keeping a redesign. For conflicting rules suggest a blend without applying it.
+  Notion if useful. Recommend keeping a redesign (on an `older` page the index stays either way, so this never argues
+  against replacing its app files). For conflicting rules suggest a blend without applying it.
 
-**Review ends here.** Give up to three short groups in everyday language. Lead with the recommendation,
-separate independent improvements from decisions and say what remains unknown. Name each change by what it does
-for the person, never by its `CHANGES.md` number, file names, hashes or technical IDs unless asked.
+**Before Step 3's choice and at the top of a review, open with:** the template version the owner's copy has, the newest
+template version in this plugin's `CHANGES.md`, what is new in two or three everyday phrases, and how long taking it
+takes. When a task, guide, record or move change is on offer, say that taking it asks a few questions and ends with
+one proving run that takes 5 to 20 minutes on its own (Step 7's figure; do not invent another), which they need not
+watch; a page-only update needs no proving run. When nothing is pending, state the newest template version in this
+plugin's `CHANGES.md`, never claim it is the newest Fetch there is, and say that a newer Fetch may exist if the plugin
+has not been refreshed (in Claude Code, run `/plugin marketplace update fetch-marketplace`, check `/plugin` for
+**Update now**, and start a fresh chat; on a clean local clone, pull with `git pull --ff-only` first).
+
+**Review ends here.** Give up to three short groups in everyday language. After the opening above, lead with the
+recommendation, separate independent improvements from decisions and say what remains unknown. Name each change by
+what it does for the person, never by its `CHANGES.md` number, file names, hashes or technical IDs unless asked.
 For an ordinary update with nothing to offer, mention unverified files or skips as applicable, run Step 8
 and stop. If a linked task still has the old hub block, snapshot as in Step 4 and finish verification
 and cleanup in Step 7 first. For `skipped` with nothing to offer, stop.
 
 ## 3. Choose once
 
-Summarize the page by version, automation, move and guide improvements by ID and required record additions together.
+Summarize the page update, automation, move and guide improvements and required record additions together, naming each
+change in everyday words by what it does for the person as in Step 2 (keep tracking entry IDs internally for
+dependencies, skips and merging).
 Use `AskUserQuestion` when available. Offer **Pick changes** and **Not now** (stop without writes).
 - Without replacement offer **Take all**. Keep an unsupported single-file page as a skipped bundle.
-- With replacement lead with **Keep my page, take other improvements** when applicable. Offer **Take all
-  and replace app files**. Explain the index stays, edits to app files are lost and there is no automatic
-  restore. A labeled replacement choice is enough. If picking changes or replying “take all” leaves
+- With replacement on an `older` page (from Step 2), lead with **Take all and replace app files** (with Step 2's
+  explanation, and note there is no automatic restore) and still offer **Keep my page, take other improvements** when
+  other changes are offered. That labeled choice is the one ask before replacing, so do not ask twice.
+- With replacement on an `unknown` or `STOPPED` page (edited, another edition, or unverified), lead with **Keep my
+  page, take other improvements** when applicable. Offer **Take all and replace app files**. Explain the index stays,
+  edits to app files are lost and there is no automatic restore.
+- In either replacement case, a labeled replacement choice is enough. If picking changes or replying “take all” leaves
   replacement unclear, ask before replacing. Never infer consent from silence.
 
 Follow **Needs** transitively. Earlier unskipped entries are satisfied except an unverified move. Include required record additions.
@@ -91,7 +119,9 @@ types. Never overwrite an owner's existing property or data. Keep the page decis
 
 After conflicts, recalculate dependencies, drop unused additions and explain affected choices. Before losing
 most of the selection offer to revisit the blocking conflict. Follow each remaining entry’s extra instructions.
-Ask any required question separately before saving, even after “take all”. Wait for the answer.
+Ask any required question separately before saving, even after “take all”. Wait for the answer. When an entry
+asks about projects, follow [Suggesting projects](../setup/references/change-projects.md#suggesting-projects)
+before asking.
 
 ## 6. Save approved changes in order
 

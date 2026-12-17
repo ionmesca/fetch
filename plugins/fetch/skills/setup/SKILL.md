@@ -79,8 +79,9 @@ access. Confirm settings and any direct edits together. Never repeat a choice al
    from chosen tools and existing context. Have the owner correct stale assumptions.
 3. **Areas and types.** Use [area-library.md](./references/area-library.md) and [area-pictures.md](./references/area-pictures.md).
    Base proposals on two weeks of chosen sources or the owner's role. Include each area's sticker, what it covers and
-   why, and a `covers` line per type. Offer optional projects once. Default to `projects: []`. For each named
-   effort with an end, collect `name`, `kind` and `covers` including aliases. Use team or repository signals only if exclusive.
+   why, and a `covers` line per type. Offer optional projects once following
+   [Suggesting projects](./references/change-projects.md#suggesting-projects). Default to `projects: []`. For each
+   confirmed project with an end, collect `name`, `kind` and `covers` including aliases. Use team or repository signals only if exclusive.
 4. **Schedule.** Default to weekdays twice a day with drafts on. Offer once daily to save usage. Spread the
    minute across owners with min(59, 30 + letters in full name). Use that minute at 07 and 17 local time
    (07 only for once daily) unless they choose otherwise. Explain the times.
@@ -116,7 +117,8 @@ Events.Tool. Continue only with the verified private hub URL and six data source
    - Save the returned ID in the task. Independently reread and compare the complete instructions by
      script, including line endings, and check the exact connector list (confirming no Claude artifact tools or
      connector are attached). Repair differences using the full
-     configuration and reread. Never silently remove an unexpected connection. Resolve differences before a run.
+     configuration and reread; if the task tool cannot change connectors, follow
+     [Task connectors](./references/manual-task.md#task-connectors). Never silently remove an unexpected connection. Resolve differences before a run.
 4. If the tool or environment is missing or refuses the measured text, use
    [manual-task.md](./references/manual-task.md). Wait for confirmation. A refusal is not a successful save.
 5. For a requested personal channel only, fill [automation-personal-template.md](./references/automation-personal-template.md)
@@ -131,8 +133,10 @@ show the Notion fallback and explain how to resume. Never substitute code from a
 
 ## Phase 5 — Verify and hand over
 
-1. Check task name, schedule and selected connections against the agreed task configuration. For manual setup confirm the owner's
-   reported times. If only one time was accepted, correct the task's `setup.schedule` and tell the owner.
+1. Check task name, schedule and selected connections against the agreed task configuration. Repair any connector
+   mismatch as Phase 3 does, never silently removing an unexpected connection, before running; if the task tool cannot
+   change connectors, follow [Task connectors](./references/manual-task.md#task-connectors). For manual setup confirm
+   the owner's reported times. If only one time was accepted, correct the task's `setup.schedule` and tell the owner.
 2. Start one run with the task tool or **Run now** (also works on a disabled task). If unavailable, execute the
    complete filled instructions once here and flag that the schedule remains unverified. Wait for a new
    `Automation run` in Events after the start. Allow 5–20 minutes. A finished session without that row failed.
