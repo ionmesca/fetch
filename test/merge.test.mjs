@@ -123,6 +123,24 @@ test('notes in Settings and a row added to the drafts table stay where the perso
   assert.ok(!read('task.md').includes(row));
 });
 
+test('a rule for drafts the person took out stays out of the guide it moves to', () => {
+  for (const start of ['| `Email` |', '- **Prepare only what helps']) {
+    const line = twelve.task.split('\n').find(l => l.startsWith(start));
+    assert.ok(line, start);
+    const { last, read, report } = merge({ ...twelve, task: edit(twelve.task, line + '\n', '') }, { from: 12 });
+    assert.equal(last, 'ok', start);
+    assert.equal(read('drafts.md'), edit(shipped('guides/drafts.md'), line + '\n', ''));
+    assert.ok(!read('task.md').includes(line));
+    assert.match(JSON.stringify(report.moved), /Left out of drafts\.md, as in this copy/, 'and it is told');
+  }
+});
+
+test('a copy saved with other line ends, or a space after a fence, merges the same', () => {
+  const plain = merge(twelve, { from: 12 }).read('task.md');
+  assert.equal(merge({ ...twelve, task: twelve.task.replaceAll('\n', '\r\n') }, { from: 12 }).read('task.md'), plain);
+  assert.equal(merge({ ...twelve, task: edit(twelve.task, '```yaml\n', '```yaml  \n') }, { from: 12 }).read('task.md'), plain);
+});
+
 test('a guide the task does not link yet stops the merge instead of losing its link', () => {
   assert.match(merge({ ...twelve, drafts: shipped('guides/drafts.md') }, { from: 12 }).stopped, /no link for drafts yet/);
   assert.match(merge({ ...twelve, drafts: shipped('guides/drafts.md') }, { from: 12, skip: ['13-1'] }).stopped, /no link for drafts yet/);

@@ -191,7 +191,15 @@ def locate(lines, old):
     if len(matches) == 1:
         return matches[0], matches[0] + len(old)
     # Interior insertions or deletions are safe to propose only between unique, ordered anchors.
-    first, last = anchors(old[0]), anchors(old[-1])
+    # A first or last line the owner took out leaves a blank line at that edge, and is nowhere else.
+    top, end = 0, len(old) - 1
+    while top < end and old[top].strip() and not anchors(old[top]):
+        top += 1
+    while end > top and old[end].strip() and not anchors(old[end]):
+        end -= 1
+    first, last = anchors(old[top]), anchors(old[end])
+    if len(first) == len(last) == 1 and ((top and lines[first[0]-1].strip()) or (end < len(old) - 1 and "".join(lines[last[0]+1:last[0]+2]).strip())):
+        first = []
     if not matches and len(first) == len(last) == 1 and first[0] < last[0]:
         if not any(l.startswith("#") for l in lines[first[0]+1:last[0]]):
             return first[0], last[0] + 1
@@ -214,9 +222,13 @@ def added(original, own):
 
 def carry(guides, key, original, own, number):
     """Edit a verbatim passage in place, or stage the owner's wording for a reviewed blend."""
-    if not own.strip():
-        stop("resolve a deletion in %s at line %d" % (key, number))
     guide = "\n" + guides[key] + "\n"
+    if not own.strip():  # a line the owner took out stays out, when the guide holds it as it was
+        if guide.count("\n" + original + "\n") != 1:
+            stop("resolve a deletion in %s at line %d" % (key, number))
+        guides[key] = guide.replace("\n" + original + "\n", "\n", 1)[1:-1]
+        print("Left out of %s.md, as in this copy: %s" % (key, original))
+        return
     needle = "\n" + original + "\n"
     if original and guide.count(needle) == 1:
         guides[key] = guide.replace(needle, "\n" + own + "\n", 1)[1:-1]
@@ -262,6 +274,12 @@ def move_words(task, entry, guides):
                     guides[keys[a-1]] = guides[keys[a-1]].replace(above, above + "\n".join(current[x:y]) + "\n", 1)
                     print("Review line %d → %s.md: %s" % (start + x + 1, keys[a-1], "\n".join(current[x:y])))
                     replacements[start + x, start + y] = []
+                    continue
+                gone = [(k, l) for k, l in zip(keys[a:b], old[a:b]) if l.strip()]
+                if x == y and gone and "-" not in {k for k, _ in gone}:
+                    for key, line in gone:
+                        carry(guides, key, line, "", start + x + 1)
+                    replacements[start + x, start + y] = old[a:b]
                     continue
                 # A line inserted exactly at a destination boundary needs a human decision.
                 affected = set(keys[a:b] if a < b else keys[max(0, a-1):a+1])

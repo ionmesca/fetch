@@ -51,7 +51,7 @@ Keep the `Settings` page to top-level keys only: every value is valid JSON on th
 
 - `role`: the person's role and team (e.g. `"Product designer, Growth"`); tells Fetch which asks are theirs to do.
 - `hours`: weekday working hours, Monday to Friday, in the person's timezone (`"HH:MM-HH:MM"`, default `"09:00-18:00"`).
-- `draft_kinds`: which draft kinds Fetch prepares, any subset of `"reply"`, `"nudge"`, `"brief"`, `"decision"`, `"prep"` (`"reply"` covers `Reply` and `Email`; default all; `[]` prepares no new drafts while stale ones still expire, replacing `prepare_drafts: false`).
+- `draft_kinds`: which draft kinds Fetch prepares, any subset of `"reply"`, `"nudge"`, `"brief"`, `"decision"`, `"prep"` (`"reply"` covers `Reply` and `Email`; default all; `[]` prepares no new drafts, while stale ones still expire from template 13 on, replacing `prepare_drafts: false`).
 - `draft_length`: `"short"` (tighter wording; for replies and nudges, at most two sentences with the first word carrying the point; briefs, decisions and prep keep every fact), `"normal"` (default), or `"detailed"` (fuller context and reasons from the source).
 - `nudge_after`: whole working days 1 to 5 before Fetch drafts a `Nudge` on a `Waiting` to-do (default `2`).
 - `prep_lookahead`: whole working days 1 to 5 inside `hours` ahead that Fetch prepares meetings (default `2`).

@@ -150,6 +150,12 @@ def blend(before, own, after):
     return "\n".join(text)
 
 
+def lines_of(path):
+    """A saved text's lines, however its line ends and fences were saved."""
+    text = path.read_bytes().decode("utf-8").replace("\r\n", "\n").removesuffix("\n")
+    return re.sub(r"^(```\w*)[ \t]+$", r"\1", text, flags=re.M).split("\n")
+
+
 # ---- moving passages into guides the copy does not have yet
 
 def linked(task):
@@ -219,7 +225,7 @@ def merge(folder, decisions, history):
     for i in [*also, *skip, *(key.split("/")[0] for key in approved)]:
         if i not in by:
             stop("no such change: " + i)
-    texts = {p.stem: p.read_bytes().decode("utf-8").removesuffix("\n").split("\n") for p in sorted(folder.glob("*.md"))}
+    texts = {p.stem: lines_of(p) for p in sorted(folder.glob("*.md"))}
     if "task" not in texts:
         stop("no task.md in " + str(folder))
     early = sorted(set(texts) - {"task"} - linked("\n".join(texts["task"])))
