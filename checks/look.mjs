@@ -850,7 +850,7 @@ if (!phone) {
     const rich = await page.evaluate(() => { const d = JSON.parse(document.getElementById('today-data').textContent), on = new Set([...document.querySelectorAll('.bands .row-t[data-id]')].map((r) => r.dataset.id)); return d.items.find((x) => on.has(x.id) && x.decided && x.openQ && x.trail.length > 2)?.id || ''; });
     if (rich) {
       await page.evaluate((id) => document.querySelector(`.row-t[data-id="${CSS.escape(id)}"]`)?.click(), rich); await w(500);
-      say('Decided and Still open: two short lines, each under its name', (await page.locator('.panel .pair dt').count()) === 2 && await page.evaluate(() => { const [a, b] = [...document.querySelectorAll('.panel .pair dd')].map((el) => el.getBoundingClientRect()); return b.top > a.top && Math.abs(a.left - b.left) < 1; }));
+      say('Still open, then Decided: a point a line, each with its mark, all from one edge', await page.evaluate(() => { const [o, d, ...more] = document.querySelectorAll('.panel .points'), mark = (x) => getComputedStyle(x.querySelector('li'), '::before').content, left = [...document.querySelectorAll('.panel .points li p')].map((p) => Math.round(p.getBoundingClientRect().left)); return !more.length && o.dataset.points === 'open' && d.dataset.points === 'decided' && mark(o) !== mark(d) && new Set(left).size === 1; }));
       const n = await page.evaluate((id) => JSON.parse(document.getElementById('today-data').textContent).items.find((x) => x.id === id).trail.length, rich);
       say('Latest activity shows the ask and the latest word; Earlier activity opens the rest between them, in order', (await page.locator('.panel .feed .ev').count()) === 2 && /Earlier activity \(\d+\)/.test(await text('.panel .sec-h .k-button')));
       await page.locator('.panel .sec-h .k-button').click(); await w();
@@ -1434,7 +1434,7 @@ check('a meeting\'s prep reads as a brief', async () => {
   await settle(brief, 900);
   const read = (within) => brief.evaluate((within) => {
     const d = document.querySelector(`${within} .draft`), links = [...d.querySelectorAll('.rels a.rel')];
-    return { heads: [...d.querySelectorAll('.part-p > b')].map((b) => b.textContent), links: links.map((a) => [a.querySelector('.rel-t').textContent, a.href, !!a.querySelector('.rel-m svg, .rel-m img'), a.target, a.title]),
+    return { heads: [...d.querySelectorAll('.part-p > h4')].map((b) => b.textContent), links: links.map((a) => [a.querySelector('.rel-t').textContent, a.href, !!a.querySelector('.rel-m svg, .rel-m img'), a.target, a.title]),
       points: [...d.querySelectorAll('.brief-l li')].map((li) => li.textContent), raw: /\| ?https?:|https?:\/\/|^- /m.test(d.innerText), wide: d.getBoundingClientRect().width / parseFloat(getComputedStyle(d).fontSize) };
   }, within);
   const asBrief = (b) => b.heads.join('|') === 'About|Read first|What to know|Bring' && b.links.length === 4 && b.links.every(([, href, mark, target]) => /^https:\/\//.test(href) && mark && target === '_blank') &&

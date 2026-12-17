@@ -98,9 +98,13 @@ Tests call modules through their public interfaces (`test/shape.test.mjs` uses e
 
 ## The read path
 
-The page reads on open, on tab focus return, every five minutes while visible and whenever the owner presses the fetched time or chooses **Fetch again**. `readFailed()` tracks read errors independently of save errors and missed automation sources.
+The page reads every list on open and whenever the owner presses the fetched time or chooses **Fetch again**. On tab focus return and every five minutes while visible it first asks whether `Events` holds a row it has not met (`anyNews`), which every automation run and every copy of the page writes for a change. With news, on a new day or after half an hour it reads every list again; otherwise a return reads To-dos, Prepared and Sessions (what a person edits in Notion), and the timer only Sessions while one is open. `readFailed()` tracks read errors independently of save errors and missed automation sources.
 
-Reads run seven SQL queries across five databases (`shape.mjs`, `queries`, skipping `Daily Roll-up`), paged at 50 rows until an empty page returns. On the first visit read, the first query runs alone so Claude's Notion permission prompt fires cleanly, then the remaining queries run in parallel.
+Reads run seven SQL queries across five databases (`shape.mjs`, `queries`, skipping `Daily Roll-up`), paged at 50 rows until a page holds as many rows as its own count says were left (`ROWS_LEFT`; the connector's `has_more` is not trusted).
+
+Notion's plans below Business allow few SQL calls an hour, shared by the workspace. When one is refused for that, the same lists are read through each database's own unfiltered view (`throughView`, `viewIn`, `fromView`), which that limit does not count, filtered in the page by each query's `test`. A database with no such view keeps the rows read before, and the page names the limit.
+
+On the first visit read, the first query runs alone so Claude's Notion permission prompt fires cleanly, then the remaining queries run in parallel.
 
 [The queries](../app/record/shape.mjs) use local midnight and day strings in the reader’s time zone.
 

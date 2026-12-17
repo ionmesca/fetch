@@ -42,7 +42,7 @@
 // an array), a checkbox as "__YES__" / "__NO__". Times are read in the reader's own time zone (the browser's).
 import { calendarLink } from './calendar.mjs';
 import { DAY_END, DAY_START, addDays, at, dIdx, dayLabel, hasTime, isWorkday, keyOf, longestFree, minOfDay, now, stamp, tm, todayKey, weekday, workdays } from '../days.mjs';
-import { ago, whereShort } from '../text.mjs';
+import { ago, settledOf, whereShort } from '../text.mjs';
 import { movedOf } from '../progress.mjs';
 import { routeOf } from './send.mjs';
 
@@ -97,12 +97,15 @@ export function queries(cfg, today) {
   ];
 }
 
+/** How many rows a page of a query could hold: each row's answer carries it, so a page that holds them all is known to
+ * be the last without asking for an empty one (Notion's hourly limit counts every call). */
+export const ROWS_LEFT = 'fetch_left';
 /** The tool input for one page of one query: the rows whose url sorts after `after` (the last url of the page before),
  * fifty at a time, in url order. Paging by key, not by count: a row that leaves the set between two pages (closed,
  * moved out of the window) shifts nothing, so no row that stays is skipped. ('' starts at the first row.) */
 export function inputOf(q, after = '') {
   const url = dsUrl(q.ds);
-  return { data: { mode: 'sql', data_source_urls: [url], query: `SELECT * FROM "${url}" WHERE (${q.where}) AND "url" > ? ORDER BY "url" LIMIT ${PAGE}`.replace(/\s+/g, ' ').trim(), params: [...q.params, after] } };
+  return { data: { mode: 'sql', data_source_urls: [url], query: `SELECT *, COUNT(*) OVER () AS "${ROWS_LEFT}" FROM "${url}" WHERE (${q.where}) AND "url" > ? ORDER BY "url" LIMIT ${PAGE}`.replace(/\s+/g, ' ').trim(), params: [...q.params, after] } };
 }
 
 /** One row of a data source, by its page id (32 hex characters, no dashes), wherever it stands: for reading back a
@@ -115,11 +118,47 @@ export const actionQuery = (ds, aid) => ({ key: 'action', ds, params: [aid], whe
  * Action ID, and the External key is the one the scheduled agent matches rows by. */
 export const keyQuery = (ds, key) => ({ key: 'external', ds, params: [key], where: '"External key" = ?', test: (r) => r['External key'] === key });
 
+/** The newest rows of Events, by when they were written: what the page asks instead of reading every list again. The
+ * automation writes one for each run and each change, and every copy of the page one for each change made there. */
+export const newsInput = (ds) => { const url = dsUrl(ds); return { data: { mode: 'sql', data_source_urls: [url], query: `SELECT "url", "createdTime" FROM "${url}" ORDER BY "createdTime" DESC LIMIT 20`, params: [] } }; };
+
+/* The same rows through a database's saved view, which Notion's hourly limit does not count (its own refusal says so):
+ * the view every database is made with, which holds every row. The rows come as SQL names them, the text in Notion's
+ * markdown, and the page keeps those a query's `test` keeps. */
+/** The address of a data source's database, as the hub page names it, or null. */
+export const databaseIn = (hub, ds) => [...String(hub || '').matchAll(/<database\b[^>]*>/g)].map(([tag]) => (tag.includes(`data-source-url="${dsUrl(ds)}"`) ? /\surl="([^"]+)"/.exec(tag)?.[1] : null)).find(Boolean) ?? null;
+/** The view of a database (as a fetch of it answers) that holds every row of `ds`: a table with no filter. Null: none. */
+export function viewIn(text, ds) {
+  for (const [, url, said] of String(text || '').matchAll(/<view url="(view:\/\/[0-9a-f-]+)">\s*(\{[\s\S]*?\})\s*<\/view>/g)) {
+    let v; try { v = JSON.parse(said); } catch { continue; }
+    if (v.type === 'table' && v.dataSourceUrl === dsUrl(ds) && !Object.keys(v).some((k) => /filter/i.test(k))) return url;
+  }
+  return null;
+}
+export const viewInput = (view, cursor) => ({ data: { mode: 'view', view_url: view, page_size: 100, ...(cursor ? { start_cursor: cursor } : {}) } });
+/** A view's row as SQL gives it: its text properties back from markdown, a link's address kept in Links and Related work. */
+export function fromView(row) {
+  const out = {};
+  for (const [k, v] of Object.entries(row)) {
+    const words = typeof v === 'string' && !/^(?:url$|date:)/.test(k) && !/^(?:https?:\/\/\S+|__(?:YES|NO)__)$/.test(v) && !listed(v);
+    out[k] = words ? textOf(v) ?? bareOf(v) : v;
+  }
+  return mendLinks(out, row);
+}
+/** Words that hold formatting, without it: bold, italics, struck out and code lose their marks (SQL gives none), a link
+ * its address; a mark that is the character itself (escaped) stays. */
+const bareOf = (v) => {
+  const own = [], kept = v.replace(/\\(.)/g, (_, c) => `\uE000${own.push(c) - 1}\uE001`);
+  const bare = kept.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/(\*\*|~~|`)(?=\S)([\s\S]*?\S)\1/g, '$2').replace(/(?<![\w*])\*(?=\S)([^*\n]*\S)\*(?![\w*])/g, '$1');
+  return bare.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\uE000(\d+)\uE001/g, (_, i) => own[i]);
+};
+const listed = (v) => { if (!v.startsWith('[')) return false; try { return Array.isArray(JSON.parse(v)); } catch { return false; } };
+
 /** What Notion's SQL returns for one page of a query, from rows as its index holds them: the rows the query keeps,
  * after the url `after`, in url order (SQL compares text byte by byte), PAGE at most. For the stand-in for Notion. */
 export function answer(q, rows, after = '') {
   const keep = rows.filter(q.test).filter((r) => r.url > String(after ?? '')).sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0));
-  return { results: keep.slice(0, PAGE), has_more: keep.length > PAGE };
+  return { results: keep.slice(0, PAGE).map((r) => ({ ...r, [ROWS_LEFT]: keep.length })), has_more: keep.length > PAGE };
 }
 
 
@@ -217,7 +256,7 @@ function todoOf(r) {
     area: txt(r.Area), sticker: oneMark(txt(r['Area sticker'])), team: txt(r['Area team']), type: txt(r.Type), project: txt(r.Project), projectKind: txt(r['Project kind']), impact: impactOf(r.Impact), side: txt(r.Side), origin: txt(r.Origin), source: txt(r.Source),
     people: list(r.People), waitingOn: txt(r['Waiting on']), waitingSince: date(r, 'Waiting since'),
     snoozeUntil: date(r, 'Snooze until'), stateBefore: txt(r['State before snooze']), wake: txt(r['Wake reason']),
-    next: txt(r['Next step']), context: txt(r.Context), decided: semis(r.Decided), open: semis(r['Still open']), outcome: txt(r.Outcome),
+    next: txt(r['Next step']), context: txt(r.Context), ...settledOf(r.Decided, r['Still open']), outcome: txt(r.Outcome),
     links: lines(r.Links), related: lines(r['Related work']),
     partOf: list(r['Part of']).map(pageId), parts: list(r.Parts).map(pageId), follows: list(r.Follows).map(pageId), meeting: list(r.Meeting).map(pageId),
     locked: list(r['Person-locked fields']), reasons: txt(r['Field reasons']), created: date(r, 'Created at') || valid(r.createdTime), updated: date(r, 'Last updated'), doneAt: date(r, 'Done at'),
@@ -480,7 +519,7 @@ export function toPage(raw, opts = {}) {
       ready: t.doOn === t0 || !!msg, unread: !!last && (!lastSeen || String(last.at) > String(lastSeen)),
       act: last ? { where: last.where, text: last.text, ago: ago(last.at), logo: last.logo, who: last.who, key: last.key, ...(last.bot ? { bot: true } : {}) } : null,
       start: startOf(t, { msg, sheet }, who),
-      ctx: t.context, decided: t.decided.length ? t.decided.join('; ') : null, openQ: t.open.length ? t.open.join('; ') : null,
+      ctx: t.context, decided: t.decided.length ? t.decided : null, openQ: t.open.length ? t.open : null,
       seen: t.created ? keyOf(t.created) : null, origin: t.origin ? t.origin.toLowerCase() : null, source: t.source ? t.source.split(/[ :(]/)[0].toLowerCase() : null,
       notion: https(t.url), kids: kidsOf(t), trail: trail.map(({ at: _, ...x }) => x),
       // every session in the order it was last updated, as the record holds it: the detail shows the newest as it stands

@@ -69,7 +69,7 @@
 //   window.__noSending = true                         the record's Prepared State has no Sending option: a write of it
 //                                                     is refused
 import { fixtures, hubPages } from './fixtures.mjs';
-import { actionQuery, answer, dsUrl, inputOf, keyQuery, pageId, queries, rowQuery } from '../app/record/shape.mjs';
+import { actionQuery, answer, dsUrl, inputOf, keyQuery, newsInput, pageId, queries, rowQuery } from '../app/record/shape.mjs';
 import { todayKey } from '../app/days.mjs';
 
 const KEYS = ['todos', 'prepared', 'sessions', 'events', 'meetings', 'rollup'];
@@ -119,17 +119,37 @@ function listed(row) {
 
 function query(input) {
   const d = input?.data || {}, url = d.data_source_urls?.[0], p = d.params || [];
+  if (d.mode === 'view') return viewPage(d);
+  if (window.__limit) throw fail('tool_error', `Your workspace has used up its Query Data Source allowance for SQL and rows-mode queries. {"error":{"code":"usage_limit_reached","retry_after_seconds":${window.__limit}}}`);
   // the query must be one the page writes: a window query, one row by id, or a created row by its Action ID or External key
   // (a window query of today, or of the day the page last read on: its first call of a visit asks with that day)
   const days = [todayKey(), (() => { try { return localStorage.getItem('today-read-day'); } catch { return null; } })()].filter(Boolean);
   const asked = [...days.flatMap((day) => queries(N, day)).filter((x) => dsUrl(x.ds) === url), rowQuery(url, p[0]), actionQuery(url, p[0]), keyQuery(url, p[0])];
   const q = asked.find((x) => { const want = inputOf(x, p.at(-1)).data; return d.query === want.query && JSON.stringify(p) === JSON.stringify(want.params); });
   if (!table[url]) throw fail('tool_error', `No such data source: ${url}`);
+  if (d.query === newsInput(url).data.query) { // the newest rows, each by when its list first shows it
+    const rows = table[url].map(listed).filter((r) => r && !r.__trash).map((r) => ({ url: r.url, createdTime: r.createdTime || r['date:When:start'] || null }));
+    return { results: rows.sort((a, b) => String(b.createdTime || '').localeCompare(String(a.createdTime || ''))).slice(0, 20), has_more: rows.length > 20 };
+  }
   if (!q) throw fail('tool_error', `Unexpected SQL for ${url}`);
   // the rows a query may return now (shown, not in the trash), answered as Notion's SQL would (shape.mjs, answer)
   const { results, has_more } = answer(q, table[url].map(listed).filter((r) => r && !r.__trash), p.at(-1));
   return { results: structuredClone(results), has_more };
 }
+/** A page of a database's own view (view://<key>), as the connector answers it (seen on a real record, 17 Dec 2026):
+ * every row as it is now, a hundred at most, named as SQL names them, text in markdown, an empty one '' and no time of
+ * creation. `window.__limit` = s: SQL is refused as when Notion's hourly limit is reached, for s seconds; a view is not. */
+const VIEW = (key) => `view://${`${KEYS.indexOf(key)}`.padStart(8, '0')}-0000-4000-8000-000000000000`, DATABASE = (key) => `https://www.notion.so/${`d${KEYS.indexOf(key)}`.padEnd(32, '0')}`;
+function viewPage(d) {
+  const key = KEYS.find((k) => VIEW(k) === d.view_url); if (!key) throw fail('tool_error', `Could not find view ${d.view_url}`);
+  const rows = table[dsUrl(N[`${key}DsId`])].filter((r) => !r.__trash), from = Number(d.start_cursor || 0), to = from + Math.min(d.page_size || 100, 100);
+  const words = (v) => typeof v === 'string' && !/^(?:https?:\/\/\S+|__(?:YES|NO)__|\[".*)$/.test(v) && v !== '[]';
+  const results = rows.slice(from, to).map((r) => ({ ...Object.fromEntries(Object.entries(plainOf(r)).filter(([k]) => k !== 'createdTime').map(([k, v]) => [k, v == null ? (k.startsWith('date:') ? undefined : '') : !k.startsWith('date:') && words(v) ? markdown(v) : v])), ...(r.__md || {}) }));
+  return { results, has_more: to < rows.length, ...(to < rows.length ? { next_cursor: String(to) } : {}) };
+}
+/** A database by its address, as the connector's fetch answers it: its data source and its views, the one it was made
+ * with first and one that filters. */
+const fetchDatabase = (key) => ({ metadata: { type: 'database' }, title: key, text: `<database url="${DATABASE(key)}">\n<views>\n${[{ dataSourceUrl: dsUrl(N[`${key}DsId`]), advancedFilter: { filters: [], operator: 'and', type: 'group' }, name: 'Open', type: 'table', url: 'view://00000000-0000-4000-8000-00000000000f' }, { dataSourceUrl: dsUrl(N[`${key}DsId`]), displayProperties: [], name: 'Default view', type: 'table', url: VIEW(key) }].map(({ url, ...v }) => `<view url="${url}">\n${JSON.stringify(v)}\n</view>`).join('\n')}\n</views>\n</database>` });
 /** A property as the SQL mode reads it back: relations and multi-selects are JSON text, and a time keeps no seconds
  * (Notion stores 03:15:11.876 as 03:15, as a write to the real record showed on 8 Dec). */
 const stored = (v, k = '') => (Array.isArray(v) ? JSON.stringify(v) : /^date:.*:start$/.test(k) && typeof v === 'string' && v.length > 10 ? `${new Date(Math.floor(Date.parse(v) / 60e3) * 60e3).toISOString().slice(0, 16)}:00.000Z` : v);
@@ -178,7 +198,7 @@ function updateContent(page, input) {
 function fetchHubPage(page) {
   const parent = page.parent && Object.values(pages).find((p) => p.url === page.parent);
   const kids = Object.values(pages).filter((p) => p.parent === page.url).map((p) => `<page url="${p.url}">\n${p.title}\n</page>`);
-  const dbs = page.parent ? [] : KEYS.filter((k) => N[`${k}DsId`]).map((k) => `<database url="${N.hubPageUrl}#${k}" data-source-url="${dsUrl(N[`${k}DsId`])}">${k}</database>`);
+  const dbs = page.parent ? [] : KEYS.filter((k) => N[`${k}DsId`]).map((k) => `<database url="${DATABASE(k)}" data-source-url="${dsUrl(N[`${k}DsId`])}">${k}</database>`);
   const body = [page.body, ...kids, ...dbs].filter(Boolean).join('\n');
   const edited = new Date(Math.floor((page.at ?? Date.now() - 864e5) / 60e3) * 60e3).toISOString();
   return { metadata: { type: 'page', last_edited_time: edited }, title: page.title, url: page.url, text: `Here is the result of "fetch" for the Page with URL ${page.url}:\n<page url="${page.url}">\n${parent ? `<ancestor-path>\n<parent-page url="${parent.url}" title="${parent.title}"/>\n</ancestor-path>\n` : '<ancestor-path></ancestor-path>\n'}<properties>\n${JSON.stringify({ title: page.title })}\n</properties>\n<content>\n${body}\n</content>\n</page>` };
@@ -200,6 +220,7 @@ const escape = (v) => v.replace(ESCAPES[window.__notionMarkdown] || /[\\*_[\]<>`
 function fetchPage(input) {
   const id = pageId(input?.id), page = Object.values(pages).find((p) => pageId(p.url) === id);
   if (page) return fetchHubPage(page);
+  const key = KEYS.find((k) => pageId(DATABASE(k)) === id); if (key) return fetchDatabase(key);
   const row = Object.values(table).flat().find((r) => pageId(r.url) === id);
   if (!row) throw Object.assign(new Error(`Could not find page with ID: ${input?.id}. Check that you have access.`), { code: 'object_not_found', retryable: false });
   const props = {};

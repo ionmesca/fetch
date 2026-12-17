@@ -127,6 +127,19 @@ Run this step when `draft_kinds` in Settings is non-empty (default `["reply","nu
 When `draft_kinds` in Settings (default `["reply","nudge","brief","decision","prep"]`) is empty (`[]`), do only point 1, read no guides, then go to Step 7. Otherwise every open to-do should open as close to done as its sources honestly allow, following `draft_length` and `instructions` as each kind's guide applies them.
 ````
 
+### 13-4 · automation · Keeps Decided to settled calls, puts preferences in Still open, leaves empty fields blank and keeps semicolons between points, fixing earlier rows on the next update
+**Needs:** 11-1
+**Before:**
+````
+6. **Refresh related work and context:** rewrite the `state` of every `Related work` line from Step 2's live read. Add a line for each ticket or pull request a to-do gains (a ticket assigned for it, a pull request opened for it, a ticket linked in its thread), and move any still in `Links` into `Related work`. Record each merged pull request the person wrote as a `done` line on its to-do, even when that to-do is `Done`, without reopening it. Any other pull request listed on a ticket counts while it is open or when the to-do names it; one merged or closed that the to-do never named stays out. Append new settled points to `Decided` and update `Still open` when the discussion moved on; append new `Links` lines (`Label | URL`) and new `People`, keeping all that is there; and append a `Source activity` row for each material update.
+````
+**After:**
+````
+6. **Refresh related work and context:** rewrite the `state` of every `Related work` line from Step 2's live read. Add a line for each ticket or pull request a to-do gains (a ticket assigned for it, a pull request opened for it, a ticket linked in its thread), and move any still in `Links` into `Related work`. Record each merged pull request the person wrote as a `done` line on its to-do, even when that to-do is `Done`, without reopening it. Any other pull request listed on a ticket counts while it is open or when the to-do names it; one merged or closed that the to-do never named stays out. Append new settled points to `Decided` and update `Still open` when the discussion moved on: `Decided` holds only what is agreed in the thread or meeting or called by the person who decides; a preference, proposal or suggestion goes in `Still open` with who holds it. In both fields, `;` only separates points because the page splits on it (inside a point use a comma or brackets with commas), and leave either empty when it has nothing (never a placeholder such as "nothing yet" or "none", which shows as a point). When updating a to-do whose existing value breaks this, correct it without losing any fact or settled point. Append new `Links` lines (`Label | URL`) and new `People`, keeping all that is there, and append a `Source activity` row for each material update.
+````
+
+### 13-5 · page · Shows what is still open before what is decided, gives preps, decisions and briefs clear headings with what is asked of you first, asks Notion far less often and keeps reading on free Notion plans past their hourly limit, folds a group wherever its heading is pressed, and nothing shrinks under a press
+
 ## Version 12 (draft, alpha)
 
 ### 12-1 · record · Adds Sending to Prepared State, so the page can mark a draft while sending it and keep any unclear send visible across devices

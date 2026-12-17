@@ -1341,6 +1341,67 @@ if (inScope('hourly limit')) {
   ok('a read Notion refuses for another reason is called a read, not a change', /read/.test(r.statuses.findLast((s) => s.kind === 'error')?.title));
 }
 
+/* ---------- past the limit: the same lists through each database's own view ---------- */
+if (inScope('views')) {
+  const limited = (on = () => true) => (call, tool, input, win) => { win.__limit = on() ? 1800 : 0; return call(tool, input); };
+  const strip = (x) => JSON.stringify(x, (k, v) => (['asOf', 'took', 'readAt', 'came', 'createdTime'].includes(k) ? undefined : v));
+  const sql = await harness(), view = await harness({ intercept: limited(), timers: true });
+  const errors = () => view.statuses.filter((s) => s.kind === 'error').map((s) => s.title);
+  ok('views: opened past the limit, every to-do is there, and nothing is said', view.current?.items.length === sql.current.items.length && !errors().length, `${view.current?.items.length} of ${sql.current.items.length} ${errors()}`);
+  const by = (h) => new Map([...h.current.items, ...h.current.ended].map((t) => [t.id, strip(t)])), want = by(sql), got = by(view);
+  const differ = [...want].filter(([id, t]) => got.get(id) !== t).map(([id, t]) => { const a = JSON.parse(t), b = JSON.parse(got.get(id) || '{}'); return `${a.title}: ${Object.keys({ ...a, ...b }).filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).map((k) => `${k} ${JSON.stringify(a[k])?.slice(0, 90)} / ${JSON.stringify(b[k])?.slice(0, 90)}`).join('; ')}`; });
+  ok(`views: … each as the lists give it (${want.size})`, !differ.length && got.size === want.size, differ.slice(0, 4).join(' | '));
+  ok('views: meetings and runs too', strip(view.current.meetings) === strip(sql.current.meetings) && strip(view.current.run) === strip(sql.current.run));
+  const t = view.current.items.find(plain);
+  view.change(t.id, (x) => { x.done = 'Done'; }); await view.tick(MIN); await view.refresh();
+  ok('views: a change made past the limit is saved, and a read after it agrees', rowOf(view, t.id).Status === 'Done' && !view.current.items.some((x) => x.id === t.id && !x.done) && !errors().length, JSON.stringify(view.statuses.slice(-2)));
+  const o = view.current.items.filter(plain)[1]; rowOf(view, o.id).Title = 'Renamed by hand past the limit'; await view.tick(30e3); await view.returnToTab();
+  ok('views: back on the tab past the limit, a change made in Notion shows', view.item(o.id).title === 'Renamed by hand past the limit', view.item(o.id).title);
+  // the limit reached while the page is open, and opened again
+  let on = false; const mid = await harness({ intercept: limited(() => on), timers: true });
+  on = true; await mid.refresh(); const during = mid.current.items.length;
+  on = false; await mid.tick(40 * MIN);
+  ok('views: reached while the page is open, and opened again: the page goes on, and says nothing', during === sql.current.items.length && mid.current.items.length === during && !mid.statuses.some((s) => s.kind === 'error'), JSON.stringify(mid.statuses.filter((s) => s.kind === 'error')));
+  // no view that holds every row: the limit is said, as before
+  const none = await harness({ intercept: async (call, tool, input, win) => { win.__limit = 1800; const r = await call(tool, input); if (tool === 'fetch' && /<views>/.test(r.payload?.text || '')) r.payload.text = r.payload.text.replace(/<view url[\s\S]*Default view[\s\S]*?<\/view>/, ''); return r; } });
+  ok('views: with only a view that filters, no list is cut short: the limit is said', !none.current && /hourly limit/.test(none.statuses.findLast((s) => s.kind === 'error')?.title), JSON.stringify(none.statuses.at(-1)));
+}
+
+/* ---------- how often the page asks: Notion counts every list call against that limit ---------- */
+if (inScope('reads')) {
+  let asked = [];
+  const count = (call, tool, input) => { if (tool === 'query-data-sources') asked.push(input.data.query); return call(tool, input); };
+  const since = async (fn) => { asked = []; await fn(); return asked.length; }, isNews = (q) => /ORDER BY "createdTime"/.test(q);
+  const h = await harness({ timers: true, intercept: count }), eventRows = () => h.win.__notionRows[dsOf('events')];
+  const run = (id, at) => eventRows().push({ url: `https://www.notion.so/${id}`, What: 'made up', Kind: 'Automation run', createdTime: new Date(at).toISOString(), 'date:When:start': new Date(at).toISOString(), 'To-do': '[]' });
+  const whole = await since(() => h.refresh());
+  ok(`reads: every list is asked for once, and again only for its next fifty rows (${whole})`, whole <= 7 + Object.values(h.win.__notionRows).reduce((n, rows) => n + Math.floor(rows.length / 50), 0), String(whole));
+  const quiet = await since(() => h.tick(5 * MIN));
+  ok('reads: with nothing new, five minutes cost one question, and one more while a session is open', quiet === 2 && isNews(asked[0]) && asked[1].includes(dsOf('sessions')), JSON.stringify(asked));
+  const t = h.current.items.find(plain);
+  h.change(t.id, (x) => { x.pri = x.pri === 'High' ? 'Low' : 'High'; }); await h.tick(2 * MIN);
+  const own = await since(() => h.tick(5 * MIN));
+  ok('reads: a change made here is no news to this page', own <= 2, JSON.stringify(asked.map((q) => q.slice(0, 60))));
+  run('e'.repeat(32), h.now); await h.tick(2 * MIN);
+  const o = h.current.items.filter(plain)[1]; rowOf(h, o.id).Priority = 'Low'; rowOf(h, o.id).Title = 'Renamed by the run';
+  const news = await since(() => h.tick(6 * MIN));
+  ok('reads: a run since then, and every list is read', news >= 6 && h.item(o.id).title === 'Renamed by the run', `${news} ${h.item(o.id).title}`);
+  const after = await since(() => h.tick(5 * MIN));
+  ok('reads: … once', after <= 2, String(after));
+  rowOf(h, o.id).Title = 'Renamed by hand in Notion'; await h.tick(30e3);
+  const back = await since(() => h.returnToTab());
+  ok('reads: back on the tab, a title changed by hand in Notion shows, for four questions', back <= 5 && h.item(o.id).title === 'Renamed by hand in Notion', `${back} ${h.item(o.id).title}`);
+  rowOf(h, o.id).Title = 'Renamed again by hand'; await h.tick(35 * MIN);
+  ok('reads: with no return either, it shows within half an hour', h.item(o.id).title === 'Renamed again by hand', h.item(o.id).title);
+  const hour = await since(async () => { for (let i = 0; i < 6; i++) { await h.returnToTab(); await h.tick(9.5 * MIN); } });
+  ok(`reads: an hour with the page open and six returns stays under seventy questions (${hour}; it was some 250)`, hour < 70, String(hour));
+  // a connector whose answers carry no count, and one that does not take the small question
+  const bare = await harness({ intercept: async (call, tool, input) => { const r = await call(tool, input); if (tool === 'query-data-sources') (r.payload?.results || []).forEach((x) => delete x.fetch_left); return r; } });
+  ok('reads: without the count every row is still read', bare.current.items.length === h.current.items.length && bare.current.items.length > 20);
+  const deaf = await harness({ timers: true, intercept: (call, tool, input) => (tool === 'query-data-sources' && isNews(input.data.query) ? Promise.reject(Object.assign(new Error('no such column: createdTime'), { code: 'tool_error' })) : count(call, tool, input)) });
+  ok('reads: the small question refused, every list is read as before', (await since(() => deaf.tick(5 * MIN))) >= 6 && !deaf.src.readFailed());
+}
+
 /* ---------- part 3: every change that writes more than one row, against each failure ---------- */
 const rows = [];
 for (const a of ACTIONS) if (inScope(`table ${a.name}`)) {

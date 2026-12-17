@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setNow } from '../app/days.mjs';
-import { ago, bareUrl, briefOf, shortUrl, webUrl, whereShort } from '../app/text.mjs';
+import { ago, bareUrl, briefOf, leadOf, linkName, pointOf, roleOf, settledOf, shortUrl, webUrl, whereShort } from '../app/text.mjs';
 
 setNow('2026-12-04T09:40:00');
 
@@ -43,7 +43,7 @@ test('a prep as a brief: headings over runs of text, of links and of list items'
   assert.deepEqual(briefOf('Mo is waiting for your review of the keyboard fixes.'), [{ head: null, body: [{ kind: 'text', lines: ['Mo is waiting for your review of the keyboard fixes.'] }] }]);
   assert.deepEqual(briefOf('- one\n- two'), [{ head: null, body: [{ kind: 'list', items: ['one', 'two'] }] }], 'a point is never a heading');
   assert.deepEqual(briefOf('Plan | https://example.com/plan\nmore')[0].head, null, 'nor is a reference');
-  assert.deepEqual(briefOf('Goal:\nShip it'), [{ head: null, body: [{ kind: 'text', lines: ['Goal:', 'Ship it'] }] }]);
+  assert.deepEqual(briefOf('Goal:\nShip it'), [{ head: 'Goal', body: [{ kind: 'text', lines: ['Ship it'] }] }]);
   assert.deepEqual(briefOf('Read first\n- Plan | https://example.com/plan\n* https://example.com/b')[0].body, [{ kind: 'links', items: [{ label: 'Plan', url: 'https://example.com/plan' }, { label: '', url: 'https://example.com/b' }] }], 'a reference written as a point is a reference');
   assert.deepEqual(briefOf(''), []);
 });
@@ -72,4 +72,33 @@ test('an address found in running words: the sentence\'s own full stop or bracke
   assert.equal(bareUrl('https://example.com/wiki/Rust_(language)).'), 'https://example.com/wiki/Rust_(language)');
   assert.equal(bareUrl('https://example.com/a?b=1'), 'https://example.com/a?b=1');
   assert.deepEqual(briefOf('https://example.com/plan.')[0].body, [{ kind: 'links', items: [{ label: '', url: 'https://example.com/plan' }] }], 'an address alone on a line, with the full stop that ends it');
+});
+
+test('a decision or a brief: "Heading: words" on one line is a heading too, and two names in one part are a list', () => {
+  const [q, o, g] = briefOf('Question: This week or next?\n\nOptions and views:\n- This week (Nora): "sooner"; fewer tests.\n- Next week (Ravi): more tests.\n\nRecommendation (guess): Next week.');
+  assert.deepEqual(q, { head: 'Question', body: [{ kind: 'text', lines: ['This week or next?'] }] });
+  assert.equal(o.head, 'Options and views'); assert.equal(o.body[0].items.length, 2);
+  assert.equal(g.head, 'Recommendation (guess)');
+  assert.deepEqual(briefOf('What to do?\n\nOption one: short.\nOption two: long.')[1], { head: null, body: [{ kind: 'list', items: ['Option one: short.', 'Option two: long.'] }] });
+  assert.equal(briefOf('Dana: asked for the numbers')[0].head, null, 'one line alone is a line');
+  assert.deepEqual(['The question asked', 'Question', 'Goal', 'About', 'Draft answer (for #kit)', 'Questions people ask', 'Shared'].map(roleOf), ['ask', 'ask', 'ask', 'ask', 'answer', null, null]);
+  assert.deepEqual(leadOf('This week (Nora): "sooner"; fewer tests'), { name: 'This week (Nora)', words: '"sooner"; fewer tests' });
+  assert.equal(leadOf('It is ready. Note: later').name, ''); assert.equal(leadOf('https://example.com/a').name, ''); assert.equal(leadOf('At 14:00 we start').name, '');
+});
+
+test('what is decided and what is still open: a point each, whatever stands inside its brackets or quotes', () => {
+  const of = (d, o) => settledOf(d, o);
+  assert.deepEqual(of('Keep it short; No illustrations', 'Who signs off?'), { decided: ['Keep it short', 'No illustrations'], open: ['Who signs off?'] });
+  assert.deepEqual(of('', 'colours; export (Juno wants a view; only 3 used it); "a; b" or c').open, ['colours', 'export (Juno wants a view; only 3 used it)', '"a; b" or c']);
+  assert.deepEqual(of('', 'a (never closed; b\n- c').open, ['a (never closed', 'b', 'c'], 'a bracket left open holds nothing back');
+  assert.deepEqual(of('nothing yet; Juno prefers a warning', 'colours'), { decided: [], open: ['colours', 'Juno prefers a warning'] }, 'beside "nothing yet" nothing is decided');
+  for (const none of ['nothing yet', 'None.', 'n/a', 'Not yet', 'No decisions yet', '', null]) assert.deepEqual(of(none, none), { decided: [], open: [] }, String(none));
+  assert.deepEqual(of('Nothing ships on Friday', '').decided, ['Nothing ships on Friday']);
+  assert.deepEqual(pointOf('export format (Juno suggests a separate saved view)'), { words: 'Export format', aside: 'Juno suggests a separate saved view' });
+  assert.deepEqual(pointOf('iOS first (short)'), { words: 'iOS first (short)', aside: '' });
+});
+
+test('what an address opens, in words', () => {
+  const names = { 'https://example.slack.com/archives/C01/p1795688574552419?thread_ts=1': 'Slack message', 'https://www.notion.so/example/release-plan': 'Notion page', 'https://app.notion.com/p/0123': 'Notion page', 'https://www.figma.com/design/abc': 'Figma file', 'https://linear.app/example/issue/MOB-214/photos': 'MOB-214', 'https://github.com/example/kit/pull/82': 'kit #82', 'https://example.com/plan': null, 'https://notslack.com/archives/C01/p1': null, 'nonsense': null };
+  for (const [u, name] of Object.entries(names)) assert.equal(linkName(u), name, u);
 });

@@ -301,11 +301,20 @@ dialog.planner{--gap:var(--ls-space-m);--width:calc(9 * var(--ls-space-xxl));pos
 @media (hover:hover) and (pointer:fine){a.ev-w:hover{color:var(--ls-neutral-10);text-decoration-line:underline;text-underline-offset:var(--ls-space-xxs)}}
 .ev-t{flex:none;margin-inline-start:auto;font-size:var(--ls-text-xs);line-height:var(--ls-leading-xs);color:var(--ls-neutral-8);white-space:nowrap}
 .ev-x{margin:var(--ls-space-xxs) 0 0;font-size:var(--ls-text-m);line-height:var(--ls-leading-m);color:var(--ls-neutral-10);max-inline-size:68ch;overflow-wrap:anywhere}
-/* Decided and still open: two short lines under their names. */
-.pair{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--ls-space-s) var(--ls-space-m);margin:0;font-size:var(--ls-text-s);line-height:var(--ls-leading-s)}
-.pair>div{display:contents}
-.pair dt{color:var(--ls-neutral-8)}
-.pair dd{display:flex;flex-direction:column;gap:var(--ls-space-xs);margin:0;color:var(--ls-neutral-10)}
+/* Still open and decided: a mark and a line per point, what a point says in brackets under it. */
+.points{gap:var(--ls-space-xs)}
+.points+.points{margin-block-start:calc(-1 * var(--ls-space-xxs))}
+.points ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--ls-space-xs)}
+.points li{display:grid;grid-template-columns:var(--ls-leading-s) minmax(0,1fr);column-gap:var(--ls-space-xs);font-size:var(--ls-text-m);line-height:var(--ls-leading-m);color:var(--ls-neutral-10);max-inline-size:68ch}
+.points li::before{content:"?";box-sizing:border-box;inline-size:var(--ls-leading-s);block-size:var(--ls-leading-s);margin-block:calc((var(--ls-leading-m) - var(--ls-leading-s)) / 2);border-radius:var(--ls-radius-full);background:var(--ls-quiet-strong);color:var(--ls-neutral-9);font-size:var(--ls-text-xs);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-heavy);text-align:center}
+.points[data-points="decided"] li::before{content:"✓";background:var(--ls-success-soft);color:var(--ls-success)}
+.points[data-points="decided"] li{color:var(--ls-neutral-9)}
+.points p{margin:0;overflow-wrap:anywhere;text-wrap:pretty}
+.points .aside{font-size:var(--ls-text-s);line-height:var(--ls-leading-s);color:var(--ls-neutral-8)}
+.points>.k-button{align-self:flex-start;margin-inline-start:calc(var(--ls-leading-s) + var(--ls-space-xs) - var(--ls-space-s));color:var(--ls-neutral-9)}
+.points>.k-button[aria-expanded="true"] .ico{rotate:180deg}
+.opens{white-space:nowrap}
+.opens .logo{inline-size:1em;block-size:1em;margin-inline-end:var(--ls-space-xxs);vertical-align:-.15em;translate:none}
 /* What is ready, a session, how it ended (kit gap: a callout): a filled box, a small heading, the words, and its
    actions as small inset buttons (never an edge on the box's edge). The one to press first takes the sheet's own
    surface; the others are quiet until pointed at. The box is filled with colour only when it asks for the person:
@@ -401,9 +410,16 @@ dialog.planner{--gap:var(--ls-space-m);--width:calc(9 * var(--ls-space-xxl));pos
   .prep-acts[data-send-acts] .prep-more .k-button[data-icon]{min-inline-size:var(--tap)}
   .prep-acts{scroll-margin-block-end:calc(var(--tray-clear) + var(--walk-actions,0px))}
 }
-.part-p b{display:block;font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-medium)}
+.part-p{display:flex;flex-direction:column;gap:var(--ls-space-xxs)}
+.part-p h4{margin:0;font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-regular);color:var(--ls-neutral-8)}
+.part-p b{font-weight:var(--ls-weight-medium)}
+.draft:has(.part-p){gap:var(--ls-space-m)}
+/* What is asked of the person leads, over a line; an answer ready to send stands on its own surface */
+.part-p[data-part="ask"]{padding-block-end:var(--ls-space-m);border-block-end:var(--ls-border-s) solid var(--ls-border-color)}
+.part-p[data-part="ask"] p{font-weight:var(--ls-weight-medium)}
+.part-p[data-part="answer"]{padding:var(--ls-space-s);border-radius:var(--ls-radius-m);background:var(--ls-neutral-1)}
 /* A prep read as a brief (prepText): its points a list, its references a to-do's link rows */
-.brief-l{margin:0;padding-inline-start:var(--ls-space-m);display:flex;flex-direction:column;gap:var(--ls-space-xxs)}
+.brief-l{margin:0;padding-inline-start:var(--ls-space-m);display:flex;flex-direction:column;gap:var(--ls-space-xs)}
 .brief-l li::marker{color:var(--ls-neutral-7)}
 .prep a:not(.k-button,.rel),.ctx a,.ev-x a,.cue p a{color:inherit;text-decoration-line:underline;text-decoration-color:var(--ls-neutral-6);text-underline-offset:var(--ls-space-xxs)}
 .run-s{display:flex;align-items:center;gap:var(--ls-space-xs);font-size:var(--ls-text-s);line-height:var(--ls-leading-s);font-weight:var(--ls-weight-medium)}

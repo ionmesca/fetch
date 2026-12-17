@@ -49,9 +49,10 @@ export const dsOf = (key) => `collection://00000000-0000-4000-8000-00000000000${
  * source and what it was told ({ src, statuses, close }), once it has read. close(): the tab is gone (every call it
  * makes from then on, a lease's renewal too, never answers).
  *   noDb: the page has no database of its own (the runtime gives none)
+ *   timers: the page's own reads every five minutes happen too (left out: only what a check asks for)
  */
 const APPS = { Slack: ['slack_send_message_draft'], Gmail: ['create_draft'] };
-export async function harness({ intercept, prefixed = false, unlisted = false, db = null, noDb = false, storage = null, early = null, apps = APPS, noList = false, send = null, listing = null, settings = 'hub' } = {}) {
+export async function harness({ intercept, prefixed = false, unlisted = false, db = null, noDb = false, storage = null, early = null, apps = APPS, noList = false, send = null, listing = null, settings = 'hub', timers = false } = {}) {
   let time = Date.parse('2026-12-04T08:40:00Z'), serial = 0;
   const tasks = new Map(), logs = [], adopts = [], statuses = [];
   const later = (fn, ms = 0, ...args) => { const id = ++serial; tasks.set(id, { fn: () => fn(...args), at: time + (Number(ms) || 0) }); return id; };
@@ -79,7 +80,7 @@ export async function harness({ intercept, prefixed = false, unlisted = false, d
     }
     return intercept ? intercept((t, i) => real.callTool('Notion', t, i, opts), tool, input, win) : real.callTool('Notion', tool, input, opts);
   };
-  const ctx = vm.createContext({ window: win, document: doc, console: { info: (...a) => logs.push(a), warn: (...a) => logs.push(a), error: (...a) => logs.push(['ERROR', ...a]) }, Date: ClockDate, Event, CustomEvent: CE, structuredClone, crypto: webcrypto, localStorage: { getItem: (k) => storage?.get(k) ?? null, setItem(k, v) { storage?.set(k, String(v)); } }, setTimeout: later, clearTimeout: (id) => tasks.delete(id), setInterval: () => 0 });
+  const ctx = vm.createContext({ window: win, document: doc, console: { info: (...a) => logs.push(a), warn: (...a) => logs.push(a), error: (...a) => logs.push(['ERROR', ...a]) }, Date: ClockDate, Event, CustomEvent: CE, structuredClone, crypto: webcrypto, localStorage: { getItem: (k) => storage?.get(k) ?? null, setItem(k, v) { storage?.set(k, String(v)); } }, setTimeout: later, clearTimeout: (id) => tasks.delete(id), setInterval: (fn, ms) => { if (!timers) return 0; const go = () => { later(go, ms); fn(); }; return later(go, ms); } });
   const modules = new Map();
   async function load(p) {
     if (modules.has(p)) return modules.get(p);

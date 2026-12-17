@@ -14,7 +14,7 @@ import { palette, DOODLES, MOTIF_NAMES, OWN, OWN_PICTURES, OWN_TEAMS, PLAIN, THE
 import { playPup } from './play.mjs';
 import { fetchedOf, isOpeningDay, lookOf, nothingFetched, toolsOf } from './fetched.mjs';
 import * as edit from './changes.mjs';
-import { bareUrl, briefOf, clip, shortUrl, webUrl } from './text.mjs';
+import { bareUrl, briefOf, clip, leadOf, linkName, pointOf, roleOf, shortUrl, webUrl } from './text.mjs';
 import { parseCapture, saidOf, todayIn } from './capture.mjs';
 import { GROUPS, LISTS, NAME, PRI, RS, byDay as dayOrder, dayOf as dayOfTodo, focusKey, groupId, groupsOf, inWalk, listControls, live, oldFolds, onToday as isOnToday, overdue, partOf, readyOf, scopeOf, stateOf } from './groups.mjs';
 import { PUP_ICON, MARK_DEFS, SCENE_DEFS } from '../pup/scene-defs.gen.mjs';
@@ -594,10 +594,9 @@ function addedLine(t) {
   const waits = live(t) && !(D.run?.at && new Date(D.run.at) > new Date(t.typed.at));
   return `<li class="ev">${face(D.me || 'You')}<div class="ev-b"><p class="ev-h"><b>You</b><span class="soft">added this</span><span class="ev-t">${esc(t.typed.when)}</span></p></div></li>${waits ? `<li class="ev"><span class="ev-a">${pup('pup')}</span><div class="ev-b"><p class="ev-h"><span class="soft">Fetch fills in the rest on its next run</span></p></div></li>` : ''}`;
 }
-/** Text the record holds, as paragraphs; a bare https URL in it is a link, shortened as a sheet's is (briefLine). A sheet's paragraph whose first line is a
- * short heading (Goal, Agenda) shows it as one. */
-const linked = (s) => briefLine(String(s ?? ''));
-const paras = (text, heads) => String(text || '').trim().split(/\n\s*\n/).map((p) => { const [h, ...rest] = p.split('\n'); return heads && rest.length && h.length <= 32 && !/[.?!:]$/.test(h) ? `<div class="part-p"><b>${esc(h)}</b><p>${rest.map(linked).join('<br>')}</p></div>` : `<p>${p.split('\n').map(linked).join('<br>')}</p>`; }).join('');
+/** Text the record holds, as paragraphs; a bare https URL in it is a link, shortened as a sheet's is (briefLine). */
+const linked = (s) => briefLine(String(s ?? ''), true);
+const paras = (text) => String(text || '').trim().split(/\n\s*\n/).map((p) => `<p>${p.split('\n').map((l) => briefLine(l)).join('<br>')}</p>`).join('');
 /** What is ready, by its kind: a reply, a nudge, an email, a brief for an agent, a prep sheet, a decision sheet. One
  * card each: where it goes on top (a link to its source when there is one, which replaces an Open button), the words,
  * then one main action, a second at most, and the rest behind •••. A message's words are its field: they are edited
@@ -665,7 +664,7 @@ function ready(t) {
   const body = frozen != null ? `<div class="draft draft-f">${esc(frozen)}</div>`
     : e?.status === 'conflict' ? clash(e)
     : editable ? `<div class="draft draft-e"${short}><textarea class="draft-t" data-edit="${esc(id)}" data-prep="${esc(s.prep)}" aria-label="Your ${k} to ${esc(s.to || 'them')}, to edit" spellcheck="true" autocomplete="off">\n${esc(text)}</textarea></div>`
-    : `<div class="draft"${short}>${k === 'prep' ? prepText(text) : paras(text, !msg)}</div>`;
+    : `<div class="draft"${short}>${msg ? paras(text) : prepText(text)}</div>`;
   const fold = long && !sends && frozen == null && e?.status !== 'conflict' ? draftFold(id, whole) : '';
   const editing = editable && frozen == null && e?.status !== 'conflict' && editingNow(s.prep) ? ' data-editing' : '';
   if (msg) DRAWN.set(id, { key: drawnOf(t), text });
@@ -753,9 +752,17 @@ function result(t) {
   const head = t.gone ? 'Not mine' : t.origin === 'self-started' ? 'Done, on your own' : t.outcome ? 'What was done' : 'Marked done';
   return `<div class="prep"${t.gone ? '' : ' data-tone="success"'}><p class="prep-h">${pic(t.gone ? 'gone' : 'done')}<b>${head}</b>${when}</p>${t.outcome ? `<p>${linked(t.outcome)}</p>` : ''}</div>`;
 }
-/** Settled and still open, from the record: each a semicolon list (notion-schema.md), a line per point. */
-const points = (s) => s.split('; ').map((x) => `<span>${esc(x)}</span>`).join('');
-const settled = (t) => (t.decided || t.openQ ? `<dl class="pair">${t.decided ? `<div><dt>Decided</dt><dd>${points(t.decided)}</dd></div>` : ''}${t.openQ ? `<div><dt>Still open</dt><dd>${points(t.openQ)}</dd></div>` : ''}</dl>` : '');
+/** What is still open, then what is decided, from the record (text.mjs, settledOf): a mark and a line per point, what a
+ * point says in brackets under it. A question mark for what waits on someone, a tick for what is settled; of many
+ * decisions the latest three show, and the rest fold. */
+const DECIDED = 3;
+const pointLi = (x) => { const { words, aside } = pointOf(x); return `<li><div><p>${linked(words)}</p>${aside ? `<p class="aside">${linked(aside)}</p>` : ''}</div></li>`; };
+function settled(t) {
+  const list = (k, name, xs, more = '') => (xs.length ? `<section class="sec points" data-points="${k}"><h3 class="sec-l">${name}</h3><ul role="list">${xs.map(pointLi).join('')}</ul>${more}</section>` : '');
+  const done = t.decided || [], key = `d:${t.id}`, all = !!S.open[key], hidden = done.length > DECIDED + 1 ? done.length - DECIDED : 0;
+  const more = hidden ? `<button type="button" class="k-button" data-variant="ghost" data-size="s" data-do="fold" data-arg="${esc(key)}" aria-expanded="${all}">${all ? 'Show less' : `${num(hidden)} earlier`}${icon('chevron-down')}</button>` : '';
+  return list('open', 'Still open', t.openQ || []) + list('decided', 'Decided', hidden && !all ? done.slice(hidden) : done, more);
+}
 /** The rest of where it stands: is this yours (a maybe), or its next step when nothing is ready. */
 function next(t) {
   const s = t.start;
@@ -901,21 +908,29 @@ function readButton(p) {
 /** A prep's words as a brief (text.mjs, briefOf), wherever a prep is printed: a meeting's panel in Plan ahead, on a
  * phone's day, and the ready part of its to-do. Each part keeps its heading. References (`Label | https://…`, or an
  * address alone, shortened) are one group of links, drawn as a to-do's links are, each with the mark of the tool it
- * opens in; `- ` lines are a list; every other line prints as written, an address inside it a link. Everything is
+ * opens in; `- ` lines are a list, a name before a colon stronger; what is asked of the person leads, over a line; every other line prints as written, an address inside it a link. Everything is
  * escaped and only an http(s) address is a link. The text copied from the draft stays as written, addresses and all. */
-const briefLine = (line) => {
+const briefLine = (line, named = false) => {
   let out = '', at = 0;
   for (const m of line.matchAll(/https?:\/\/[^\s<>"']+/gi)) {
     const found = bareUrl(m[0]), url = webUrl(found);
-    out += esc(line.slice(at, m.index)) + (url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(found)}">${esc(shortUrl(url))}</a>` : esc(found));
+    out += esc(line.slice(at, m.index)) + (url ? opens(url, found, named) : esc(found));
     at = m.index + found.length;
   }
   return out + esc(line.slice(at));
 };
+/** An address inside a line, as a link: with the mark of its tool and what it opens, when it says so (`named`). */
+function opens(url, found, named) {
+  const name = named ? linkName(url) : null, a = `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(found)}">${esc(name || shortUrl(url))}</a>`;
+  return name ? `<span class="opens">${tool(hostTool(url))}${a}</span>` : a;
+}
 function prepText(text) {
-  const run = (r) => (r.kind === 'links' ? `<ul class="rels" role="list">${r.items.map((x) => relRow(toolOr(hostTool(x.url)), x.label || shortUrl(x.url), null, x.url, x.label ? '' : x.url)).join('')}</ul>` :
-    r.kind === 'list' ? `<ul class="brief-l">${r.items.map((x) => `<li>${briefLine(x)}</li>`).join('')}</ul>` : `<p>${r.lines.map(briefLine).join('<br>')}</p>`);
-  return briefOf(text).map(({ head, body }) => (head == null ? body.map(run).join('') : `<div class="part-p"><b>${esc(head)}</b>${body.map(run).join('')}</div>`)).join('');
+  const item = (x) => { const { name, words } = leadOf(x); return `<li>${name ? `<b>${briefLine(name)}:</b> ` : ''}${briefLine(words, true)}</li>`; };
+  const run = (r) => (r.kind === 'links' ? `<ul class="rels" role="list">${r.items.map((x) => relRow(toolOr(hostTool(x.url)), x.label || linkName(x.url) || shortUrl(x.url), null, x.url, x.label ? '' : x.url)).join('')}</ul>` :
+    r.kind === 'list' ? `<ul class="brief-l">${r.items.map(item).join('')}</ul>` : `<p>${r.lines.map((l) => briefLine(l, true)).join('<br>')}</p>`);
+  const parts = briefOf(text).map((x) => ({ ...x, role: roleOf(x.head) })), ask = parts.find((x) => x.role === 'ask');
+  const order = ask && parts.length > 1 ? [ask, ...parts.filter((x) => x !== ask)] : parts; // what is asked leads
+  return order.map(({ head, body, role }, i) => (head == null ? body.map(run).join('') : `<div class="part-p"${role === 'ask' ? (i || order.length < 2 ? '' : ' data-part="ask"') : role ? ` data-part="${role}"` : ''}><h4>${esc(head)}</h4>${body.map(run).join('')}</div>`)).join('');
 }
 /** What opens an entry's side panel from the grid: its time and name, and the prep sticker when it has a prep. */
 const entryKey = en => en && `${en.id}:${en.day}`;

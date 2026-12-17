@@ -92,9 +92,12 @@
 // opened, which groups are folded, the divider's place, the theme) goes in the artifact's own database (`db`), under
 // his user id, which nobody else can read.
 //
-// Reading: on open, on return to the tab, on Fetch again, and every five minutes while the page is visible. One SQL query
-// per database (shape.mjs, queries), fifty rows a call, paged by url until a page comes back empty (the connector's "more
-// rows" flag is not trusted); on the first read the first call goes alone, because it is the one that asks the person to
+// Reading: every list on open and on Fetch again. On return to the tab and every five minutes while the page is visible it
+// asks one thing, whether Events holds a row it has not met (anyNews), and reads every list again only when it does, on
+// a new day or after half an hour (Notion's plans below Business allow so many list calls an hour, shared by the
+// workspace); a return reads the lists a person edits in Notion either way. One SQL query per database (shape.mjs,
+// queries), fifty rows a call, paged by url until a page holds all that was left, by the count in its own rows (the
+// connector's "more rows" flag is not trusted); on the first read the first call goes alone, because it is the one that asks the person to
 // allow Notion, then every list is read side by side. The connector keeps each list call's answer for a week (its
 // call cache: per viewer and artifact, in Claude, not in the page): the first read of a visit asks for those kept
 // answers, so the page opens on the last visit's copy at once, says so, and reads Notion again behind it (KEPT, below).
@@ -147,7 +150,7 @@ import { VIA, draftCall, draftNames, listNames, placeOf, profileNames, routeOf, 
 import { answerText, audienceOf, narrower, plainOf, policyOf, readSlack } from './audience.mjs';
 import { zoneOf, blockCall, eventOf, acceptsBlock, matchesBlock } from './calendar.mjs';
 import { blockOf, childOf, entryAt, entryLine, keyAt, keyLine, updateOf, valuesOf, withLine } from './settings-page.mjs';
-import { STATUS, actionQuery, addTodo, clearWake, editText, dsId, https, inputOf, iso, keyQuery, list, lostLink, mendLinks, multi, pageId, queries, rowQuery, statusOf, textOf, toPage, toWrites } from './shape.mjs';
+import { ROWS_LEFT, STATUS, actionQuery, addTodo, clearWake, editText, dsId, https, inputOf, iso, keyQuery, list, lostLink, mendLinks, databaseIn, fromView, multi, newsInput, pageId, queries, rowQuery, statusOf, textOf, toPage, toWrites, viewIn, viewInput } from './shape.mjs';
 
 const SERVER = 'Notion', EVERY = 5 * 60e3, QUIET = 8e3, RETURN_COOLDOWN = 20e3;
 // The connector's call cache, for the window's list reads only (never one row by its id, never a write). A read of
@@ -251,7 +254,8 @@ function limitOf(e) {
   const secs = Number(/retry_after_seconds\D{1,6}(\d+)/.exec(said)?.[1]) || 60 * Number(/resets in about (\d+) minute/.exec(said)?.[1]) || 600;
   return Date.now() + Math.min(secs, 3600) * 1e3;
 }
-/** Until the limit opens the page asks for nothing by itself; then it reads once. */
+/** Until the limit opens the page reads through the databases' views (throughView) or, where it cannot, asks for
+ * nothing by itself; then it reads once. */
 function waitOut(until) {
   limited = until; clearTimeout(limitTimer);
   limitTimer = setTimeout(() => { read(last ? 'timer' : 'retry'); }, until - Date.now() + 5e3);
@@ -286,11 +290,41 @@ async function ask(tool, input, { write = false, cache = false, after = null } =
   }
 }
 const payloadOf = (res) => { const p = res?.payload ?? res; if (typeof p === 'string') { try { return JSON.parse(p) || {}; } catch { return {}; } } return p || {}; };
-/** Every row a query keeps: fifty at a time, each page the rows after the last url of the one before, until a page is
- * empty. A row met twice is kept once; a page that does not move on stops the read as failed, never short. `cache`:
+/** Every row a query keeps: fifty at a time, each page the rows after the last url of the one before, until a page
+ * holds as many as its rows say were left (ROWS_LEFT; without that count, until one is empty). A row met twice is kept once; a page that does not move on stops the read as failed, never short. `cache`:
  * how the connector's call cache is used (FRESH or KEPT; none for a read of one row). `head`: the answer to the first
  * page, when it was already asked. `note` counts the calls, and those answered from the cache, with the oldest's time. */
-async function readAll(q, { cache = false, head = null, note = null } = {}) {
+async function readAll(q, opts = {}) {
+  if (Date.now() < limited) { const rows = await throughView(q, opts.note); if (rows) return rows; }
+  try { return await bySql(q, opts); } catch (e) {
+    const rows = limitOf(e) ? await throughView(q, opts.note) : null;
+    if (rows) return rows; throw e;
+  }
+}
+/** A query's rows while Notion's hourly limit holds, through its database's own view (shape.mjs, viewIn); null when
+ * that has no view holding every row, or it cannot be read: the limit is then said. Queries of one database share a read. */
+const VIEW_PAGES = 30, views = new Map(), viewed = new Map();
+async function throughView(q, note) {
+  if (!viewed.has(q.ds)) viewed.set(q.ds, viewRows(q.ds, note).finally(() => setTimeout(() => viewed.delete(q.ds), 5e3)));
+  try { return (await viewed.get(q.ds))?.filter(q.test) ?? null; } catch (e) { console.warn('Today: not read through its view', q.key, e?.code); return null; }
+}
+async function viewRows(ds, note) {
+  if (!views.has(ds)) {
+    views.hub ??= pageText(hubOf()).catch((e) => { views.hub = null; throw e; });
+    const db = databaseIn(await views.hub, ds);
+    views.set(ds, db ? viewIn(await pageText(db), ds) : null);
+  }
+  const view = views.get(ds), rows = new Map(); if (!view) return null;
+  for (let i = 0, cursor = null; i < VIEW_PAGES; i++) {
+    if (note) note.calls++;
+    const p = payloadOf(await call('query-data-sources', viewInput(view, cursor), { cache: FRESH }));
+    for (const r of p.results || []) rows.set(pageId(r.url), fromView(r));
+    if (!p.next_cursor) return [...rows.values()];
+    cursor = p.next_cursor;
+  }
+  return null;
+}
+async function bySql(q, { cache = false, head = null, note = null } = {}) {
   const rows = [], ids = new Set();
   let after = '';
   for (let i = 0; i < 200; i++) {
@@ -298,7 +332,9 @@ async function readAll(q, { cache = false, head = null, note = null } = {}) {
     if (note) { note.calls++; const at = res?.cache?.storedAt; if (at) { note.kept++; note.oldest = Math.min(note.oldest ?? at, at); } }
     const got = payloadOf(res).results || [];
     if (!got.length) return rows;
-    for (const r of got) { const id = pageId(r.url); if (id && !ids.has(id)) { ids.add(id); rows.push(r); } }
+    const left = Number(got[0][ROWS_LEFT]);
+    for (const r of got) { delete r[ROWS_LEFT]; const id = pageId(r.url); if (id && !ids.has(id)) { ids.add(id); rows.push(r); } }
+    if (left === got.length) return rows;
     const next = String(got[got.length - 1].url || '');
     if (!(next > after)) throw Object.assign(new Error('Notion\'s read did not move on'), { code: 'tool_error' });
     after = next;
@@ -467,28 +503,51 @@ let reading = null, readFailed = false, saidFailed = false, keptTried = false, p
 // The to-dos done before the window (`past`) change little: read on the first read, on a new day, on Fetch again, and
 // otherwise once an hour; between, the rows of the last read stand.
 const HOUR = 36e5; let pastAt = 0, pastOn = '';
+// A read nobody asked for (the timer, a return to the tab) first asks whether Events holds a row the page has not met
+// (met: the rows seen there, and those it wrote): every change by the automation or by a copy of the page writes one.
+// What writes none is read all the same: every list after WHOLE, the lists a person edits in Notion on a return, the
+// sessions while one is open.
+const WHOLE = 30 * 60e3, BY_HAND = ['todos', 'prepared', 'sessions'], met = new Set(); let wholeAt = 0, wholeOn = '';
+async function anyNews() {
+  let res; try { res = await call('query-data-sources', newsInput(CFG.eventsDsId)); } catch (e) { if (limitOf(e) || AUTH.includes(e?.code)) throw e; return true; } // not answered: every list is read
+  const rows = payloadOf(res).results || [], before = wholeAt - 2 * 60e3; // a new row shows in SQL a minute late
+  const news = rows.filter((r) => !met.has(pageId(r.url)) && !(Date.parse(r.createdTime) < before));
+  for (const r of rows) met.add(pageId(r.url));
+  return news.length > 0;
+}
+/** The lists a read asks for: null for all of them. */
+async function listsFor(why) {
+  if (!['timer', 'return'].includes(why) || !last || last.kept || readFailed || !CFG.eventsDsId || wholeOn !== todayKey() || Date.now() - wholeAt >= WHOLE || Date.now() < limited) return null;
+  try { if (await anyNews()) return null; } catch (e) { if (limitOf(e)) return null; throw e; }
+  return why === 'return' ? BY_HAND : last.items.some((t) => (t.runs || []).some((x) => !['finished', 'failed'].includes(x.state))) ? ['sessions'] : [];
+}
 const keptDay = () => { try { const d = localStorage.getItem(DAY); return /^\d{4}-\d\d-\d\d$/.test(d || '') ? d : null; } catch { return null; } };
+/** What is read beside the record, and costs none of Notion's hourly list calls. */
+const beside = () => { readSettings(); if (choiceAt) refreshChoice(); };
 function read(why) {
   if (!mcp) return null;
   reading ??= (async () => {
     try {
+      let only = null;
       for (let attempt = 0; attempt < 3; attempt++) {
         await queue; // the saves before this read land first
         const began = Date.now(), known = rev;
         let qs = queries(CFG, todayKey()), cache = FRESH, head = null, stale = false;
+        if (!attempt) only = await listsFor(why); // none of them, with nothing new: the page is drawn from the rows it has, its times as of now
         if (!last) {
           // The first call alone: it is the one that asks the person to allow Notion. On the first read of a visit it asks
           // for the answer the connector kept from the last one: kept, the page opens on that copy and reads again.
           const day = keptTried ? null : keptDay() || todayKey(); keptTried = true;
           const kq = day ? queries(CFG, day) : qs;
-          head = await call('query-data-sources', inputOf(kq[0], ''), { cache: day ? KEPT : FRESH });
+          head = await call('query-data-sources', inputOf(kq[0], ''), { cache: day ? KEPT : FRESH }).catch((e) => { if (limitOf(e)) return null; throw e; }); // readAll goes on from there
           if (day && head?.cache?.storedAt) { qs = kq; cache = KEPT; stale = true; }
           else if (day && day !== todayKey()) head = null; // read just now, for another day's window: not used
         }
         const raw = {}, missed = [], notes = qs.map((q) => ({ key: q.key, calls: 0, kept: 0, oldest: null, ms: 0 }));
+        const kept = (q) => !!only && !only.includes(q.key) && !!good[q.key]; // not asked for this time: its last rows stand
         const have = !stale && why !== 'refresh' && !!good.past && pastOn === todayKey() && Date.now() - pastAt < HOUR;
         await Promise.all(qs.map(async (q, i) => {
-          if (q.key === 'past' && have) { raw.past = good.past; return; }
+          if ((q.key === 'past' && have) || kept(q)) { raw[q.key] = good[q.key]; return; }
           try { raw[q.key] = q.ds ? await readAll(q, { cache, note: notes[i], head: i ? null : head }) : []; }
           catch (e) { if (!i || AUTH.includes(e?.code)) throw e; raw[q.key] = good[q.key] || []; missed.push(q.key); }
           notes[i].ms = Date.now() - began;
@@ -498,15 +557,16 @@ function read(why) {
         const note = { calls: notes.reduce((a, n) => a + n.calls, 0), kept: notes.reduce((a, n) => a + n.kept, 0), oldest: stamps.length ? Math.min(...stamps) : null };
         // when the rows were read: just now, or, for the last visit's copy, when the oldest of its answers was
         const readAt = new Date(stale && note.oldest ? note.oldest : Date.now()).toISOString();
-        for (const q of qs.slice(1)) if (!missed.includes(q.key) && !(q.key === 'past' && have)) { good[q.key] = raw[q.key]; goodAt[q.key] = readAt; }
-        if (!stale && !have && !missed.includes('past')) { pastAt = Date.now(); pastOn = todayKey(); }
+        for (const q of qs) if (!missed.includes(q.key) && !(q.key === 'past' && have) && !kept(q)) { good[q.key] = raw[q.key]; goodAt[q.key] = readAt; }
+        if (!stale && !only) { wholeAt = began; wholeOn = todayKey(); for (const r of [...(raw.events || []), ...(raw.runs || [])]) met.add(pageId(r.url)); }
+        if (!stale && !only && !have && !missed.includes('past')) { pastAt = Date.now(); pastOn = todayKey(); }
         await privateRead; // what the person has opened and folded, before the rows become the page's data
         // what the page knows beyond the lists (a save they do not show yet) is held over them
         const agreed = [], lists = {};
         for (const q of qs) {
           if (!raw[q.key]) continue;
           // the last visit's copy is no fresh list: it lets nothing the page knows go, and is not what a change is compared with
-          const fresh = !stale && !missed.includes(q.key);
+          const fresh = !stale && !missed.includes(q.key) && !kept(q);
           if (fresh) lists[q.key] = new Map(raw[q.key].map((r) => [pageId(r.url), r]));
           const h = hold(q, raw[q.key], fresh); raw[q.key] = h.rows; agreed.push(...h.agreed);
         }
@@ -546,7 +606,7 @@ function read(why) {
         }
         console.info(`Today: ${stale ? 'showing the last visit' : 'read Notion'} (${why}) in ${Date.now() - began} ms, ${note.calls} calls${note.kept ? ` (${note.kept} kept)` : ''}: ${raw.todos.length} to-dos, ${raw.past?.length ?? 0} done before, ${raw.events?.length ?? 0} events, ${raw.meetings?.length ?? 0} meetings. By list: ${notes.map((n) => `${n.key} ${n.calls} in ${n.ms} ms`).join(', ')}.`);
         if (stale) { attempt--; continue; } // now Notion as it is
-        if (['open', 'refresh', 'retry', 'timer', 'return'].includes(why)) { readSettings(); if (choiceAt) refreshChoice(); } else tidyAreas(); // beside the record, after it
+        if (['open', 'refresh', 'retry', 'timer', 'return'].includes(why)) beside(); else tidyAreas(); // beside the record, after it
         try { localStorage.setItem(DAY, todayKey()); } catch { /* this device keeps nothing: the next visit asks with its own day */ }
         return;
       }
@@ -815,7 +875,9 @@ function took(u, p, res, input = p.op.input, row = null) {
     if (!id) return;
     p.id = id; started.set(u.todo, id);
     if (!read && !made.has(id)) made.set(id, { key: 'sessions', row: structuredClone(asRow(id, op.input.pages[0].properties)), at: Date.now() });
-  } else if (!isCreate(op)) {
+  } else if (isCreate(op)) {
+    if (res) met.add(createdId(res, op.input)); // its Events line: no news to this page
+  } else {
     know(op.input.page_id, input.properties);
     const id = pageId(op.input.page_id), key = listOf(op);
     if (key && p.before) pinRow(key, id, asRow(id, p.before), asRow(id, row || { ...p.before, ...input.properties }), Object.keys(input.properties));
@@ -2119,11 +2181,11 @@ async function boot() {
   // change made elsewhere in between still shows without waiting for the timer.
   document.addEventListener('visibilitychange', () => {
     clearTimeout(returnTimer);
-    if (document.hidden || !last || Date.now() < limited) return;
+    if (document.hidden || !last || (readFailed && Date.now() < limited)) return;
     const wait = RETURN_COOLDOWN - (Date.now() - lastReadAt);
     if (wait <= 0) read('return'); else returnTimer = setTimeout(() => { if (!document.hidden && last) read('return'); }, wait);
   });
-  setInterval(() => { if (!document.hidden && last && Date.now() >= limited) read('timer'); }, EVERY);
+  setInterval(() => { if (!document.hidden && last && !(readFailed && Date.now() < limited)) read('timer'); }, EVERY);
 }
 
 return {

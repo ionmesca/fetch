@@ -64,8 +64,8 @@ One row per to-do. Subtasks (`Parts`) and follow-ups (`Follows`) are rows in thi
 | `Wake reason` | Text | One sentence + optional URL; cleared once acknowledged | Automation (sets on wake), Page (clears) | "Back" badge on the to-do after wake |
 | `Next step` | Text | One concrete action the person can take next | Automation, Person | Fallback card action when no live `Prepared` row exists |
 | `Context` | Text | 1–3 sentences of background | Automation | Details → About |
-| `Decided` | Text | Semicolon-separated list of settled points | Automation | Details → Decided / Still open table |
-| `Still open` | Text | Semicolon-separated list of unresolved questions | Automation | Details → Decided / Still open table |
+| `Decided` | Text | Semicolon-separated list of settled points (agreed or called by the person who decides); empty when none, and no `;` inside a point | Automation | Details → Decided / Still open table |
+| `Still open` | Text | Semicolon-separated list of unresolved questions, preferences, proposals or suggestions (with who holds them); empty when none, and no `;` inside a point | Automation | Details → Decided / Still open table |
 | `Outcome` | Text | Short result recorded when closed (`Done` or `Not mine`) | Automation, Page, Person | Done history, Calendar earlier weeks |
 | `Links` | Text | One per line: `Label \| URL` (bare plain-text `https://` URL, never a Notion mention or Markdown link) for everything that is not a ticket or pull request (Slack threads, documents, notes, designs); excludes the to-do's own Notion URL | Automation, Person | Details → Links buttons with tool marks |
 | `Related work` | Text | One per line: `kind \| label \| state \| url` (bare plain-text `https://` URL) for every ticket and pull request the to-do depends on (`kind`: `ticket`, `pr`; the page also reads `doc`, which the automation does not write. `state`: `todo`, `flight`, `waiting`, `done`, refreshed every run) | Automation | Nested rows under a to-do for external tickets/PRs with live state |

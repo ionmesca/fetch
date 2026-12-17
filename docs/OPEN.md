@@ -28,7 +28,7 @@ Fetch is public on GitHub under [Apache 2.0](../LICENSE). See [third-party notic
 
 - **#16. Run cost and quality.** Measure a typical morning and a first cloud run on the current version. Review the work produced alongside resource use. The [cost study](research/run-cost-2026-12-08.md) covers one account.
 - **#17. Loading speed.** Measure the call cache, parallel reads and separate `past` read on a live record before changing page size, columns or rendering. Keep drafts and sessions together with their to-dos so partial results cannot bypass save checks.
-- **#18. SQL quota on free Notion plans.** Below Notion Business, `query-data-sources` in SQL mode shares a workspace limit. Worked at low volume during install testing. On 16 December 2026 one open page with five to-dos, beside setup and test queries, used up the hourly allowance on such a plan: every list read then failed with `usage_limit_reached` for about an hour, while `fetch`, writes and sending kept working. The page names the limit, asks for nothing by itself until it opens, then reads once. It still reads all seven lists every five minutes and on each return to the tab, so one open page can use the allowance up: it should read less often.
+- **#18. The hourly limit on free Notion plans.** Below Notion Business, SQL calls share a small hourly workspace limit: on 17 December 2026 it was used up within seconds of opening again, with test pages open. The page now asks far less (some 40 to 70 calls in an hour of use, not some 250) and reads through the databases' own views past the limit. Still open: the scheduled agent reads by SQL too and has no such way round, and a database of more than 3,000 rows is not read through its view.
 
 ## To build
 
