@@ -64,6 +64,8 @@ export function domainOf(text) {
 // ids_only list alone, which holds no free text.
 //   channel  { id, name, shared }                                  (shared: in Slack Connect)
 //   DM       { id, name, shared, user, domain, guest, bot }       (domain: the colleague's email's, null without one)
+//   group    { id, name: null, shared }                            (who is in it is not read)
+//   any      { id, mismatch: true }                                (complete lists do not hold this ID under that name)
 
 /** The text of a connector's answer: `result` in its payload or structured content. Null for anything else. */
 export function answerText(res) {
@@ -114,6 +116,9 @@ export function entryOf(text, id) {
   }
   return channel ? { found: { name: channel[1].normalize('NFC') }, cursor: p.cursor } : null;
 }
+/** A channel name that reads as what it is: no letter drawn like another's (full-width, superscript), and no Latin
+ * beside an alphabet with the same shapes. */
+const plainName = (n) => n === n.normalize('NFKC') && !(/\p{sc=Latin}/u.test(n) && /[\p{sc=Cyrillic}\p{sc=Greek}\p{sc=Armenian}\p{sc=Cherokee}]/u.test(n));
 const LABELS = ['User ID', 'Display Name', 'Real Name', 'Email', 'Bot', 'Restricted'];
 /** A detailed profile of `user`: { name (Real Name, else Display Name), domain (its email's, or null), guest
  * (Restricted: Yes), bot }. Null unless each label used is at the start of exactly one line, the User ID is that user,
@@ -137,8 +142,8 @@ export function profileOf(text, user) {
 }
 const DM_PAGES = 5, LIMIT = 200;
 /** The evidence for the Slack conversation a route names, from the person's own lists and (a DM) the colleague's
- * profile, or null when it cannot be told: a group message, no name for a channel, an answer not in its shape, a DM
- * not within five pages, a conversation in neither list. `ask('list' | 'profile', input)` → the answer's text or null. */
+ * profile, or null when it cannot be told: no name for a channel, an answer not in its shape, a DM not within five
+ * pages. An ID that complete lists do not hold, or hold under another name, is a mismatch: the draft is wrong. `ask('list' | 'profile', input)` → the answer's text or null. */
 export async function readSlack(route, ask) {
   try {
     const id = route?.conversation;
@@ -152,11 +157,13 @@ export async function readSlack(route, ask) {
       // membership from ids_only (no free text in it), the name from the full list with the same filters, and the
       // slack_connect list beside them: inside only when the channel is in the first and proved absent from the last
       const [ids, full, connect] = await Promise.all([ask('list', { ...q, shared: 'internal', format: 'ids_only' }), ask('list', { ...q, shared: 'internal', format: 'full' }), connectIds(q)]);
-      const inside = channelsOf(ids), named = (e) => (e?.found?.name === name ? name : null);
+      const inside = channelsOf(ids), named = (e) => (e?.found?.name === name && plainName(name) ? name : null);
       if (!inside || !connect) return null;
       if (connect.includes(id)) return { id, name: named(entryOf(await ask('list', { ...q, shared: 'slack_connect', format: 'full' }), id)), shared: true };
-      if (inside.ids.includes(id)) return named(entryOf(full, id)) ? { id, name, shared: false } : null;
-      return null; // in neither, or not within the first page by that prefix
+      if (!inside.ids.includes(id)) return inside.cursor ? null : { id, mismatch: true };
+      const entry = entryOf(full, id);
+      if (named(entry)) return { id, name, shared: false };
+      return entry?.found && entry.found.name !== name ? { id, mismatch: true } : null;
     }
     if (route.kind === 'dm') {
       const q = { types: 'im', limit: LIMIT };
@@ -172,11 +179,18 @@ export async function readSlack(route, ask) {
       const [connect, who] = await Promise.all([connectIds(q), found ? ask('profile', { user_id: found.user, response_format: 'detailed' }) : null]);
       if (!connect) return null;
       if (connect.includes(id)) return { id, name: null, shared: true };
-      if (!found) return null;
+      if (!found) return { id, mismatch: true };
       const p = profileOf(who, found.user);
       return p ? { id, name: p.name, shared: false, user: found.user, domain: p.domain, guest: p.guest, bot: p.bot } : null;
     }
-    return null; // a group message: who is in it is not read
+    if (route.kind === 'group') {
+      const q = { types: 'mpim', limit: LIMIT };
+      const [ids, connect] = await Promise.all([ask('list', { ...q, shared: 'internal', format: 'ids_only' }).then(channelsOf), connectIds(q)]);
+      if (!ids || !connect) return null;
+      if (connect.includes(id) || ids.ids.includes(id)) return { id, name: null, shared: connect.includes(id) };
+      return ids.cursor ? null : { id, mismatch: true };
+    }
+    return null;
   } catch { return null; }
 }
 
@@ -199,8 +213,9 @@ export function audienceOf(route, domains = [], conversation = null) {
     }
     if (route.via === 'slack') {
       const c = conversation;
-      if (!c || c.id !== route.conversation || !['public', 'private', 'dm'].includes(route.kind)) return 'unknown';
+      if (!c || c.id !== route.conversation || c.mismatch) return 'unknown';
       if (c.shared) return 'outside';
+      if (!['public', 'private', 'dm'].includes(route.kind)) return 'unknown';
       if (route.kind === 'dm') {
         if (c.bot) return 'unknown';
         if (c.guest) return 'outside';

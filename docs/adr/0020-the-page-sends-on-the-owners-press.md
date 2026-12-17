@@ -48,8 +48,10 @@ The page, from what it can check itself. `outside` in `Send to` never makes a me
 - `outside` in the route still makes any Slack message outside. Group messages are unknown.
 - Anything else is unknown: a hidden email, a bot, an answer from Slack that does not read. With `inside`, unknown gets
   Save draft. With `everyone` it gets a review that says **Can't confirm who this reaches**, then **Send anyway**: the
-  owner chose to send outside too, so doubt costs them a second look, not the send. The card never shows a mark or a
-  name there as checked when it was not.
+  owner chose to send outside too, so doubt costs them a second look, not the send. A name the
+  page did not read itself is shown as **Not confirmed**.
+- An ID that Slack's complete lists do not hold, or hold under another name, is no doubt but a wrong draft. It keeps Save
+  draft with any choice, so a stranger's words cannot aim a message at one channel under the name of another.
 
 ## What the owner sees
 

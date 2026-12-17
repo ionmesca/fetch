@@ -287,14 +287,14 @@ const CONVERSATIONS = {
   DEXAMPLE02: { id: 'DEXAMPLE02', type: 'im', user: { id: 'UEXAMPLE02', name: 'Sam Ito', display: 'sam', email: 'sam.ito@example.org' } },
   DEXAMPLE03: { id: 'DEXAMPLE03', type: 'im', user: { id: 'UEXAMPLE03', name: 'Kit Lowe', display: 'kit', email: 'kit.lowe@example.org', restricted: true } },
 };
-const SLACK_TYPE = { public: 'public_channel', private: 'private_channel', im: 'im' };
+const SLACK_TYPE = { public: 'public_channel', private: 'private_channel', im: 'im', mpim: 'mpim' };
 /** slack_list_user_channels, as the connector writes its answer: the person's conversations of those types, internal
  * or Slack Connect, by name prefix (never a DM's), a page at a time. */
 function listChannels(input = {}) {
   const types = String(input.types || '').split(',').map((t) => t.trim()), prefix = String(input.name_prefix || '').toLowerCase();
   const pool = Object.values(window.__conversations || CONVERSATIONS).filter((c) => types.includes(SLACK_TYPE[c.type])
     && (input.shared === 'slack_connect' ? !!c.shared : input.shared === 'internal' ? !c.shared || c.shared === 'both' : true)
-    && (!prefix || (c.type !== 'im' && String(c.name).toLowerCase().startsWith(prefix))) && !(input.exclude_archived && c.archived));
+    && (!prefix || (c.name && String(c.name).toLowerCase().startsWith(prefix))) && !(input.exclude_archived && c.archived));
   if (!pool.length) return prefix ? `You are not a member of any channels starting with '${prefix}'.` : 'You are not a member of any channels matching your criteria.';
   const from = Number(input.cursor || 0) || 0, size = Math.min(Number(input.limit) || 100, window.__slackPage || 200), part = pool.slice(from, from + size), more = from + size < pool.length;
   const head = `## My Channels (showing ${part.length}${more ? ', more results available' : ` of ${pool.length} total`})\n\n`;

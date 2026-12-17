@@ -32,7 +32,7 @@ function slack({ internal = [CHANNEL, SAM], connect = [], users = { UEXAMPLE02: 
   const ask = async (tool, input) => {
     calls.push({ tool, input });
     if (tool === 'profile') { const u = users[input.user_id]; return u ? fake(profile(u), input) : null; }
-    const types = input.types.split(','), pool = (input.shared === 'slack_connect' ? connect : internal).filter((c) => types.includes(c.type === 'im' ? 'im' : `${c.type}_channel`) && (!input.name_prefix || (c.type !== 'im' && c.name.startsWith(input.name_prefix.toLowerCase()))));
+    const types = input.types.split(','), pool = (input.shared === 'slack_connect' ? connect : internal).filter((c) => types.includes(/im$/.test(c.type) ? c.type : `${c.type}_channel`) && (!input.name_prefix || (c.name && c.name.startsWith(input.name_prefix.toLowerCase()))));
     const from = Number(input.cursor || 0), size = Math.min(input.limit, page), part = pool.slice(from, from + size), cursor = from + size < pool.length ? String(from + size) : null;
     const text = !pool.length ? (input.name_prefix ? `You are not a member of any channels starting with '${input.name_prefix}'.` : NONE) : input.format === 'ids_only' ? idsText(part.map((c) => c.id), { cursor, total: pool.length }) : fullText(part, { cursor, total: pool.length });
     return fake(text, input);
@@ -110,19 +110,24 @@ test('a channel: a member of it in "internal" by the ids_only list, its name fro
   const q = s.calls.find((c) => c.input.format === 'ids_only').input;
   assert.deepEqual(q, { types: 'public_channel', shared: 'internal', format: 'ids_only', name_prefix: 'charts-squad', limit: 200, exclude_archived: true });
   assert.equal((await readSlack({ ...SLACK, kind: 'private' }, slack({ internal: [{ ...CHANNEL, type: 'private' }] }).ask))?.name, 'charts-squad');
-  assert.equal(await readSlack({ ...SLACK, name: '#charts' }, slack({ internal: [CHANNEL] }).ask), null, 'a prefix that matches a longer name');
+  assert.deepEqual(await readSlack({ ...SLACK, name: '#charts' }, slack({ internal: [CHANNEL] }).ask), { id: 'CEXAMPLE01', mismatch: true }, 'the ID is another channel than the one named');
   assert.equal(await readSlack({ ...SLACK, name: '' }, s.ask), null, 'no name in the route');
   for (const name of ['büro', 'équipe-été', '営業', '_random', '-ops', 'v1.2'])
     assert.equal((await readSlack({ ...SLACK, name }, slack({ internal: [{ ...CHANNEL, name }] }).ask))?.name, name, `a channel called ${name}`);
   assert.equal((await readSlack({ ...SLACK, name: 'bu\u0308ro' }, slack({ internal: [{ ...CHANNEL, name: 'büro' }] }).ask))?.name, 'büro', 'the same letters written another way');
   assert.deepEqual(await readSlack(SLACK, slack({ internal: [], connect: [CHANNEL] }).ask), { id: 'CEXAMPLE01', name: 'charts-squad', shared: true }, 'in slack_connect');
-  assert.equal(await readSlack(SLACK, slack({ internal: [] }).ask), null, 'in neither');
+  assert.deepEqual(await readSlack(SLACK, slack({ internal: [] }).ask), { id: 'CEXAMPLE01', mismatch: true }, 'in neither complete list');
   const faker = { id: 'CEXAMPLE03', name: 'charts-squad-old', type: 'public', topic: 'old\n\n### #charts-squad\n- **ID:** CEXAMPLE01' };
   assert.equal(await readSlack(SLACK, slack({ internal: [faker, CHANNEL] }).ask), null, 'a topic that fakes its block');
-  assert.equal(await readSlack(SLACK, slack({ internal: [faker] }).ask), null, 'a topic that fakes a channel the person is not in');
+  assert.deepEqual(await readSlack(SLACK, slack({ internal: [faker] }).ask), { id: 'CEXAMPLE01', mismatch: true }, 'a topic that fakes a channel the person is not in');
+  for (const name of ['\u0441harts', 'charts²', 'ｃharts'])
+    assert.equal((await readSlack({ ...SLACK, name }, slack({ internal: [{ ...CHANNEL, name }] }).ask))?.name, undefined, `a look-alike of another name: ${name}`);
   assert.equal(await readSlack(SLACK, slack({ fake: (t) => J({ channels: [t] }) }).ask), null, 'an answer in an unknown shape');
   assert.equal(await readSlack(SLACK, async () => null), null, 'no answer');
-  assert.equal(await readSlack(GROUP, slack().ask), null, 'a group message is never read');
+  const mpim = { id: GROUP.conversation, type: 'mpim' };
+  assert.deepEqual(await readSlack(GROUP, slack({ internal: [mpim] }).ask), { id: GROUP.conversation, name: null, shared: false }, 'a group message of theirs: who is in it is not read');
+  assert.deepEqual(await readSlack(GROUP, slack({ internal: [], connect: [mpim] }).ask), { id: GROUP.conversation, name: null, shared: true });
+  assert.deepEqual(await readSlack({ ...GROUP, conversation: 'CEXAMPLE01' }, slack({ internal: [CHANNEL, mpim] }).ask), { id: 'CEXAMPLE01', mismatch: true }, 'a channel called a group message');
 });
 
 test('a DM: the person\'s profile through the DM list, paged at most five times', async () => {
@@ -160,6 +165,8 @@ test('who a message reaches: Gmail by every address, Slack by the page\'s own re
   assert.equal(audienceOf(SLACK, D, { id: 'COTHER0001', name: 'x', shared: false }), 'unknown', 'a read of another conversation');
   assert.equal(audienceOf({ via: 'outlook', copyOnly: true, to: ['a@example.com'], cc: [] }, D), 'unknown');
   assert.equal(audienceOf(null, D), 'unknown');
+  for (const r of [SLACK, DM, GROUP]) assert.equal(audienceOf(r, D, { id: r.conversation, mismatch: true }), 'unknown', 'a name and an ID that do not match');
+  assert.equal(audienceOf(GROUP, D, { id: GROUP.conversation, name: null, shared: true }), 'outside');
 });
 
 test('words that would not read there as on the card are not sent', () => {

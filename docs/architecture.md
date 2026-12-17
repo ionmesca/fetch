@@ -147,7 +147,7 @@ Notion has no conditional write primitive, so a narrow race window remains betwe
 
 ### Sending a message
 
-`dispatch(snap, current)` sends what the card drew, once ([ADR 0020](adr/0020-the-page-sends-on-the-owners-press.md)). `snap` is frozen at the press. Its checks run in the save queue, each from a fresh read: the sending choice (this browser and the private database, the narrower of the two), the draft, the to-do, the declared account and who it reaches. It then takes a short lease on the draft's attempt (`data/users/<id>/sent-<draft id>`), notes the attempt `open`, marks the draft `Sending` in Notion and reads that back unchanged. The call itself runs outside the queue, so a slow answer holds up no save, and is never bounded, repeated or aborted.
+`preflight(snap)` runs the read-only checks during the hold, in the save queue, each from a fresh read: the sending choice (this browser and the private database, the narrower of the two), the draft, the to-do, the declared account and who it reaches. `dispatch(snap, current, early)` sends what the card drew, once ([ADR 0020](adr/0020-the-page-sends-on-the-owners-press.md)), with `snap` frozen at the press. It reuses `early` (the preflight) when it passed less than 15 seconds ago, else runs `preflight(snap)` again. In the save queue it then takes a short lease on the draft's attempt (`data/users/<id>/sent-<draft id>`), notes the attempt `open`, marks the draft `Sending` in Notion, reads the draft and the to-do once more unchanged, and reads the sending choice last of all. The call itself runs outside the queue, so a slow answer holds up no save, and is never bounded, repeated or aborted.
 
 - **Sent** needs an ID or a link in the answer. The page then saves the to-do with `sentHere` (`changes.mjs`) through the ordinary save path. **Update Fetch** repeats that save only.
 - **Refused** needs an error code that proves the call never ran (`NEVER_RAN`). The draft goes back to `Ready`. `tool_error` does not prove it.
@@ -211,6 +211,8 @@ Internal repo names (such as `fetch:adopted`) and the vendored kit's `--ls-` CSS
 | Last visit's list answers | Requested from the host’s connector cache | Retention and isolation depend on the host |
 | Live view state and pending saves | Tab memory | That tab |
 | Personal build settings | `private/settings.json` (git-ignored) | Local builder only |
+
+The page writes its private document (`data/users/<id>` -> `today`) with the store's `update`, only after reading it (or confirming it is missing), so it never overwrites fields written by another tab or newer version. Two rules of that store shape how it writes: an `update` of a missing document is refused, so on a new copy the page creates the document once under a short lease (`thereNow`) with `since` alone before updating it; and `update` merges nested objects so an omitted key stays stored, so a removed key (such as a meeting prep marked unread in `prepRead`) is written as `''` and read as gone.
 
 ## The vendored kit
 

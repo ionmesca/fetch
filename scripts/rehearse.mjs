@@ -31,8 +31,9 @@ function copyPlugin(name, ref) {
   return dir;
 }
 
-/** What the mocks say about the person's copy is always the released one, whichever plugin looks at it. */
-function released(dir) {
+/** What the mocks say about the person's copy is always the released one, whichever plugin looks at it. `current`: the
+ * same copy once it has taken every update that plugin offers. */
+function released(dir, current = false) {
   const id = (kind, n) => `https://app.notion.com/p/${kind}000000000004000800000000000000${n}`;
   let guide = 2, db = 1;
   const whole = read(dir, 'skills/setup/references/automation-work-template.md'), before = whole.split(/^---$/m)[0];
@@ -40,6 +41,7 @@ function released(dir) {
     .replace('"<hub page URL>"', `"${id('a', 0)}"`).replace('"<Settings page URL>"', `"${id('c', 1)}"`)
     .replace(/"<guide URL>"/g, () => `"${id('c', guide++)}"`)
     .replace(/"<collection:[^"]*"/g, () => `"collection://00000000-0000-4000-8000-00000000000${db++}"`)
+    .replace(/template_version: "(\d+)"/, (line, v) => (current ? `template_version: "${read(dir, 'skills/update/CHANGES.md').match(/^## Version (\d+)/m)?.[1] || v}"` : line))
     .replace('task_id: ""', 'task_id: "fetch-work-sync"').replace('page_url: ""', 'page_url: "https://claude.ai/artifact/ExampleFetchPage"');
   const files = read(dir, 'skills/setup/assets/fetch-page/SHA256SUMS').trim().split('\n').map((l) => l.split(/\s+\*?/));
   const tables = [...read(dir, 'skills/setup/references/notion-setup.md').matchAll(/^### 2\w\. [\s\S]*?^```$/gm)].map((m) => m[0]);
@@ -71,7 +73,7 @@ function addCases(dir, facts) {
   }
   cpSync(join(root, 'evals/mocks'), join(dir, 'evals/mocks'), { recursive: true });
   for (const f of readdirSync(join(dir, 'evals'), { recursive: true }))
-    if (/(^|\/)mocks\/.*\.md$/.test(f)) writeFileSync(join(dir, 'evals', f), fill(read(dir, 'evals', f), facts));
+    if (/(^|\/)mocks\/.*\.md$/.test(f)) writeFileSync(join(dir, 'evals', f), fill(read(dir, 'evals', f), { ...facts, 'current task': released(dir, true)['released task'] }));
   const servers = Object.fromEntries(readdirSync(join(root, 'evals/mocks')).map((name) => [name, { command: 'false' }]));
   writeFileSync(join(dir, '.mcp.json'), JSON.stringify({ mcpServers: servers }));
 }

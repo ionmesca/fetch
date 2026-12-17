@@ -26,7 +26,7 @@ links determine whether the move landed. With links, read the pages there and us
 skips. Without links, compare legacy hub and task Settings. Use the lower version and only common skips.
 Absent lists mean empty. Offer one-sided skips as pending. Never treat staged pages as proof of a task save.
 
-**Sending from the page.** When the owner asks in this chat to allow sending ("let the page send", "allow sending") or to take it away (not on `review`), follow [Sending from the page](../setup/references/publish-page.md#sending-from-the-page-opt-in): confirm `setup.page_url` is theirs (`list_artifacts` marks it `mine`), read its app files back and check them against this plugin's `SHA256SUMS` before adding a send tool, and re-declare the whole existing declaration plus or minus only that send tool, never dropping other servers or tools. Stop here if no template update was asked for and no update is needed to allow sending (taking sending away, app files already current with `Prepared.State` `Sending`, or refused because app files were changed or could not be read back). Otherwise apply the pending update first (offering `12-1` and `12-2` when allowing sending), then, if allowing sending, add the send tool only once the released app files and `Sending` option are in place.
+**Sending from the page.** When the owner asks in this chat to allow sending ("let the page send", "allow sending") or to take it away (not on `review`), follow [Sending from the page](../setup/references/publish-page.md#sending-from-the-page-opt-in): confirm `setup.page_url` is theirs (`list_artifacts` marks it `mine`), read its app files back and check them against this plugin's `SHA256SUMS`, and check the scheduled task's connector list before adding a send tool, then re-declare the whole existing declaration plus or minus only that send tool, never dropping other servers or tools. Stop here if no template update was asked for and no update is needed to allow sending (taking sending away, app files already current with `Prepared.State` `Sending` and `12-3` applied, or refused because app files were changed or could not be read back). Otherwise apply the pending update first (offering `12-1`, `12-2` and `12-3` when allowing sending; someone who refuses `12-3` may still allow sending after being warned that the scheduled task may draft a second copy of a message that may already have gone), then, if allowing sending, add the send tool only once the released app files and `Sending` option are in place.
 
 ## 2. Compare before asking
 
@@ -54,7 +54,8 @@ Include the move when missing and needed. Preview where choices and personal rul
   Notion if useful. Recommend keeping a redesign. For conflicting rules suggest a blend without applying it.
 
 **Review ends here.** Give up to three short groups in everyday language. Lead with the recommendation,
-separate independent improvements from decisions and say what remains unknown. No technical IDs unless asked.
+separate independent improvements from decisions and say what remains unknown. Name each change by what it does
+for the person, never by its `CHANGES.md` number, file names, hashes or technical IDs unless asked.
 For an ordinary update with nothing to offer, mention unverified files or skips as applicable, run Step 8
 and stop. If a linked task still has the old hub block, snapshot as in Step 4 and finish verification
 and cleanup in Step 7 first. For `skipped` with nothing to offer, stop.

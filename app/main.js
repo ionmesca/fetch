@@ -622,8 +622,8 @@ function messageHead(s, checked = null) {
     // a card that can send names the conversation as the page's own read of it does, never as the agent wrote it
     const name = (checked?.name ? (dm ? checked.name : `#${checked.name.replace(/^#/, '')}`) : '') || r?.name || s.where.replace(/^(thread in|dm)\s+/i, '') || s.to;
     // a face only for the person the checked name is: the agent writes `to`, and a colleague's face beside another name misleads
-    const glyph = dm ? (checked?.name && !sameName(checked.name, s.to) ? '' : face(s.to)) : thread ? icon('chat-text') : r?.kind === 'private' ? icon('lock') : r?.kind === 'group' ? icon('users') : icon('hash');
-    const note = [thread && s.to && s.to !== 'them' ? `${firstName(s.to)}’s thread` : dm ? 'Direct message' : '', mark ? '' : 'Slack'].filter(Boolean).join(' in ');
+    const glyph = dm ? (checked?.unsure || (checked?.name && !sameName(checked.name, s.to)) ? '' : face(s.to)) : thread ? icon('chat-text') : r?.kind === 'private' ? icon('lock') : r?.kind === 'group' ? icon('users') : icon('hash');
+    const note = checked?.unsure ? 'Not confirmed' : [thread && s.to && s.to !== 'them' ? `${firstName(s.to)}’s thread` : dm ? 'Direct message' : '', mark ? '' : 'Slack'].filter(Boolean).join(' in ');
     return dest(destIn(`${mark}${glyph}`, name.replace(/^#/, '#'), note, s.url), s.url, { outside: checked ? checked.outside : r?.outside, title: `Open in Slack` });
   }
   const client = r?.copyOnly ? r.client : app === 'gmail' || app === 'outlook' ? VIA[app]?.name || 'Outlook' : '';
@@ -3653,8 +3653,8 @@ function announce(words) { sendVoice.textContent = ''; setTimeout(() => { sendVo
 /** What a card in its said state says, for the voice. */
 const saidWords = (n, t) => (SAID[n.why] || SAID.refused)(appOf(t?.start.route))[0] || 'Not sent';
 /** What the page itself found of where a message goes, for its header. When it could not tell (`unsure`), the name it
- * read, if any, beside the route's own mark; never a mark of its own. */
-const checkedOf = (n, route) => (!n.unsure ? { name: n.name, outside: n.outside } : n.name ? { name: n.name, outside: route?.outside } : null);
+ * read, if any, else the draft's own, said to be not confirmed. */
+const checkedOf = (n, route) => (n.unsure ? { name: n.name, outside: route?.outside, unsure: !n.name } : { name: n.name, outside: n.outside });
 const UNSURE = 'Can’t confirm who this reaches';
 /** What the record says a message's card can do now, or null for one sending has nothing to do with. */
 const canSend = (t) => { const s = t.start; return s.kind === 'message' && s.prep && s.route && !s.route.copyOnly && live(t) && SRC.audience ? SRC.audience(t) : null; };
@@ -3662,7 +3662,7 @@ const canSend = (t) => { const s = t.start; return s.kind === 'message' && s.pre
 const sendNow = (t) => { const n = SN.get(t.id); return n && n.prep === t.start.prep && n.phase !== 'sent' ? n : null; };
 const appOf = (r) => VIA[r?.via]?.name || 'Slack';
 /** Where it goes, in words: the conversation as the page read it, or every address. */
-const destOf = (s, name) => (s.route.via === 'slack' ? (name ? (s.route.kind === 'dm' ? name : `#${name.replace(/^#/, '')}`) : s.route.name || s.where) : [...s.route.to, ...s.route.cc].join(', '));
+const destOf = (s, name, unsure = false) => (s.route.via === 'slack' ? (name ? (s.route.kind === 'dm' ? name : `#${name.replace(/^#/, '')}`) : `${s.route.name || s.where}${unsure ? ', not confirmed' : ''}`) : [...s.route.to, ...s.route.cc].join(', '));
 // The send button: every face it can take lies in one grid cell (.swap), so it is as wide as the widest and nothing
 // moves as it changes. TURN: to-do id → the face it shows and since when, so a redraw never starts a change again.
 const TURN = new Map(), FACES = [['Send', 1], ['Undo', 1], ['Sending', 1], ['Stopping', 1], ['Sent', 1], ['Try again', 0]], OUT_FACES = [['Review', 0], ['Send outside', 0]];
@@ -3701,7 +3701,7 @@ const SAID = {
 };
 /** Why a card that sending is on for cannot send: one quiet line over today's card. None for outside (its badge
  * says it) or an attempt (its own states speak). */
-const WHY_NOT = { unknown: () => UNSURE, shared: () => 'Slack doesn’t allow this in shared channels', long: () => 'Too long to send from here', slack: () => 'Has a mention or link Slack would change', characters: () => 'Has characters that can’t be sent from here', waiting: (t) => `Already waiting on ${firstName(t.waitingOn) || 'them'}` };
+const WHY_NOT = { unknown: () => UNSURE, shared: () => 'Slack doesn’t allow this in shared channels', mismatch: () => 'Doesn’t match a conversation you’re in', long: () => 'Too long to send from here', slack: () => 'Has a mention or link Slack would change', characters: () => 'Has characters that can’t be sent from here', waiting: (t) => `Already waiting on ${firstName(t.waitingOn) || 'them'}` };
 /** Where Did it send? sends the owner first: the place the route names. */
 const lookWords = (r, url) => (r.via === 'gmail' ? (/#all\//.test(url) ? 'Check the thread' : 'Check Gmail') : r.mode === 'thread' ? 'Check the thread' : 'Check Slack');
 /** A message's footer while sending is in play, or { say } (a line over today's card), or null (today's card). */
@@ -3722,7 +3722,7 @@ function sendFoot(t) {
   const ask = (check, err = '') => {
     const looked = !check || LOOKED.has(s.prep);
     const look = check ? `<a class="k-button${looked ? '" data-variant="ghost' : ' act-m'}" data-size="s" href="${esc(check)}" target="_blank" rel="noopener noreferrer" data-send="look" data-id="${esc(id)}">${esc(lookWords(s.route, check))}${icon('arrow-up-right')}</a>` : '';
-    return foot(`<b class="send-q">Did it send?</b>${look}${looked ? quietSend('yes', 'Sent', id) + quietSend('no', 'Not sent', id) : ''}`, err || (check ? `${app} didn’t confirm it.` : `${app} didn’t confirm it. Look in ${destOf(s, n?.name)}.`));
+    return foot(`<b class="send-q">Did it send?</b>${look}${looked ? quietSend('yes', 'Sent', id) + quietSend('no', 'Not sent', id) : ''}`, err || (check ? `${app} didn’t confirm it.` : `${app} didn’t confirm it. Look in ${destOf(s, n?.name, n?.unsure)}.`));
   };
   if (n?.phase === 'ask') return ask(n.check, n.err);
   if (s.sending) { // Notion holds it as Sending: begun here or on another page
@@ -3742,7 +3742,7 @@ function sendFoot(t) {
   // who it reaches is still being read: the button it is about to be, not yet to press
   if (a.can === 'wait') return foot((s.route.outside ? sendB(id, 'Review', { state: 'wait', wide: true }) : sendB(id, 'Send', { state: 'wait', ico: icon('paper-plane') })) + menu, line);
   if (a.can === 'send') return foot(pressB(id, 'send', again || 'Send', { ico: again ? '' : icon('paper-plane') }) + menu, line);
-  if (n?.phase === 'review' && n.key === copyKey(t)) return foot(pressB(id, 'outside', n.unsure ? 'Send anyway' : 'Send outside', { wide: true }) + quietSend('cancel', 'Cancel', id), n.unsure ? UNSURE : '');
+  if (n?.phase === 'review' && n.key === copyKey(t) && !!n.unsure === (a.audience === 'unknown')) return foot(pressB(id, 'outside', n.unsure ? 'Send anyway' : 'Send outside', { wide: true }) + quietSend('cancel', 'Cancel', id), n.unsure ? UNSURE : '');
   return foot(pressB(id, 'review', again || 'Review', { wide: true }) + menu, line || (a.audience === 'unknown' ? UNSURE : ''));
 }
 /** What Slack's connector adds under every message it sends (seen on a real send): shown, as the card shows all that goes. */
@@ -3785,7 +3785,7 @@ function openReview(id) {
   const t = item(id), d = DRAWN.get(id);
   if (!t || !d || d.key !== drawnOf(t) || d.text !== wordsOf(t)) { render(); toast('The draft changed. Check it, then send.'); return; }
   const a = canSend(t); if (a?.can !== 'review') { render(); return; }
-  SN.set(id, { phase: 'review', prep: t.start.prep, key: copyKey(t), text: d.text, dest: destOf(t.start, a.name), name: a.name, outside: true, unsure: a.audience === 'unknown' });
+  SN.set(id, { phase: 'review', prep: t.start.prep, key: copyKey(t), text: d.text, dest: destOf(t.start, a.name, a.audience === 'unknown'), name: a.name, outside: true, unsure: a.audience === 'unknown' });
   render(); focusSoon(`#card [data-send="cancel"][data-id="${CSS.escape(id)}"]`);
   document.querySelector(`#card .prep[data-msg="${CSS.escape(id)}"] .dest`)?.scrollIntoView({ block: 'nearest' }); // where it goes, in view
   announce(a.audience === 'unknown' ? `Review. ${UNSURE}. To ${SN.get(id).dest}.` : `Review. Outside, to ${SN.get(id).dest}.`);
@@ -3794,7 +3794,7 @@ function startHold(id, snap) {
   if (holdSend) endHold(holdSend, 'another');
   cancelBlock(); // one hold at a time
   const t = item(id);
-  const h = holdSend = { phase: 'hold', id, prep: t.start.prep, key: copyKey(t), text: snap.text, snap, dest: destOf(t.start, snap.name), name: snap.name, outside: snap.audience !== 'inside', unsure: snap.audience === 'unknown', at: Date.now(), view: S.view };
+  const h = holdSend = { phase: 'hold', id, prep: t.start.prep, key: copyKey(t), text: snap.text, snap, dest: destOf(t.start, snap.name, snap.audience === 'unknown'), name: snap.name, outside: snap.audience !== 'inside', unsure: snap.audience === 'unknown', at: Date.now(), view: S.view };
   SN.set(id, h); render();
   const undo = document.querySelector(`#card [data-send="undo"][data-id="${CSS.escape(id)}"]`);
   undo?.focus({ preventScroll: true });
@@ -3892,7 +3892,7 @@ async function answer(id, which) {
   const now = item(id);
   if (!r?.ok) {
     const err = { unread: 'Couldn’t check Notion. Try again.', stuck: 'Couldn’t put the draft back. Try again.', busy: 'Another page is still sending this. Try again in a few minutes.', device: 'Answer this on the device you sent from.' }[r?.why] || 'Fetch can’t ask yet. Try again in a few minutes.';
-    SN.set(id, { phase: 'ask', prep, key: copyKey(t), text: n?.text ?? s.text, check: n?.check ?? SRC.sendState?.(t)?.check ?? null, name: n?.name, err });
+    SN.set(id, { phase: 'ask', prep, key: copyKey(t), text: n?.text ?? s.text, check: n?.check ?? SRC.sendState?.(t)?.check ?? null, dest: n?.dest, name: n?.name, outside: n?.outside, unsure: n?.unsure, err });
     renderFree(); announce(err); return;
   }
   LOOKED.delete(prep);

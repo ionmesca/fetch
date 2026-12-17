@@ -49,12 +49,12 @@ Use invented data only across fixtures, screenshots, test names and commit messa
 ## Review
 
 - **Save path (`app/record/`).** Requires review by a second model that did not write it, checking that the screen matches a fresh read of Notion, "Saved" appears only after every part lands and Retry leaves every part in Notion once.
-- **Instructions (`SKILL.md`, `references/`, `automation-work-template.md`, `CHANGES.md`).** Requires a second-model review, rehearsal via [docs/instruction-checks.md](docs/instruction-checks.md) and one fresh-chat run through the installed command before release.
+- **Instructions (`SKILL.md`, `references/`, `automation-work-template.md`, `CHANGES.md`).** Requires a second-model review, `pnpm rehearse` once ready for review ([docs/instruction-checks.md](docs/instruction-checks.md); never on every edit), and `pnpm rehearse --model=claude-opus-5-5` plus one fresh-chat run through the installed command before merge or release.
 - **Automation changes.** Requires one proving run on a throwaway Notion record passing the four checks in [AGENTS.md](AGENTS.md#routes).
 
 ## Release
 
-For a plugin-only instruction fix that requires no record, automation or page migration, bump `version` in `plugins/fetch/.claude-plugin/plugin.json` while keeping the template version unchanged, and note the change in release notes.
+For a plugin-only instruction fix that requires no record, automation or page migration, run `pnpm rehearse --model=claude-opus-5-5`, bump `version` in `plugins/fetch/.claude-plugin/plugin.json` while keeping the template version unchanged, and note the change in release notes.
 
 A template release ships as one commit (or merge) containing all of the following.
 
@@ -63,7 +63,8 @@ A template release ships as one commit (or merge) containing all of the followin
 3. A new version section in `plugins/fetch/skills/update/CHANGES.md` (never append entries to a released version), with minimal **Before** / **After** blocks for `automation` changes (small enough to avoid conflicting on personal edits), exact properties/options/views for `record` changes and `**Files:**` for `page` changes.
 4. `template_version` bumped in `plugins/fetch/skills/setup/references/automation-work-template.md`.
 5. `version` bumped in `plugins/fetch/.claude-plugin/plugin.json` with the template version as its major number (installs pin to this version).
-6. `pnpm validate` and `pnpm check:release` passing (plus `claude plugin validate ./plugins/fetch --profile directory` for directory submissions), verified from a fresh chat using the installed command.
+6. `pnpm validate`, `pnpm check:release` and (for instruction changes) `pnpm rehearse --model=claude-opus-5-5` passing (plus `claude plugin validate ./plugins/fetch --profile directory` for directory submissions), verified from a fresh chat using the installed command.
+7. Open a brand-new throwaway copy of the page on claude.ai (never an existing copy and not the stand-in), open a to-do, switch between light and dark, reload, and confirm the artifact's database holds the notes (the stand-in was once kinder than the real store and hid a bug).
 
 Tag the commit with the version. Keep draft releases marked as drafts in `CHANGES.md` and pre-release in `plugin.json` (for example `10.0.2-alpha`).
 

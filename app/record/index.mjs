@@ -1523,6 +1523,8 @@ async function takeLease(id) {
 /** The words and route an attempt was for, as one short mark (the words themselves are not kept). */
 const hashOf = (text, route) => { let h = 0x811c9dc5; for (const c of `${text}\u0000${JSON.stringify(route)}`) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193) >>> 0; return h.toString(16); };
 
+/** A Slack conversation that is never sent to, whatever the choice. */
+const barred = (conv) => !!(conv?.shared || conv?.mismatch);
 // why a card that could send cannot (audience, `why`): plainOf's refusals as the page names them
 const WORDS = { long: 'long', slack: 'slack' };
 function audience(item) {
@@ -1550,9 +1552,10 @@ function audience(item) {
   const who = audienceOf(route, c.domains, conv);
   // unknown (a group message, a hidden email, an answer that does not read): with everyone the owner may still send it
   // after a review that says so (docs/adr/0020)
-  // a channel shared with another company is never sent to: Slack's connector says it cannot post there
-  const can = who === 'inside' ? 'send' : c.mode === 'everyone' && !conv?.shared ? 'review' : 'no';
-  return { can, audience: who, account, ...(route.via === 'slack' ? { name: conv?.name ?? null } : { addresses: [...route.to, ...route.cc] }), ...(can === 'no' ? { why: who !== 'outside' ? 'unknown' : c.mode === 'everyone' ? 'shared' : 'outside' } : {}) };
+  // a channel shared with another company is never sent to (Slack's connector says it cannot post there), nor an ID that
+  // is not the conversation the draft names
+  const can = who === 'inside' ? 'send' : c.mode === 'everyone' && !barred(conv) ? 'review' : 'no';
+  return { can, audience: who, account, ...(route.via === 'slack' ? { name: conv?.name ?? null } : { addresses: [...route.to, ...route.cc] }), ...(can === 'no' ? { why: conv?.mismatch ? 'mismatch' : who !== 'outside' ? 'unknown' : c.mode === 'everyone' ? 'shared' : 'outside' } : {}) };
 }
 function freezeSend(item, text) {
   const a = audience(item), s = item?.start;
@@ -1586,7 +1589,7 @@ const CHECKED = 15e3;
 /** The choice allows this audience: inside with any choice on, outside or unknown only with everyone. */
 const modeAllows = (snap, c) => (snap.audience === 'inside' ? c.mode !== 'off' : ['outside', 'unknown'].includes(snap.audience) && c.mode === 'everyone');
 /** … and the message still reaches whom it did. One reviewed as unknown was pressed for whoever it reaches. */
-const allowsSend = (snap, c, conv) => modeAllows(snap, c) && !conv?.shared && (snap.audience === 'unknown' || audienceOf(snap.route, c.domains, conv) === snap.audience);
+const allowsSend = (snap, c, conv) => modeAllows(snap, c) && !barred(conv) && (snap.audience === 'unknown' || audienceOf(snap.route, c.domains, conv) === snap.audience);
 const canTry = (snap) => !!mcp && !!pageId(snap?.prep) && !!pageId(snap?.todo) && hasOwn(VIA, snap?.route?.via) && typeof snap?.text === 'string' && !!snap.account && !!snap.seen;
 /** Everything a send checks by reading, and changes nothing: run during the hold, so that nothing is left to wait for
  * when it ends (dispatch runs it again when it is old). { ok: true, at, r, t, acct, conv } or { ok: false, why, after }. */
@@ -1627,10 +1630,10 @@ async function preflight(snap) {
     if (!found.got || found.got.server !== snap.account.server || found.got.send !== snap.account.send) { sendAccounts[via] = found.got; redraw(); return 'changed'; }
     acct = found.got;
     // 5. who it reaches: Slack's lists (and a DM's profile) read live, the same name and the same audience
-    if (via === 'slack' && snap.audience !== 'unknown') {
+    if (via === 'slack') {
       conv = await readConversation(acct, route);
       conversations.set(convKey(route), { value: conv, at: Date.now(), done: true });
-      if (!conv || conv.name !== snap.name) return 'changed';
+      if (snap.audience !== 'unknown' && (!conv || conv.name !== snap.name)) return 'changed';
     }
     return allowsSend(snap, first, conv) ? 'go' : 'changed';
   });

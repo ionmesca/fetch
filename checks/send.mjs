@@ -322,17 +322,26 @@ check('send: who it reaches is the page\'s own check', async () => {
   const pu = await open({ mode: 'everyone' }), u = pu.page;
   await u.evaluate(() => { window.__slackAnswer = () => 'Something else'; });
   await pu.show(JUNO);
-  say('a reach the page cannot tell, everyone: Review, why, and no Outside it did not find', (await pu.btn('review').count()) === 1 && /Can’t confirm who this reaches/.test(await pu.foot()) && !/Outside/.test(await pu.head()), `${await pu.foot()} / ${await pu.head()}`);
+  say('a reach the page cannot tell, everyone: Review, why, and no Outside it did not find', (await pu.btn('review').count()) === 1 && /Can’t confirm who this reaches/.test(await pu.foot()) && !/Outside/.test(await pu.head()) && /#charts-squad Not confirmed/.test(await pu.head()), `${await pu.foot()} / ${await pu.head()}`);
   await pu.w(600); await pu.btn('review').click(); await pu.w(800);
   say('… reviewed: Send anyway and Cancel, the line still there', (await pu.foot()).startsWith('Send anyway Cancel') && /Can’t confirm who this reaches/.test(await pu.foot()), await pu.foot());
   await pu.btn('outside').click(); await pu.w(300);
-  say('… the hold is the same: Undo', (await pu.foot()) === 'Undo', await pu.foot());
+  say('… the hold is the same: Undo, the name still not confirmed', (await pu.foot()) === 'Undo' && /Not confirmed/.test(await pu.head()), `${await pu.foot()} / ${await pu.head()}`);
   await holdOut(pu); await pu.w(2000);
   say('… and it goes once', (await pu.sent()).length === 1 && (await pu.foot()) === 'Sent', await pu.foot());
   const pi = await open({ mode: 'inside' });
   await pi.page.evaluate(() => { window.__slackAnswer = () => 'Something else'; });
   await pi.show(JUNO);
   say('… with inside only: Save draft, and why', /Save draft/.test(await pi.foot()) && /Can’t confirm who this reaches/.test(await pi.foot()) && (await pi.btn('review').count()) === 0, await pi.foot());
+  // reviewed as outside, and Slack stops answering before the second press: the review says what is true now
+  const ps = await open({ mode: 'everyone' }), v = ps.page;
+  await ps.setPrep(await ps.prepOf(JUNO), { 'Send to': JSON.stringify({ via: 'slack', conversation: 'CEXAMPLE01', kind: 'public', mode: 'thread', root: '1700000000.000100', outside: true, name: 'charts-squad' }) });
+  await ps.reread(); await ps.show(JUNO); await ps.w(600); await ps.btn('review').click(); await ps.w(800);
+  say('reviewed as outside: Send outside', /^Send outside/.test(await ps.foot()), await ps.foot());
+  await v.evaluate(() => { window.__slackAnswer = () => 'Something else'; });
+  await ps.w(4 * 60e3); await ps.reread(); await ps.w(1500);
+  say('… then not confirmed any more: Review again, and why', /^Review/.test(await ps.foot()) && /Can’t confirm/.test(await ps.foot()), await ps.foot());
+  await ps.close();
   await pu.close(); await pi.close();
   const p3 = await open({ mode: 'inside' }), r = p3.page;
   const prep = await p3.prepOf(VENUE);
@@ -540,6 +549,9 @@ check('send: a card that cannot send says why, in one quiet line', async () => {
   await p.setPrep(prep, { Text: 'Let’s ship option two, Juno.' });
   await page.evaluate(() => { window.__conversations = {}; });
   await p.reread(); await p.show('Tidy the icon set'); await p.w(200e3); await p.show(JUNO);
+  say('a conversation the owner is not in: it doesn’t match', (await p.foot()).includes('Doesn’t match a conversation you’re in'), await p.foot());
+  await page.evaluate(() => { window.__slackAnswer = () => 'Something else'; });
+  await p.show('Tidy the icon set'); await p.w(200e3); await p.show(JUNO);
   say('a conversation the page cannot read: Can’t confirm who this reaches', (await p.foot()).includes('Can’t confirm who this reaches'), await p.foot());
   await p.close();
   const q = await open({ mode: 'inside' });

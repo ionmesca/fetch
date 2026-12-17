@@ -51,6 +51,14 @@ test('the task keeps the settings that locate an existing copy and resume update
   }
 });
 
+test('the task reads every state a prepared message can be in', () => {
+  const prepared = read('setup/references/notion-schema.md').split(/^## \d+\. Prepared$/m)[1]?.split(/^## /m)[0];
+  const states = [...(prepared?.match(/^\| `State` \| Select \| ([^|]+)\|/m)?.[1] || '').split('. ')[0].matchAll(/`([^`]+)`/g)].map(m => m[1]);
+  assert.ok(states.includes('Ready') && states.includes('Sending'), 'Check the Prepared.State options in the schema');
+  const line = template.match(/^3\. From `Prepared`, read .*$/m)?.[0] || '';
+  for (const state of states.filter(s => s !== 'Expired')) assert.match(line, new RegExp('`(?:State = )?' + state + '`'), 'Step 1 never reads ' + state);
+});
+
 test('the task explains how to prepare each kind the Notion schema offers', () => {
   const schema = read('setup/references/notion-schema.md');
   const prepared = schema.split(/^## \d+\. Prepared$/m)[1]?.split(/^## /m)[0];

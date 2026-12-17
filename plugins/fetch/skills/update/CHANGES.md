@@ -29,10 +29,24 @@ A `page` change to the app itself gives `**Files:**` in place of the two texts: 
 ### 12-1 · record · Adds Sending to Prepared State, so the page can mark a draft while sending it and keep any unclear send visible across devices
 Add the option `Sending` (`yellow`) to the `State` select on the Prepared database (list every existing option too in `ALTER COLUMN "State" SET SELECT(…)`, because options left out are deleted). Existing drafts keep their state.
 
-### 12-2 · page · Send from the page, off until you turn it on: once you allow sending and choose Inside only or Everyone in Settings under Drafts, the page can send a prepared message in Slack and Gmail on your press (Slack group messages keep Save draft)
+### 12-2 · page · Send prepared Slack and Gmail messages on your press, off until you allow it and choose Inside only or Everyone in Settings under Drafts (outside messages and unconfirmed Slack ones keep Save draft under Inside only and take a review under Everyone; shared Slack channels always keep Save draft)
 **Needs:** 12-1
 **Files:** `app.css`, `app.js`, `kit-assets.js`
 Before going back to an older page version, answer every "Did it send?" first, because an older page does not show those drafts.
+
+### 12-3 · automation · Leaves a draft being sent alone and makes no second message draft for that to-do while it stands, so a message that may already have gone is never drafted twice
+**Needs:** 11-1, 12-1
+**Before:**
+````
+3. From `Prepared`, read every `State = Ready` row, plus every `Used` and `Dismissed` row linked to an open to-do however old (keeping only `To-do`, `Kind`, `Source version` and `State`, not `Text`), so you never recreate them.
+````
+**After:**
+````
+3. From `Prepared`, read every `State = Ready` row, plus every `Sending`, `Used` and `Dismissed` row linked to an open to-do however old (keeping only `To-do`, `Kind`, `Source version` and `State`, not `Text`), so you never recreate them; a `Sending` row may already have gone, so leave it as it is and make no other message draft (`Reply`, `Nudge` or `Email`) for that to-do while it stands.
+````
+
+### 12-4 · page · Keeps your page preferences on copies first set up with Version 10 or later (what you have opened, theme and today's order on every device; Block this time works there), keeps a meeting prep marked unread as unread, and opens Settings even when Notion refuses the lists
+**Files:** `app.css`, `app.js`, `kit-assets.js`
 
 ## Version 11 (draft, alpha)
 
