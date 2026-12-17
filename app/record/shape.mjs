@@ -282,7 +282,7 @@ export function lostLink(row) {
  * Never turn a URL mentioned in prose or in a link label into a destination. */
 function referenceUrl(value) {
   const text = String(value ?? '').trim();
-  const match = /^<(mention(?:-page)?)\s(?:[^>]*?\s)?url="(?<url>https:\/\/[^"\s]+)"[^>]*(?:\/>|>[^<]*<\/\1>)$/i.exec(text)
+  const match = /^<(mention(?:-(?:page|database|data-source))?)\s(?:[^>]*?\s)?url="(?<url>https:\/\/[^"\s]+)"[^>]*(?:\/>|>[^<]*<\/\1>)$/i.exec(text)
     || /^\[[^\]]*\]\((?<url>https:\/\/[^)\s]+)\)$/i.exec(text);
   if (match) return match.groups.url.replace(/\\(.)/g, '$1').replace(/&amp;/g, '&');
   return /[\s<>]/.test(text) ? null : https(text);

@@ -29,9 +29,16 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SETUP = HERE.parents[1] / "setup"
 sys.dont_write_bytecode = True
-spec = importlib.util.spec_from_file_location("move_settings", SETUP / "scripts" / "move-settings.py")
-move = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(move)
+
+
+def script(name):
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), SETUP / "scripts" / (name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+move, pages = script("move-settings"), script("instructions-page")
 
 FENCED = r"````\n(.*?)\n````"
 PAIR = re.compile(r"^\*\*Before:\*\*\n" + FENCED + r"\n\*\*After:\*\*\n" + FENCED + "$", re.M | re.S)
@@ -145,22 +152,10 @@ def blend(before, own, after):
 
 # ---- moving passages into guides the copy does not have yet
 
-def slots(yaml):
-    """The rows under `guides:` in the task's Settings, as the first row's number and the row after the last."""
-    rows = yaml.split("\n")
-    if "  guides:" not in rows:
-        return 0, 0
-    start = end = rows.index("  guides:") + 1
-    while end < len(rows) and rows[end].startswith("    "):
-        end += 1
-    return start, end
-
-
 def linked(task):
     """The guides the task holds a link for."""
     block = re.search(r"^```yaml\n(.*?)\n```$", task, re.M | re.S)
-    start, end = slots(block[1]) if block else (0, 0)
-    return {row.split(":")[0].strip() for row in block[1].split("\n")[start:end]} if end else set()
+    return {key for _, key in pages.slots(block[1])} - {"settings"} if block else set()
 
 
 def first_text(key, entry, entries):
@@ -192,9 +187,10 @@ def stage(task, entry, fresh, entries):
         yaml = move.render(data)
     else:
         rows = block[1].split("\n")
-        _, end = slots(block[1])
-        if not end:
+        guide_rows = [n for n, key in pages.slots(block[1]) if key != "settings"]
+        if not guide_rows:
             stop("the task's Settings have no guides to add to")
+        end = guide_rows[-1] + 1
         yaml = "\n".join(rows[:end] + ['    %s: "<%s page URL>"' % (k, k) for k in fresh] + rows[end:])
     return move.move_words(task[:block.start(1)] + yaml + task[block.end(1):], entry["body"], guides), guides, page
 
@@ -226,6 +222,9 @@ def merge(folder, decisions, history):
     texts = {p.stem: p.read_bytes().decode("utf-8").removesuffix("\n").split("\n") for p in sorted(folder.glob("*.md"))}
     if "task" not in texts:
         stop("no task.md in " + str(folder))
+    early = sorted(set(texts) - {"task"} - linked("\n".join(texts["task"])))
+    if early:
+        stop("the task has no link for %s yet: leave it out of the folder, this script writes it" % ", ".join(early))
 
     # An earlier change that never reached this copy: every line it rewrites still stands as it was. One that only adds
     # lines proves nothing, as a later change may have reworded what it added.
@@ -257,9 +256,6 @@ def merge(folder, decisions, history):
             keys = re.findall(r"^\*\*Moves:\*\* (.*)$", re.sub(FENCED, "", e["body"], flags=re.S), re.M)
             have = linked("\n".join(texts["task"]))
             fresh = [k for k in dict.fromkeys(" ".join(keys).split()) if k != "-" and k not in have]
-            early = [k for k in fresh if k in texts]
-            if early:
-                stop("the task has no link for %s yet: leave it out of the folder, this script writes it" % ", ".join(early))
             if fresh:
                 said = io.StringIO()
                 try:

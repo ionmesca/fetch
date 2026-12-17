@@ -228,9 +228,9 @@ def carry(guides, key, original, own, number):
 def move_words(task, entry, guides):
     """Each Moves line assigns its Before block (or each line in it) to a guide."""
     lines = task.split("\n")
-    rule = re.compile(r"\s*(?:-|\d+\.) \*\*")
     template = Path(__file__).resolve().parents[1] / "references/automation-work-template.md"
-    stays = {label(l) for l in template.read_text(encoding="utf-8").split("\n") if rule.match(l)}
+    rules = lambda text: {m[1] for m in (re.match(r"\W*\d*\W*\*\*(.+?)\*\*", l) for l in text) if m}
+    stays = rules(template.read_text(encoding="utf-8").split("\n"))
     replacements, destinations, claimed = {}, set(), set()
     pairs = re.findall(r"^\*\*Moves:\*\* ([^\n]+)\n\*\*Before:\*\*\n````\n(.*?)\n````$", entry, re.M | re.S)
     if len(pairs) != len(re.findall(r"^\*\*Moves:", entry, re.M)):
@@ -253,9 +253,16 @@ def move_words(task, entry, guides):
             if tag == "equal":
                 continue
             # A rule that Fetch keeps in the task, which the person moved in among these, never leaves with them.
-            if stays.intersection(map(label, current[x:y])) - set(map(label, old)):
+            if stays & rules(current[x:y]) - rules(old):
                 stop("a rule that stays in the task stands inside this passage, near line %d" % (start + x + 1))
             if b - a != y - x:
+                # A row added to a table that moves whole stays in it, after the row it stands under.
+                above = "\n" + old[a-1] + "\n"
+                if 0 < a == b and all(l.startswith("|") for l in [old[a-1], *current[x:y]]) and above in guides.get(keys[a-1], ""):
+                    guides[keys[a-1]] = guides[keys[a-1]].replace(above, above + "\n".join(current[x:y]) + "\n", 1)
+                    print("Review line %d → %s.md: %s" % (start + x + 1, keys[a-1], "\n".join(current[x:y])))
+                    replacements[start + x, start + y] = []
+                    continue
                 # A line inserted exactly at a destination boundary needs a human decision.
                 affected = set(keys[a:b] if a < b else keys[max(0, a-1):a+1])
                 if len(affected) != 1 or "-" in affected or any(s.startswith("|") for s in old[a:b]):

@@ -237,6 +237,8 @@ test('Version 8 after earlier merges keeps its older choices and never sends an 
   assert.match(finalize().stderr, /link slot for drafts/, 'a task that reads a guide needs its link');
   file('eight/task.md', task.replace(/^```$/m, '  other:\n    drafts: "<drafts page URL>"\n```') + 'Read `guides.drafts`.\n');
   assert.match(finalize().stderr, /link slot for drafts/, 'a link anywhere else does not count');
+  file('eight/task.md', task.replace(/^(    briefs: .*)$/m, '  # my notes\n\n$1 # mine'));
+  assert.match(ok(finalize()), /  # my notes\n\n    briefs: "https:.*" # mine\n/, 'notes between the links stay');
   file('eight/task.md', task);
   file('eight/prep.fetch', staged('eight/prep.fetch').replace('Guide for prep.', 'Later edit.'));
   assert.match(finalize().stderr, /differs/);

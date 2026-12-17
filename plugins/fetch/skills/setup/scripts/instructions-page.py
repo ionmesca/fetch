@@ -155,6 +155,20 @@ def check(want, got):
         stop("the page differs at line %d" % (n + 1))
 
 
+def slots(yaml):
+    """The row of each page's link in the task's Settings. A guide counts only under `guides:`, where the run looks."""
+    found, inside = [], False
+    for n, row in enumerate(yaml.split("\n")):
+        if not row.strip() or row.lstrip().startswith("#"):
+            continue  # a blank line or the owner's note may stand anywhere
+        if not row.startswith("    "):
+            inside = row.startswith("  guides:")
+        name = re.match(r"    (\w+):" if inside else r"  (settings)_page_url:", row)
+        if name:
+            found.append((n, name[1]))
+    return found
+
+
 def link(inventory, folder):
     """Emit the final task only when the page behind every link it holds reads back as staged."""
     pages = plan(inventory)["links"]
@@ -164,29 +178,25 @@ def link(inventory, folder):
         stop("expected one task Settings block")
     block = blocks[0]
     yaml = block[1]
-    hubs = re.findall(r'^  hub_page_url: "([^"]+)"$', yaml, re.M)
+    hubs = re.findall(r'^  hub_page_url: "([^"]+)"(?:\s+#.*)?$', yaml, re.M)
     if len(hubs) != 1 or page_id(hubs[0]) != page_id(inventory["hub"]):
         stop("the task names a different hub")
+    rows, at = yaml.split("\n"), slots(yaml)
     for key, title in TITLES.items():
-        # A guide's link counts only under `guides:`, where the run looks for it.
-        place = re.search(r"^  guides:\n(?:    .*(?:\n|$))*" if key != "settings" else r"(?s).*", yaml, re.M)
-        rows = place[0] if place else ""
-        prefix = "  settings_page_url" if key == "settings" else "    " + key
-        field = re.compile("^" + prefix + r': "([^"\n]+)"$', re.M)
-        slots = field.findall(rows)
-        if not slots and key in VERSIONS and "guides." + key not in task:
+        places = [n for n, name in at if name == key]
+        if not places and key in VERSIONS and "guides." + key not in task:
             continue  # a later guide this copy does not use
-        if len(slots) != 1:
+        field = re.fullmatch(r'( +\w+: )"([^"]+)"(\s+#.*)?', rows[places[0]]) if len(places) == 1 else None
+        if not field:
             stop("expected one link slot for " + key)
         if key not in pages:
             stop("missing: " + title)
-        if not slots[0].startswith("<") and page_id(slots[0]) != page_id(pages[key]):
+        if not field[2].startswith("<") and page_id(field[2]) != page_id(pages[key]):
             stop("the task already links another page for " + key)
         name = "settings.yaml" if key == "settings" else key + ".md"
         check(read(folder / name), join_text(read(folder / (key + ".fetch")), key))
-        rows = field.sub(lambda _: prefix + ": " + json.dumps(pages[key]), rows)
-        yaml = yaml[:place.start()] + rows + yaml[place.end():]
-    sys.stdout.buffer.write((task[:block.start(1)] + yaml + task[block.end(1):]).encode("utf-8"))
+        rows[places[0]] = field[1] + json.dumps(pages[key]) + (field[3] or "")
+    sys.stdout.buffer.write((task[:block.start(1)] + "\n".join(rows) + task[block.end(1):]).encode("utf-8"))
 
 
 def size(path):

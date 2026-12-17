@@ -686,6 +686,7 @@ test('a link Notion turned into a mention: the line SQL gives without its URL is
   const now = mendLinks({ Links: 'Meeting note | Weekly' }, { Links: 'Meeting note \\| <mention url="https://app.notion.com/p/0123">Weekly</mention>' });
   assert.equal(now.Links, 'Meeting note | https://app.notion.com/p/0123');
   assert.equal(lostLink(now), false);
+  assert.equal(mendLinks({ Links: 'List | ' }, { Links: 'List | <mention-database url="https://app.notion.com/p/0123">Notes</mention-database>' }).Links, 'List | https://app.notion.com/p/0123');
   for (const other of ['<mention url="user://1">Juno</mention>', '<mention url="https://www.notion.so/p">Page</mention-page>', '<mention-user url="https://www.notion.so/p">Juno</mention-user>'])
     assert.deepEqual(linksOf([mendLinks({ Links: 'A | ' }, { Links: `A | ${other}` }).Links]), [], other);
 });

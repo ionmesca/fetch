@@ -108,10 +108,24 @@ test('a rule that stays in the task never leaves with a passage it was moved int
   assert.equal(last, 'DECIDE 1');
   assert.match(report.conflicts[0].why, /stays in the task/);
   assert.ok(read('task.md').includes(point));
+  const marked = merge({ ...twelve, task: moved.replace('1. **Check freshness', '- **Check freshness') }, { from: 12 });
+  assert.match(marked.report.conflicts[0].why, /stays in the task/, 'whatever mark it starts with');
+});
+
+test('notes in Settings and a row added to the drafts table stay where the person put them', () => {
+  const row = '| `Reply` | Someone helped me | `guides.replies` |', last = /^\| `Email` \| `Personal Sheet`.*$/m.exec(twelve.task)[0];
+  const noted = edit(edit(twelve.task, '    briefs: "', '  # my notes\n\n    briefs: "'), last, `${last}\n${row}`);
+  const { last: end, read } = merge({ ...twelve, task: noted }, { from: 12 });
+  assert.equal(end, 'ok');
+  assert.match(read('task.md'), /  # my notes\n\n    briefs: /);
+  assert.match(read('task.md'), /^    \w+: .*\n    drafts: "<drafts page URL>"\n(?!    )/m, 'the new link comes last');
+  assert.ok(read('drafts.md').includes(`${last}\n${row}\n`) && !read('drafts.md').includes('Your rule from the task'));
+  assert.ok(!read('task.md').includes(row));
 });
 
 test('a guide the task does not link yet stops the merge instead of losing its link', () => {
   assert.match(merge({ ...twelve, drafts: shipped('guides/drafts.md') }, { from: 12 }).stopped, /no link for drafts yet/);
+  assert.match(merge({ ...twelve, drafts: shipped('guides/drafts.md') }, { from: 12, skip: ['13-1'] }).stopped, /no link for drafts yet/);
 });
 
 test('wrong input stops before anything is written', () => {
