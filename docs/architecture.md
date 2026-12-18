@@ -228,4 +228,4 @@ The page writes its private document (`data/users/<id>` -> `today`) with the sto
 
 `scripts/check-open.mjs` runs first in `pnpm check` and `pnpm check:quick`, scanning every tracked text file for licensed names, upstream private names (from git-ignored `private/check-open.local.json`), real full names outside invented fixtures, machine paths, non-example emails and live Notion, artifact, Claude session, scheduled-task or Slack IDs. Example IDs use recognised placeholders (`0123456789abcdef…`, `collection://00000000-0000-4000-8000-…`, `example.com`).
 
-Committed build freshness is verified separately by `.github/workflows/check.yml` and `pnpm check:release`.
+After building the plugin, `pnpm check -- --ci` requires a clean checkout and runs `scripts/check-release.mjs` to verify the generated files, versions, policy copies and hashes.

@@ -5,14 +5,15 @@
 //                                    (desktop Work list/rail/split, calendar panel keyboard, dark Teams cut,
 //                                    320 px impact help + Work/snooze/search, and split build) when any file under
 //                                    app/, pup/, brand/, vendor/kit/, build/, host/ or checks/ changed (~11 s).
-// Flags: --quick, --ui / --browser, --verbose, --shots, --jobs=N, --only=<words>
+// Flags: --ci (verify the release in a clean checkout), --quick, --ui / --browser, --verbose, --shots, --jobs=N, --only=<words>
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { arg, askedJobs, hasFlag, pageBudget, scheduleRuns } from '../checks/cases.mjs';
 
 const cwd = fileURLToPath(new URL('../', import.meta.url));
-const quick = hasFlag('quick');
+const ci = hasFlag('ci');
+const quick = hasFlag('quick') && !ci;
 const forceUi = hasFlag('ui') || hasFlag('browser');
 const verbose = hasFlag('verbose') || process.env.FETCH_VERBOSE === '1';
 const keepShots = hasFlag('shots') || process.env.FETCH_SHOTS === '1';
@@ -213,6 +214,17 @@ const buildPlugin = await runCmd(process.execPath, ['build/plugin.mjs'], {
   onPass: () => 'plugin page files + SHA256SUMS',
 });
 if (!buildPlugin.ok) process.exit(1);
+
+// Check the single rebuild before the test suites. Local builds can still leave files to stage.
+if (ci) {
+  const changes = execFileSync('git', ['status', '--porcelain'], { cwd, encoding: 'utf8' });
+  if (changes) {
+    console.error('CI requires a clean checkout after pnpm build. Review these changes and commit any generated files.\n' + changes);
+    process.exit(1);
+  }
+  const release = await runCmd(process.execPath, ['scripts/check-release.mjs'], { label: 'check:release' });
+  if (!release.ok) process.exit(1);
+}
 
 if (!await runUnitTests()) process.exit(1);
 
