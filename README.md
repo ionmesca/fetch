@@ -4,7 +4,7 @@ Fetch keeps track of what you owe people and what you’re waiting for. A schedu
 reads the tools you choose, updates a private list in your Notion and prepares replies.
 You decide what to do next and send any messages yourself.
 
-**[Set up my copy](START-PROMPT.md)** · [See an example](docs/how-it-works.md#one-request-end-to-end) · [Privacy and permissions](SECURITY.md)
+**[Set up my copy](#get-started)** · [See an example](docs/how-it-works.md#one-request-end-to-end) · [Privacy and permissions](SECURITY.md)
 
 ## Get started
 
@@ -12,14 +12,24 @@ Fetch is in early alpha. You need Notion and a Claude account with Claude Code, 
 connectors and scheduled tasks enabled. Each run uses your Claude plan. Check your organization’s
 rules before connecting work tools.
 
-1. Paste the [setup prompt](START-PROMPT.md) into a fresh Claude Code chat. If the plugin is
-   already installed, run `/fetch:setup`.
-2. Choose your sources, schedule and rules. You can start with Notion alone.
-3. Claude creates your private Notion record and scheduled task, then runs once to check the result.
-   If you choose a private Fetch page, open it in a new Claude session and allow access to the
-   intended Notion account.
+Paste this command into Claude Code to install Fetch from GitHub.
 
-The [setup guide](docs/setup.md) covers manual steps, sign-in help and how to stop Fetch.
+```text
+/plugin install fetch --marketplace ionmesca/fetch
+```
+
+In a fresh Claude Code chat, run setup. If Fetch is already installed, start here.
+
+```text
+/fetch:setup
+```
+
+Choose your sources, schedule and rules. You can start with Notion alone. Claude creates your
+private Notion record and scheduled task, then runs once to check the result. If you choose a
+private Fetch page, open it in a new Claude session and allow access to the intended Notion account.
+
+[Ask Claude to install Fetch for you](START-PROMPT.md) or see the [setup guide](docs/setup.md)
+for sign-in help, private forks and how to stop Fetch.
 
 ## Where your work goes
 

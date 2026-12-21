@@ -12,16 +12,21 @@ This guide explains what `/fetch:setup` does, what it asks and how to handle man
 
 ## Install
 
-Use the [setup prompt](../START-PROMPT.md) for guided installation. For a private fork, accept the invitation first. If access fails, check your account with `gh auth login` or use SSH.
+For the public version, use the [install command](../README.md#get-started) or [ask Claude to install Fetch](../START-PROMPT.md).
+If you already have Fetch, open a fresh Claude Code chat and run `/fetch:setup`. For a preview, run `/fetch:setup help`.
 
-To install by hand, clone the repository over HTTPS (`git clone <REPO_URL>`) and run these commands in Claude Code with your clone path.
+### Private forks and local copies
+
+For a fork, use its own GitHub address in place of the public one. Accept any private invitation first. If access fails, check your account with `gh auth login` or use SSH.
+
+If you have a local copy or Claude Code doesn't recognize `--marketplace`, run these commands one at a time. Replace `/path/to/fetch` with your local folder or the GitHub `owner/repo` you trust.
 
 ```text
 /plugin marketplace add /path/to/fetch
 /plugin install fetch@fetch-marketplace
 ```
 
-For a hosted GitHub marketplace you trust, use its verified `<owner>/<repo>` instead of a local path. Start a fresh Claude Code chat and run `/fetch:setup` (or `/fetch:setup help` for a short summary).
+Open a fresh Claude Code chat and run `/fetch:setup`.
 
 ## What setup does
 
@@ -70,7 +75,7 @@ Once notes exist, run `/fetch:setup update` and ask to turn on meeting notes.
 
 - **Change settings or rules.** Run `/fetch:setup update` and describe what to change (sources, channels, areas, projects, schedule, draft tone or rules). You can also edit your choices on the Fetch page or the Settings child in Notion. The task keeps source connections, schedule and rules. Area moves include a backup and a count of the rows changed. Project renames and merges update existing rows and verify counts. Retiring an area or ending a project leaves earlier rows in place.
 - **Edit or rebuild your page.** Give Claude your page link in a chat on your account to adjust it in place. If you installed from a local clone and edited `app/`, `pup/` or `brand/`, run `pnpm install && pnpm build`, `npx playwright install chromium` once on a fresh machine, `pnpm check`, refresh the plugin and republish.
-- **Refresh the plugin.** On a clean local clone, pull with `git pull --ff-only` (keep custom source edits on a separate branch). Run `/plugin marketplace update fetch-marketplace` in Claude Code, check `/plugin` for **Update now**, then start a fresh chat.
+- **Refresh the plugin.** If you installed from a local folder, run `git pull --ff-only` there first (keep custom source edits on a separate branch). Run `/plugin marketplace update fetch-marketplace` in Claude Code, check `/plugin` for **Update now**, then start a fresh chat.
 - **Preview updates without writing.** Run `/fetch:update review`. It compares your copy with newer template changes without publishing, saving choices or running the task. Check `/fetch:update help` if an older plugin lacks `review`.
 - **Take improvements.** Run `/fetch:update`. Claude can help blend overlapping automation rules. If you redesigned your page, keep your page unless you want the app files replaced, and ask whether any new automation data (such as context moved onto `Meetings`) would be hidden in your layout. Revisit skipped changes with `/fetch:update skipped`.
 - **Protect a custom redesign.** Keep your custom page source and working version privately, and test compatible changes on a separate copy with invented data first. The updater never merges custom page code. On a move, Claude verifies every linked page (Settings and each guide) before saving the final task once. The old hub block stays until a proving run passes. If proof fails, Claude attempts a safe restore and reports any gaps, including an old task too large to restore. Published files, added fields and rows already written remain.

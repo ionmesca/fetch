@@ -10,6 +10,8 @@
 //   { "rules": [["what the rule keeps out", "<regular expression>", "<flags>"], …],
 //     "firstNames": ["…"],      more first names for the full-name rule (colleagues, say)
 //     "allowNames": ["…"] }     full names that may appear
+// A local rule can give the public "owner/repo" as its fourth item. Only that rule
+// permits the exact install command in the root README. All other checks still run.
 // Without that file only the rules below run, and the first line printed says so.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -45,7 +47,7 @@ function fullName(line) {
 }
 
 const RULES = [
-  ...(local?.rules || []).map(([name, source, flags = '']) => [name, new RegExp(source, flags)]),
+  ...(local?.rules || []).map(([name, source, flags = '', installSource]) => [name, new RegExp(source, flags), installSource]),
   ["no real person's full name (only the made-up record's people)", { match: fullName }],
   ["no absolute path of one machine", /\/Users\/[a-z]|\/home\/[a-z]+\/|[A-Z]:\\Users\\/],
   ['no scheduled-task ID', /\btrig_[A-Za-z0-9]{10,}/],
@@ -62,9 +64,13 @@ for (const f of files) {
   let buf;
   try { buf = readFileSync(join(ROOT, f)); } catch { continue; } // deleted in the working tree
   if (buf.includes(0)) continue;
-  const lines = buf.toString('utf8').split('\n');
+  const lines = buf.toString('utf8').split(/\r?\n/);
   lines.forEach((line, i) => {
-    RULES.forEach(([, rule], r) => { const m = rule instanceof RegExp ? line.match(rule) : rule.match(line); if (m) found[r].push(`${f}:${i + 1}`); });
+    RULES.forEach(([, rule, installSource], r) => {
+      if (installSource && f === 'README.md' && line === `/plugin install fetch --marketplace ${installSource}`) return;
+      const m = rule instanceof RegExp ? line.match(rule) : rule.match(line);
+      if (m) found[r].push(`${f}:${i + 1}`);
+    });
   });
 }
 console.log(local ? `private word list: ${local.rules?.length || 0} rules from private/check-open.local.json` : 'private word list: none (private/check-open.local.json is absent), generic rules only');
